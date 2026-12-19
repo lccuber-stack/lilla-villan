@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.0.2" />
+  <meta name="app-version" content="v1.0.4" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Lilla Villan" />
@@ -165,7 +165,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.0.2</span>
+          <span id="version-badge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.0.4</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -424,7 +424,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.0.2</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.0.4</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter uppdateringar vid varje start. Alla sparade möbler och inställningar bevaras lokalt.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-sm font-semibold pill-btn hover:bg-[#24302a] flex items-center justify-center gap-2">
@@ -474,85 +474,87 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.0.2
+       Version: v1.0.4
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.0.2';
+    const APP_VERSION = 'v1.0.4';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
-    // Exakta grundmått för Hus 178 (meter, 1 enhet = 1 m)
-    // Koordinatsystem för Hus 178 (exakt enligt Ritning 23127-1):
-    //   X: 0.000 -> 12.500 (vänster till höger: långa flygeln 0..4.5, korta flygeln 4.5..12.5)
-    //   Z: 0.000 -> 13.000 (uppifrån och ner: Sovrum 1 vid Z=0 mot trädgården, Entré vid Z=13 mot Gotö Allé)
-    //   Y: 0.000 = marknivå, FLOOR_Y = färdigt golv inne i Hus 178 (FG +8.06 m)
+    // Exakta husmått i meter enligt Ritning 23127-1
     const H = {
-      W: 12.500,          // Total bredd
-      L: 13.000,          // Total längd
-      WALL: 0.312,        // Ytterväggstjocklek (312 mm)
-      IWALL: 0.100,       // Innerväggstjocklek (100 mm)
-      WING_L_W: 4.500,    // Långa flygeln bredd (vänster: Sovrum 1 + Kök + Bad + Tvätt)
-      WING_R_W: 8.000,    // Korta flygeln bredd (höger: Vardagsrum + 1/2-rum)
-      COURTYARD_Z: 7.500, // Innergårdens djup fram till vardagsrumsväggen
-      WING_R_D: 5.100,    // Korta flygelns utvändiga djup (7.500 -> 12.600)
-      ENTRY_STEP: 0.400,  // Entréutstick längst ner (12.600 -> 13.000)
-      CEIL_H: 2.500,      // Invändig takhöjd (2,50 m)
-      EAVE_H: 2.720,      // Takfotshöjd
-      RIDGE_H: 4.500,     // Nockhöjd (4,50 m)
-      FLOOR_Y: 0.180      // Sockel/platta ovan marknivå
+      FLOOR_Y: 0.18,  // Sockelhöjd / betongplatta
+      CEIL_H: 2.50,   // Invändig takhöjd
+      RIDGE_H: 4.50,  // Nockhöjd över färdigt golv
+      WALL: 0.312,    // Ytterväggstjocklek (312 mm)
+      IWALL: 0.10     // Innerväggstjocklek (100 mm)
     };
 
-    // Rumsdefinitioner för etiketter och kamerahopp (exakt enligt 23127-1)
+    // Samtliga rum med exakta ytor & kamerapunkter (Ritning 23127-1)
     const ROOMS = [
-      { id: 'sovrum1',    name: 'Sovrum 1',      area: '14,0 m²', cx: 2.25,  cz: 2.12,  camDist: 4.2, theta: 0.6,  phi: 0.95 },
-      { id: 'kok',        name: 'Kök / Matplats', area: '20,2 m²', cx: 2.25,  cz: 6.55,  camDist: 5.0, theta: 0.9,  phi: 0.95 },
-      { id: 'vardagsrum', name: 'Vardagsrum',    area: '19,3 m²', cx: 7.25,  cz: 10.05, camDist: 5.2, theta: -0.6, phi: 0.95 },
-      { id: 'rum1',       name: '1/2-Rum 1',     area: '5,6 m²',  cx: 10.92, cz: 8.91,  camDist: 3.4, theta: -0.5, phi: 0.92 },
-      { id: 'rum2',       name: '1/2-Rum 2',     area: '5,6 m²',  cx: 10.92, cz: 11.19, camDist: 3.4, theta: -0.8, phi: 0.92 },
-      { id: 'wcdu',       name: 'WC / Dusch',    area: '4,6 m²',  cx: 1.53,  cz: 10.10, camDist: 3.0, theta: 0.7,  phi: 0.85 },
-      { id: 'wc',         name: 'WC',            area: '1,3 m²',  cx: 4.65,  cz: 10.25, camDist: 2.4, theta: -0.4, phi: 0.85 },
-      { id: 'entre',      name: 'Entré',         area: '5,9 m²',  cx: 3.55,  cz: 11.75, camDist: 3.4, theta: -0.2, phi: 0.90 },
-      { id: 'tvatt',      name: 'Tvätt',         area: '3,9 m²',  cx: 1.53,  cz: 11.92, camDist: 3.0, theta: 0.5,  phi: 0.85 },
-      { id: 'altan',      name: 'Uteplats',      area: 'Altan',   cx: 6.80,  cz: 5.45,  camDist: 6.5, theta: 0.7,  phi: 1.05 },
-      { id: 'tradgard',   name: 'Trädgård',      area: '498 m²',  cx: 7.50,  cz: -4.50, camDist: 12.0, theta: 0.6, phi: 1.05 }
+      { id: 'sovrum1',    name: 'Sovrum 1',        area: '14,0 m²', cx: 2.25,  cz: 2.15,  camDist: 6.8, theta: 0.55, phi: 0.72 },
+      { id: 'kok',        name: 'Kök / Matplats',  area: '20,2 m²', cx: 2.45,  cz: 6.50,  camDist: 7.5, theta: 0.65, phi: 0.72 },
+      { id: 'vardagsrum', name: 'Vardagsrum',      area: '19,3 m²', cx: 7.40,  cz: 10.05, camDist: 7.5, theta: 0.45, phi: 0.72 },
+      { id: 'rum1',       name: '1/2-Rum 1',       area: '5,6 m²',  cx: 10.92, cz: 8.93,  camDist: 5.2, theta: 0.50, phi: 0.68 },
+      { id: 'rum2',       name: '1/2-Rum 2',       area: '5,6 m²',  cx: 10.92, cz: 11.17, camDist: 5.2, theta: 0.50, phi: 0.68 },
+      { id: 'bad',        name: 'WC / Dusch',      area: '4,6 m²',  cx: 1.53,  cz: 10.12, camDist: 4.8, theta: 0.40, phi: 0.65 },
+      { id: 'wc',         name: 'Lilla WC',        area: '1,3 m²',  cx: 4.65,  cz: 10.25, camDist: 3.8, theta: 0.35, phi: 0.62 },
+      { id: 'tvatt',      name: 'Tvättstuga',      area: '3,9 m²',  cx: 1.53,  cz: 11.90, camDist: 4.8, theta: 0.40, phi: 0.65 },
+      { id: 'entre',      name: 'Entré',           area: '5,9 m²',  cx: 3.55,  cz: 11.80, camDist: 5.5, theta: 0.30, phi: 0.68 },
+      { id: 'altan',      name: 'Uteplats',        area: 'Altan',   cx: 6.85,  cz: 5.60,  camDist: 9.0, theta: 0.70, phi: 0.85 },
+      { id: 'tradgard',   name: 'Trädgård',        area: '498 m²',  cx: 7.50,  cz: -4.50, camDist: 16.0,theta: 0.65, phi: 0.90 }
     ];
 
-    // Möbelkatalog (mått i cm)
+    // Möbelkatalog (mått i cm – inkl. exakta IKEA-modeller & vitt Yamaha CSP-170)
     const FURNITURE_CATALOG = [
-      { type: 'piano',       name: 'Yamaha CSP-170',   w: 141, d: 50,  h: 104, color: '#1b1d20', icon: '🎹' },
-      { type: 'sofa',        name: 'Soffa (3-sits)',   w: 220, d: 95,  h: 82,  color: '#6b726e', icon: '🛋️' },
-      { type: 'lsofa',       name: 'Hörnsoffa',        w: 255, d: 195, h: 82,  color: '#767d79', icon: '🛋️' },
-      { type: 'armchair',    name: 'Fåtölj',           w: 82,  d: 85,  h: 80,  color: '#9c6644', icon: '🪑' },
-      { type: 'coffeetable', name: 'Soffbord',         w: 120, d: 65,  h: 45,  color: '#c8b294', icon: '🪵' },
-      { type: 'tvbench',     name: 'TV-bänk',          w: 180, d: 42,  h: 48,  color: '#4e5457', icon: '📺' },
-      { type: 'tv',          name: 'TV 65"',           w: 145, d: 8,   h: 84,  color: '#17191c', icon: '🖥️', defaultY: 75 },
-      { type: 'dining',      name: 'Matbord + 6 st',   w: 180, d: 95,  h: 75,  color: '#c49f72', icon: '🍽️' },
-      { type: 'doublebed',   name: 'Dubbelsäng 180',   w: 180, d: 210, h: 58,  color: '#d9d5cc', icon: '🛏️' },
-      { type: 'singlebed',   name: 'Enkelsäng 90',     w: 95,  d: 205, h: 55,  color: '#d4d8d6', icon: '🛏️' },
-      { type: 'desk',        name: 'Skrivbord + stol', w: 140, d: 70,  h: 74,  color: '#d9cbb8', icon: '💻' },
-      { type: 'bookshelf',   name: 'Bokhylla',         w: 100, d: 34,  h: 195, color: '#e6e2da', icon: '📚' },
-      { type: 'rug',         name: 'Matta',            w: 240, d: 170, h: 2,   color: '#546b60', icon: '🟩' },
-      { type: 'patioset',    name: 'Utemöbelgrupp',    w: 180, d: 100, h: 75,  color: '#b89f82', icon: '☀️' },
-      { type: 'cherrytree',  name: 'Körsbärsträd',     w: 260, d: 260, h: 340, color: '#f3b7c8', icon: '🌸', outdoor: true }
+      { type: 'piano',       name: 'Yamaha CSP-170 (Vit)', w: 141, d: 50,  h: 104, color: '#f4f4f1', icon: '🎹' },
+      { type: 'grunnarp',    name: 'Grunnarp bäddsoffa',   w: 232, d: 89,  h: 87,  color: '#d8d1c5', icon: '🛋️' },
+      { type: 'hemnesbed',   name: 'Hemnes dagbädd',       w: 209, d: 89,  h: 83,  color: '#f5f5f2', icon: '🛏️' },
+      { type: 'alexdesk',    name: 'Alex skrivbord 185',   w: 185, d: 64,  h: 73,  color: '#5a422e', icon: '💻' },
+      { type: 'hattefjall',  name: 'Hattefjäll stol',      w: 68,  d: 68,  h: 105, color: '#8f9396', icon: '🪑' },
+      { type: 'hemneschest', name: 'Hemnes byrå 3 lådor',  w: 108, d: 50,  h: 96,  color: '#f4f4f0', icon: '🗄️' },
+      { type: 'bed140',      name: 'Säng 140 cm',          w: 140, d: 205, h: 58,  color: '#d9d5cc', icon: '🛏️' },
+      { type: 'doublebed',   name: 'Dubbelsäng 180',       w: 180, d: 210, h: 58,  color: '#d9d5cc', icon: '🛏️' },
+      { type: 'singlebed',   name: 'Enkelsäng 90',         w: 95,  d: 205, h: 55,  color: '#d4d8d6', icon: '🛏️' },
+      { type: 'lsofa',       name: 'Hörnsoffa',            w: 255, d: 195, h: 82,  color: '#767d79', icon: '🛋️' },
+      { type: 'armchair',    name: 'Fåtölj',               w: 82,  d: 85,  h: 80,  color: '#9c6644', icon: '🪑' },
+      { type: 'coffeetable', name: 'Soffbord',             w: 120, d: 65,  h: 45,  color: '#c8b294', icon: '🪵' },
+      { type: 'tvbench',     name: 'TV-bänk',              w: 180, d: 42,  h: 48,  color: '#4e5457', icon: '📺' },
+      { type: 'tv',          name: 'TV 65"',               w: 145, d: 8,   h: 84,  color: '#17191c', icon: '🖥️', defaultY: 75 },
+      { type: 'dining',      name: 'Matbord + 6 st',       w: 180, d: 95,  h: 75,  color: '#c49f72', icon: '🍽️' },
+      { type: 'bookshelf',   name: 'Bokhylla',             w: 100, d: 34,  h: 195, color: '#e6e2da', icon: '📚' },
+      { type: 'rug',         name: 'Matta',                w: 240, d: 170, h: 2,   color: '#546b60', icon: '🟩' },
+      { type: 'patioset',    name: 'Utemöbelgrupp',        w: 180, d: 100, h: 75,  color: '#b89f82', icon: '☀️' },
+      { type: 'cherrytree',  name: 'Körsbärsträd',         w: 260, d: 260, h: 340, color: '#f3b7c8', icon: '🌸', outdoor: true }
     ];
 
     const CUSTOM_COLORS = ['#dcd7ce', '#7b8781', '#3b4240', '#b89167', '#586e62', '#8f5d47', '#26292e'];
 
-    // Standardmöblering anpassad exakt efter Planritning 23127-1
+    // Standardmöblering anpassad efter dina exakta möbler & önskemål i Hus 178 (23127-1)
     const DEFAULT_FURNITURE = [
-      { id: 'def-bed1',   type: 'doublebed',   name: 'Dubbelsäng 180',   x: 2.25,  z: 1.42, y: 0, rot: 0,   w: 180, d: 210, h: 58,  color: '#d9d5cc' },
-      { id: 'def-dining', type: 'dining',      name: 'Matbord + 6 st',   x: 2.65,  z: 6.10, y: 0, rot: 90,  w: 180, d: 95,  h: 75,  color: '#c49f72' },
-      { id: 'def-rug',    type: 'rug',         name: 'Matta',            x: 7.40,  z: 10.30,y: 0, rot: 0,   w: 240, d: 170, h: 2,   color: '#546b60' },
-      { id: 'def-sofa',   type: 'sofa',        name: 'Soffa (3-sits)',   x: 7.40,  z: 11.45,y: 0, rot: 180, w: 220, d: 95,  h: 82,  color: '#6b726e' },
-      { id: 'def-ctable', type: 'coffeetable', name: 'Soffbord',         x: 7.40,  z: 10.25,y: 0, rot: 0,   w: 120, d: 65,  h: 45,  color: '#c8b294' },
-      { id: 'def-tvb',    type: 'tvbench',     name: 'TV-bänk',          x: 5.48,  z: 10.40,y: 0, rot: 90,  w: 180, d: 42,  h: 48,  color: '#4e5457' },
-      { id: 'def-tv',     type: 'tv',          name: 'TV 65"',           x: 5.35,  z: 10.40,y: 0.72,rot:90,  w: 145, d: 8,   h: 84,  color: '#17191c' },
-      { id: 'def-piano',  type: 'piano',       name: 'Yamaha CSP-170',   x: 9.28,  z: 9.85, y: 0, rot: -90, w: 141, d: 50,  h: 104, color: '#1b1d20' },
-      { id: 'def-desk',   type: 'desk',        name: 'Skrivbord + stol', x: 11.40, z: 8.55, y: 0, rot: 0,   w: 140, d: 70,  h: 74,  color: '#d9cbb8' },
-      { id: 'def-bed2',   type: 'singlebed',   name: 'Enkelsäng 90',     x: 11.65, z: 11.20,y: 0, rot: 0,   w: 95,  d: 205, h: 55,  color: '#d4d8d6' },
-      { id: 'def-patio',  type: 'patioset',    name: 'Utemöbelgrupp',    x: 6.85,  z: 5.55, y: 0, rot: 0,   w: 180, d: 100, h: 75,  color: '#b89f82' },
-      { id: 'def-cherry', type: 'cherrytree',  name: 'Körsbärsträd',     x: 7.60,  z: -4.80,y: 0, rot: 0,   w: 260, d: 260, h: 340, color: '#f3b7c8', outdoor: true }
+      // Sovrum 1: Dubbelsäng roterad 90° medurs (gavel mot högra fönsterväggen), Alex-skrivbord + Hattefjäll i övre vänstra hörnet, Hemnes byrå + 65" TV på vänstra väggen
+      { id: 'def-bed1',   type: 'doublebed',   name: 'Dubbelsäng 180',       x: 3.12,  z: 1.92, y: 0,    rot: 270, w: 180, d: 210, h: 58,  color: '#d9d5cc' },
+      { id: 'def-adesk',  type: 'alexdesk',    name: 'Alex skrivbord 185',   x: 1.25,  z: 0.65, y: 0,    rot: 0,   w: 185, d: 64,  h: 73,  color: '#5a422e' },
+      { id: 'def-chair',  type: 'hattefjall',  name: 'Hattefjäll stol',      x: 1.25,  z: 1.18, y: 0,    rot: 180, w: 68,  d: 68,  h: 105, color: '#8f9396' },
+      { id: 'def-hchest', type: 'hemneschest', name: 'Hemnes byrå 3 lådor',  x: 0.58,  z: 2.22, y: 0,    rot: 90,  w: 108, d: 50,  h: 96,  color: '#f4f4f0' },
+      { id: 'def-tvs1',   type: 'tv',          name: 'TV 65" (Sovrum 1)',    x: 0.37,  z: 2.22, y: 1.12, rot: 90,  w: 145, d: 8,   h: 84,  color: '#17191c' },
+      // Kök / Matplats
+      { id: 'def-dining', type: 'dining',      name: 'Matbord + 6 st',       x: 2.65,  z: 6.10, y: 0,    rot: 90,  w: 180, d: 95,  h: 75,  color: '#c49f72' },
+      // Vardagsrum: Grunnarp bäddsoffa, matta, soffbord, TV-bänk, 65" TV & vitt Yamaha CSP-170
+      { id: 'def-rug',    type: 'rug',         name: 'Matta',                x: 7.40,  z: 10.30,y: 0,    rot: 0,   w: 240, d: 170, h: 2,   color: '#546b60' },
+      { id: 'def-sofa',   type: 'grunnarp',    name: 'Grunnarp bäddsoffa',   x: 7.40,  z: 11.48,y: 0,    rot: 180, w: 232, d: 89,  h: 87,  color: '#d8d1c5' },
+      { id: 'def-ctable', type: 'coffeetable', name: 'Soffbord',             x: 7.40,  z: 10.25,y: 0,    rot: 0,   w: 120, d: 65,  h: 45,  color: '#c8b294' },
+      { id: 'def-tvb',    type: 'tvbench',     name: 'TV-bänk',              x: 5.48,  z: 10.40,y: 0,    rot: 90,  w: 180, d: 42,  h: 48,  color: '#4e5457' },
+      { id: 'def-tv',     type: 'tv',          name: 'TV 65"',               x: 5.35,  z: 10.40,y: 0.72, rot: 90,  w: 145, d: 8,   h: 84,  color: '#17191c' },
+      { id: 'def-piano',  type: 'piano',       name: 'Yamaha CSP-170 (Vit)', x: 9.28,  z: 9.85, y: 0,    rot: 270, w: 141, d: 50,  h: 104, color: '#f4f4f1' },
+      // 1/2-Rum 1: 140 cm säng
+      { id: 'def-bed140', type: 'bed140',      name: 'Säng 140 cm',          x: 11.45, z: 8.92, y: 0,    rot: 0,   w: 140, d: 205, h: 58,  color: '#d9d5cc' },
+      // 1/2-Rum 2: Hemnes dagbädd
+      { id: 'def-hemnes', type: 'hemnesbed',   name: 'Hemnes dagbädd',       x: 11.70, z: 11.18,y: 0,    rot: 270, w: 209, d: 89,  h: 83,  color: '#f5f5f2' },
+      // Uteplats & Trädgård
+      { id: 'def-patio',  type: 'patioset',    name: 'Utemöbelgrupp',        x: 6.85,  z: 5.55, y: 0,    rot: 0,   w: 180, d: 100, h: 75,  color: '#b89f82' },
+      { id: 'def-cherry', type: 'cherrytree',  name: 'Körsbärsträd',         x: 7.60,  z: -4.80,y: 0,    rot: 0,   w: 260, d: 260, h: 340, color: '#f3b7c8', outdoor: true }
     ];
 
     // Globalt app-tillstånd
@@ -1474,10 +1476,10 @@
       // --- KVARTERET: GATOR & GRANNAR (Exakt enligt Situationsplan 1_2.pdf) ---
       neighborsGroup = new THREE.Group();
 
-      // Gotö Allé (löper längs X-axeln rakt framför 178 & 177, möter Gotö Långgata vid X = 32)
-      neighborsGroup.add(makeBox(66, 0.02, 6.2, MATS.asphalt, 2, -0.01, 21.3, false, true));
-      // Gotö Långgata (löper längs Z-axeln vinkelrätt mot Gotö Allé, förbi 177, 175, 174 & 65)
-      neighborsGroup.add(makeBox(7.2, 0.02, 108, MATS.asphalt, 35.6, -0.01, 28, false, true));
+      // Gotö Allé (löper längs X-axeln mellan 178/177 och 176/175, möter Gotö Långgata vid X = 32)
+      neighborsGroup.add(makeBox(46, 0.02, 6.2, MATS.asphalt, 11, -0.01, 21.3, false, true));
+      // Gotö Långgata (löper längs Z-axeln förbi 177, 175, 174 & 65)
+      neighborsGroup.add(makeBox(7.2, 0.02, 110, MATS.asphalt, 35.6, -0.01, 30, false, true));
 
       // Grannhus 177 (535 kvm, direkt till höger om 178 bakom det vita staketet, FG +7.50 -> ~0.55m lägre)
       // Tomt 177 gräsmatta (X: 14.2 -> 31.8, Z: -13.0 -> 18.2)
@@ -1488,33 +1490,41 @@
       neighborsGroup.add(lawn177);
       // Häck på 177:s yttergräns mot Gotö Allé & Gotö Långgata
       neighborsGroup.add(makeBox(17.0, 1.0, 0.6, MATS.hedge, 23.0, -0.45, 18.0));
-      // Hus 177 (roterat så entré & korta flygeln ligger mot Gotö Långgata, innergården mot 178)
-      buildNeighborHouse(neighborsGroup, 30.2, -0.45, -1.5, -Math.PI / 2, false);
-      // Förråd 177 (mittemot 178:s förråd på andra sidan det vita staketet)
-      buildShed(neighborsGroup, 16.8, -0.45, -0.8, Math.PI / 2);
+      // Hus 177 (spegelvänd, långa flygeln mot bakre gränsen Z=-10.5..-6.0, korta flygeln & entré mot Gotö Långgata)
+      buildNeighborHouse(neighborsGroup, 17.0, -0.45, -10.5, Math.PI / 2, true);
+      // Förråd 177 (mittemot 178:s förråd på andra sidan det vita staketet, fritt från huset)
+      buildShed(neighborsGroup, 16.6, -0.45, 1.8, Math.PI / 2);
       // 177:s 2 st 1P-rutor mot Gotö Långgata
-      neighborsGroup.add(makeBox(2.8, 0.03, 10.4, parkMat, 30.5, -0.44, 4.5, false, true));
+      neighborsGroup.add(makeBox(2.8, 0.03, 10.4, parkMat, 30.5, -0.44, 6.5, false, true));
 
       // --- KVARTERET PÅ ANDRA SIDAN GOTÖ ALLÉ (Z > 24.4) ---
-      // Hus 176 (332 kvm, mittemot 178 på andra sidan Gotö Allé, FG +7.97)
-      buildNeighborHouse(neighborsGroup, 13.0, -0.08, 39.8, Math.PI, true);
-      buildShed(neighborsGroup, 1.2, -0.08, 41.5, 0);
-      neighborsGroup.add(makeBox(10.0, 0.03, 2.7, parkMat, 6.5, -0.05, 25.8, false, true));
+      // Hus 176 (332 kvm, rakt mittemot Hus 178 på andra sidan Gotö Allé, FG +7.97)
+      buildNeighborHouse(neighborsGroup, 0.0, -0.08, 40.5, Math.PI, true);
+      // Förråd 176 (längs norra tomtgränsen, helt fritt bakom 176:s långa flygel)
+      buildShed(neighborsGroup, 1.8, -0.08, 43.2, 0);
+      // 176:s 2 st 1P-rutor längs Gotö Allé
+      neighborsGroup.add(makeBox(10.0, 0.03, 2.7, parkMat, 5.5, -0.05, 25.8, false, true));
 
-      // Hus 175 (343 kvm, i hörnet Gotö Allé / Gotö Långgata, FG +7.60)
-      buildNeighborHouse(neighborsGroup, 29.2, -0.42, 39.8, Math.PI, true);
-      buildShed(neighborsGroup, 26.8, -0.42, 41.8, Math.PI / 2);
-      neighborsGroup.add(makeBox(2.7, 0.03, 10.0, parkMat, 30.5, -0.40, 34.0, false, true));
+      // Hus 175 (343 kvm, direkt nedanför 176 i hörnet Gotö Allé / Gotö Långgata, FG +7.60)
+      buildNeighborHouse(neighborsGroup, 14.5, -0.42, 40.5, Math.PI, true);
+      // Förråd 175 (i nedre vänstra hörnet av 175:s tomt mot Gotö Långgata, fritt från huset)
+      buildShed(neighborsGroup, 28.0, -0.42, 39.2, Math.PI / 2);
+      // 175:s 2 st 1P-rutor mot Gotö Långgata
+      neighborsGroup.add(makeBox(2.7, 0.03, 10.0, parkMat, 30.5, -0.40, 34.5, false, true));
 
-      // Hus 174 (410 kvm, längs Gotö Långgata bakom 175, FG +7.62)
-      buildNeighborHouse(neighborsGroup, 29.5, -0.40, 56.5, -Math.PI / 2, true);
-      buildShed(neighborsGroup, 14.5, -0.40, 48.5, 0.4);
-      neighborsGroup.add(makeBox(2.7, 0.03, 10.0, parkMat, 30.5, -0.38, 50.5, false, true));
+      // Hus 174 (410 kvm, längs Gotö Långgata till vänster om 175, FG +7.62)
+      buildNeighborHouse(neighborsGroup, 16.8, -0.40, 42.5, Math.PI / 2, true);
+      // Förråd 174 (fritt i övre delen av 174:s trädgård)
+      buildShed(neighborsGroup, 12.8, -0.40, 49.0, 0.35);
+      // 174:s 2 st 1P-rutor mot Gotö Långgata
+      neighborsGroup.add(makeBox(2.7, 0.03, 10.0, parkMat, 30.5, -0.38, 49.5, false, true));
 
-      // Hus 65 (492 kvm, längst ner längs Gotö Långgata bakom 174, FG +7.62)
-      buildNeighborHouse(neighborsGroup, 29.5, -0.40, 71.5, -Math.PI / 2, true);
-      buildShed(neighborsGroup, 15.8, -0.40, 62.5, 0);
-      neighborsGroup.add(makeBox(2.7, 0.03, 10.0, parkMat, 30.5, -0.38, 65.5, false, true));
+      // Hus 65 (492 kvm, längst bort längs Gotö Långgata bredvid 174, FG +7.62)
+      buildNeighborHouse(neighborsGroup, 16.8, -0.40, 56.5, Math.PI / 2, true);
+      // Förråd 65 (fritt ovanför 65:s långa flygel)
+      buildShed(neighborsGroup, 13.2, -0.40, 61.5, 0);
+      // 65:s 2 st 1P-rutor mot Gotö Långgata
+      neighborsGroup.add(makeBox(2.7, 0.03, 10.0, parkMat, 30.5, -0.38, 63.5, false, true));
 
       scene.add(neighborsGroup);
     }
@@ -1588,8 +1598,10 @@
       const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.6 });
 
       if (item.type === 'piano') {
-        // Yamaha Clavinova CSP-170 (141 x 50 x 104 cm)
-        const cabMat = new THREE.MeshStandardMaterial({ color: item.color || '#1b1d20', roughness: 0.22, metalness: 0.12 });
+        // Yamaha Clavinova CSP-170 i vitt (141 x 50 x 104 cm) med vit pianopall
+        const cabMat = new THREE.MeshStandardMaterial({ color: item.color || '#f4f4f1', roughness: 0.25, metalness: 0.05 });
+        const keyWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15 });
+        const keyBedMat = new THREE.MeshStandardMaterial({ color: 0x2a2d32, roughness: 0.5 });
         const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.85 });
         // Bakstycke & överdel
         grp.add(makeBox(w, h * 0.96, d * 0.56, cabMat, 0, 0.02, -d * 0.22));
@@ -1598,19 +1610,132 @@
         // Sidoben
         grp.add(makeBox(0.05, h * 0.64, d * 0.88, cabMat, -w / 2 + 0.03, 0, 0));
         grp.add(makeBox(0.05, h * 0.64, d * 0.88, cabMat, w / 2 - 0.03, 0, 0));
-        // Vita & svarta tangenter (88 tangenter)
-        grp.add(makeBox(w - 0.12, 0.03, 0.15, whiteMat, 0, h * 0.76, d * 0.30));
-        grp.add(makeBox(w - 0.16, 0.02, 0.08, darkMat, 0, h * 0.785, d * 0.26));
+        // Mörk kant under tangenterna + vita & svarta tangenter (88 st)
+        grp.add(makeBox(w - 0.10, 0.015, 0.17, keyBedMat, 0, h * 0.755, d * 0.30));
+        grp.add(makeBox(w - 0.12, 0.028, 0.15, keyWhiteMat, 0, h * 0.765, d * 0.30));
+        grp.add(makeBox(w - 0.16, 0.022, 0.08, darkMat, 0, h * 0.788, d * 0.26));
         // Notställ
         const stand = makeBox(0.55, 0.20, 0.02, cabMat, 0, h * 0.96, -d * 0.04);
         stand.rotation.x = -0.25;
         grp.add(stand);
         // 3 mässingspedaler
         [-0.08, 0, 0.08].forEach(px => grp.add(makeBox(0.025, 0.02, 0.09, brassMat, px, 0.06, d * 0.06)));
-        // Pianopall framför
-        grp.add(makeBox(0.55, 0.07, 0.34, cabMat, 0, 0.43, d * 0.92));
+        // Vit pianopall framför med ljusgrå/vit dyna
+        const benchPadMat = new THREE.MeshStandardMaterial({ color: 0xebeae6, roughness: 0.7 });
+        grp.add(makeBox(0.55, 0.05, 0.34, cabMat, 0, 0.42, d * 0.92));
+        grp.add(makeBox(0.54, 0.035, 0.33, benchPadMat, 0, 0.47, d * 0.92));
         [[-0.23, -0.13], [0.23, -0.13], [-0.23, 0.13], [0.23, 0.13]].forEach(([lx, lz]) => {
-          grp.add(makeBox(0.04, 0.43, 0.04, cabMat, lx, 0, d * 0.92 + lz));
+          grp.add(makeBox(0.04, 0.42, 0.04, cabMat, lx, 0, d * 0.92 + lz));
+        });
+      } else if (item.type === 'grunnarp') {
+        // IKEA GRUNNARP 3-sits bäddsoffa, Gunnared beige (232 x 89 x 87 cm)
+        const lightOak = new THREE.MeshStandardMaterial({ color: 0xcbb089, roughness: 0.6 });
+        const cushionMat = new THREE.MeshStandardMaterial({ color: 0xded7cb, roughness: 0.85 });
+        // Träben (frihöjd 15 cm) + trälist under sitsen
+        [[-w / 2 + 0.20, -d / 2 + 0.14], [w / 2 - 0.20, -d / 2 + 0.14], [-w / 2 + 0.20, d / 2 - 0.14], [w / 2 - 0.20, d / 2 - 0.14]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.15, 10), lightOak);
+          leg.position.set(lx, 0.075, lz);
+          leg.castShadow = true;
+          grp.add(leg);
+        });
+        grp.add(makeBox(w - 0.30, 0.05, d - 0.14, lightOak, 0, 0.15, 0));
+        // Sitsdel (upp till sitshöjd 46 cm)
+        grp.add(makeBox(w - 0.30, 0.26, d - 0.10, mainMat, 0, 0.20, 0.02));
+        // Smala rundade armstöd (höjd 62 cm)
+        grp.add(makeBox(0.15, 0.47, d - 0.06, mainMat, -w / 2 + 0.075, 0.15, 0));
+        grp.add(makeBox(0.15, 0.47, d - 0.06, mainMat, w / 2 - 0.075, 0.15, 0));
+        // Ryggstomme + 3 ryggkuddar (upp till 87 cm)
+        grp.add(makeBox(w - 0.30, 0.34, 0.14, mainMat, 0, 0.45, -d / 2 + 0.09));
+        const cw = (w - 0.36) / 3;
+        [-cw, 0, cw].forEach(cx => {
+          const cush = makeBox(cw - 0.03, 0.40, 0.18, cushionMat, cx, 0.46, -d / 2 + 0.24);
+          cush.rotation.x = -0.12;
+          grp.add(cush);
+        });
+      } else if (item.type === 'hemnesbed') {
+        // IKEA HEMNES Dagbädd med 3 lådor, vit (209 x 89 x 83 cm)
+        const mattMat = new THREE.MeshStandardMaterial({ color: 0xfbfbfa, roughness: 0.85 });
+        const knobMat = new THREE.MeshStandardMaterial({ color: 0x33363a, roughness: 0.4, metalness: 0.5 });
+        // Stomme med 3 lådor nertill
+        grp.add(makeBox(w - 0.08, 0.36, d - 0.04, mainMat, 0, 0.02, 0));
+        const dw = (w - 0.18) / 3;
+        [-dw, 0, dw].forEach(dx => {
+          grp.add(makeBox(dw - 0.03, 0.27, 0.02, whiteMat, dx, 0.06, d / 2 - 0.01));
+          const knob = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), knobMat);
+          knob.position.set(dx, 0.20, d / 2 + 0.01);
+          grp.add(knob);
+        });
+        // Rygg- och sidogavlar (höjd 83 cm)
+        grp.add(makeBox(w, h, 0.05, mainMat, 0, 0, -d / 2 + 0.025));
+        grp.add(makeBox(0.05, h, d, mainMat, -w / 2 + 0.025, 0, 0));
+        grp.add(makeBox(0.05, h, d, mainMat, w / 2 - 0.025, 0, 0));
+        // Madrass (80x200 cm)
+        grp.add(makeBox(w - 0.10, 0.18, d - 0.09, mattMat, 0, 0.38, 0.02));
+      } else if (item.type === 'alexdesk') {
+        // Skrivbord 185x64 cm i mörk ekfanér med två vita IKEA ALEX hurtsar (36x58x70 cm)
+        const darkOak = new THREE.MeshStandardMaterial({ color: item.color || '#5a422e', roughness: 0.55 });
+        const alexWhite = new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.45 });
+        const slotMat = new THREE.MeshStandardMaterial({ color: 0x383b40, roughness: 0.6 });
+        // Två vita ALEX-hurtsar (vänster & höger)
+        [-w / 2 + 0.20, w / 2 - 0.20].forEach(ax => {
+          grp.add(makeBox(0.36, 0.70, 0.58, alexWhite, ax, 0, -0.01));
+          // 5 lådfronter med karakteristiskt utskuret handtag
+          [0.09, 0.23, 0.37, 0.50, 0.62].forEach(ly => {
+            grp.add(makeBox(0.11, 0.02, 0.015, slotMat, ax, ly, 0.282));
+          });
+        });
+        // Bänkskiva i mörk ekfanér (3 cm tjock)
+        grp.add(makeBox(w, 0.032, d, darkOak, 0, 0.70, 0));
+        // Datorskärm på skrivbordet
+        grp.add(makeBox(0.68, 0.38, 0.03, darkMat, 0, 0.84, -d * 0.25));
+        grp.add(makeBox(0.07, 0.12, 0.07, darkMat, 0, 0.73, -d * 0.25));
+      } else if (item.type === 'hattefjall') {
+        // IKEA HATTEFJÄLL kontorsstol, Gunnared mellangrå/vit (68 x 68 x 105 cm)
+        const greyFabric = new THREE.MeshStandardMaterial({ color: item.color || '#8f9396', roughness: 0.85 });
+        const whitePlastic = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.4 });
+        // 5-armad vit hjulfot + gasfjäder
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.38, 12), whitePlastic);
+        stem.position.y = 0.26;
+        grp.add(stem);
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2;
+          const arm = makeBox(0.04, 0.03, 0.32, whitePlastic, Math.sin(a) * 0.16, 0.07, Math.cos(a) * 0.16);
+          arm.rotation.y = a;
+          grp.add(arm);
+          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 10), darkMat);
+          wheel.rotation.z = Math.PI / 2;
+          wheel.position.set(Math.sin(a) * 0.30, 0.028, Math.cos(a) * 0.30);
+          grp.add(wheel);
+        }
+        // Sits (mellangrå)
+        grp.add(makeBox(0.50, 0.08, 0.44, greyFabric, 0, 0.46, 0.02));
+        // Rundad rygg (mellangrå) + vitt ryggstöd
+        grp.add(makeBox(0.46, 0.48, 0.06, greyFabric, 0, 0.56, -0.20));
+        grp.add(makeBox(0.10, 0.24, 0.04, whitePlastic, 0, 0.48, -0.22));
+        // Vita armstöd
+        [-0.27, 0.27].forEach(ax => {
+          grp.add(makeBox(0.04, 0.20, 0.04, whitePlastic, ax, 0.48, 0));
+          grp.add(makeBox(0.08, 0.03, 0.24, whitePlastic, ax, 0.67, 0.02));
+        });
+      } else if (item.type === 'hemneschest') {
+        // IKEA HEMNES Byrå med 3 lådor, vitbets (108 x 50 x 96 cm)
+        const knobMat = new THREE.MeshStandardMaterial({ color: 0x2e3136, roughness: 0.4, metalness: 0.5 });
+        // 4 hörnben (frihöjd 11 cm)
+        [[-w / 2 + 0.04, -d / 2 + 0.04], [w / 2 - 0.04, -d / 2 + 0.04], [-w / 2 + 0.04, d / 2 - 0.04], [w / 2 - 0.04, d / 2 - 0.04]].forEach(([lx, lz]) => {
+          grp.add(makeBox(0.05, 0.12, 0.05, mainMat, lx, 0, lz));
+        });
+        // Stomme
+        grp.add(makeBox(w - 0.08, h - 0.14, d - 0.06, mainMat, 0, 0.11, 0));
+        // Toppskiva med litet överhäng
+        grp.add(makeBox(w, 0.03, d, mainMat, 0, h - 0.03, 0));
+        // 3 lådfronter med 2 knoppar var
+        [0.16, 0.43, 0.70].forEach(ly => {
+          grp.add(makeBox(w - 0.16, 0.22, 0.02, whiteMat, 0, ly, d / 2 - 0.025));
+          [-0.22, 0.22].forEach(kx => {
+            const knob = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 10), knobMat);
+            knob.position.set(kx, ly + 0.11, d / 2 - 0.005);
+            grp.add(knob);
+          });
         });
       } else if (item.type === 'sofa') {
         grp.add(makeBox(w, h * 0.36, d, mainMat, 0, h * 0.12, 0));
@@ -1624,14 +1749,14 @@
         // Schäslong/vinkeldel
         grp.add(makeBox(0.95, h * 0.38, d - 0.95, mainMat, w / 2 - 0.475, h * 0.12, 0.475));
         grp.add(makeBox(0.22, h * 0.52, d, mainMat, w / 2 - 0.11, h * 0.44, 0));
-      } else if (item.type === 'doublebed' || item.type === 'singlebed') {
+      } else if (item.type === 'doublebed' || item.type === 'singlebed' || item.type === 'bed140') {
         // Sängram & madrass
         grp.add(makeBox(w, h * 0.55, d, woodMat, 0, 0.08, 0));
         grp.add(makeBox(w - 0.06, h * 0.36, d - 0.06, mainMat, 0, h * 0.62, 0));
         // Sänggavel
         grp.add(makeBox(w, h * 1.75, 0.08, mainMat, 0, 0.08, -d / 2 + 0.04));
         // Kuddar
-        const pCount = item.type === 'doublebed' ? 2 : 1;
+        const pCount = (item.type === 'doublebed' || item.type === 'bed140') ? 2 : 1;
         for (let i = 0; i < pCount; i++) {
           const px = pCount === 2 ? (i === 0 ? -w * 0.24 : w * 0.24) : 0;
           grp.add(makeBox(w / pCount * 0.68, 0.13, 0.42, whiteMat, px, h * 0.96, -d / 2 + 0.35));
@@ -1936,14 +2061,9 @@
         }
         const data = JSON.parse(raw);
         if (Array.isArray(data.furniture)) {
-          // Engångsmigrering från v1.0.0 (spegelvänd) till v1.0.1 (korrekt 23127-1)
-          if (data.appVersion === 'v1.0.0') {
-            state.furniture = data.furniture.map(f => ({
-              ...f,
-              x: f.id === 'def-cherry' ? 7.60 : Number((H.W - f.x).toFixed(2)),
-              z: f.id === 'def-cherry' ? -4.80 : f.z,
-              rot: (-(f.rot || 0) + 360) % 360
-            }));
+          // Uppdatera automatiskt till nya v1.0.3-möbleringen (Grunnarp, Hemnes, Alex, Hattefjäll, vitt piano, 140-säng) om man uppgraderar från äldre version
+          if (!data.appVersion || compareVersions('v1.0.3', data.appVersion) > 0) {
+            state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
           } else {
             state.furniture = data.furniture;
           }
@@ -2145,7 +2265,8 @@
       document.getElementById('btn-view-area').onclick = () => {
         setRoofVisible(true);
         setActiveViewBtn('btn-view-area');
-        camCtrl.flyTo(15, 0.5, 24, 62, 0.55, 0.85);
+        // Vinklad ca 30° precis som Situationsplan 1_2.pdf (med Gotö Allé snett vertikalt och Gotö Långgata nertill)
+        camCtrl.flyTo(16, 0.5, 25, 68, 1.05, 0.32);
       };
 
       // Tak-toggle

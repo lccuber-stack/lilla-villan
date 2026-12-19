@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.8.2" />
+  <meta name="app-version" content="v1.8.3" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -11,10 +11,115 @@
   <meta name="apple-mobile-web-app-title" content="Lilla Villan" />
   <title>Lilla Villan – Hus 178, Barkarö</title>
 
-  <!-- Inbäddad SVG-ikon för flik, docka, aktivitetsfält & hemskärm -->
-  <link id="favicon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cdefs%3E%3ClinearGradient id='bg' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2336493f'/%3E%3Cstop offset='100%25' stop-color='%231f2b25'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='120' height='120' rx='26' fill='url(%23bg)'/%3E%3Cpath d='M22 60 L60 28 L98 60 V94 H22 Z' fill='%239e978c' stroke='%23f4f4f0' stroke-width='4.5' stroke-linejoin='round'/%3E%3Cpath d='M16 61 L60 24 L104 61' fill='none' stroke='%23e7e3dc' stroke-width='6.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='49' y='65' width='22' height='29' rx='2.5' fill='%232c3035'/%3E%3Crect x='30' y='67' width='13' height='13' rx='2' fill='%23cbe4f0'/%3E%3Crect x='77' y='67' width='13' height='13' rx='2' fill='%23cbe4f0'/%3E%3C/svg%3E" />
-  <link id="apple-icon-link" rel="apple-touch-icon" sizes="180x180" href="" />
-  <link id="manifest-link" rel="manifest" href="" />
+  <!-- Minimalistisk & elegant SVG-ikon för webbläsarflikar -->
+  <link id="favicon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23384a40'/%3E%3Cstop offset='100%25' stop-color='%231e2923'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='120' height='120' rx='28' fill='url(%23g)'/%3E%3Cpath d='M28 56 L60 30 L92 56 V86 A4 4 0 0 1 88 90 H32 A4 4 0 0 1 28 86 Z' fill='none' stroke='%23f7f7f4' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M48 90 V64 A2 2 0 0 1 50 62 H70 A2 2 0 0 1 72 64 V90' fill='none' stroke='%23f7f7f4' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+
+  <!-- Synkron generering av högupplösta PNG-ikoner & PWA-manifest direkt i <head> för Mac Dock, Windows aktivitetsfält, iPhone & iPad -->
+  <script>
+    (function () {
+      try {
+        function renderMinimalistIcon(size, rounded) {
+          const c = document.createElement('canvas');
+          c.width = size; c.height = size;
+          const ctx = c.getContext('2d');
+          const s = size / 512;
+
+          // Djup, elegant skogsgrön gradient (full-bleed för iOS/macOS-maskning)
+          const bg = ctx.createLinearGradient(0, 0, size, size);
+          bg.addColorStop(0, '#3a4d43');
+          bg.addColorStop(0.55, '#2b3932');
+          bg.addColorStop(1, '#1c2621');
+          ctx.fillStyle = bg;
+          if (rounded) {
+            const r = 112 * s;
+            ctx.beginPath();
+            ctx.moveTo(r, 0); ctx.lineTo(size - r, 0); ctx.quadraticCurveTo(size, 0, size, r);
+            ctx.lineTo(size, size - r); ctx.quadraticCurveTo(size, size, size - r, size);
+            ctx.lineTo(r, size); ctx.quadraticCurveTo(0, size, 0, size - r);
+            ctx.lineTo(0, r); ctx.quadraticCurveTo(0, 0, r, 0);
+            ctx.closePath(); ctx.fill();
+          } else {
+            ctx.fillRect(0, 0, size, size);
+          }
+
+          // Diskret mjuk ljusskimring upptill vänster för premiumkänsla
+          const glow = ctx.createRadialGradient(130 * s, 90 * s, 10 * s, 180 * s, 140 * s, 360 * s);
+          glow.addColorStop(0, 'rgba(255, 255, 255, 0.11)');
+          glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, 0, size, size);
+
+          // Minimalistisk arkitektonisk hussiluett (vit linjekonst med rundade hörn)
+          ctx.strokeStyle = '#f7f7f4';
+          ctx.lineWidth = 28 * s;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          // Yttre huskontur (sadeltak + väggar + bottenlinje)
+          ctx.beginPath();
+          ctx.moveTo(126 * s, 240 * s);
+          ctx.lineTo(256 * s, 134 * s);
+          ctx.lineTo(386 * s, 240 * s);
+          ctx.lineTo(386 * s, 368 * s);
+          ctx.quadraticCurveTo(386 * s, 384 * s, 370 * s, 384 * s);
+          ctx.lineTo(142 * s, 384 * s);
+          ctx.quadraticCurveTo(126 * s, 384 * s, 126 * s, 368 * s);
+          ctx.closePath();
+          ctx.stroke();
+
+          // Centrerad minimalistisk entrédörr
+          ctx.beginPath();
+          ctx.moveTo(208 * s, 384 * s);
+          ctx.lineTo(208 * s, 274 * s);
+          ctx.quadraticCurveTo(208 * s, 262 * s, 220 * s, 262 * s);
+          ctx.lineTo(292 * s, 262 * s);
+          ctx.quadraticCurveTo(304 * s, 262 * s, 304 * s, 274 * s);
+          ctx.lineTo(304 * s, 384 * s);
+          ctx.stroke();
+
+          return c.toDataURL('image/png');
+        }
+
+        const png180 = renderMinimalistIcon(180, false);
+        const png192 = renderMinimalistIcon(192, false);
+        const png512 = renderMinimalistIcon(512, false);
+        const pngDock = renderMinimalistIcon(512, true);
+
+        const addLink = (attrs) => {
+          const el = document.createElement('link');
+          Object.keys(attrs).forEach(k => el.setAttribute(k, attrs[k]));
+          document.head.appendChild(el);
+        };
+
+        // Apple Touch Icons (iPhone, iPad & macOS Safari "Lägg till i Dock")
+        addLink({ rel: 'apple-touch-icon', sizes: '180x180', href: png180 });
+        addLink({ rel: 'apple-touch-icon-precomposed', sizes: '180x180', href: png180 });
+        // Standard PNG-ikoner (Windows aktivitetsfält, Chrome, Edge & Safari)
+        addLink({ rel: 'icon', type: 'image/png', sizes: '192x192', href: png192 });
+        addLink({ rel: 'icon', type: 'image/png', sizes: '512x512', href: pngDock });
+
+        // PWA-manifest som data-URI för pålitlig installation i Chrome/Edge/Windows/macOS
+        const manifest = {
+          name: 'Lilla Villan – Hus 178',
+          short_name: 'Lilla Villan',
+          start_url: window.location.href.split('?')[0],
+          display: 'standalone',
+          background_color: '#2b3932',
+          theme_color: '#2f3e36',
+          icons: [
+            { src: png192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: png512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+        addLink({
+          rel: 'manifest',
+          href: 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest))
+        });
+      } catch (e) {
+        console.warn('Kunde inte generera appikon:', e);
+      }
+    })();
+  </script>
 
   <!-- Tailwind CSS & Inter-typsnitt -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -232,7 +337,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.8.2</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.8.3</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -509,7 +614,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.8.2</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.8.3</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -546,12 +651,12 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.8.2
+       Version: v1.8.3
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.8.2';
+    const APP_VERSION = 'v1.8.3';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Exakta husmått i meter enligt Ritning 23127-1
@@ -3330,68 +3435,7 @@
     let lastFrameTime = performance.now();
 
     function setupPWAAndAppIcon() {
-      try {
-        const c = document.createElement('canvas');
-        c.width = 512; c.height = 512;
-        const ctx = c.getContext('2d');
-        const grad = ctx.createLinearGradient(0, 0, 512, 512);
-        grad.addColorStop(0, '#36493f');
-        grad.addColorStop(1, '#1d2822');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(0, 0, 512, 512, 112);
-        else ctx.rect(0, 0, 512, 512);
-        ctx.fill();
-
-        ctx.fillStyle = '#9e978c';
-        ctx.strokeStyle = '#f4f4f0';
-        ctx.lineWidth = 18;
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(96, 252);
-        ctx.lineTo(256, 118);
-        ctx.lineTo(416, 252);
-        ctx.lineTo(416, 404);
-        ctx.lineTo(96, 404);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.strokeStyle = '#e7e3dc';
-        ctx.lineWidth = 26;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(68, 260);
-        ctx.lineTo(256, 102);
-        ctx.lineTo(444, 260);
-        ctx.stroke();
-
-        ctx.fillStyle = '#2b2f35';
-        ctx.fillRect(210, 278, 92, 126);
-        ctx.fillStyle = '#cbe4f0';
-        ctx.fillRect(128, 286, 56, 56);
-        ctx.fillRect(328, 286, 56, 56);
-
-        const pngUrl = c.toDataURL('image/png');
-        const appleLink = document.getElementById('apple-icon-link');
-        if (appleLink) appleLink.href = pngUrl;
-
-        const manifest = {
-          name: 'Lilla Villan – Hus 178',
-          short_name: 'Lilla Villan',
-          start_url: window.location.href.split('?')[0],
-          display: 'standalone',
-          background_color: '#dce6ed',
-          theme_color: '#2f3e36',
-          icons: [{ src: pngUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }]
-        };
-        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-        const mLink = document.getElementById('manifest-link');
-        if (mLink) mLink.href = URL.createObjectURL(blob);
-      } catch (e) {
-        console.warn('Kunde inte skapa PWA-manifest:', e);
-      }
-
+      // Ikoner & PWA-manifest är redan synkront genererade i <head> för Mac/Windows/iOS/iPadOS
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredInstallPrompt = e;

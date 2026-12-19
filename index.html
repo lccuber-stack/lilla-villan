@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.6.1" />
+  <meta name="app-version" content="v1.8.2" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -46,9 +46,10 @@
       padding: 0;
       width: 100%;
       height: 100%;
+      min-height: 100dvh;
       overflow: hidden;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: #dce6ed;
+      background: #9fc0de;
       color: #1c2421;
       user-select: none;
       -webkit-user-select: none;
@@ -57,9 +58,12 @@
 
     #canvas-wrap {
       position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
     }
 
@@ -136,16 +140,75 @@
       bottom: calc(74px + var(--safe-bottom));
       right: calc(12px + var(--safe-right));
     }
+    .sun-pop-pos {
+      top: calc(68px + var(--safe-top));
+      right: calc(12px + var(--safe-right));
+    }
     @media (max-width: 640px) {
+      /* Flytta ned toppbaren 16 px på iPhone för skarp visning under statusfältet */
+      .top-bar-pos {
+        top: calc(28px + var(--safe-top));
+        left: calc(8px + var(--safe-left));
+        right: calc(8px + var(--safe-right));
+      }
+      .header-brand {
+        padding: 5px 8px !important;
+        gap: 6px !important;
+      }
+      .header-brand-icon {
+        width: 26px !important;
+        height: 26px !important;
+        border-radius: 8px !important;
+      }
+      .header-title {
+        font-size: 12px !important;
+        white-space: nowrap;
+      }
+      .top-actions {
+        gap: 4px !important;
+      }
+      .top-action-btn {
+        height: 36px !important;
+        padding-left: 7px !important;
+        padding-right: 7px !important;
+        font-size: 11px !important;
+        border-radius: 10px !important;
+      }
+      .top-icon-btn {
+        width: 34px !important;
+        height: 36px !important;
+        border-radius: 10px !important;
+      }
+      .sun-pop-pos {
+        top: calc(76px + var(--safe-top));
+        right: calc(8px + var(--safe-right));
+      }
+      /* Sänk bottenmenyn närmare skärmkanten och anpassa så alla 6 knappar syns utan kapning */
+      .bottom-bar-pos {
+        bottom: max(8px, calc(var(--safe-bottom) - 10px));
+        max-width: calc(100vw - 12px);
+        padding: 4px !important;
+        gap: 2px !important;
+      }
+      .bottom-nav-btn {
+        padding: 6px 7px !important;
+        font-size: 11px !important;
+        border-radius: 9px !important;
+      }
+      .zoom-pos {
+        right: calc(8px + var(--safe-right));
+      }
       .inspector-pos {
-        left: calc(12px + var(--safe-left));
-        right: calc(12px + var(--safe-right));
-        bottom: calc(68px + var(--safe-bottom));
+        left: calc(8px + var(--safe-left));
+        right: calc(8px + var(--safe-right));
+        bottom: calc(58px + max(8px, calc(var(--safe-bottom) - 10px)));
         width: auto !important;
       }
       .drawer-pos {
-        left: calc(12px + var(--safe-left));
-        right: calc(12px + var(--safe-right));
+        top: calc(76px + var(--safe-top));
+        left: calc(8px + var(--safe-left));
+        right: calc(8px + var(--safe-right));
+        bottom: calc(58px + max(8px, calc(var(--safe-bottom) - 10px)));
         width: auto !important;
       }
     }
@@ -157,10 +220,10 @@
   <div id="labels-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
 
   <!-- Toppbar: Titel, version & verktygsknappar -->
-  <header class="fixed top-bar-pos z-30 flex items-center justify-between gap-2 pointer-events-none">
+  <header class="fixed top-bar-pos z-30 flex items-center justify-between gap-1.5 sm:gap-2 pointer-events-none">
     <!-- Vänster: App-identitet -->
-    <div class="glass rounded-2xl px-3.5 py-2 flex items-center gap-2.5 pointer-events-auto">
-      <div class="w-8 h-8 rounded-xl bg-[#2f3e36] text-white flex items-center justify-center shrink-0">
+    <div class="header-brand glass rounded-2xl px-3.5 py-2 flex items-center gap-2.5 pointer-events-auto shrink-0">
+      <div class="header-brand-icon w-8 h-8 rounded-xl bg-[#2f3e36] text-white flex items-center justify-center shrink-0">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5z"/>
           <path d="M9 21V12h6v9"/>
@@ -168,39 +231,39 @@
       </div>
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
-          <h1 class="font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.6.1</span>
+          <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.8.2</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
     </div>
 
     <!-- Höger: Snabbåtgärder -->
-    <div class="flex items-center gap-1.5 pointer-events-auto">
-      <button id="btn-sun" title="Tid på dagen & solljus" class="glass pill-btn h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#1c2421]">
-        <svg class="w-4 h-4 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <div class="top-actions flex items-center gap-1.5 pointer-events-auto shrink-0">
+      <button id="btn-sun" title="Tid på dagen & solljus" class="top-action-btn glass pill-btn h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1 text-xs sm:text-sm font-medium text-[#1c2421]">
+        <svg class="w-4 h-4 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
         </svg>
         <span id="sun-time-badge">14:00</span>
       </button>
-      <button id="btn-undo" title="Ångra (Ctrl+Z)" class="glass pill-btn w-10 h-10 rounded-xl flex items-center justify-center text-[#2f3e36] opacity-50" disabled>
+      <button id="btn-undo" title="Ångra (Ctrl+Z)" class="top-icon-btn glass pill-btn w-10 h-10 rounded-xl flex items-center justify-center text-[#2f3e36] opacity-50" disabled>
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
         </svg>
       </button>
-      <button id="btn-rooms" class="glass pill-btn h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#1c2421]">
+      <button id="btn-rooms" title="Hoppa till rum" class="top-icon-btn sm:w-auto sm:px-3 glass pill-btn w-10 h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-[#1c2421]">
         <svg class="w-4 h-4 text-[#2f3e36]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>
         </svg>
         <span class="hidden sm:inline">Rum</span>
       </button>
-      <button id="btn-furniture" class="glass pill-btn h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#1c2421]">
+      <button id="btn-furniture" title="Möblera" class="top-icon-btn sm:w-auto sm:px-3 glass pill-btn w-10 h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-[#1c2421]">
         <svg class="w-4 h-4 text-[#2f3e36]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 11V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M2 11h20v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/><path d="M6 19v2M18 19v2"/>
         </svg>
-        <span>Möblera</span>
+        <span class="hidden sm:inline">Möblera</span>
       </button>
-      <button id="btn-settings" title="Inställningar & Uppdatering" class="glass pill-btn w-10 h-10 rounded-xl flex items-center justify-center text-[#2f3e36]">
+      <button id="btn-settings" title="Inställningar & Uppdatering" class="top-icon-btn glass pill-btn w-10 h-10 rounded-xl flex items-center justify-center text-[#2f3e36]">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
         </svg>
@@ -209,7 +272,7 @@
   </header>
 
   <!-- Kompakt sol- & tidspanel -->
-  <div id="sun-popover" class="fixed top-[68px] right-3 sm:right-4 z-30 w-72 glass rounded-2xl p-3.5 transition-all duration-200 opacity-0 pointer-events-none -translate-y-2">
+  <div id="sun-popover" class="fixed sun-pop-pos z-30 w-72 glass rounded-2xl p-3.5 transition-all duration-200 opacity-0 pointer-events-none -translate-y-2">
     <div class="flex items-center justify-between mb-2">
       <div>
         <div class="text-xs font-semibold text-[#1c2421]">Solljus & Tid på dagen</div>
@@ -239,16 +302,16 @@
 
   <!-- Bottenmeny: Vylägen & Tak av/på -->
   <nav class="fixed bottom-bar-pos z-30 glass rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto">
-    <button id="view-ext" class="view-btn active pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap">Exteriör</button>
-    <button id="view-plan" class="view-btn pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-[#3b4742]">Planvy</button>
-    <button id="view-top" class="view-btn pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-[#3b4742]">Uppifrån</button>
-    <button id="view-area" class="view-btn pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-[#3b4742]">Kvarter</button>
+    <button id="view-ext" class="bottom-nav-btn view-btn active pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap">Exteriör</button>
+    <button id="view-plan" class="bottom-nav-btn view-btn pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-[#3b4742]">Planvy</button>
+    <button id="view-top" class="bottom-nav-btn view-btn pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-[#3b4742]">Uppifrån</button>
+    <button id="view-area" class="bottom-nav-btn view-btn pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-[#3b4742]">Kvarter</button>
     <div class="w-px h-5 bg-black/10 mx-0.5 shrink-0"></div>
-    <button id="btn-toggle-roof" class="pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap flex items-center gap-1.5 text-[#1c2421] hover:bg-black/5">
+    <button id="btn-toggle-roof" class="bottom-nav-btn pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap flex items-center gap-1.5 text-[#1c2421] hover:bg-black/5">
       <span id="roof-dot" class="w-2 h-2 rounded-full bg-emerald-600"></span>
       <span id="roof-label">Tak: På</span>
     </button>
-    <button id="btn-toggle-snap" title="Magnet mot rutnät (5 cm)" class="pill-btn px-2.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap bg-[#2f3e36] text-white">
+    <button id="btn-toggle-snap" title="Magnet mot rutnät (5 cm)" class="bottom-nav-btn pill-btn px-2.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap bg-[#2f3e36] text-white">
       Magnet
     </button>
   </nav>
@@ -446,7 +509,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.6.1</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.8.2</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -483,12 +546,12 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.6.1
+       Version: v1.8.2
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.6.1';
+    const APP_VERSION = 'v1.8.2';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Exakta husmått i meter enligt Ritning 23127-1
@@ -711,48 +774,53 @@
             ctx.fillRect(c * cw, (r + 1) * rh - 2.5, cw, 2.5);
           }
         }
-      }, 256, 6, 4, true);
-
+      }, 256, 5, 4, true);
       const roofBump = createTexture((ctx, s) => {
-        ctx.fillStyle = '#404040'; ctx.fillRect(0, 0, s, s);
-        const cols = 12, rows = 8, cw = s / cols, rh = s / rows;
+        ctx.fillStyle = '#808080';
+        ctx.fillRect(0, 0, s, s);
+        const cols = 12, rows = 8;
+        const cw = s / cols, rh = s / rows;
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
             const g = ctx.createLinearGradient(c * cw, 0, (c + 1) * cw, 0);
-            g.addColorStop(0, '#202020'); g.addColorStop(0.5, '#e8e8e8'); g.addColorStop(1, '#202020');
+            g.addColorStop(0, '#282828');
+            g.addColorStop(0.5, '#e8e8e8');
+            g.addColorStop(1, '#282828');
             ctx.fillStyle = g;
-            ctx.fillRect(c * cw, r * rh, cw, rh - 3);
+            ctx.fillRect(c * cw, r * rh, cw, rh - 2.5);
+            ctx.fillStyle = '#141414';
+            ctx.fillRect(c * cw, (r + 1) * rh - 2.5, cw, 2.5);
           }
         }
-      }, 256, 6, 4, false);
+      }, 256, 5, 4, false);
 
-      // Vitlaserad 3-stavs Ekparkett (enligt Ekparkett.jpg) skalad i meter för helt enhetligt mönster i hela huset
+      // Enhetlig vitlaserad 3-stavs Ekparkett i jämn, sammanhängande färgton (sömlös utan tvåfärgat mönster)
       const parkettTex = createTexture((ctx, s) => {
-        ctx.fillStyle = '#cfc1aa';
+        ctx.fillStyle = '#cfbfa7';
         ctx.fillRect(0, 0, s, s);
         const rows = 12;
         const rh = s / rows;
-        const shades = ['#d6c9b4', '#cbbba3', '#ddd1bd', '#c3b299', '#d2c4ae', '#c8b89f'];
+        const shades = ['#d1c2ab', '#cebeaa', '#d2c4ae', '#ccbc9f', '#d0c1aa', '#cdbea6'];
         for (let r = 0; r < rows; r++) {
-          let x = ((r * 73) % 140) - 140;
-          let idx = r * 5;
-          while (x < s) {
-            const w = 120 + ((r * 47 + idx * 31) % 90);
-            ctx.fillStyle = shades[(r + idx) % shades.length];
-            ctx.fillRect(x, r * rh, w, rh - 1);
-            // Fina vitlaserade ekådringar längs stavarna
-            for (let g = 0; g < 4; g++) {
-              const gy = r * rh + ((g + 0.5) / 4) * (rh - 2);
-              ctx.fillStyle = g % 2 === 0 ? 'rgba(115,92,64,0.09)' : 'rgba(255,252,245,0.16)';
-              ctx.fillRect(x + 2, gy, w - 4, 1.4);
+          // 2 sömlösa stavar per rad så inga hårda skarvar uppstår mellan texturbrickor
+          const off = (r % 3) * (s / 3);
+          const sw = s / 2;
+          for (let c = -1; c <= 2; c++) {
+            const x = c * sw + off;
+            ctx.fillStyle = shades[(r + c + 6) % shades.length];
+            ctx.fillRect(x, r * rh, sw, rh - 0.8);
+            // Fina, diskreta träådringar längs stavarna
+            for (let g = 0; g < 3; g++) {
+              const gy = r * rh + ((g + 0.5) / 3) * (rh - 2);
+              ctx.fillStyle = g % 2 === 0 ? 'rgba(130,108,82,0.06)' : 'rgba(255,250,242,0.08)';
+              ctx.fillRect(x + 2, gy, sw - 4, 1.2);
             }
-            // Diskreta stavskarvar
-            ctx.fillStyle = 'rgba(95,78,56,0.22)';
-            ctx.fillRect(x, r * rh, 1.2, rh);
-            ctx.fillRect(x, (r + 1) * rh - 1, w, 1.1);
-            x += w;
-            idx++;
+            // Mjuka stavskarvar
+            ctx.fillStyle = 'rgba(115,96,74,0.16)';
+            ctx.fillRect(x, r * rh, 1, rh);
           }
+          ctx.fillStyle = 'rgba(115,96,74,0.16)';
+          ctx.fillRect(0, (r + 1) * rh - 0.9, s, 0.9);
         }
       }, 512, 0.55, 0.55, true);
 
@@ -766,6 +834,21 @@
           for (let c = 0; c < cols; c++) {
             ctx.fillStyle = (r + c) % 2 === 0 ? '#fafaf8' : '#f5f6f4';
             ctx.fillRect(c * cw + 2, r * rh + 2, cw - 4, rh - 4);
+          }
+        }
+      }, 512, 1, 1, true);
+
+      // Köksstänkskydd: Matt vitt 10x30 cm kakel i halvförband (enligt bild & Tillvalslista)
+      const kitchenTileTex = createTexture((ctx, s) => {
+        ctx.fillStyle = '#c5ccd4'; // Tunn skarp ljusgrå fog
+        ctx.fillRect(0, 0, s, s);
+        const cols = 2, rows = 6; // 60x60 cm repeteringsyta -> varje platta blir exakt 30x10 cm
+        const cw = s / cols, rh = s / rows;
+        for (let r = 0; r < rows; r++) {
+          const offset = (r % 2) * (cw * 0.5);
+          for (let c = -1; c <= cols; c++) {
+            ctx.fillStyle = (r + c) % 2 === 0 ? '#f6f8fb' : '#f2f5f9';
+            ctx.fillRect(c * cw + offset + 1.5, r * rh + 1.5, cw - 3, rh - 3);
           }
         }
       }, 512, 1, 1, true);
@@ -854,6 +937,7 @@
       MATS.extWall     = new THREE.MeshStandardMaterial({ map: panelTex, bumpMap: panelBump, bumpScale: 0.028, roughness: 0.84 });
       MATS.intWall     = new THREE.MeshStandardMaterial({ color: 0xf8f8f6, roughness: 0.88 });
       MATS.wetTile     = new THREE.MeshStandardMaterial({ map: wetTileTex, roughness: 0.26, metalness: 0.04 });
+      MATS.kitchenTile = new THREE.MeshStandardMaterial({ map: kitchenTileTex, roughness: 0.58, metalness: 0.02 });
       MATS.roof        = new THREE.MeshStandardMaterial({ map: roofTex, bumpMap: roofBump, bumpScale: 0.045, roughness: 0.62, metalness: 0.14 });
       MATS.trimDark    = new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.42, metalness: 0.35 });
       MATS.frameOut    = new THREE.MeshStandardMaterial({ color: 0x35393e, roughness: 0.42, metalness: 0.28 });
@@ -1382,6 +1466,36 @@
       // Överskåp (Z 6.00..8.45) + varm belysningslist under
       houseGroup.add(makeBox(0.36, 0.80, 2.45, MATS.cabWhite, 0.51, fy + 1.48, 7.22));
       houseGroup.add(makeBox(0.04, 0.012, 2.30, ledWarm, 0.55, fy + 1.468, 7.22, false, false));
+
+      // L-format hörnskåp mellan bänken och kyl/frys (enligt Tillvalskatalogen)
+      houseGroup.add(makeBox(0.33, 0.87, 0.60, MATS.cabWhite, 1.093, fy, 8.15));
+      houseGroup.add(makeBox(0.34, 0.032, 0.62, MATS.fusionGrey, 1.093, fy + 0.87, 8.15));
+      houseGroup.add(makeBox(0.14, 0.014, 0.025, MATS.chrome, 1.093, fy + 0.72, 7.835));
+      houseGroup.add(makeBox(0.14, 0.014, 0.025, MATS.chrome, 1.093, fy + 0.38, 7.835));
+      // Överskåp i L-hörnet fram till kylskåpet + belysningslist
+      houseGroup.add(makeBox(0.57, 0.80, 0.36, MATS.cabWhite, 0.973, fy + 1.48, 8.30));
+      houseGroup.add(makeBox(0.52, 0.012, 0.04, ledWarm, 0.973, fy + 1.468, 8.26, false, false));
+
+      // Stänkskydd i köket: Matt vitt 10x30-kakel i halvförband (längs västra & södra L-väggen + bakom fläkten)
+      const addKitchenTile = (w, h, x, y, z, rotY) => {
+        const geo = new THREE.PlaneGeometry(w, h);
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < uv.count; i++) {
+          uv.setXY(i, uv.getX(i) * (w / 0.60), uv.getY(i) * (h / 0.60));
+        }
+        const m = new THREE.Mesh(geo, MATS.kitchenTile);
+        m.position.set(x, y + h / 2, z);
+        m.rotation.y = rotY;
+        m.receiveShadow = true;
+        houseGroup.add(m);
+      };
+      // Mellan bänkskiva (fy+0.90) och överskåp (fy+1.48) längs västra köksväggen
+      addKitchenTile(3.93, 0.58, 0.318, fy + 0.90, 6.515, Math.PI / 2);
+      // Hela vägen upp bakom fläktkåpan (Z 4.55..6.00)
+      addKitchenTile(1.45, 1.02, 0.318, fy + 1.48, 5.275, Math.PI / 2);
+      // L-vinkeln bakom hörnbänken fram till kylskåpet (X 0.32..1.255)
+      addKitchenTile(0.94, 0.58, 0.788, fy + 0.90, 8.495, Math.PI);
+
       // Kyl & Frys rostfria Siemens med långa kromhandtag (L-vinkel mot badrumsvägg Z = 8.15)
       houseGroup.add(makeBox(0.59, 1.92, 0.62, MATS.steel, 1.55, fy, 8.15));
       houseGroup.add(makeBox(0.59, 1.92, 0.62, MATS.steel, 2.16, fy, 8.15));
@@ -1492,16 +1606,26 @@
         clearcoat: 1.0, clearcoatRoughness: 0.05
       });
       const darkTrim   = new THREE.MeshStandardMaterial({ color: 0x181a1e, roughness: 0.48, metalness: 0.25 });
-      const glassRoof  = new THREE.MeshPhysicalMaterial({
-        color: 0x10171f, roughness: 0.04, metalness: 0.25,
-        clearcoat: 1.0, clearcoatRoughness: 0.03
+      // Enhetligt, genomskinligt mörktonat glas för framruta, panoramaglastak, bakruta & sidorutor
+      const tintedGlass = new THREE.MeshPhysicalMaterial({
+        color: 0x0b1016,
+        transparent: true,
+        opacity: 0.46,
+        roughness: 0.05,
+        metalness: 0.22,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+        depthWrite: false
       });
+      const interiorWhite = new THREE.MeshStandardMaterial({ color: 0xf6f6f2, roughness: 0.55 });
+      const dashDark      = new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.72 });
       const tireMat    = new THREE.MeshStandardMaterial({ color: 0x141618, roughness: 0.88 });
       const rimMat     = new THREE.MeshStandardMaterial({ color: 0x2a2e35, roughness: 0.26, metalness: 0.82 });
       const discMat    = new THREE.MeshStandardMaterial({ color: 0xa4acb5, roughness: 0.3, metalness: 0.85 });
       const caliperRed = new THREE.MeshStandardMaterial({ color: 0xe11d2a, roughness: 0.28, metalness: 0.35 });
       const frontLED   = new THREE.MeshBasicMaterial({ color: 0xffffff });
-      const rearLED    = new THREE.MeshBasicMaterial({ color: 0xf43f3f });
+      const rearLED    = new THREE.MeshBasicMaterial({ color: 0xff1820 });
+      const rearGlow   = new THREE.MeshBasicMaterial({ color: 0xff222a, transparent: true, opacity: 0.42, depthWrite: false });
 
       const L = 4.796, W = 1.920;
 
@@ -1539,47 +1663,87 @@
       lowerMesh.receiveShadow = true;
       car.add(lowerMesh);
 
-      // 2) AVSMALNANDE KUPÉ & BÅGFORMAT TAK (ger äkta SUV-coupé-silhuett istället för låda!)
-      const cabinProfile = new THREE.Shape();
-      cabinProfile.moveTo(1.00, 0.94);
-      cabinProfile.quadraticCurveTo(0.45, 1.38, 0.12, 1.54);
-      cabinProfile.quadraticCurveTo(-0.35, 1.615, -0.95, 1.54);
-      cabinProfile.quadraticCurveTo(-1.55, 1.40, -L / 2 + 0.16, 1.05);
-      cabinProfile.lineTo(-L / 2 + 0.25, 0.92);
-      cabinProfile.lineTo(1.00, 0.94);
-      cabinProfile.closePath();
+      // 2) VIT INTERIÖR INUTI KUPÉN (syns genom det genomskinliga glastaket & rutorna)
+      // Instrumentbräda, mittkonsol & 15" Tesla-mittskärm
+      car.add(makeBox(0.36, 0.18, W - 0.54, dashDark, 0.62, 0.88, 0, false, false));
+      car.add(makeBox(0.03, 0.14, W - 0.58, interiorWhite, 0.45, 0.93, 0, false, false)); // Vit dekorlist
+      car.add(makeBox(1.15, 0.14, 0.24, dashDark, -0.05, 0.84, 0, false, false));
+      const screen = makeBox(0.03, 0.21, 0.34, new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }), 0.44, 0.96, 0, false, false);
+      screen.rotation.z = -0.18;
+      car.add(screen);
 
-      // Vit takbåge (A/B/C-stolpar & takkanter)
-      const cabinGeo = new THREE.ExtrudeGeometry(cabinProfile, {
-        depth: W - 0.56,
-        bevelEnabled: true,
-        bevelThickness: 0.14,
-        bevelSize: 0.05,
-        bevelSegments: 4
+      // Ratt på förarsidan (vänster sida = -Z när fronten pekar mot +X)
+      const wheelGrp = new THREE.Group();
+      wheelGrp.position.set(0.36, 1.08, -0.38);
+      wheelGrp.rotation.y = Math.PI / 2;
+      wheelGrp.rotation.x = 0.28;
+      const steerRim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.022, 10, 22), dashDark);
+      wheelGrp.add(steerRim);
+      wheelGrp.add(makeBox(0.11, 0.08, 0.04, dashDark, 0, -0.02, 0, false, false));
+      wheelGrp.add(makeBox(0.30, 0.028, 0.025, dashDark, 0, -0.02, 0, false, false));
+      wheelGrp.add(makeBox(0.03, 0.15, 0.025, dashDark, 0, -0.10, 0, false, false));
+      car.add(wheelGrp);
+
+      // 2 st vita sportstolar fram (sits, lätt bakåtlutat ryggstöd & nackstöd)
+      [-0.38, 0.38].forEach(sz => {
+        car.add(makeBox(0.46, 0.10, 0.48, interiorWhite, -0.04, 0.92, sz, false, false));
+        const back = makeBox(0.11, 0.46, 0.46, interiorWhite, -0.25, 0.95, sz, false, false);
+        back.rotation.z = 0.22;
+        car.add(back);
+        const head = makeBox(0.09, 0.15, 0.22, interiorWhite, -0.33, 1.34, sz, false, false);
+        head.rotation.z = 0.14;
+        car.add(head);
       });
-      cabinGeo.translate(0, 0, -(W - 0.56) / 2);
-      const cabinMesh = new THREE.Mesh(cabinGeo, pearlWhite);
-      cabinMesh.castShadow = true;
-      car.add(cabinMesh);
 
-      // Mörktonat panoramaglastak + vindruta + sidorutor (något infällt i kupén med djup glans)
+      // Vitt baksäte (hel dyna, ryggstöd & 3 nackstöd)
+      car.add(makeBox(0.48, 0.10, 1.24, interiorWhite, -0.84, 0.94, 0, false, false));
+      const rearBack = makeBox(0.12, 0.40, 1.24, interiorWhite, -1.06, 0.96, 0, false, false);
+      rearBack.rotation.z = 0.24;
+      car.add(rearBack);
+      [-0.42, 0, 0.42].forEach(rz => {
+        car.add(makeBox(0.08, 0.13, 0.22, interiorWhite, -1.12, 1.30, rz, false, false));
+      });
+
+      // 3) ENHETLIGT GENOMSKINLIGT MÖRKTONAT GLASTAK, FRAMRUTA, BAKRUTA & SIDORUTOR
       const glassProfile = new THREE.Shape();
-      glassProfile.moveTo(0.95, 0.97);
-      glassProfile.quadraticCurveTo(0.42, 1.39, 0.10, 1.555);
-      glassProfile.quadraticCurveTo(-0.35, 1.622, -0.92, 1.55);
-      glassProfile.quadraticCurveTo(-1.50, 1.41, -L / 2 + 0.24, 1.08);
-      glassProfile.lineTo(-1.60, 0.99);
+      glassProfile.moveTo(0.98, 0.95);
+      glassProfile.quadraticCurveTo(0.44, 1.39, 0.10, 1.555);
+      glassProfile.quadraticCurveTo(-0.35, 1.622, -0.94, 1.55);
+      glassProfile.quadraticCurveTo(-1.54, 1.40, -L / 2 + 0.18, 1.05);
+      glassProfile.lineTo(-1.60, 0.97);
       glassProfile.closePath();
 
       const glassGeo = new THREE.ExtrudeGeometry(glassProfile, {
-        depth: W - 0.52,
+        depth: W - 0.56,
         bevelEnabled: true,
-        bevelThickness: 0.13,
-        bevelSize: 0.03,
-        bevelSegments: 3
+        bevelThickness: 0.15,
+        bevelSize: 0.04,
+        bevelSegments: 4
       });
-      glassGeo.translate(0, 0, -(W - 0.52) / 2);
-      car.add(new THREE.Mesh(glassGeo, glassRoof));
+      glassGeo.translate(0, 0, -(W - 0.56) / 2);
+      const glassMesh = new THREE.Mesh(glassGeo, tintedGlass);
+      glassMesh.renderOrder = 2;
+      car.add(glassMesh);
+
+      // Slanka vita takbågar på sidorna (A- till C-stolpe) + diskret svart B-stolpe
+      const railPts = [
+        new THREE.Vector3(0.92, 0.96, 0),
+        new THREE.Vector3(0.32, 1.42, 0),
+        new THREE.Vector3(-0.35, 1.59, 0),
+        new THREE.Vector3(-1.02, 1.50, 0),
+        new THREE.Vector3(-1.82, 1.15, 0)
+      ];
+      const railCurve = new THREE.CatmullRomCurve3(railPts);
+      const railGeo = new THREE.TubeGeometry(railCurve, 24, 0.032, 8, false);
+      [-W / 2 + 0.24, W / 2 - 0.24].forEach(rz => {
+        const rail = new THREE.Mesh(railGeo, pearlWhite);
+        rail.position.z = rz;
+        car.add(rail);
+        // Diskret svart B-stolpe mellan främre & bakre sidoruta
+        const bPillar = makeBox(0.06, 0.54, 0.025, darkTrim, -0.32, 1.01, rz + (rz > 0 ? 0.02 : -0.02), false, false);
+        bPillar.rotation.x = rz > 0 ? 0.28 : -0.28;
+        car.add(bPillar);
+      });
 
       // Svart nedre tröskellist, frontsplitter & bakre Performance-diffusor
       car.add(makeBox(L - 0.30, 0.11, W - 0.10, darkTrim, 0, 0.17, 0));
@@ -1593,9 +1757,10 @@
       car.add(makeBox(0.02, 0.11, 0.48, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), L / 2 + 0.03, 0.35, 0));
       car.add(makeBox(0.02, 0.11, 0.48, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), -L / 2 - 0.02, 0.46, 0));
 
-      // Juniper baklykta: fullbredd röd LED-ramp + mörk reflektorram + kolfiber-läppspoiler
-      car.add(makeBox(0.05, 0.085, W - 0.26, darkTrim, -L / 2 - 0.01, 0.87, 0));
-      car.add(makeBox(0.055, 0.036, W - 0.32, rearLED, -L / 2 - 0.015, 0.895, 0, false, false));
+      // Juniper baklykta: bredare, intensivt lysande röd fullbredds-lightbar + röd glöd & kolfiber-spoiler
+      car.add(makeBox(0.055, 0.115, W - 0.20, darkTrim, -L / 2 - 0.01, 0.855, 0));
+      car.add(makeBox(0.062, 0.058, W - 0.24, rearLED, -L / 2 - 0.018, 0.885, 0, false, false));
+      car.add(makeBox(0.075, 0.095, W - 0.20, rearGlow, -L / 2 - 0.026, 0.866, 0, false, false));
       car.add(makeBox(0.14, 0.03, W - 0.46, darkTrim, -L / 2 + 0.12, 1.07, 0));
 
       // Aerodynamiska sidospeglar & infällda svarta dörrhandtag
@@ -2056,9 +2221,9 @@
           grp.add(makeBox(0.03, 0.03, 0.03, darkMat, 0.24, ly + 0.11, d / 2 + 0.01));
         });
       } else if (item.type === 'besta') {
-        // IKEA BESTÅ förvaring med 3 dörrar, vit/Lappviken/Stubbarp vit + ektoppskiva (180 x 42 x 76 cm)
+        // IKEA BESTÅ förvaring med 3 dörrar, vit/Lappviken/Stubbarp vit + mörkare ekfanér-toppskiva (180 x 42 x 76 cm)
         const bWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f5f5f2', roughness: 0.45 });
-        const oakTop = new THREE.MeshStandardMaterial({ color: 0xd4b58c, roughness: 0.62 });
+        const oakTop = new THREE.MeshStandardMaterial({ color: 0x6b4c32, roughness: 0.48, metalness: 0.04 });
         const seamMat = new THREE.MeshStandardMaterial({ color: 0xd5d5d0, roughness: 0.8 });
         // 6 vita Stubbarp-ben (10 cm höga)
         [-w / 2 + 0.05, -w / 6, w / 6, w / 2 - 0.05].forEach(lx => {
@@ -2835,8 +3000,8 @@
       const syncSnapUI = () => {
         const b = document.getElementById('btn-toggle-snap');
         b.className = state.snapEnabled
-          ? 'pill-btn px-2.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap bg-[#2f3e36] text-white'
-          : 'pill-btn px-2.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap bg-black/5 text-[#3b4742]';
+          ? 'bottom-nav-btn pill-btn px-2.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap bg-[#2f3e36] text-white'
+          : 'bottom-nav-btn pill-btn px-2.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap bg-black/5 text-[#3b4742]';
         document.getElementById('chk-snap').checked = state.snapEnabled;
       };
       document.getElementById('btn-toggle-snap').onclick = () => {
@@ -3269,10 +3434,12 @@
     }
 
     function onResize() {
-      const w = window.innerWidth, h = window.innerHeight;
+      const wrap = document.getElementById('canvas-wrap');
+      const w = (wrap && wrap.clientWidth) || window.innerWidth;
+      const h = (wrap && wrap.clientHeight) || window.innerHeight;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      renderer.setSize(w, h, false);
     }
 
     function animate() {
@@ -3425,6 +3592,8 @@
       bindUI();
 
       window.addEventListener('resize', onResize);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+      onResize();
       animate();
 
       // Automatisk uppdateringskontroll vid varje start

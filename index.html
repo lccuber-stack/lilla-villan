@@ -1,0 +1,2528 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="app-version" content="v1.0.2" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Lilla Villan" />
+  <title>Lilla Villan – Hus 178, Barkarö</title>
+
+  <!-- Inbäddad SVG-ikon för hemskärm / flik -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='26' fill='%232F3E36'/%3E%3Cpath d='M24 58 L60 28 L96 58 V92 H24 Z' fill='none' stroke='%23E7E3DC' stroke-width='7' stroke-linejoin='round'/%3E%3Crect x='49' y='64' width='22' height='28' rx='3' fill='%239B958B'/%3E%3C/svg%3E" />
+
+  <!-- Inter-typsnitt & Tailwind CSS -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #dce6ed;
+      color: #1c2421;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Dolda scrollbars för ren design */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Glaspaneler */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(28, 36, 33, 0.08);
+      box-shadow: 0 8px 30px rgba(15, 23, 20, 0.08);
+    }
+
+    .glass-dark {
+      background: rgba(28, 36, 33, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 8px 30px rgba(15, 23, 20, 0.18);
+    }
+
+    /* Rums-etiketter i 3D-rymden */
+    .room-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid rgba(28, 36, 33, 0.12);
+      border-radius: 10px;
+      padding: 3px 8px;
+      font-size: 11px;
+      line-height: 1.2;
+      text-align: center;
+      color: #1c2421;
+      white-space: nowrap;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+      transition: opacity 0.2s ease;
+    }
+
+    .room-label strong {
+      display: block;
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    .room-label span {
+      font-size: 10px;
+      color: #52615b;
+    }
+
+    /* Knapp-tillstånd */
+    .pill-btn {
+      transition: all 0.16s ease;
+    }
+    .pill-btn:active {
+      transform: scale(0.96);
+    }
+    .pill-btn.active {
+      background: #2f3e36;
+      color: #ffffff;
+    }
+
+    /* Toast */
+    #toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    /* Range slider styling */
+    input[type="range"] {
+      accent-color: #2f3e36;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D-scen -->
+  <div id="canvas-container"></div>
+
+  <!-- Flytande rumsetiketter -->
+  <div id="labels-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+  <!-- Toppbar -->
+  <header
+    class="fixed top-0 left-0 right-0 z-30 flex items-center justify-between gap-2 px-3 sm:px-4 pointer-events-none"
+    style="padding-top: calc(var(--safe-top) + 10px);"
+  >
+    <!-- Vänster: Titel & Version -->
+    <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5 pointer-events-auto">
+      <div class="w-8 h-8 rounded-xl bg-[#2f3e36] flex items-center justify-center shrink-0">
+        <svg class="w-5 h-5 text-[#e7e3dc]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="leading-tight">
+        <div class="flex items-center gap-1.5">
+          <h1 class="font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
+          <span id="version-badge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.0.2</span>
+        </div>
+        <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
+      </div>
+    </div>
+
+    <!-- Höger: Snabbverktyg -->
+    <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+      <!-- Ångra -->
+      <button id="btn-undo" title="Ångra senaste ändring" class="glass-panel pill-btn rounded-xl p-2.5 text-[#1c2421] hover:bg-white disabled:opacity-40" disabled>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 14L4 9l5-5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M4 9h10.5a5.5 5.5 0 010 11H11" stroke-linecap="round"/>
+        </svg>
+      </button>
+
+      <!-- Rumsväljare -->
+      <div class="relative">
+        <button id="btn-rooms-menu" class="glass-panel pill-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5 hover:bg-white">
+          <svg class="w-4 h-4 text-[#2f3e36]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <path d="M3 12h18M12 3v18"/>
+          </svg>
+          <span class="hidden sm:inline">Rum</span>
+        </button>
+        <div id="rooms-dropdown" class="hidden absolute right-0 mt-2 w-56 glass-panel rounded-2xl p-1.5 z-40">
+          <div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Flyg till rum</div>
+          <div id="rooms-list" class="flex flex-col gap-0.5 max-h-72 overflow-y-auto no-scrollbar"></div>
+        </div>
+      </div>
+
+      <!-- Möblera-knapp -->
+      <button id="btn-toggle-furniture" class="glass-panel pill-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5 hover:bg-white">
+        <svg class="w-4 h-4 text-[#2f3e36]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 11V7a2 2 0 012-2h12a2 2 0 012 2v4M2 13a2 2 0 012-2h16a2 2 0 012 2v4H2v-4zM5 17v2M19 17v2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Möblera</span>
+      </button>
+
+      <!-- Inställningar & Uppdatering -->
+      <button id="btn-settings" title="Inställningar & Uppdatering" class="glass-panel pill-btn rounded-xl p-2.5 text-[#1c2421] hover:bg-white">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Zoom-knappar (Högerkant, lättåtkomliga på iPad/iPhone) -->
+  <div class="fixed right-3 sm:right-4 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1.5">
+    <button id="btn-zoom-in" title="Zooma in" class="glass-panel pill-btn w-10 h-10 rounded-xl flex items-center justify-center text-lg font-semibold text-[#1c2421] hover:bg-white">+</button>
+    <button id="btn-zoom-out" title="Zooma ut" class="glass-panel pill-btn w-10 h-10 rounded-xl flex items-center justify-center text-lg font-semibold text-[#1c2421] hover:bg-white">−</button>
+    <button id="btn-reset-view" title="Återställ vy" class="glass-panel pill-btn w-10 h-10 rounded-xl flex items-center justify-center text-[#1c2421] hover:bg-white">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M3 3v5h5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Vänster sidopanel: Möbelbibliotek & Scener -->
+  <aside
+    id="furniture-drawer"
+    class="fixed left-3 sm:left-4 z-30 w-[calc(100vw-24px)] sm:w-80 max-w-sm glass-panel rounded-2xl flex flex-col transition-all duration-200 opacity-0 pointer-events-none -translate-x-4"
+    style="top: calc(var(--safe-top) + 66px); max-height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 148px);"
+  >
+    <!-- Flikar -->
+    <div class="flex items-center justify-between p-2 border-b border-black/5">
+      <div class="flex gap-1 bg-black/5 p-1 rounded-xl flex-1">
+        <button data-tab="catalog" class="drawer-tab flex-1 py-1.5 text-xs font-semibold rounded-lg bg-white text-[#1c2421] shadow-sm">Möbler</button>
+        <button data-tab="custom" class="drawer-tab flex-1 py-1.5 text-xs font-semibold rounded-lg text-[#5c6b64]">Egen möbel</button>
+        <button data-tab="scenes" class="drawer-tab flex-1 py-1.5 text-xs font-semibold rounded-lg text-[#5c6b64]">Scener</button>
+      </div>
+      <button id="btn-close-drawer" class="ml-2 p-1.5 rounded-lg hover:bg-black/5 text-[#5c6b64]">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Innehåll: Katalog -->
+    <div id="tab-catalog" class="p-3 overflow-y-auto no-scrollbar flex-1">
+      <p class="text-[11px] text-[#5c6b64] mb-2.5">Tryck på en möbel för att placera den i huset. Dra sedan direkt på golvet för att flytta.</p>
+      <div id="catalog-grid" class="grid grid-cols-2 gap-2"></div>
+    </div>
+
+    <!-- Innehåll: Egen möbel -->
+    <div id="tab-custom" class="hidden p-3 overflow-y-auto no-scrollbar flex-1 space-y-3">
+      <p class="text-[11px] text-[#5c6b64]">Skapa en valfri möbel med exakta yttermått i centimeter.</p>
+      <div>
+        <label class="block text-[11px] font-medium text-[#3b4742] mb-1">Namn</label>
+        <input id="custom-name" type="text" placeholder="t.ex. Skänk i ek" class="w-full px-3 py-2 text-sm rounded-xl bg-white border border-black/10 focus:outline-none focus:border-[#2f3e36]" />
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="block text-[11px] font-medium text-[#3b4742] mb-1">Bredd (cm)</label>
+          <input id="custom-w" type="number" value="120" min="15" max="600" class="w-full px-2.5 py-2 text-sm rounded-xl bg-white border border-black/10 focus:outline-none focus:border-[#2f3e36]" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-[#3b4742] mb-1">Djup (cm)</label>
+          <input id="custom-d" type="number" value="60" min="10" max="600" class="w-full px-2.5 py-2 text-sm rounded-xl bg-white border border-black/10 focus:outline-none focus:border-[#2f3e36]" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-[#3b4742] mb-1">Höjd (cm)</label>
+          <input id="custom-h" type="number" value="75" min="2" max="245" class="w-full px-2.5 py-2 text-sm rounded-xl bg-white border border-black/10 focus:outline-none focus:border-[#2f3e36]" />
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <label class="block text-[11px] font-medium text-[#3b4742] mb-1">Färg</label>
+          <div class="flex items-center gap-1.5" id="custom-color-swatches"></div>
+        </div>
+        <div class="w-24">
+          <label class="block text-[11px] font-medium text-[#3b4742] mb-1">Höjd fr. golv</label>
+          <input id="custom-y" type="number" value="0" min="0" max="220" class="w-full px-2.5 py-1.5 text-sm rounded-xl bg-white border border-black/10" />
+        </div>
+      </div>
+      <button id="btn-add-custom" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-sm font-semibold pill-btn hover:bg-[#24302a]">
+        Lägg till i huset
+      </button>
+    </div>
+
+    <!-- Innehåll: Scener -->
+    <div id="tab-scenes" class="hidden p-3 overflow-y-auto no-scrollbar flex-1 space-y-3">
+      <p class="text-[11px] text-[#5c6b64]">Spara olika möbleringsförslag lokalt och växla mellan dem när du vill.</p>
+      <div class="flex gap-1.5">
+        <input id="scene-name-input" type="text" placeholder="Namn på förslag..." class="flex-1 px-3 py-2 text-xs rounded-xl bg-white border border-black/10 focus:outline-none focus:border-[#2f3e36]" />
+        <button id="btn-save-scene" class="px-3 py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-semibold pill-btn">Spara</button>
+      </div>
+      <div id="scenes-list" class="space-y-1.5"></div>
+    </div>
+  </aside>
+
+  <!-- Inspektörspanel för markerad möbel -->
+  <div
+    id="inspector-panel"
+    class="fixed right-3 sm:right-16 z-30 w-[calc(100vw-24px)] sm:w-72 glass-panel rounded-2xl p-3 transition-all duration-200 opacity-0 pointer-events-none translate-y-3"
+    style="bottom: calc(var(--safe-bottom) + 74px);"
+  >
+    <div class="flex items-center justify-between mb-2">
+      <div class="min-w-0">
+        <h3 id="insp-title" class="font-semibold text-sm text-[#1c2421] truncate">Möbel</h3>
+        <p id="insp-pos" class="text-[11px] text-[#5c6b64]">Avstånd till vägg: –</p>
+      </div>
+      <button id="btn-close-inspector" class="p-1.5 rounded-lg hover:bg-black/5 text-[#5c6b64]">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Rotation -->
+    <div class="mb-2.5">
+      <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
+        <span>Rotation</span>
+        <span id="insp-rot-val" class="font-semibold">0°</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btn-rot-m90" class="flex-1 py-1.5 rounded-lg bg-black/5 hover:bg-black/10 text-xs font-medium pill-btn">-90°</button>
+        <button id="btn-rot-m15" class="flex-1 py-1.5 rounded-lg bg-black/5 hover:bg-black/10 text-xs font-medium pill-btn">-15°</button>
+        <button id="btn-rot-p15" class="flex-1 py-1.5 rounded-lg bg-black/5 hover:bg-black/10 text-xs font-medium pill-btn">+15°</button>
+        <button id="btn-rot-p90" class="flex-1 py-1.5 rounded-lg bg-black/5 hover:bg-black/10 text-xs font-medium pill-btn">+90°</button>
+      </div>
+    </div>
+
+    <!-- Mått i cm -->
+    <div class="grid grid-cols-3 gap-1.5 mb-2.5">
+      <div>
+        <label class="block text-[10px] text-[#5c6b64] mb-0.5">Bredd cm</label>
+        <input id="insp-w" type="number" min="10" max="600" class="w-full px-2 py-1 text-xs rounded-lg bg-white border border-black/10" />
+      </div>
+      <div>
+        <label class="block text-[10px] text-[#5c6b64] mb-0.5">Djup cm</label>
+        <input id="insp-d" type="number" min="5" max="600" class="w-full px-2 py-1 text-xs rounded-lg bg-white border border-black/10" />
+      </div>
+      <div>
+        <label class="block text-[10px] text-[#5c6b64] mb-0.5">Höjd cm</label>
+        <input id="insp-h" type="number" min="2" max="245" class="w-full px-2 py-1 text-xs rounded-lg bg-white border border-black/10" />
+      </div>
+    </div>
+
+    <!-- Höjd över golv (t.ex. väggmonterad TV) -->
+    <div class="mb-3">
+      <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-0.5">
+        <span>Höjd över golv</span>
+        <span id="insp-y-val" class="font-semibold">0 cm</span>
+      </div>
+      <input id="insp-y" type="range" min="0" max="180" step="5" value="0" class="w-full h-1.5 rounded-lg cursor-pointer" />
+    </div>
+
+    <!-- Åtgärder -->
+    <div class="flex gap-1.5">
+      <button id="btn-dup-item" class="flex-1 py-2 rounded-xl bg-black/5 hover:bg-black/10 text-xs font-semibold text-[#1c2421] pill-btn">Duplicera</button>
+      <button id="btn-del-item" class="flex-1 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-xs font-semibold text-red-700 pill-btn">Ta bort</button>
+    </div>
+  </div>
+
+  <!-- Bottenbar: Vylägen & Snabbval -->
+  <nav
+    class="fixed bottom-0 left-0 right-0 z-30 flex justify-center px-3 pointer-events-none"
+    style="padding-bottom: calc(var(--safe-bottom) + 12px);"
+  >
+    <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full pointer-events-auto">
+      <button id="btn-view-ext" class="pill-btn active rounded-xl px-3 py-2 text-xs sm:text-sm font-medium whitespace-nowrap">Exteriör</button>
+      <button id="btn-view-plan" class="pill-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium whitespace-nowrap text-[#1c2421]">Planvy</button>
+      <button id="btn-view-top" class="pill-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium whitespace-nowrap text-[#1c2421]">Uppifrån</button>
+      <button id="btn-view-area" class="pill-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium whitespace-nowrap text-[#1c2421]">Kvarter</button>
+      <div class="w-px h-5 bg-black/10 mx-0.5 shrink-0"></div>
+      <button id="btn-toggle-roof" class="pill-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium whitespace-nowrap text-[#1c2421] flex items-center gap-1.5">
+        <span id="roof-dot" class="w-2 h-2 rounded-full bg-emerald-600"></span>
+        <span id="roof-label">Tak: På</span>
+      </button>
+      <button id="btn-toggle-snap" class="pill-btn active rounded-xl px-2.5 py-2 text-xs font-medium whitespace-nowrap hidden sm:inline-flex items-center gap-1" title="Magnetisk fästning (5 cm / 15°)">
+        <span>Magnet</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Inställnings- & Uppdateringsmodal -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/35 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl w-full max-w-md p-5 space-y-4 max-h-[88vh] overflow-y-auto no-scrollbar">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-[#1c2421]">Inställningar & Appinfo</h2>
+          <p class="text-xs text-[#5c6b64]">Lilla Villan • Gotö 3:178, Barkarö, Västerås</p>
+        </div>
+        <button id="btn-close-settings" class="p-2 rounded-xl hover:bg-black/5 text-[#5c6b64]">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Visningsval -->
+      <div class="space-y-2 bg-black/[0.03] rounded-2xl p-3">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64] mb-1">Visning</div>
+        <label class="flex items-center justify-between py-1 cursor-pointer">
+          <span class="text-sm text-[#1c2421]">Visa rumsnamn & m²</span>
+          <input id="chk-labels" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
+        </label>
+        <label class="flex items-center justify-between py-1 cursor-pointer">
+          <span class="text-sm text-[#1c2421]">Visa dörröppningszoner</span>
+          <input id="chk-doors" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
+        </label>
+        <label class="flex items-center justify-between py-1 cursor-pointer">
+          <span class="text-sm text-[#1c2421]">Visa grannhus & gator</span>
+          <input id="chk-neighbors" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
+        </label>
+        <label class="flex items-center justify-between py-1 cursor-pointer">
+          <span class="text-sm text-[#1c2421]">Magnetisk fästning (5 cm)</span>
+          <input id="chk-snap" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
+        </label>
+      </div>
+
+      <!-- Version & GitHub-uppdatering -->
+      <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.0.2</span>
+        </div>
+        <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter uppdateringar vid varje start. Alla sparade möbler och inställningar bevaras lokalt.</p>
+        <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-sm font-semibold pill-btn hover:bg-[#24302a] flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 00-9-9 9.75 9.75 0 00-6.74 2.74L3 8" stroke-linecap="round"/>
+            <path d="M3 3v5h5M3 12a9 9 0 009 9 9.75 9.75 0 006.74-2.74L21 16" stroke-linecap="round"/>
+            <path d="M16 16h5v5" stroke-linecap="round"/>
+          </svg>
+          <span>Sök & hämta senaste från GitHub</span>
+        </button>
+      </div>
+
+      <!-- Säkerhetskopia (JSON) -->
+      <div class="space-y-2 bg-black/[0.03] rounded-2xl p-3">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Lokal lagring & Backup</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-export-json" class="py-2 rounded-xl bg-white border border-black/10 text-xs font-semibold text-[#1c2421] pill-btn">Exportera JSON</button>
+          <label class="py-2 rounded-xl bg-white border border-black/10 text-xs font-semibold text-[#1c2421] pill-btn text-center cursor-pointer">
+            Importera JSON
+            <input id="input-import-json" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+        <button id="btn-reset-furniture" class="w-full py-2 rounded-xl bg-red-500/10 text-red-700 text-xs font-semibold pill-btn">Återställ standardmöblering</button>
+      </div>
+
+      <!-- Husfakta -->
+      <div class="text-[11px] text-[#5c6b64] leading-relaxed px-1">
+        <strong>Hus 178 (Gotö Allé 12, Ritning 23127-1, 4 rok):</strong> BOA 83,8 m² • BYA 99,3 m² • Tomt 498 m² • Fasad Varmgrå NCS S 2502-Y20R • Parkett Shade Ek Cream White • Klinker 20×20 CLAY • Ballingslöv Aroma Vit + Fusion Grey • Rostfria Siemens-vitvaror • Marksten Stil Grå 38,9 m².
+      </div>
+    </div>
+  </div>
+
+  <!-- Bekräftelsemodal (ersätter confirm()) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-xs p-5 space-y-4 text-center">
+      <p id="confirm-text" class="text-sm font-medium text-[#1c2421]"></p>
+      <div class="flex gap-2">
+        <button id="btn-confirm-cancel" class="flex-1 py-2 rounded-xl bg-black/5 text-xs font-semibold text-[#1c2421] pill-btn">Avbryt</button>
+        <button id="btn-confirm-ok" class="flex-1 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold pill-btn">Bekräfta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast-meddelande -->
+  <div id="toast" class="fixed left-1/2 -translate-x-1/2 z-50 glass-dark text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-2xl opacity-0 pointer-events-none translate-y-2" style="top: calc(var(--safe-top) + 64px);"></div>
+
+  <script>
+    /* =========================================================================
+       LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
+       Version: v1.0.2
+       All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
+       Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
+       ========================================================================= */
+
+    const APP_VERSION = 'v1.0.2';
+    const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
+
+    // Exakta grundmått för Hus 178 (meter, 1 enhet = 1 m)
+    // Koordinatsystem för Hus 178 (exakt enligt Ritning 23127-1):
+    //   X: 0.000 -> 12.500 (vänster till höger: långa flygeln 0..4.5, korta flygeln 4.5..12.5)
+    //   Z: 0.000 -> 13.000 (uppifrån och ner: Sovrum 1 vid Z=0 mot trädgården, Entré vid Z=13 mot Gotö Allé)
+    //   Y: 0.000 = marknivå, FLOOR_Y = färdigt golv inne i Hus 178 (FG +8.06 m)
+    const H = {
+      W: 12.500,          // Total bredd
+      L: 13.000,          // Total längd
+      WALL: 0.312,        // Ytterväggstjocklek (312 mm)
+      IWALL: 0.100,       // Innerväggstjocklek (100 mm)
+      WING_L_W: 4.500,    // Långa flygeln bredd (vänster: Sovrum 1 + Kök + Bad + Tvätt)
+      WING_R_W: 8.000,    // Korta flygeln bredd (höger: Vardagsrum + 1/2-rum)
+      COURTYARD_Z: 7.500, // Innergårdens djup fram till vardagsrumsväggen
+      WING_R_D: 5.100,    // Korta flygelns utvändiga djup (7.500 -> 12.600)
+      ENTRY_STEP: 0.400,  // Entréutstick längst ner (12.600 -> 13.000)
+      CEIL_H: 2.500,      // Invändig takhöjd (2,50 m)
+      EAVE_H: 2.720,      // Takfotshöjd
+      RIDGE_H: 4.500,     // Nockhöjd (4,50 m)
+      FLOOR_Y: 0.180      // Sockel/platta ovan marknivå
+    };
+
+    // Rumsdefinitioner för etiketter och kamerahopp (exakt enligt 23127-1)
+    const ROOMS = [
+      { id: 'sovrum1',    name: 'Sovrum 1',      area: '14,0 m²', cx: 2.25,  cz: 2.12,  camDist: 4.2, theta: 0.6,  phi: 0.95 },
+      { id: 'kok',        name: 'Kök / Matplats', area: '20,2 m²', cx: 2.25,  cz: 6.55,  camDist: 5.0, theta: 0.9,  phi: 0.95 },
+      { id: 'vardagsrum', name: 'Vardagsrum',    area: '19,3 m²', cx: 7.25,  cz: 10.05, camDist: 5.2, theta: -0.6, phi: 0.95 },
+      { id: 'rum1',       name: '1/2-Rum 1',     area: '5,6 m²',  cx: 10.92, cz: 8.91,  camDist: 3.4, theta: -0.5, phi: 0.92 },
+      { id: 'rum2',       name: '1/2-Rum 2',     area: '5,6 m²',  cx: 10.92, cz: 11.19, camDist: 3.4, theta: -0.8, phi: 0.92 },
+      { id: 'wcdu',       name: 'WC / Dusch',    area: '4,6 m²',  cx: 1.53,  cz: 10.10, camDist: 3.0, theta: 0.7,  phi: 0.85 },
+      { id: 'wc',         name: 'WC',            area: '1,3 m²',  cx: 4.65,  cz: 10.25, camDist: 2.4, theta: -0.4, phi: 0.85 },
+      { id: 'entre',      name: 'Entré',         area: '5,9 m²',  cx: 3.55,  cz: 11.75, camDist: 3.4, theta: -0.2, phi: 0.90 },
+      { id: 'tvatt',      name: 'Tvätt',         area: '3,9 m²',  cx: 1.53,  cz: 11.92, camDist: 3.0, theta: 0.5,  phi: 0.85 },
+      { id: 'altan',      name: 'Uteplats',      area: 'Altan',   cx: 6.80,  cz: 5.45,  camDist: 6.5, theta: 0.7,  phi: 1.05 },
+      { id: 'tradgard',   name: 'Trädgård',      area: '498 m²',  cx: 7.50,  cz: -4.50, camDist: 12.0, theta: 0.6, phi: 1.05 }
+    ];
+
+    // Möbelkatalog (mått i cm)
+    const FURNITURE_CATALOG = [
+      { type: 'piano',       name: 'Yamaha CSP-170',   w: 141, d: 50,  h: 104, color: '#1b1d20', icon: '🎹' },
+      { type: 'sofa',        name: 'Soffa (3-sits)',   w: 220, d: 95,  h: 82,  color: '#6b726e', icon: '🛋️' },
+      { type: 'lsofa',       name: 'Hörnsoffa',        w: 255, d: 195, h: 82,  color: '#767d79', icon: '🛋️' },
+      { type: 'armchair',    name: 'Fåtölj',           w: 82,  d: 85,  h: 80,  color: '#9c6644', icon: '🪑' },
+      { type: 'coffeetable', name: 'Soffbord',         w: 120, d: 65,  h: 45,  color: '#c8b294', icon: '🪵' },
+      { type: 'tvbench',     name: 'TV-bänk',          w: 180, d: 42,  h: 48,  color: '#4e5457', icon: '📺' },
+      { type: 'tv',          name: 'TV 65"',           w: 145, d: 8,   h: 84,  color: '#17191c', icon: '🖥️', defaultY: 75 },
+      { type: 'dining',      name: 'Matbord + 6 st',   w: 180, d: 95,  h: 75,  color: '#c49f72', icon: '🍽️' },
+      { type: 'doublebed',   name: 'Dubbelsäng 180',   w: 180, d: 210, h: 58,  color: '#d9d5cc', icon: '🛏️' },
+      { type: 'singlebed',   name: 'Enkelsäng 90',     w: 95,  d: 205, h: 55,  color: '#d4d8d6', icon: '🛏️' },
+      { type: 'desk',        name: 'Skrivbord + stol', w: 140, d: 70,  h: 74,  color: '#d9cbb8', icon: '💻' },
+      { type: 'bookshelf',   name: 'Bokhylla',         w: 100, d: 34,  h: 195, color: '#e6e2da', icon: '📚' },
+      { type: 'rug',         name: 'Matta',            w: 240, d: 170, h: 2,   color: '#546b60', icon: '🟩' },
+      { type: 'patioset',    name: 'Utemöbelgrupp',    w: 180, d: 100, h: 75,  color: '#b89f82', icon: '☀️' },
+      { type: 'cherrytree',  name: 'Körsbärsträd',     w: 260, d: 260, h: 340, color: '#f3b7c8', icon: '🌸', outdoor: true }
+    ];
+
+    const CUSTOM_COLORS = ['#dcd7ce', '#7b8781', '#3b4240', '#b89167', '#586e62', '#8f5d47', '#26292e'];
+
+    // Standardmöblering anpassad exakt efter Planritning 23127-1
+    const DEFAULT_FURNITURE = [
+      { id: 'def-bed1',   type: 'doublebed',   name: 'Dubbelsäng 180',   x: 2.25,  z: 1.42, y: 0, rot: 0,   w: 180, d: 210, h: 58,  color: '#d9d5cc' },
+      { id: 'def-dining', type: 'dining',      name: 'Matbord + 6 st',   x: 2.65,  z: 6.10, y: 0, rot: 90,  w: 180, d: 95,  h: 75,  color: '#c49f72' },
+      { id: 'def-rug',    type: 'rug',         name: 'Matta',            x: 7.40,  z: 10.30,y: 0, rot: 0,   w: 240, d: 170, h: 2,   color: '#546b60' },
+      { id: 'def-sofa',   type: 'sofa',        name: 'Soffa (3-sits)',   x: 7.40,  z: 11.45,y: 0, rot: 180, w: 220, d: 95,  h: 82,  color: '#6b726e' },
+      { id: 'def-ctable', type: 'coffeetable', name: 'Soffbord',         x: 7.40,  z: 10.25,y: 0, rot: 0,   w: 120, d: 65,  h: 45,  color: '#c8b294' },
+      { id: 'def-tvb',    type: 'tvbench',     name: 'TV-bänk',          x: 5.48,  z: 10.40,y: 0, rot: 90,  w: 180, d: 42,  h: 48,  color: '#4e5457' },
+      { id: 'def-tv',     type: 'tv',          name: 'TV 65"',           x: 5.35,  z: 10.40,y: 0.72,rot:90,  w: 145, d: 8,   h: 84,  color: '#17191c' },
+      { id: 'def-piano',  type: 'piano',       name: 'Yamaha CSP-170',   x: 9.28,  z: 9.85, y: 0, rot: -90, w: 141, d: 50,  h: 104, color: '#1b1d20' },
+      { id: 'def-desk',   type: 'desk',        name: 'Skrivbord + stol', x: 11.40, z: 8.55, y: 0, rot: 0,   w: 140, d: 70,  h: 74,  color: '#d9cbb8' },
+      { id: 'def-bed2',   type: 'singlebed',   name: 'Enkelsäng 90',     x: 11.65, z: 11.20,y: 0, rot: 0,   w: 95,  d: 205, h: 55,  color: '#d4d8d6' },
+      { id: 'def-patio',  type: 'patioset',    name: 'Utemöbelgrupp',    x: 6.85,  z: 5.55, y: 0, rot: 0,   w: 180, d: 100, h: 75,  color: '#b89f82' },
+      { id: 'def-cherry', type: 'cherrytree',  name: 'Körsbärsträd',     x: 7.60,  z: -4.80,y: 0, rot: 0,   w: 260, d: 260, h: 340, color: '#f3b7c8', outdoor: true }
+    ];
+
+    // Globalt app-tillstånd
+    const state = {
+      roofVisible: true,
+      showLabels: true,
+      showDoors: true,
+      showNeighbors: true,
+      snapEnabled: true,
+      activeView: 'ext',
+      selectedId: null,
+      furniture: [],
+      scenes: [],
+      undoStack: [],
+      customColor: CUSTOM_COLORS[0]
+    };
+
+    // Three.js-objekt
+    let scene, camera, renderer, raycaster;
+    let houseGroup, roofGroup, doorsGroup, neighborsGroup, furnitureGroup, selectionRing;
+    let floorPlane; // Osynligt plan för exakt drag-och-släpp
+    let camCtrl;
+    const furnitureMeshes = new Map(); // id -> THREE.Group
+    const labelElements = new Map();   // room.id -> HTMLElement
+
+    // Drag & pek-tillstånd
+    let isDraggingFurniture = false;
+    let dragOffset = new THREE.Vector3();
+    let pointerDownPos = { x: 0, y: 0 };
+    let pointerMoved = false;
+
+    /* =========================================================================
+       1. PROCEDURALA TEXTURER (Inga externa bild-URL:er)
+       ========================================================================= */
+    function createWoodPanelTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      // Varmgrå NCS S 2502-Y20R
+      ctx.fillStyle = '#9e978c';
+      ctx.fillRect(0, 0, 256, 256);
+      const boardW = 16;
+      for (let x = 0; x < 256; x += boardW) {
+        ctx.fillStyle = x % 32 === 0 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)';
+        ctx.fillRect(x, 0, boardW - 3, 256);
+        // Lockläkt-skugga
+        ctx.fillStyle = 'rgba(42,38,34,0.22)';
+        ctx.fillRect(x + boardW - 3, 0, 3, 256);
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        ctx.fillRect(x + boardW - 5, 0, 2, 256);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6, 2);
+      return tex;
+    }
+
+    function createRoofTileTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      // Mörkgrå Benders Palema 2-kupig
+      ctx.fillStyle = '#33363b';
+      ctx.fillRect(0, 0, 256, 256);
+      const cols = 12, rows = 8;
+      const cw = 256 / cols, rh = 256 / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let col = 0; col < cols; col++) {
+          const grad = ctx.createLinearGradient(col * cw, 0, (col + 1) * cw, 0);
+          grad.addColorStop(0, '#272a2e');
+          grad.addColorStop(0.45, '#464a51');
+          grad.addColorStop(1, '#23262a');
+          ctx.fillStyle = grad;
+          ctx.fillRect(col * cw, r * rh, cw, rh - 2);
+        }
+        ctx.fillStyle = '#1b1d20';
+        ctx.fillRect(0, (r + 1) * rh - 3, 256, 3);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(8, 3);
+      return tex;
+    }
+
+    function createParquetTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      // Tarkett 3-stav Shade Ek Cream White
+      ctx.fillStyle = '#e5dcc9';
+      ctx.fillRect(0, 0, 256, 256);
+      const shades = ['#e8e0cf', '#dfd4be', '#ece4d4', '#d8cbb3', '#e2d8c5'];
+      const strips = 8;
+      const sh = 256 / strips;
+      for (let i = 0; i < strips; i++) {
+        let x = (i * 47) % 128 - 64;
+        while (x < 256) {
+          const len = 70 + ((i * 29 + x) % 60);
+          ctx.fillStyle = shades[(i + Math.abs(Math.floor(x))) % shades.length];
+          ctx.fillRect(x, i * sh, len - 1, sh - 1);
+          ctx.fillStyle = 'rgba(130,115,95,0.18)';
+          ctx.fillRect(x + len - 1, i * sh, 1, sh);
+          x += len;
+        }
+        ctx.fillStyle = 'rgba(130,115,95,0.16)';
+        ctx.fillRect(0, (i + 1) * sh - 1, 256, 1);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(5, 5);
+      return tex;
+    }
+
+    function createTileTexture(baseHex, groutHex, gridCount) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 256, 256);
+      const step = 256 / gridCount;
+      ctx.strokeStyle = groutHex;
+      ctx.lineWidth = 3;
+      for (let i = 0; i <= gridCount; i++) {
+        ctx.beginPath(); ctx.moveTo(i * step, 0); ctx.lineTo(i * step, 256); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i * step); ctx.lineTo(256, i * step); ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createPavingTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      // Marksten 2 - Stil, Grå
+      ctx.fillStyle = '#9aa0a6';
+      ctx.fillRect(0, 0, 256, 256);
+      const rows = 8, cols = 4;
+      const rw = 256 / cols, rh = 256 / rows;
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * (rw / 2);
+        for (let col = -1; col <= cols; col++) {
+          const v = 148 + ((r * 13 + col * 7) % 16);
+          ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+          ctx.fillRect(col * rw + off + 1.5, r * rh + 1.5, rw - 3, rh - 3);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 8);
+      return tex;
+    }
+
+    function createDeckTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#c5ad8c';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 16) {
+        ctx.fillStyle = y % 32 === 0 ? '#c9b291' : '#bea584';
+        ctx.fillRect(0, y, 256, 14);
+        ctx.fillStyle = 'rgba(70,55,40,0.35)';
+        ctx.fillRect(0, y + 14, 256, 2);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 3);
+      return tex;
+    }
+
+    function createGrassTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#6c9654';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 2400; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(130,175,90,0.22)' : 'rgba(65,105,48,0.22)';
+        ctx.fillRect(x, y, 3, 3);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(14, 14);
+      return tex;
+    }
+
+    /* =========================================================================
+       2. EGEN SMIDIG KAMERAKONTROLL (Desktop + iPad + iPhone Touch)
+       ========================================================================= */
+    class CameraController {
+      constructor(camera, domElement) {
+        this.camera = camera;
+        this.dom = domElement;
+
+        this.target = new THREE.Vector3(6.2, 0.8, 6.8);
+        this.radius = 23;
+        this.theta = 0.68;  // Horisontell vinkel (ser innergård & fasad mot Gotö Allé)
+        this.phi = 1.05;    // Vertikal vinkel (från +Y)
+
+        this.desiredTarget = this.target.clone();
+        this.desiredRadius = this.radius;
+        this.desiredTheta = this.theta;
+        this.desiredPhi = this.phi;
+
+        this.minRadius = 2.2;
+        this.maxRadius = 85;
+        this.minPhi = 0.05;
+        this.maxPhi = Math.PI * 0.485;
+
+        this.mode = null; // 'orbit' | 'pan' | 'pinch'
+        this.lastPtr = { x: 0, y: 0 };
+        this.lastPinchDist = 0;
+        this.lastPinchMid = { x: 0, y: 0 };
+
+        this.bindEvents();
+        this.update(1);
+      }
+
+      flyTo(tx, ty, tz, radius, theta, phi) {
+        this.desiredTarget.set(tx, ty, tz);
+        this.desiredRadius = radius;
+        this.desiredTheta = theta;
+        this.desiredPhi = phi;
+      }
+
+      zoomBy(factor) {
+        this.desiredRadius = THREE.MathUtils.clamp(this.desiredRadius * factor, this.minRadius, this.maxRadius);
+      }
+
+      panScreen(dx, dy) {
+        const panSpeed = this.desiredRadius * 0.0016;
+        const forward = new THREE.Vector3();
+        this.camera.getWorldDirection(forward);
+        forward.y = 0;
+        if (forward.lengthSq() < 0.0001) forward.set(0, 0, -1);
+        forward.normalize();
+        const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+        this.desiredTarget.addScaledVector(right, -dx * panSpeed);
+        this.desiredTarget.addScaledVector(forward, dy * panSpeed);
+        this.desiredTarget.x = THREE.MathUtils.clamp(this.desiredTarget.x, -30, 55);
+        this.desiredTarget.z = THREE.MathUtils.clamp(this.desiredTarget.z, -35, 75);
+      }
+
+      bindEvents() {
+        const dom = this.dom;
+        dom.addEventListener('contextmenu', e => e.preventDefault());
+
+        // Mus
+        dom.addEventListener('mousedown', e => {
+          if (isDraggingFurniture) return;
+          this.lastPtr = { x: e.clientX, y: e.clientY };
+          if (e.button === 2 || e.shiftKey) this.mode = 'pan';
+          else if (e.button === 0) this.mode = 'orbit';
+        });
+
+        window.addEventListener('mousemove', e => {
+          if (!this.mode || isDraggingFurniture) return;
+          const dx = e.clientX - this.lastPtr.x;
+          const dy = e.clientY - this.lastPtr.y;
+          this.lastPtr = { x: e.clientX, y: e.clientY };
+
+          if (this.mode === 'orbit') {
+            this.desiredTheta -= dx * 0.0065;
+            this.desiredPhi = THREE.MathUtils.clamp(this.desiredPhi - dy * 0.0065, this.minPhi, this.maxPhi);
+          } else if (this.mode === 'pan') {
+            this.panScreen(dx, dy);
+          }
+        });
+
+        window.addEventListener('mouseup', () => { this.mode = null; });
+
+        dom.addEventListener('wheel', e => {
+          e.preventDefault();
+          const factor = e.deltaY > 0 ? 1.09 : 0.91;
+          this.zoomBy(factor);
+        }, { passive: false });
+
+        // Touch (iPad & iPhone)
+        dom.addEventListener('touchstart', e => {
+          if (isDraggingFurniture) return;
+          if (e.touches.length === 1) {
+            this.mode = 'orbit';
+            this.lastPtr = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          } else if (e.touches.length === 2) {
+            this.mode = 'pinch';
+            const t0 = e.touches[0], t1 = e.touches[1];
+            this.lastPinchDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+            this.lastPinchMid = { x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 };
+          }
+        }, { passive: false });
+
+        dom.addEventListener('touchmove', e => {
+          if (isDraggingFurniture) return;
+          e.preventDefault();
+          if (e.touches.length === 1 && this.mode === 'orbit') {
+            const dx = e.touches[0].clientX - this.lastPtr.x;
+            const dy = e.touches[0].clientY - this.lastPtr.y;
+            this.lastPtr = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            this.desiredTheta -= dx * 0.0075;
+            this.desiredPhi = THREE.MathUtils.clamp(this.desiredPhi - dy * 0.0075, this.minPhi, this.maxPhi);
+          } else if (e.touches.length === 2) {
+            const t0 = e.touches[0], t1 = e.touches[1];
+            const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+            const mid = { x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 };
+            if (this.lastPinchDist > 0) {
+              const scale = this.lastPinchDist / dist;
+              this.zoomBy(scale);
+            }
+            this.panScreen(mid.x - this.lastPinchMid.x, mid.y - this.lastPinchMid.y);
+            this.lastPinchDist = dist;
+            this.lastPinchMid = mid;
+          }
+        }, { passive: false });
+
+        dom.addEventListener('touchend', e => {
+          if (e.touches.length === 0) this.mode = null;
+          else if (e.touches.length === 1) {
+            this.mode = 'orbit';
+            this.lastPtr = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          }
+        });
+      }
+
+      update(lerpFactor = 0.14) {
+        this.target.lerp(this.desiredTarget, lerpFactor);
+        this.radius += (this.desiredRadius - this.radius) * lerpFactor;
+        this.theta += (this.desiredTheta - this.theta) * lerpFactor;
+        this.phi += (this.desiredPhi - this.phi) * lerpFactor;
+
+        const sinPhi = Math.sin(this.phi);
+        const x = this.target.x + this.radius * sinPhi * Math.sin(this.theta);
+        const y = this.target.y + this.radius * Math.cos(this.phi);
+        const z = this.target.z + this.radius * sinPhi * Math.cos(this.theta);
+
+        this.camera.position.set(x, Math.max(0.4, y), z);
+        this.camera.lookAt(this.target);
+      }
+    }
+
+    /* =========================================================================
+       3. BYGG HUS 178 I EXAKTA MÅTT (Ritning 23127-3, 23127-4, Tillvalslista)
+       ========================================================================= */
+    const MATS = {};
+
+    function initMaterials() {
+      const woodTex = createWoodPanelTexture();
+      const roofTex = createRoofTileTexture();
+      const parquetTex = createParquetTexture();
+      const clayTex = createTileTexture('#b8afa3', '#999084', 4);
+      clayTex.repeat.set(3, 3);
+      const bathWallTex = createTileTexture('#f7f7f5', '#e2e2de', 5);
+      bathWallTex.repeat.set(3, 2);
+
+      MATS.extWall = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.85, metalness: 0.02 });
+      MATS.intWall = new THREE.MeshStandardMaterial({ color: 0xf6f6f3, roughness: 0.9 }); // NCS S 0500-N vit
+      MATS.bathWall = new THREE.MeshStandardMaterial({ map: bathWallTex, roughness: 0.55 });
+      MATS.roof = new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.72, metalness: 0.08 });
+      MATS.metalDark = new THREE.MeshStandardMaterial({ color: 0x3b3f45, roughness: 0.4, metalness: 0.45 }); // RAL 7011 / 7043
+      MATS.doorDark = new THREE.MeshStandardMaterial({ color: 0x45494e, roughness: 0.5, metalness: 0.1 }); // NCS S 6000-N
+      MATS.frameWhite = new THREE.MeshStandardMaterial({ color: 0xf8f8f6, roughness: 0.4 });
+      MATS.glass = new THREE.MeshPhysicalMaterial({ color: 0xcbe4f0, transparent: true, opacity: 0.38, roughness: 0.08, metalness: 0.1 });
+      MATS.foundation = new THREE.MeshStandardMaterial({ color: 0x8e918e, roughness: 0.92 });
+      MATS.parquet = new THREE.MeshStandardMaterial({ map: parquetTex, roughness: 0.62 });
+      MATS.klinker = new THREE.MeshStandardMaterial({ map: clayTex, roughness: 0.75 });
+      MATS.kitchenCab = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.42 }); // Ballingslöv Aroma Vit
+      MATS.countertop = new THREE.MeshStandardMaterial({ color: 0x84878a, roughness: 0.35, metalness: 0.08 }); // Fusion Grey kompositsten
+      MATS.stainless = new THREE.MeshStandardMaterial({ color: 0xd0d4d8, roughness: 0.28, metalness: 0.78 }); // Siemens rostfritt
+      MATS.chrome = new THREE.MeshStandardMaterial({ color: 0xe6eaee, roughness: 0.15, metalness: 0.9 });
+      MATS.porcelain = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22 });
+      MATS.deck = new THREE.MeshStandardMaterial({ map: createDeckTexture(), roughness: 0.85 });
+      MATS.paving = new THREE.MeshStandardMaterial({ map: createPavingTexture(), roughness: 0.88 });
+      MATS.grass = new THREE.MeshStandardMaterial({ map: createGrassTexture(), roughness: 0.95 });
+      MATS.asphalt = new THREE.MeshStandardMaterial({ color: 0x45484d, roughness: 0.92 });
+      MATS.hedge = new THREE.MeshStandardMaterial({ color: 0x3b6334, roughness: 0.9 });
+      MATS.whiteFence = new THREE.MeshStandardMaterial({ color: 0xf5f5f2, roughness: 0.6 });
+    }
+
+    // Hjälpfunktion för att skapa en box med botten på y0
+    function makeBox(w, h, d, mat, x, y0, z, cast = true, receive = true) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y0 + h / 2, z);
+      m.castShadow = cast;
+      m.receiveShadow = receive;
+      return m;
+    }
+
+    // Hjälpfunktion: Bygg yttervägg längs X eller Z med exakta fönster-/dörröppningar
+    // openings: [{ pos, width, sill, height, type: 'window'|'door'|'patio'|'entry' }]
+    function buildWallWithOpenings(parent, axis, start, end, fixedCoord, thickness, wallH, openings, isExt = true) {
+      const len = end - start;
+      const sorted = [...openings].sort((a, b) => a.pos - b.pos);
+      const extMat = isExt ? MATS.extWall : MATS.intWall;
+      const intMat = MATS.intWall;
+      const yBase = H.FLOOR_Y;
+
+      const addSegment = (s0, s1, y0, h) => {
+        const segLen = s1 - s0;
+        if (segLen <= 0.005 || h <= 0.005) return;
+        const mid = (s0 + s1) / 2;
+        if (axis === 'X') {
+          parent.add(makeBox(segLen, h, thickness, extMat, mid, yBase + y0, fixedCoord));
+          if (isExt) {
+            // Tunn vit insida så väggarna inne alltid är klarvita
+            const insideZ = fixedCoord + (fixedCoord < 7.6 ? thickness / 2 - 0.01 : -thickness / 2 + 0.01);
+            // Insidan hanteras av separata rumsklädslar eller tunn beläggning
+          }
+        } else {
+          parent.add(makeBox(thickness, h, segLen, extMat, fixedCoord, yBase + y0, mid));
+        }
+      };
+
+      let cursor = start;
+      for (const op of sorted) {
+        const oStart = op.pos - op.width / 2;
+        const oEnd = op.pos + op.width / 2;
+        // Solid vägg före öppning
+        addSegment(cursor, oStart, 0, wallH);
+        // Under öppning (bröstning)
+        if (op.sill > 0.01) addSegment(oStart, oEnd, 0, op.sill);
+        // Över öppning (överstycke)
+        const topY = op.sill + op.height;
+        if (wallH - topY > 0.01) addSegment(oStart, oEnd, topY, wallH - topY);
+
+        // Lägg till karm, glas & spröjs/dörrblad
+        addOpeningFrame(parent, axis, op.pos, fixedCoord, thickness, yBase + op.sill, op.width, op.height, op.type);
+        cursor = oEnd;
+      }
+      // Solid vägg efter sista öppning
+      addSegment(cursor, end, 0, wallH);
+    }
+
+    function addOpeningFrame(parent, axis, pos, fixedCoord, thick, y0, w, h, type) {
+      const grp = new THREE.Group();
+      if (axis === 'X') {
+        grp.position.set(pos, y0, fixedCoord);
+      } else {
+        grp.position.set(fixedCoord, y0, pos);
+        grp.rotation.y = Math.PI / 2;
+      }
+
+      const frameT = 0.065;
+      const frameD = thick + 0.02;
+
+      if (type === 'window' || type === 'patio') {
+        // Yttre mörkgrå karm (RAL 7043)
+        grp.add(makeBox(w, frameT, frameD, MATS.metalDark, 0, 0, 0));
+        grp.add(makeBox(w, frameT, frameD, MATS.metalDark, 0, h - frameT, 0));
+        grp.add(makeBox(frameT, h, frameD, MATS.metalDark, -w / 2 + frameT / 2, 0, 0));
+        grp.add(makeBox(frameT, h, frameD, MATS.metalDark, w / 2 - frameT / 2, 0, 0));
+
+        // Glasruta
+        grp.add(makeBox(w - frameT * 2, h - frameT * 2, 0.02, MATS.glass, 0, frameT, 0, false, false));
+
+        // Spröjs (enligt fasadritning 23127-4)
+        if (w >= 0.75 && h >= 1.1) {
+          grp.add(makeBox(0.03, h - frameT * 2, 0.04, MATS.metalDark, 0, frameT, 0, false, false));
+          grp.add(makeBox(w - frameT * 2, 0.03, 0.04, MATS.metalDark, 0, h * 0.5, 0, false, false));
+        }
+        if (type === 'patio') {
+          // Dubbel altandörr mittpost + handtag
+          grp.add(makeBox(0.07, h - frameT * 2, frameD * 0.85, MATS.metalDark, 0, frameT, 0));
+          grp.add(makeBox(w - frameT * 2, 0.03, 0.04, MATS.metalDark, 0, h * 0.34, 0, false, false));
+          grp.add(makeBox(w - frameT * 2, 0.03, 0.04, MATS.metalDark, 0, h * 0.67, 0, false, false));
+        }
+      } else if (type === 'entry') {
+        // Ytterdörr Noret V78-G Mörkgrå (10x21/H till höger) + sidoljus (4x21 till vänster) enligt 23127-1
+        grp.add(makeBox(w, frameT, frameD, MATS.metalDark, 0, h - frameT, 0));
+        grp.add(makeBox(frameT, h, frameD, MATS.metalDark, -w / 2 + frameT / 2, 0, 0));
+        grp.add(makeBox(frameT, h, frameD, MATS.metalDark, w / 2 - frameT / 2, 0, 0));
+        const doorW = 0.96;
+        const slW = w - doorW - frameT * 2;
+        // Sidoljus (0.4 m) till vänster
+        if (slW > 0.15) {
+          grp.add(makeBox(slW, h - frameT * 2, 0.025, MATS.glass, -w / 2 + frameT + slW / 2, frameT, 0, false, false));
+          grp.add(makeBox(0.05, h - frameT, frameD * 0.85, MATS.metalDark, -w / 2 + frameT + slW, 0, 0));
+        }
+        // Dörrblad (1.0 m) till höger
+        const doorCenterX = w / 2 - frameT - doorW / 2;
+        grp.add(makeBox(doorW, h - frameT, 0.07, MATS.doorDark, doorCenterX, 0, 0));
+        // Smalt vertikalt glas i dörren
+        grp.add(makeBox(0.16, 0.95, 0.08, MATS.glass, doorCenterX - 0.05, 0.95, 0, false, false));
+        // Handtag rostfritt
+        grp.add(makeBox(0.14, 0.025, 0.14, MATS.chrome, doorCenterX - doorW / 2 + 0.12, 1.02, 0));
+      }
+
+      parent.add(grp);
+    }
+
+    // Bygg en innervägg med eventuell dörröppning
+    function addInnerWall(parent, x1, z1, x2, z2, doorOffset = null, doorW = 0.90, customMat = null) {
+      const mat = customMat || MATS.intWall;
+      const dx = x2 - x1, dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      const isX = Math.abs(dx) > Math.abs(dz);
+      const yBase = H.FLOOR_Y;
+      const wallH = H.CEIL_H;
+
+      const buildPiece = (t0, t1, y0, h) => {
+        const seg = t1 - t0;
+        if (seg <= 0.005 || h <= 0.005) return;
+        const mid = (t0 + t1) / 2;
+        const px = isX ? x1 + mid : (x1 + x2) / 2;
+        const pz = isX ? (z1 + z2) / 2 : z1 + mid;
+        const w = isX ? seg : H.IWALL;
+        const d = isX ? H.IWALL : seg;
+        parent.add(makeBox(w, h, d, mat, px, yBase + y0, pz));
+      };
+
+      if (doorOffset === null) {
+        buildPiece(0, len, 0, wallH);
+      } else {
+        const d0 = doorOffset - doorW / 2;
+        const d1 = doorOffset + doorW / 2;
+        buildPiece(0, d0, 0, wallH);
+        buildPiece(d0, d1, 2.10, wallH - 2.10); // Överstycke ovan 210cm dörr
+        buildPiece(d1, len, 0, wallH);
+      }
+    }
+
+    // Skapa en dörröppningsbåge på golvet (visuell hjälp vid möblering)
+    function addDoorSwingArc(parent, hingeX, hingeZ, radius, startAngle, endAngle) {
+      const pts = [];
+      const segs = 20;
+      pts.push(new THREE.Vector3(hingeX, H.FLOOR_Y + 0.018, hingeZ));
+      for (let i = 0; i <= segs; i++) {
+        const a = startAngle + (endAngle - startAngle) * (i / segs);
+        pts.push(new THREE.Vector3(hingeX + Math.cos(a) * radius, H.FLOOR_Y + 0.018, hingeZ + Math.sin(a) * radius));
+      }
+      pts.push(new THREE.Vector3(hingeX, H.FLOOR_Y + 0.018, hingeZ));
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x2f3e36, transparent: true, opacity: 0.42 }));
+      parent.add(line);
+    }
+
+    function buildHouse178() {
+      houseGroup = new THREE.Group();
+      roofGroup = new THREE.Group();
+      doorsGroup = new THREE.Group();
+
+      // 1. BETONGPLATTA / SOCKEL (exakt L-form enligt 23127-1)
+      // Långa flygeln (vänster): X 0.0 -> 4.5, Z 0.0 -> 13.0
+      houseGroup.add(makeBox(4.50, H.FLOOR_Y, 13.00, MATS.foundation, 2.25, 0, 6.50, true, true));
+      // Korta flygeln (höger): X 4.5 -> 12.5, Z 7.5 -> 12.6
+      houseGroup.add(makeBox(8.00, H.FLOOR_Y, 5.10, MATS.foundation, 8.50, 0, 10.05, true, true));
+
+      // 2. GOLVYTOR (Parkett Shade Ek Cream White + Klinker 20x20 CLAY i Entré, WC, Bad, Tvätt)
+      const fy = H.FLOOR_Y + 0.004;
+      // Parkett långa flygeln (Sovrum 1 + Kök)
+      const pLong = new THREE.Mesh(new THREE.PlaneGeometry(3.876, 8.85), MATS.parquet);
+      pLong.rotation.x = -Math.PI / 2;
+      pLong.position.set(2.25, fy, 4.73);
+      pLong.receiveShadow = true;
+      houseGroup.add(pLong);
+
+      // Parkett korta flygeln (Vardagsrum + 1/2-Rum 1 & 2)
+      const pShort = new THREE.Mesh(new THREE.PlaneGeometry(7.90, 4.476), MATS.parquet);
+      pShort.rotation.x = -Math.PI / 2;
+      pShort.position.set(8.24, fy, 10.05);
+      pShort.receiveShadow = true;
+      houseGroup.add(pShort);
+
+      // Klinker CLAY i WC/DU, Tvätt, Entré, WC
+      const kLeft = new THREE.Mesh(new THREE.PlaneGeometry(3.876, 3.55), MATS.klinker);
+      kLeft.rotation.x = -Math.PI / 2;
+      kLeft.position.set(2.25, fy + 0.002, 10.92);
+      kLeft.receiveShadow = true;
+      houseGroup.add(kLeft);
+
+      const kWC = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.25), MATS.klinker);
+      kWC.rotation.x = -Math.PI / 2;
+      kWC.position.set(4.65, fy + 0.002, 10.25);
+      kWC.receiveShadow = true;
+      houseGroup.add(kWC);
+
+      // 3. YTTERVÄGGAR (312 mm tjocka, exakt enligt 23127-1 & 23127-2)
+      const t = H.WALL;
+      const wh = H.CEIL_H;
+
+      // Toppvägg Sovrum 1 (Z = 0.156, X: 0.0 -> 4.5) med fönster 5x13 Ö
+      buildWallWithOpenings(houseGroup, 'X', 0.00, 4.50, t / 2, t, wh, [
+        { pos: 3.45, width: 0.50, sill: 0.90, height: 1.30, type: 'window' }
+      ]);
+
+      // Vänster långvägg (X = t/2, Z: 0.0 -> 13.0) – hel fasad utan fönster (Fasad 4)
+      buildWallWithOpenings(houseGroup, 'Z', 0.00, 13.00, t / 2, t, wh, []);
+
+      // Botten gavel Entré/Tvätt (Z = 13.0 - t/2, X: 0.0 -> 4.5) med fönster 5x5 Ö + SL 4x21 + Entrédörr 10x21/H
+      buildWallWithOpenings(houseGroup, 'X', 0.00, 4.50, 13.00 - t / 2, t, wh, [
+        { pos: 1.40, width: 0.50, sill: 1.60, height: 0.50, type: 'window' },
+        { pos: 3.40, width: 1.40, sill: 0.00, height: 2.10, type: 'entry' }
+      ]);
+
+      // Entrétak mörkgrått RAL 7011 ovan huvudentré
+      houseGroup.add(makeBox(1.90, 0.09, 0.95, MATS.metalDark, 3.40, H.FLOOR_Y + 2.25, 13.45));
+      // Betongsteg vid entré
+      houseGroup.add(makeBox(1.80, 0.14, 0.85, MATS.foundation, 3.40, 0.02, 13.42));
+
+      // Innergårdsvägg långa flygeln (X = 4.5 - t/2, Z: 0.0 -> 7.5)
+      // 2x 11x13 Ö i Sovrum 1, 2x 11x21 F i Kök
+      buildWallWithOpenings(houseGroup, 'Z', 0.00, 7.50, 4.50 - t / 2, t, wh, [
+        { pos: 1.40, width: 1.10, sill: 0.90, height: 1.30, type: 'window' },
+        { pos: 2.75, width: 1.10, sill: 0.90, height: 1.30, type: 'window' },
+        { pos: 5.05, width: 1.10, sill: 0.10, height: 2.10, type: 'window' },
+        { pos: 6.45, width: 1.10, sill: 0.10, height: 2.10, type: 'window' }
+      ]);
+
+      // Innergårdsvägg korta flygeln (Z = 7.5 + t/2, X: 4.5 -> 12.5)
+      // 6x21 F + 15x21 altandörr + 6x21 F i Vardagsrum, samt 8x13 Ö i 1/2-Rum 1
+      buildWallWithOpenings(houseGroup, 'X', 4.50, 12.50, 7.50 + t / 2, t, wh, [
+        { pos: 6.35, width: 0.60, sill: 0.10, height: 2.10, type: 'window' },
+        { pos: 7.45, width: 1.50, sill: 0.05, height: 2.10, type: 'patio' },
+        { pos: 8.55, width: 0.60, sill: 0.10, height: 2.10, type: 'window' },
+        { pos: 10.95, width: 0.80, sill: 0.90, height: 1.30, type: 'window' }
+      ]);
+
+      // Höger gavel 1/2-Rum 1 & 2 (X = 12.5 - t/2, Z: 7.5 -> 12.6) – hel vägg
+      buildWallWithOpenings(houseGroup, 'Z', 7.50, 12.60, 12.50 - t / 2, t, wh, []);
+
+      // Botten långvägg mot Gotö Allé / marksten (Z = 12.6 - t/2, X: 4.5 -> 12.5)
+      // 2x 11x5 Ö högt placerade i Vardagsrum, samt 8x13 Ö i 1/2-Rum 2
+      buildWallWithOpenings(houseGroup, 'X', 4.50, 12.50, 12.60 - t / 2, t, wh, [
+        { pos: 6.75, width: 1.10, sill: 1.60, height: 0.50, type: 'window' },
+        { pos: 8.15, width: 1.10, sill: 1.60, height: 0.50, type: 'window' },
+        { pos: 10.95, width: 0.80, sill: 0.90, height: 1.30, type: 'window' }
+      ]);
+
+      // Kopplingsvägg vid 400mm entréutstick (X = 4.5 - t/2, Z: 12.288 -> 13.0)
+      houseGroup.add(makeBox(t, wh, 0.72, MATS.extWall, 4.50 - t / 2, H.FLOOR_Y, 12.64));
+
+      // Vita innerbeklädnader på långa solida ytterväggar
+      const addIntLiner = (w, d, x, z) => {
+        houseGroup.add(makeBox(w, wh - 0.02, d, MATS.intWall, x, H.FLOOR_Y, z, false, true));
+      };
+      addIntLiner(0.02, 12.37, 0.32, 6.50);   // Vänster innervägg
+      addIntLiner(0.02, 4.47, 12.18, 10.05);  // Höger innervägg
+
+      // 4. INNERVÄGGAR (exakt enligt 23127-1)
+      // Sovrum 1 / Kök (Z = 3.97, dörr 9x21V till höger)
+      addInnerWall(houseGroup, 0.312, 3.97, 4.188, 3.97, 3.22, 0.90);
+
+      // Kök / WC-DU (Z = 9.15, X: 0.312 -> 2.75)
+      addInnerWall(houseGroup, 0.312, 9.15, 2.75, 9.15, null);
+
+      // WC-DU / Tvätt (Z = 11.10, X: 0.312 -> 2.75)
+      addInnerWall(houseGroup, 0.312, 11.10, 2.75, 11.10, null);
+
+      // WC-DU & Tvätt vägg mot Entré/Hall (X = 2.75, Z: 9.15 -> 12.688)
+      addInnerWall(houseGroup, 2.75, 9.15, 2.75, 11.10, 0.95, 0.90);   // Dörr till WC/DU
+      addInnerWall(houseGroup, 2.75, 11.10, 2.75, 12.688, 0.78, 0.90); // Dörr till Tvätt
+
+      // Lilla WC (X: 4.10 -> 5.20, Z: 9.65 -> 10.85) & ST/Garderob nedanför (Z: 10.85 -> 12.288)
+      addInnerWall(houseGroup, 5.20, 9.65, 5.20, 12.288, null);        // Vägg mot Vardagsrum (TV-vägg)
+      addInnerWall(houseGroup, 4.10, 9.65, 5.20, 9.65, null);          // Toppvägg WC
+      addInnerWall(houseGroup, 4.10, 10.85, 5.20, 10.85, null);        // Botten WC / Topp ST
+      addInnerWall(houseGroup, 4.10, 9.65, 4.10, 10.85, 0.60, 0.78);   // Dörr till lilla WC
+
+      // 1/2-Rum 1 & 2 (X = 9.65, Z: 7.812 -> 12.288)
+      addInnerWall(houseGroup, 9.65, 7.812, 9.65, 10.05, 1.55, 0.90);  // Dörr 1/2-Rum 1
+      addInnerWall(houseGroup, 9.65, 10.05, 9.65, 12.288, 0.68, 0.90); // Dörr 1/2-Rum 2
+      addInnerWall(houseGroup, 9.65, 10.05, 12.188, 10.05, null);      // Mellanvägg 1/2-Rum 1 & 2
+
+      // 5. DÖRRÖPPNINGSZONER (bågar på golvet)
+      addDoorSwingArc(doorsGroup, 3.98, 3.92, 0.85, -Math.PI, -Math.PI / 2);   // Sovrum 1
+      addDoorSwingArc(doorsGroup, 2.75, 9.65, 0.85, 0, Math.PI / 2);           // WC/DU
+      addDoorSwingArc(doorsGroup, 2.75, 11.43, 0.85, 0, Math.PI / 2);          // Tvätt
+      addDoorSwingArc(doorsGroup, 4.10, 10.64, 0.72, -Math.PI, -Math.PI / 2);  // Lilla WC
+      addDoorSwingArc(doorsGroup, 9.65, 9.81, 0.85, -Math.PI / 2, 0);          // 1/2-Rum 1
+      addDoorSwingArc(doorsGroup, 9.65, 10.28, 0.85, 0, Math.PI / 2);          // 1/2-Rum 2
+      addDoorSwingArc(doorsGroup, 6.70, 7.50, 0.75, -Math.PI / 2, 0);          // Altandörr V
+      addDoorSwingArc(doorsGroup, 8.20, 7.50, 0.75, -Math.PI, -Math.PI / 2);   // Altandörr H
+      addDoorSwingArc(doorsGroup, 3.88, 12.95, 0.92, Math.PI / 2, Math.PI);    // Ytterdörr
+      houseGroup.add(doorsGroup);
+
+      // 6. FAST INREDNING & TILLVAL (Enligt Tillvalslista 178.pdf & 23127-1)
+      buildFixedInterior(houseGroup);
+
+      // 7. TAKKONSTRUKTION (30° långa flygeln, 27° korta flygeln, nock 4,50 m)
+      buildRoof(roofGroup);
+      houseGroup.add(roofGroup);
+
+      scene.add(houseGroup);
+    }
+
+    function buildFixedInterior(parent) {
+      const y = H.FLOOR_Y;
+
+      // --- KÖK (Ballingslöv Aroma Vit, Fusion Grey bänkskiva, Siemens rostfria vitvaror) ---
+      // Högskåp Ugn & Mikro (U/M) längs vänster vägg vid Z = 4.35, X = 0.63
+      parent.add(makeBox(0.60, 2.28, 0.62, MATS.kitchenCab, 0.63, y, 4.35));
+      parent.add(makeBox(0.03, 0.56, 0.56, MATS.stainless, 0.94, y + 0.88, 4.35)); // Inbyggnadsugn
+      parent.add(makeBox(0.03, 0.36, 0.56, MATS.stainless, 0.94, y + 1.48, 4.35)); // Inbyggnadsmikro
+
+      // Bänkskåp längs vänster vägg (Z: 4.66 -> 9.08)
+      parent.add(makeBox(0.60, 0.87, 4.42, MATS.kitchenCab, 0.63, y, 6.87));
+      // Bänkskiva Fusion Grey (30 mm)
+      parent.add(makeBox(0.62, 0.035, 4.44, MATS.countertop, 0.64, y + 0.87, 6.87));
+      // Induktionshäll (svart glas)
+      parent.add(makeBox(0.52, 0.012, 0.60, new THREE.MeshStandardMaterial({ color: 0x16181a, roughness: 0.15 }), 0.64, y + 0.905, 5.55));
+      // Köksfläkt Zilga II 60 cm rostfri
+      parent.add(makeBox(0.48, 0.07, 0.60, MATS.stainless, 0.58, y + 1.55, 5.55));
+      parent.add(makeBox(0.28, 0.88, 0.30, MATS.stainless, 0.48, y + 1.62, 5.55));
+      // Diskmaskin Siemens rostfri (DM)
+      parent.add(makeBox(0.03, 0.80, 0.58, MATS.stainless, 0.94, y + 0.06, 6.60));
+      // Underlimmad diskho SQ 50 + Mora Lynx blandare
+      parent.add(makeBox(0.42, 0.02, 0.52, MATS.stainless, 0.64, y + 0.90, 7.55));
+      parent.add(makeBox(0.04, 0.30, 0.04, MATS.chrome, 0.45, y + 0.91, 7.55));
+      parent.add(makeBox(0.16, 0.03, 0.03, MATS.chrome, 0.52, y + 1.18, 7.55));
+      // Överskåp kök
+      parent.add(makeBox(0.36, 0.82, 2.95, MATS.kitchenCab, 0.51, y + 1.46, 7.58));
+
+      // Vinkeldel kök + Kyl (K) & Frys (F) i rostfritt mot WC/DU-väggen (Z = 8.78)
+      parent.add(makeBox(0.60, 0.87, 0.62, MATS.kitchenCab, 1.23, y, 8.78));
+      parent.add(makeBox(0.62, 0.035, 0.64, MATS.countertop, 1.23, y + 0.87, 8.78));
+      // Kyl & Frys (2 x 60 cm, rostfria Siemens + överskåp)
+      parent.add(makeBox(0.58, 1.88, 0.62, MATS.stainless, 1.85, y, 8.78));
+      parent.add(makeBox(0.58, 1.88, 0.62, MATS.stainless, 2.46, y, 8.78));
+      parent.add(makeBox(1.22, 0.40, 0.62, MATS.kitchenCab, 2.15, y + 1.88, 8.78));
+
+      // --- GARDEROBER (Harmoni vit, 60 cm breda, 228 cm höga) ---
+      // 4 st i Sovrum 1 (X: 0.35 -> 2.75, Z = 3.62)
+      for (let i = 0; i < 4; i++) {
+        parent.add(makeBox(0.59, 2.28, 0.60, MATS.kitchenCab, 0.65 + i * 0.60, y, 3.62));
+      }
+      // 1 st i 1/2-Rum 1 (topp-vänster hörn)
+      parent.add(makeBox(0.60, 2.28, 0.60, MATS.kitchenCab, 10.02, y, 8.15));
+      // 1 st i 1/2-Rum 2 (botten-vänster hörn)
+      parent.add(makeBox(0.60, 2.28, 0.60, MATS.kitchenCab, 10.02, y, 11.93));
+      // Städskåp (ST) + hatthylla i Entré (X = 4.84, Z = 11.20..12.20)
+      parent.add(makeBox(0.60, 2.28, 0.60, MATS.kitchenCab, 4.84, y, 11.20));
+      parent.add(makeBox(0.35, 0.04, 0.72, MATS.kitchenCab, 4.97, y + 1.80, 11.88)); // Hatthylla
+
+      // --- BADRUM WC/DU (4,6 m²) ---
+      // Duschhörna Imber II 90x90 cm i klarglas + krom (övre vänstra hörnet)
+      parent.add(makeBox(0.02, 2.00, 0.90, MATS.glass, 1.22, y, 9.62, false, false));
+      parent.add(makeBox(0.90, 2.00, 0.02, MATS.glass, 0.77, y, 10.07, false, false));
+      parent.add(makeBox(0.04, 2.00, 0.04, MATS.chrome, 1.22, y, 10.07));
+      // Takdusch Azur
+      parent.add(makeBox(0.04, 1.15, 0.04, MATS.chrome, 0.75, y + 1.05, 9.25));
+      const showerHead = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.02, 16), MATS.chrome);
+      showerHead.position.set(0.75, y + 2.18, 9.48);
+      parent.add(showerHead);
+      // WC-stol IFÖ Spira 6260
+      addToilet(parent, 0.65, y, 10.58, Math.PI / 2);
+      // Badrumskommod Mono 60 vit + belysningsspegel Line 60
+      parent.add(makeBox(0.60, 0.56, 0.44, MATS.kitchenCab, 1.85, y + 0.30, 10.82));
+      parent.add(makeBox(0.62, 0.04, 0.46, MATS.porcelain, 1.85, y + 0.86, 10.82));
+      parent.add(makeBox(0.60, 0.75, 0.03, new THREE.MeshStandardMaterial({ color: 0xdce6ee, roughness: 0.08, metalness: 0.7 }), 1.85, y + 1.15, 11.02));
+      // Handdukstork Flora krom (53x87 cm)
+      parent.add(makeBox(0.53, 0.87, 0.06, MATS.chrome, 1.05, y + 1.05, 11.01));
+
+      // --- LILLA WC (1,3 m²) ---
+      addToilet(parent, 4.88, y, 10.05, -Math.PI / 2);
+      // Tvättställ Spira 15048 (40 cm)
+      parent.add(makeBox(0.40, 0.14, 0.32, MATS.porcelain, 4.55, y + 0.78, 10.62));
+
+      // --- TVÄTTSTUGA (3,9 m²) ---
+      // Siemens Tvättmaskin & Torktumlare (vita) längs toppväggen (Z = 11.48)
+      parent.add(makeBox(0.60, 0.85, 0.60, MATS.porcelain, 1.95, y, 11.48));
+      parent.add(makeBox(0.60, 0.85, 0.60, MATS.porcelain, 1.32, y, 11.48));
+      // Mörka runda luckor på TM/TT
+      const drumMat = new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.25 });
+      [1.95, 1.32].forEach(tx => {
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.04, 20), drumMat);
+        drum.rotation.x = Math.PI / 2;
+        drum.position.set(tx, y + 0.44, 11.79);
+        parent.add(drum);
+      });
+      // Överskåp Harmoni vit 100 cm ovan TM/TT
+      parent.add(makeBox(1.00, 0.70, 0.34, MATS.kitchenCab, 1.64, y + 1.50, 11.35));
+      // Tvättbänk + rostfri diskbänk längs vänster vägg (X = 0.62, Z = 12.15)
+      parent.add(makeBox(0.58, 0.86, 1.00, MATS.kitchenCab, 0.62, y, 12.15));
+      parent.add(makeBox(0.60, 0.03, 1.02, MATS.stainless, 0.62, y + 0.86, 12.15));
+    }
+
+    function addToilet(parent, x, y, z, rotY) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = rotY;
+      g.add(makeBox(0.36, 0.42, 0.56, MATS.porcelain, 0, 0, 0.06));
+      g.add(makeBox(0.36, 0.82, 0.18, MATS.porcelain, 0, 0, -0.18));
+      parent.add(g);
+    }
+
+    // Bygg sadeltak med korrekt taklutning (30° långa flygeln, 27° korta flygeln) för 23127-1
+    function buildRoof(parent) {
+      const baseY = H.FLOOR_Y + H.CEIL_H; // 2.68 m
+      const ridgeY = H.FLOOR_Y + H.RIDGE_H; // 4.68 m (4.50 m över golv)
+      const ov = 0.52; // Takutsprång
+
+      // Långa flygeln (vänster: X 0.0 -> 4.5, Z 0.0 -> 13.0)
+      const longSpanHalf = 4.50 / 2 + ov; // 2.77 m
+      const longPeakH = ridgeY - baseY;   // 2.00 m
+      const longShape = new THREE.Shape();
+      longShape.moveTo(-longSpanHalf, -0.15);
+      longShape.lineTo(0, longPeakH);
+      longShape.lineTo(longSpanHalf, -0.15);
+      longShape.lineTo(longSpanHalf, 0.05);
+      longShape.lineTo(0, longPeakH + 0.18);
+      longShape.lineTo(-longSpanHalf, 0.05);
+      longShape.closePath();
+
+      const longLen = 13.00 + ov * 2;
+      const longGeo = new THREE.ExtrudeGeometry(longShape, { depth: longLen, bevelEnabled: false });
+      const longRoof = new THREE.Mesh(longGeo, MATS.roof);
+      longRoof.position.set(2.25, baseY, -ov);
+      longRoof.castShadow = true;
+      longRoof.receiveShadow = true;
+      parent.add(longRoof);
+
+      // Gavelspetsar i träpanel (långa flygeln, Z = 0.01 och Z = 12.69)
+      const gLongShape = new THREE.Shape();
+      gLongShape.moveTo(-2.25, 0);
+      gLongShape.lineTo(0, longPeakH);
+      gLongShape.lineTo(2.25, 0);
+      gLongShape.closePath();
+      const gLongGeo = new THREE.ExtrudeGeometry(gLongShape, { depth: 0.30, bevelEnabled: false });
+      const g1 = new THREE.Mesh(gLongGeo, MATS.extWall);
+      g1.position.set(2.25, baseY, 0.01);
+      g1.castShadow = true;
+      parent.add(g1);
+      const g2 = new THREE.Mesh(gLongGeo, MATS.extWall);
+      g2.position.set(2.25, baseY, 12.69);
+      g2.castShadow = true;
+      parent.add(g2);
+
+      // Korta flygeln (höger: X 2.25 -> 12.50+ov för rent möte i vinkeln, Z 7.5 -> 12.6)
+      const shortSpanHalf = 5.10 / 2 + ov; // 3.07 m
+      const shortShape = new THREE.Shape();
+      shortShape.moveTo(-shortSpanHalf, -0.15);
+      shortShape.lineTo(0, longPeakH);
+      shortShape.lineTo(shortSpanHalf, -0.15);
+      shortShape.lineTo(shortSpanHalf, 0.05);
+      shortShape.lineTo(0, longPeakH + 0.18);
+      shortShape.lineTo(-shortSpanHalf, 0.05);
+      shortShape.closePath();
+
+      const shortLen = 10.25 + ov;
+      const shortGeo = new THREE.ExtrudeGeometry(shortShape, { depth: shortLen, bevelEnabled: false });
+      const shortRoof = new THREE.Mesh(shortGeo, MATS.roof);
+      shortRoof.rotation.y = Math.PI / 2;
+      shortRoof.position.set(2.25, baseY, 10.05);
+      shortRoof.castShadow = true;
+      shortRoof.receiveShadow = true;
+      parent.add(shortRoof);
+
+      // Gavelspets höger (X = 12.19)
+      const gShortShape = new THREE.Shape();
+      gShortShape.moveTo(-2.55, 0);
+      gShortShape.lineTo(0, longPeakH);
+      gShortShape.lineTo(2.55, 0);
+      gShortShape.closePath();
+      const gShortGeo = new THREE.ExtrudeGeometry(gShortShape, { depth: 0.30, bevelEnabled: false });
+      const g3 = new THREE.Mesh(gShortGeo, MATS.extWall);
+      g3.rotation.y = Math.PI / 2;
+      g3.position.set(12.19, baseY, 10.05);
+      g3.castShadow = true;
+      parent.add(g3);
+
+      // Mörkgrå hängrännor (Plannja RAL 7011)
+      parent.add(makeBox(0.11, 0.10, longLen, MATS.metalDark, -ov, baseY - 0.15, 6.50, false, false));
+      parent.add(makeBox(0.11, 0.10, 7.50 + ov, MATS.metalDark, 4.50 + ov, baseY - 0.15, 3.75 - ov / 2, false, false));
+      parent.add(makeBox(8.00 + ov, 0.10, 0.11, MATS.metalDark, 8.50 + ov / 2, baseY - 0.15, 12.60 + ov, false, false));
+    }
+
+    /* =========================================================================
+       4. TOMT 3:178 (498 kvm), MARKSTEN, FÖRRÅD, STAKET, HÄCKAR & KVARTERET
+       Exakt enligt Situationsplan 1_2.pdf & Tillval marksten 3_178.pdf
+       ========================================================================= */
+    function buildPlotAndNeighborhood() {
+      // Stor bakgrundsmark (omgivande grönområde GOTÖ ga:7 m.m.)
+      const bigGround = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x7b9e66, roughness: 0.98 }));
+      bigGround.rotation.x = -Math.PI / 2;
+      bigGround.position.set(14, -0.06, 22);
+      bigGround.receiveShadow = true;
+      scene.add(bigGround);
+
+      // Tomt 3:178 gräsmatta (498 kvm: bredd ~16.4 m [-2.2 .. 14.2], längd ~31.16 m [-13.0 .. 18.2])
+      const lawn = new THREE.Mesh(new THREE.PlaneGeometry(16.4, 31.2), MATS.grass);
+      lawn.rotation.x = -Math.PI / 2;
+      lawn.position.set(6.0, 0.01, 2.6);
+      lawn.receiveShadow = true;
+      scene.add(lawn);
+
+      // Öppen träaltan i husvinkeln (öppen uteplats: X 4.5..9.2, Z 3.7..7.5)
+      scene.add(makeBox(4.70, 0.14, 3.80, MATS.deck, 6.85, 0.01, 5.60, false, true));
+
+      // Tillval marksten 3_178.pdf: 38,9 m² grå marksten Stil längs entré & parkering
+      // Bredd 2,81 m (2 807,4 mm) framför korta flygeln & entrén, samt ut mot tomtgränsen vid entrén
+      scene.add(makeBox(13.50, 0.04, 2.81, MATS.paving, 6.45, 0.01, 14.00, false, true));
+      // Extra stenläggning på vänster sida vid entrén (mot nordvästra hörnet/gatan)
+      scene.add(makeBox(2.50, 0.04, 3.60, MATS.paving, -0.95, 0.01, 14.30, false, true));
+
+      // 2 st asfalterade parkeringsrutor (1P + 1P) längs Gotö Allé direkt framför markstenen
+      const parkMat = MATS.asphalt;
+      scene.add(makeBox(10.40, 0.03, 2.75, parkMat, 8.20, 0.005, 16.80, false, true));
+      // Vita parkeringslinjer för 1P + 1P
+      const lineMat = new THREE.MeshStandardMaterial({ color: 0xeaeaea, roughness: 0.8 });
+      scene.add(makeBox(0.08, 0.035, 2.65, lineMat, 3.05, 0.008, 16.80, false, false));
+      scene.add(makeBox(0.08, 0.035, 2.65, lineMat, 8.20, 0.008, 16.80, false, false));
+      scene.add(makeBox(0.08, 0.035, 2.65, lineMat, 13.35, 0.008, 16.80, false, false));
+
+      // Förråd 178 (4,9 m² – Ritning 23127-5: 3,152 x 2,252 m) placerat i trädgården nära gränsen mot 177
+      buildShed(scene, 11.4, 0, -1.8, -Math.PI / 2);
+
+      // Gröna häckar runt yttergränserna på tomt 178 (utom gränsen mot grannen 177 som har vitt staket!)
+      // Vänster gräns (NV mot GOTÖ ga:7 / slänt, X = -2.2)
+      scene.add(makeBox(0.65, 1.15, 29.0, MATS.hedge, -2.2, 0, 1.5));
+      // Bakre gräns (NO mot GOTÖ 3:127, Z = -13.0)
+      scene.add(makeBox(16.6, 1.15, 0.65, MATS.hedge, 6.0, 0, -13.0));
+
+      // Vitt trästaket mellan din tomt (178) och grannens tomt (177) längs X = 14.2
+      buildWhiteFence(scene, 14.2, -12.8, 15.6);
+
+      // --- KVARTERET: GATOR & GRANNAR (Exakt enligt Situationsplan 1_2.pdf) ---
+      neighborsGroup = new THREE.Group();
+
+      // Gotö Allé (löper längs X-axeln rakt framför 178 & 177, möter Gotö Långgata vid X = 32)
+      neighborsGroup.add(makeBox(66, 0.02, 6.2, MATS.asphalt, 2, -0.01, 21.3, false, true));
+      // Gotö Långgata (löper längs Z-axeln vinkelrätt mot Gotö Allé, förbi 177, 175, 174 & 65)
+      neighborsGroup.add(makeBox(7.2, 0.02, 108, MATS.asphalt, 35.6, -0.01, 28, false, true));
+
+      // Grannhus 177 (535 kvm, direkt till höger om 178 bakom det vita staketet, FG +7.50 -> ~0.55m lägre)
+      // Tomt 177 gräsmatta (X: 14.2 -> 31.8, Z: -13.0 -> 18.2)
+      const lawn177 = new THREE.Mesh(new THREE.PlaneGeometry(17.6, 31.2), MATS.grass);
+      lawn177.rotation.x = -Math.PI / 2;
+      lawn177.position.set(23.0, -0.44, 2.6);
+      lawn177.receiveShadow = true;
+      neighborsGroup.add(lawn177);
+      // Häck på 177:s yttergräns mot Gotö Allé & Gotö Långgata
+      neighborsGroup.add(makeBox(17.0, 1.0, 0.6, MATS.hedge, 23.0, -0.45, 18.0));
+      // Hus 177 (roterat så entré & korta flygeln ligger mot Gotö Långgata, innergården mot 178)
+      buildNeighborHouse(neighborsGroup, 30.2, -0.45, -1.5, -Math.PI / 2, false);
+      // Förråd 177 (mittemot 178:s förråd på andra sidan det vita staketet)
+      buildShed(neighborsGroup, 16.8, -0.45, -0.8, Math.PI / 2);
+      // 177:s 2 st 1P-rutor mot Gotö Långgata
+      neighborsGroup.add(makeBox(2.8, 0.03, 10.4, parkMat, 30.5, -0.44, 4.5, false, true));
+
+      // --- KVARTERET PÅ ANDRA SIDAN GOTÖ ALLÉ (Z > 24.4) ---
+      // Hus 176 (332 kvm, mittemot 178 på andra sidan Gotö Allé, FG +7.97)
+      buildNeighborHouse(neighborsGroup, 13.0, -0.08, 39.8, Math.PI, true);
+      buildShed(neighborsGroup, 1.2, -0.08, 41.5, 0);
+      neighborsGroup.add(makeBox(10.0, 0.03, 2.7, parkMat, 6.5, -0.05, 25.8, false, true));
+
+      // Hus 175 (343 kvm, i hörnet Gotö Allé / Gotö Långgata, FG +7.60)
+      buildNeighborHouse(neighborsGroup, 29.2, -0.42, 39.8, Math.PI, true);
+      buildShed(neighborsGroup, 26.8, -0.42, 41.8, Math.PI / 2);
+      neighborsGroup.add(makeBox(2.7, 0.03, 10.0, parkMat, 30.5, -0.40, 34.0, false, true));
+
+      // Hus 174 (410 kvm, längs Gotö Långgata bakom 175, FG +7.62)
+      buildNeighborHouse(neighborsGroup, 29.5, -0.40, 56.5, -Math.PI / 2, true);
+      buildShed(neighborsGroup, 14.5, -0.40, 48.5, 0.4);
+      neighborsGroup.add(makeBox(2.7, 0.03, 10.0, parkMat, 30.5, -0.38, 50.5, false, true));
+
+      // Hus 65 (492 kvm, längst ner längs Gotö Långgata bakom 174, FG +7.62)
+      buildNeighborHouse(neighborsGroup, 29.5, -0.40, 71.5, -Math.PI / 2, true);
+      buildShed(neighborsGroup, 15.8, -0.40, 62.5, 0);
+      neighborsGroup.add(makeBox(2.7, 0.03, 10.0, parkMat, 30.5, -0.38, 65.5, false, true));
+
+      scene.add(neighborsGroup);
+    }
+
+    function buildShed(parent, x, y, z, rotY) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = rotY;
+      // 3.152 x 2.252 m, höjd 2.4 m
+      g.add(makeBox(3.15, 0.14, 2.25, MATS.foundation, 0, 0, 0));
+      g.add(makeBox(3.15, 2.35, 2.25, MATS.extWall, 0, 0.14, 0));
+      // Dörr 10x21
+      g.add(makeBox(0.95, 2.05, 0.06, MATS.doorDark, 0, 0.16, 1.13));
+      // Pulpettak 14°
+      const roof = makeBox(3.65, 0.16, 2.85, MATS.roof, 0, 2.52, 0);
+      roof.rotation.x = 0.244; // 14°
+      g.add(roof);
+      parent.add(g);
+    }
+
+    function buildWhiteFence(parent, x, zStart, zEnd) {
+      const g = new THREE.Group();
+      const len = zEnd - zStart;
+      // Horisontella reglar
+      g.add(makeBox(0.05, 0.06, len, MATS.whiteFence, x, 0.30, (zStart + zEnd) / 2));
+      g.add(makeBox(0.05, 0.06, len, MATS.whiteFence, x, 0.85, (zStart + zEnd) / 2));
+      // Stolpar & spjälor
+      for (let z = zStart; z <= zEnd; z += 0.22) {
+        const isPost = Math.abs((z - zStart) % 1.98) < 0.15;
+        if (isPost) {
+          g.add(makeBox(0.09, 1.12, 0.09, MATS.whiteFence, x, 0, z));
+        } else {
+          g.add(makeBox(0.025, 1.05, 0.09, MATS.whiteFence, x + 0.03, 0.04, z));
+        }
+      }
+      parent.add(g);
+    }
+
+    // Lättviktig, exakt exteriörvolym för grannhusen (för 60 fps på mobil/iPad)
+    // mirrored = true bygger spegelvända varianten (23127-3), false bygger standard (23127-1)
+    function buildNeighborHouse(parent, x, y, z, rotY, mirrored = false) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = rotY;
+      if (mirrored) g.scale.x = -1;
+      // L-formad huskropp (12.5 x 13.0 m) i 23127-1-geometri
+      g.add(makeBox(4.50, 2.70, 13.00, MATS.extWall, 2.25, 0, 6.50));
+      g.add(makeBox(8.00, 2.70, 5.10, MATS.extWall, 8.50, 0, 10.05));
+      // Altan i husvinkeln
+      g.add(makeBox(4.20, 0.10, 3.40, MATS.deck, 6.80, 0.01, 5.60, false, true));
+      // Tak
+      const rGrp = new THREE.Group();
+      buildRoof(rGrp);
+      g.add(rGrp);
+      parent.add(g);
+    }
+
+    /* =========================================================================
+       5. MÖBELBYGGARE (Detaljerade 3D-modeller inkl. Yamaha CSP-170 & Körsbärsträd)
+       ========================================================================= */
+    function createFurnitureMesh(item) {
+      const grp = new THREE.Group();
+      grp.userData.furnitureId = item.id;
+
+      const w = item.w / 100;
+      const d = item.d / 100;
+      const h = item.h / 100;
+      const mainMat = new THREE.MeshStandardMaterial({ color: item.color || '#8c8a84', roughness: 0.72 });
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0xb99468, roughness: 0.65 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x22252a, roughness: 0.45 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.6 });
+
+      if (item.type === 'piano') {
+        // Yamaha Clavinova CSP-170 (141 x 50 x 104 cm)
+        const cabMat = new THREE.MeshStandardMaterial({ color: item.color || '#1b1d20', roughness: 0.22, metalness: 0.12 });
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.85 });
+        // Bakstycke & överdel
+        grp.add(makeBox(w, h * 0.96, d * 0.56, cabMat, 0, 0.02, -d * 0.22));
+        // Klaviaturbädd
+        grp.add(makeBox(w, h * 0.14, d * 0.46, cabMat, 0, h * 0.62, d * 0.25));
+        // Sidoben
+        grp.add(makeBox(0.05, h * 0.64, d * 0.88, cabMat, -w / 2 + 0.03, 0, 0));
+        grp.add(makeBox(0.05, h * 0.64, d * 0.88, cabMat, w / 2 - 0.03, 0, 0));
+        // Vita & svarta tangenter (88 tangenter)
+        grp.add(makeBox(w - 0.12, 0.03, 0.15, whiteMat, 0, h * 0.76, d * 0.30));
+        grp.add(makeBox(w - 0.16, 0.02, 0.08, darkMat, 0, h * 0.785, d * 0.26));
+        // Notställ
+        const stand = makeBox(0.55, 0.20, 0.02, cabMat, 0, h * 0.96, -d * 0.04);
+        stand.rotation.x = -0.25;
+        grp.add(stand);
+        // 3 mässingspedaler
+        [-0.08, 0, 0.08].forEach(px => grp.add(makeBox(0.025, 0.02, 0.09, brassMat, px, 0.06, d * 0.06)));
+        // Pianopall framför
+        grp.add(makeBox(0.55, 0.07, 0.34, cabMat, 0, 0.43, d * 0.92));
+        [[-0.23, -0.13], [0.23, -0.13], [-0.23, 0.13], [0.23, 0.13]].forEach(([lx, lz]) => {
+          grp.add(makeBox(0.04, 0.43, 0.04, cabMat, lx, 0, d * 0.92 + lz));
+        });
+      } else if (item.type === 'sofa') {
+        grp.add(makeBox(w, h * 0.36, d, mainMat, 0, h * 0.12, 0));
+        grp.add(makeBox(w, h * 0.56, d * 0.24, mainMat, 0, h * 0.44, -d * 0.38));
+        grp.add(makeBox(0.18, h * 0.55, d, mainMat, -w / 2 + 0.09, h * 0.12, 0));
+        grp.add(makeBox(0.18, h * 0.55, d, mainMat, w / 2 - 0.09, h * 0.12, 0));
+      } else if (item.type === 'lsofa') {
+        // Huvuddel
+        grp.add(makeBox(w, h * 0.38, 0.95, mainMat, 0, h * 0.12, -d / 2 + 0.475));
+        grp.add(makeBox(w, h * 0.52, 0.22, mainMat, 0, h * 0.44, -d / 2 + 0.11));
+        // Schäslong/vinkeldel
+        grp.add(makeBox(0.95, h * 0.38, d - 0.95, mainMat, w / 2 - 0.475, h * 0.12, 0.475));
+        grp.add(makeBox(0.22, h * 0.52, d, mainMat, w / 2 - 0.11, h * 0.44, 0));
+      } else if (item.type === 'doublebed' || item.type === 'singlebed') {
+        // Sängram & madrass
+        grp.add(makeBox(w, h * 0.55, d, woodMat, 0, 0.08, 0));
+        grp.add(makeBox(w - 0.06, h * 0.36, d - 0.06, mainMat, 0, h * 0.62, 0));
+        // Sänggavel
+        grp.add(makeBox(w, h * 1.75, 0.08, mainMat, 0, 0.08, -d / 2 + 0.04));
+        // Kuddar
+        const pCount = item.type === 'doublebed' ? 2 : 1;
+        for (let i = 0; i < pCount; i++) {
+          const px = pCount === 2 ? (i === 0 ? -w * 0.24 : w * 0.24) : 0;
+          grp.add(makeBox(w / pCount * 0.68, 0.13, 0.42, whiteMat, px, h * 0.96, -d / 2 + 0.35));
+        }
+      } else if (item.type === 'dining' || item.type === 'patioset') {
+        // Bordsskiva + ben
+        grp.add(makeBox(w, 0.045, d, mainMat, 0, h - 0.045, 0));
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+          grp.add(makeBox(0.06, h - 0.045, 0.06, mainMat, sx * (w / 2 - 0.12), 0, sz * (d / 2 - 0.12)));
+        });
+        // Stolar
+        const chairPositions = [-w * 0.32, 0, w * 0.32];
+        chairPositions.forEach(cx => {
+          [-1, 1].forEach(side => {
+            const cz = side * (d / 2 + 0.22);
+            grp.add(makeBox(0.42, 0.05, 0.42, darkMat, cx, 0.44, cz));
+            grp.add(makeBox(0.42, 0.42, 0.05, mainMat, cx, 0.44, cz + side * 0.19));
+          });
+        });
+      } else if (item.type === 'desk') {
+        grp.add(makeBox(w, 0.04, d, mainMat, 0, h - 0.04, 0));
+        grp.add(makeBox(0.05, h - 0.04, d - 0.08, darkMat, -w / 2 + 0.06, 0, 0));
+        grp.add(makeBox(0.05, h - 0.04, d - 0.08, darkMat, w / 2 - 0.06, 0, 0));
+        // Skärm på skrivbordet
+        grp.add(makeBox(0.60, 0.36, 0.03, darkMat, 0, h + 0.10, -d * 0.26));
+        grp.add(makeBox(0.06, 0.12, 0.06, darkMat, 0, h, -d * 0.26));
+        // Kontorsstol
+        grp.add(makeBox(0.48, 0.07, 0.46, darkMat, 0, 0.45, d * 0.65));
+        grp.add(makeBox(0.46, 0.50, 0.06, darkMat, 0, 0.48, d * 0.86));
+      } else if (item.type === 'tv') {
+        grp.add(makeBox(w, h, d, darkMat, 0, 0, 0));
+        grp.add(makeBox(w - 0.04, h - 0.04, 0.01, new THREE.MeshStandardMaterial({ color: 0x0c0e11, roughness: 0.1, metalness: 0.3 }), 0, 0.02, d / 2 + 0.005));
+      } else if (item.type === 'cherrytree') {
+        // Körsbärsträd med organisk stam & rosa-vit blomkrona
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4334, roughness: 0.92 });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, h * 0.52, 10), trunkMat);
+        trunk.position.y = h * 0.26;
+        trunk.castShadow = true;
+        grp.add(trunk);
+
+        const blossomColors = [0xf7c5d3, 0xf2a9be, 0xfbe0e8, 0xe899b1];
+        const puffs = [
+          [0, h * 0.72, 0, w * 0.36],
+          [-w * 0.22, h * 0.65, w * 0.14, w * 0.27],
+          [w * 0.23, h * 0.66, -w * 0.10, w * 0.28],
+          [w * 0.08, h * 0.62, w * 0.22, w * 0.25],
+          [-w * 0.14, h * 0.76, -w * 0.18, w * 0.25]
+        ];
+        puffs.forEach(([px, py, pz, r], idx) => {
+          const bMat = new THREE.MeshStandardMaterial({ color: blossomColors[idx % blossomColors.length], roughness: 0.88 });
+          const sphere = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), bMat);
+          sphere.position.set(px, py, pz);
+          sphere.castShadow = true;
+          sphere.receiveShadow = true;
+          grp.add(sphere);
+        });
+      } else if (item.type === 'armchair') {
+        grp.add(makeBox(w, h * 0.35, d, mainMat, 0, h * 0.15, 0));
+        grp.add(makeBox(w, h * 0.55, d * 0.22, mainMat, 0, h * 0.45, -d * 0.38));
+      } else {
+        // Soffbord, TV-bänk, Bokhylla, Matta eller Egen möbel
+        grp.add(makeBox(w, h, d, mainMat, 0, 0, 0));
+      }
+
+      // Placering i världen
+      const baseY = item.outdoor ? 0.02 : H.FLOOR_Y + (item.y || 0);
+      grp.position.set(item.x, baseY, item.z);
+      grp.rotation.y = THREE.MathUtils.degToRad(item.rot || 0);
+
+      // Sätt userData på alla barn för enkel raycasting
+      grp.traverse(child => {
+        if (child.isMesh) child.userData.furnitureId = item.id;
+      });
+
+      return grp;
+    }
+
+    function syncAllFurnitureMeshes() {
+      // Ta bort gamla
+      for (const [id, mesh] of furnitureMeshes.entries()) {
+        furnitureGroup.remove(mesh);
+      }
+      furnitureMeshes.clear();
+
+      for (const item of state.furniture) {
+        const mesh = createFurnitureMesh(item);
+        furnitureGroup.add(mesh);
+        furnitureMeshes.set(item.id, mesh);
+      }
+      updateSelectionRing();
+    }
+
+    function rebuildFurnitureItem(id) {
+      const item = state.furniture.find(f => f.id === id);
+      if (!item) return;
+      const old = furnitureMeshes.get(id);
+      if (old) furnitureGroup.remove(old);
+      const mesh = createFurnitureMesh(item);
+      furnitureGroup.add(mesh);
+      furnitureMeshes.set(id, mesh);
+      updateSelectionRing();
+    }
+
+    function updateSelectionRing() {
+      if (!selectionRing) return;
+      const item = state.furniture.find(f => f.id === state.selectedId);
+      if (!item) {
+        selectionRing.visible = false;
+        return;
+      }
+      const r = Math.max(item.w, item.d) / 200 + 0.18;
+      selectionRing.scale.set(r, r, 1);
+      selectionRing.position.set(item.x, (item.outdoor ? 0.04 : H.FLOOR_Y + 0.025), item.z);
+      selectionRing.visible = true;
+    }
+
+    /* =========================================================================
+       6. INTERAKTION: MARKERA & DRA MÖBLER (Mus + Touch)
+       ========================================================================= */
+    function getPointerNDC(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      return new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+      );
+    }
+
+    function hitTestFurniture(clientX, clientY) {
+      raycaster.setFromCamera(getPointerNDC(clientX, clientY), camera);
+      const meshes = [];
+      furnitureGroup.traverse(c => { if (c.isMesh) meshes.push(c); });
+      const hits = raycaster.intersectObjects(meshes, false);
+      if (hits.length > 0) {
+        return { id: hits[0].object.userData.furnitureId, point: hits[0].point };
+      }
+      return null;
+    }
+
+    function intersectFloor(clientX, clientY, isOutdoor = false) {
+      raycaster.setFromCamera(getPointerNDC(clientX, clientY), camera);
+      floorPlane.constant = isOutdoor ? -0.02 : -H.FLOOR_Y;
+      const out = new THREE.Vector3();
+      return raycaster.ray.intersectPlane(floorPlane, out) ? out : null;
+    }
+
+    function setupPointerEvents() {
+      const dom = renderer.domElement;
+
+      const onDown = (clientX, clientY, button = 0) => {
+        if (button !== 0) return;
+        pointerDownPos = { x: clientX, y: clientY };
+        pointerMoved = false;
+
+        const hit = hitTestFurniture(clientX, clientY);
+        if (hit && hit.id === state.selectedId) {
+          // Börja dra redan markerad möbel!
+          const item = state.furniture.find(f => f.id === hit.id);
+          if (item) {
+            pushUndo();
+            isDraggingFurniture = true;
+            const fp = intersectFloor(clientX, clientY, item.outdoor);
+            if (fp) dragOffset.set(item.x - fp.x, 0, item.z - fp.z);
+          }
+        }
+      };
+
+      const onMove = (clientX, clientY) => {
+        if (Math.hypot(clientX - pointerDownPos.x, clientY - pointerDownPos.y) > 6) {
+          pointerMoved = true;
+        }
+        if (!isDraggingFurniture || !state.selectedId) return;
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item) return;
+        const fp = intersectFloor(clientX, clientY, item.outdoor);
+        if (!fp) return;
+
+        let nx = fp.x + dragOffset.x;
+        let nz = fp.z + dragOffset.z;
+        if (state.snapEnabled) {
+          nx = Math.round(nx * 20) / 20; // 5 cm steg
+          nz = Math.round(nz * 20) / 20;
+        }
+        item.x = THREE.MathUtils.clamp(nx, -2.0, 13.8);
+        item.z = THREE.MathUtils.clamp(nz, -12.2, 15.0);
+
+        const mesh = furnitureMeshes.get(item.id);
+        if (mesh) {
+          mesh.position.x = item.x;
+          mesh.position.z = item.z;
+        }
+        updateSelectionRing();
+        updateInspectorReadout();
+      };
+
+      const onUp = (clientX, clientY) => {
+        if (isDraggingFurniture) {
+          isDraggingFurniture = false;
+          saveState();
+          return;
+        }
+        if (!pointerMoved) {
+          const hit = hitTestFurniture(clientX, clientY);
+          if (hit) {
+            selectFurniture(hit.id);
+          } else {
+            selectFurniture(null);
+          }
+        }
+      };
+
+      dom.addEventListener('mousedown', e => onDown(e.clientX, e.clientY, e.button));
+      window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', e => onUp(e.clientX, e.clientY));
+
+      dom.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) {
+          onDown(e.touches[0].clientX, e.touches[0].clientY, 0);
+        }
+      }, { passive: true });
+
+      dom.addEventListener('touchmove', e => {
+        if (e.touches.length === 1 && isDraggingFurniture) {
+          e.preventDefault();
+          onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+
+      dom.addEventListener('touchend', e => {
+        if (e.changedTouches.length === 1) {
+          onUp(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+        }
+      });
+    }
+
+    /* =========================================================================
+       7. UI-LOGIK, INSPEKTÖR, SCENER, LOKAL LAGRING & GITHUB-UPPDATERING
+       ========================================================================= */
+    function showToast(msg, ms = 2600) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, ms);
+    }
+
+    function showConfirm(text, onOk) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-text').textContent = text;
+      modal.classList.remove('hidden');
+      const cleanup = () => modal.classList.add('hidden');
+      document.getElementById('btn-confirm-cancel').onclick = cleanup;
+      document.getElementById('btn-confirm-ok').onclick = () => { cleanup(); onOk(); };
+    }
+
+    function pushUndo() {
+      state.undoStack.push(JSON.stringify(state.furniture));
+      if (state.undoStack.length > 30) state.undoStack.shift();
+      document.getElementById('btn-undo').disabled = state.undoStack.length === 0;
+    }
+
+    function performUndo() {
+      if (state.undoStack.length === 0) return;
+      state.furniture = JSON.parse(state.undoStack.pop());
+      document.getElementById('btn-undo').disabled = state.undoStack.length === 0;
+      syncAllFurnitureMeshes();
+      selectFurniture(null);
+      saveState();
+      showToast('Ångrade senaste ändring');
+    }
+
+    function saveState() {
+      try {
+        const payload = {
+          schemaVersion: 1,
+          appVersion: APP_VERSION,
+          updatedAt: new Date().toISOString(),
+          settings: {
+            showLabels: state.showLabels,
+            showDoors: state.showDoors,
+            showNeighbors: state.showNeighbors,
+            snapEnabled: state.snapEnabled
+          },
+          furniture: state.furniture,
+          scenes: state.scenes
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        console.warn('Kunde inte spara lokalt:', err);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
+          return;
+        }
+        const data = JSON.parse(raw);
+        if (Array.isArray(data.furniture)) {
+          // Engångsmigrering från v1.0.0 (spegelvänd) till v1.0.1 (korrekt 23127-1)
+          if (data.appVersion === 'v1.0.0') {
+            state.furniture = data.furniture.map(f => ({
+              ...f,
+              x: f.id === 'def-cherry' ? 7.60 : Number((H.W - f.x).toFixed(2)),
+              z: f.id === 'def-cherry' ? -4.80 : f.z,
+              rot: (-(f.rot || 0) + 360) % 360
+            }));
+          } else {
+            state.furniture = data.furniture;
+          }
+        } else {
+          state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
+        }
+        if (Array.isArray(data.scenes)) state.scenes = data.scenes;
+        if (data.settings) {
+          state.showLabels = data.settings.showLabels ?? true;
+          state.showDoors = data.settings.showDoors ?? true;
+          state.showNeighbors = data.settings.showNeighbors ?? true;
+          state.snapEnabled = data.settings.snapEnabled ?? true;
+        }
+      } catch (err) {
+        console.warn('Kunde inte läsa sparad data, använder standard:', err);
+        state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
+      }
+    }
+
+    function selectFurniture(id) {
+      state.selectedId = id;
+      updateSelectionRing();
+      const panel = document.getElementById('inspector-panel');
+      const item = state.furniture.find(f => f.id === id);
+      if (!item) {
+        panel.classList.add('opacity-0', 'pointer-events-none', 'translate-y-3');
+        return;
+      }
+      document.getElementById('insp-title').textContent = item.name;
+      document.getElementById('insp-w').value = item.w;
+      document.getElementById('insp-d').value = item.d;
+      document.getElementById('insp-h').value = item.h;
+      const yCm = Math.round((item.y || 0) * 100);
+      document.getElementById('insp-y').value = yCm;
+      document.getElementById('insp-y-val').textContent = `${yCm} cm`;
+      updateInspectorReadout();
+      panel.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-3');
+    }
+
+    function updateInspectorReadout() {
+      const item = state.furniture.find(f => f.id === state.selectedId);
+      if (!item) return;
+      document.getElementById('insp-rot-val').textContent = `${Math.round(item.rot || 0)}°`;
+      // Beräkna ungefärligt avstånd till närmaste inner-/yttervägg i cm (23127-1)
+      const wallXs = [0.312, 2.75, 4.188, 5.20, 9.65, 12.188];
+      const wallZs = [0.312, 3.97, 7.812, 9.15, 10.05, 11.10, 12.288, 12.688];
+      const minX = Math.min(...wallXs.map(wx => Math.abs(item.x - wx)));
+      const minZ = Math.min(...wallZs.map(wz => Math.abs(item.z - wz)));
+      const nearestCm = Math.round(Math.min(minX, minZ) * 100);
+      document.getElementById('insp-pos').textContent = item.outdoor
+        ? `Utomhus • X: ${item.x.toFixed(1)}m, Z: ${item.z.toFixed(1)}m`
+        : `Närmaste vägg (centrum): ${nearestCm} cm`;
+    }
+
+    function setRoofVisible(visible) {
+      state.roofVisible = visible;
+      roofGroup.visible = visible;
+      document.getElementById('roof-label').textContent = visible ? 'Tak: På' : 'Tak: Av';
+      const dot = document.getElementById('roof-dot');
+      dot.className = visible ? 'w-2 h-2 rounded-full bg-emerald-600' : 'w-2 h-2 rounded-full bg-amber-500';
+    }
+
+    function setActiveViewBtn(id) {
+      ['btn-view-ext', 'btn-view-plan', 'btn-view-top', 'btn-view-area'].forEach(b => {
+        document.getElementById(b).classList.toggle('active', b === id);
+      });
+    }
+
+    // SemVer-jämförelse (returnerar >0 om remote > local)
+    function compareVersions(remote, local) {
+      const pA = remote.replace(/^v/i, '').split('.').map(Number);
+      const pB = local.replace(/^v/i, '').split('.').map(Number);
+      for (let i = 0; i < 3; i++) {
+        if ((pA[i] || 0) !== (pB[i] || 0)) return (pA[i] || 0) - (pB[i] || 0);
+      }
+      return 0;
+    }
+
+    // Självdetekterande GitHub/URL-uppdatering (körs automatiskt vid start + via knapp)
+    async function checkForUpdates(manual = false) {
+      const statusEl = document.getElementById('update-status');
+      const proto = window.location.protocol;
+      if (proto !== 'http:' && proto !== 'https:') {
+        if (manual) {
+          statusEl.textContent = 'Körs som lokal fil (file://). Ladda upp till GitHub Pages för automatisk uppdatering.';
+          showToast('Lokal fil – ingen GitHub-URL aktiv');
+        }
+        return;
+      }
+
+      const baseUrl = window.location.href.split('?')[0].split('#')[0];
+      const checkUrl = `${baseUrl}?vcheck=${Date.now()}`;
+
+      try {
+        if (manual) statusEl.textContent = 'Söker efter senaste version...';
+        const res = await fetch(checkUrl, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const html = await res.text();
+        const match = html.match(/<meta\s+name="app-version"\s+content="([^"]+)"/i);
+        const remoteVer = match ? match[1].trim() : null;
+
+        if (remoteVer && compareVersions(remoteVer, APP_VERSION) > 0) {
+          const reloadKey = `lv_reloaded_${remoteVer}`;
+          if (manual || !sessionStorage.getItem(reloadKey)) {
+            sessionStorage.setItem(reloadKey, '1');
+            showToast(`Ny version ${remoteVer} hittad! Uppdaterar...`, 3500);
+            statusEl.textContent = `Ny version ${remoteVer} hittad – laddar om...`;
+            if ('caches' in window) {
+              const keys = await caches.keys();
+              await Promise.all(keys.map(k => caches.delete(k)));
+            }
+            setTimeout(() => {
+              window.location.replace(`${baseUrl}?v=${encodeURIComponent(remoteVer)}&t=${Date.now()}`);
+            }, 900);
+            return;
+          }
+        } else if (manual) {
+          statusEl.textContent = `Du har redan senaste versionen (${APP_VERSION}).`;
+          showToast(`Senaste versionen (${APP_VERSION}) är redan aktiv`);
+        }
+      } catch (err) {
+        if (manual) {
+          statusEl.textContent = 'Kunde inte nå servern just nu. Kontrollera internetanslutningen.';
+          showToast('Kunde inte söka efter uppdatering');
+        }
+      }
+    }
+
+    function buildUI() {
+      document.getElementById('version-badge').textContent = APP_VERSION;
+      document.getElementById('settings-version').textContent = APP_VERSION;
+
+      // Rumsetiketter i 3D + Rum-dropdown
+      const labelsLayer = document.getElementById('labels-layer');
+      const roomsList = document.getElementById('rooms-list');
+      ROOMS.forEach(r => {
+        const lbl = document.createElement('div');
+        lbl.className = 'room-label';
+        lbl.innerHTML = `<strong>${r.name}</strong><span>${r.area}</span>`;
+        labelsLayer.appendChild(lbl);
+        labelElements.set(r.id, lbl);
+
+        const btn = document.createElement('button');
+        btn.className = 'w-full text-left px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/5 flex items-center justify-between';
+        btn.innerHTML = `<span>${r.name}</span><span class="text-[#5c6b64]">${r.area}</span>`;
+        btn.onclick = () => {
+          if (r.id !== 'altan' && r.id !== 'tradgard') setRoofVisible(false);
+          camCtrl.flyTo(r.cx, H.FLOOR_Y + 0.6, r.cz, r.camDist, r.theta, r.phi);
+          document.getElementById('rooms-dropdown').classList.add('hidden');
+        };
+        roomsList.appendChild(btn);
+      });
+
+      // Möbelkatalog
+      const catGrid = document.getElementById('catalog-grid');
+      FURNITURE_CATALOG.forEach(def => {
+        const card = document.createElement('button');
+        card.className = 'p-2.5 rounded-xl bg-white/80 hover:bg-white border border-black/5 text-left pill-btn flex flex-col gap-0.5';
+        card.innerHTML = `
+          <div class="text-base leading-none mb-0.5">${def.icon}</div>
+          <div class="text-xs font-semibold text-[#1c2421] truncate">${def.name}</div>
+          <div class="text-[10px] text-[#5c6b64]">${def.w}×${def.d}×${def.h} cm</div>
+        `;
+        card.onclick = () => addFurnitureFromCatalog(def);
+        catGrid.appendChild(card);
+      });
+
+      // Färgval för egen möbel
+      const swatchBox = document.getElementById('custom-color-swatches');
+      CUSTOM_COLORS.forEach(hex => {
+        const b = document.createElement('button');
+        b.className = 'w-6 h-6 rounded-full border-2 transition-transform';
+        b.style.background = hex;
+        b.style.borderColor = hex === state.customColor ? '#2f3e36' : 'transparent';
+        b.onclick = () => {
+          state.customColor = hex;
+          [...swatchBox.children].forEach(c => c.style.borderColor = 'transparent');
+          b.style.borderColor = '#2f3e36';
+        };
+        swatchBox.appendChild(b);
+      });
+
+      // Vylägen
+      document.getElementById('btn-view-ext').onclick = () => {
+        setRoofVisible(true);
+        setActiveViewBtn('btn-view-ext');
+        camCtrl.flyTo(6.2, 1.0, 6.8, 23, 0.68, 1.05);
+      };
+      document.getElementById('btn-view-plan').onclick = () => {
+        setRoofVisible(false);
+        setActiveViewBtn('btn-view-plan');
+        camCtrl.flyTo(6.2, 0.2, 6.8, 17.5, 0.35, 0.58);
+      };
+      document.getElementById('btn-view-top').onclick = () => {
+        setRoofVisible(false);
+        setActiveViewBtn('btn-view-top');
+        camCtrl.flyTo(6.25, 0.2, 6.8, 18.5, 0.0, 0.06);
+      };
+      document.getElementById('btn-view-area').onclick = () => {
+        setRoofVisible(true);
+        setActiveViewBtn('btn-view-area');
+        camCtrl.flyTo(15, 0.5, 24, 62, 0.55, 0.85);
+      };
+
+      // Tak-toggle
+      document.getElementById('btn-toggle-roof').onclick = () => setRoofVisible(!state.roofVisible);
+
+      // Magnet-toggle
+      const syncSnapUI = () => {
+        document.getElementById('btn-toggle-snap').classList.toggle('active', state.snapEnabled);
+        document.getElementById('chk-snap').checked = state.snapEnabled;
+      };
+      document.getElementById('btn-toggle-snap').onclick = () => {
+        state.snapEnabled = !state.snapEnabled;
+        syncSnapUI();
+        saveState();
+        showToast(state.snapEnabled ? 'Magnetisk fästning på (5 cm)' : 'Magnetisk fästning av');
+      };
+
+      // Zoomknappar
+      document.getElementById('btn-zoom-in').onclick = () => camCtrl.zoomBy(0.8);
+      document.getElementById('btn-zoom-out').onclick = () => camCtrl.zoomBy(1.25);
+      document.getElementById('btn-reset-view').onclick = () => document.getElementById('btn-view-ext').click();
+
+      // Ångra
+      document.getElementById('btn-undo').onclick = performUndo;
+
+      // Rum-dropdown
+      document.getElementById('btn-rooms-menu').onclick = (e) => {
+        e.stopPropagation();
+        document.getElementById('rooms-dropdown').classList.toggle('hidden');
+      };
+      window.addEventListener('click', () => document.getElementById('rooms-dropdown').classList.add('hidden'));
+
+      // Möbleringspanel öppna/stäng
+      const drawer = document.getElementById('furniture-drawer');
+      const toggleDrawer = (open) => {
+        const isOpen = open !== undefined ? open : drawer.classList.contains('pointer-events-none');
+        drawer.classList.toggle('opacity-0', !isOpen);
+        drawer.classList.toggle('pointer-events-none', !isOpen);
+        drawer.classList.toggle('-translate-x-4', !isOpen);
+        document.getElementById('btn-toggle-furniture').classList.toggle('active', isOpen);
+      };
+      document.getElementById('btn-toggle-furniture').onclick = () => toggleDrawer();
+      document.getElementById('btn-close-drawer').onclick = () => toggleDrawer(false);
+
+      // Flikar i möbleringspanel
+      document.querySelectorAll('.drawer-tab').forEach(btn => {
+        btn.onclick = () => {
+          const t = btn.dataset.tab;
+          document.querySelectorAll('.drawer-tab').forEach(b => {
+            const active = b.dataset.tab === t;
+            b.className = `drawer-tab flex-1 py-1.5 text-xs font-semibold rounded-lg ${active ? 'bg-white text-[#1c2421] shadow-sm' : 'text-[#5c6b64]'}`;
+          });
+          ['catalog', 'custom', 'scenes'].forEach(id => {
+            document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== t);
+          });
+        };
+      });
+
+      // Skapa egen möbel
+      document.getElementById('btn-add-custom').onclick = () => {
+        const name = document.getElementById('custom-name').value.trim() || 'Egen möbel';
+        const w = Math.max(10, parseInt(document.getElementById('custom-w').value, 10) || 100);
+        const d = Math.max(5, parseInt(document.getElementById('custom-d').value, 10) || 60);
+        const h = Math.max(2, parseInt(document.getElementById('custom-h').value, 10) || 75);
+        const yCm = Math.max(0, parseInt(document.getElementById('custom-y').value, 10) || 0);
+        addFurnitureFromCatalog({ type: 'custom', name, w, d, h, color: state.customColor, defaultY: yCm });
+        document.getElementById('custom-name').value = '';
+      };
+
+      // Inspektörskontroller
+      document.getElementById('btn-close-inspector').onclick = () => selectFurniture(null);
+      const rotateSelected = (delta) => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item) return;
+        pushUndo();
+        item.rot = ((item.rot || 0) + delta + 360) % 360;
+        const m = furnitureMeshes.get(item.id);
+        if (m) m.rotation.y = THREE.MathUtils.degToRad(item.rot);
+        updateInspectorReadout();
+        saveState();
+      };
+      document.getElementById('btn-rot-m90').onclick = () => rotateSelected(-90);
+      document.getElementById('btn-rot-m15').onclick = () => rotateSelected(-15);
+      document.getElementById('btn-rot-p15').onclick = () => rotateSelected(15);
+      document.getElementById('btn-rot-p90').onclick = () => rotateSelected(90);
+
+      ['w', 'd', 'h'].forEach(prop => {
+        document.getElementById(`insp-${prop}`).onchange = (e) => {
+          const item = state.furniture.find(f => f.id === state.selectedId);
+          if (!item) return;
+          pushUndo();
+          item[prop] = Math.max(2, Math.min(600, parseInt(e.target.value, 10) || item[prop]));
+          rebuildFurnitureItem(item.id);
+          saveState();
+        };
+      });
+
+      document.getElementById('insp-y').oninput = (e) => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item) return;
+        const yCm = parseInt(e.target.value, 10) || 0;
+        item.y = yCm / 100;
+        document.getElementById('insp-y-val').textContent = `${yCm} cm`;
+        const m = furnitureMeshes.get(item.id);
+        if (m) m.position.y = (item.outdoor ? 0.02 : H.FLOOR_Y) + item.y;
+        saveState();
+      };
+
+      document.getElementById('btn-dup-item').onclick = () => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item) return;
+        pushUndo();
+        const copy = { ...item, id: 'f-' + Date.now(), x: item.x + 0.45, z: item.z + 0.45 };
+        state.furniture.push(copy);
+        syncAllFurnitureMeshes();
+        selectFurniture(copy.id);
+        saveState();
+        showToast(`Duplicerade ${item.name}`);
+      };
+
+      document.getElementById('btn-del-item').onclick = () => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item) return;
+        pushUndo();
+        state.furniture = state.furniture.filter(f => f.id !== item.id);
+        syncAllFurnitureMeshes();
+        selectFurniture(null);
+        saveState();
+        showToast(`Tog bort ${item.name}`);
+      };
+
+      // Scener
+      document.getElementById('btn-save-scene').onclick = () => {
+        const name = document.getElementById('scene-name-input').value.trim() || `Förslag ${state.scenes.length + 1}`;
+        state.scenes.unshift({ id: 'sc-' + Date.now(), name, furniture: JSON.parse(JSON.stringify(state.furniture)) });
+        document.getElementById('scene-name-input').value = '';
+        saveState();
+        renderScenesList();
+        showToast(`Sparade "${name}"`);
+      };
+      renderScenesList();
+
+      // Inställningsmodal
+      const modal = document.getElementById('settings-modal');
+      document.getElementById('btn-settings').onclick = () => modal.classList.remove('hidden');
+      document.getElementById('btn-close-settings').onclick = () => modal.classList.add('hidden');
+      modal.onclick = (e) => { if (e.target === modal) modal.classList.add('hidden'); };
+
+      document.getElementById('chk-labels').checked = state.showLabels;
+      document.getElementById('chk-doors').checked = state.showDoors;
+      document.getElementById('chk-neighbors').checked = state.showNeighbors;
+      syncSnapUI();
+
+      document.getElementById('chk-labels').onchange = (e) => { state.showLabels = e.target.checked; saveState(); };
+      document.getElementById('chk-doors').onchange = (e) => { state.showDoors = e.target.checked; doorsGroup.visible = state.showDoors; saveState(); };
+      document.getElementById('chk-neighbors').onchange = (e) => { state.showNeighbors = e.target.checked; neighborsGroup.visible = state.showNeighbors; saveState(); };
+      document.getElementById('chk-snap').onchange = (e) => { state.snapEnabled = e.target.checked; syncSnapUI(); saveState(); };
+
+      document.getElementById('btn-check-update').onclick = () => checkForUpdates(true);
+
+      // Export / Import JSON
+      document.getElementById('btn-export-json').onclick = () => {
+        const blob = new Blob([localStorage.getItem(STORAGE_KEY) || '{}'], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `lilla-villan-178-backup-${APP_VERSION}.json`;
+        a.click();
+        showToast('Säkerhetskopia nedladdad');
+      };
+
+      document.getElementById('input-import-json').onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!Array.isArray(parsed.furniture)) throw new Error('Ogiltigt format');
+            pushUndo();
+            state.furniture = parsed.furniture;
+            if (Array.isArray(parsed.scenes)) state.scenes = parsed.scenes;
+            syncAllFurnitureMeshes();
+            renderScenesList();
+            saveState();
+            showToast('Möblering importerad!');
+          } catch {
+            showToast('Kunde inte läsa JSON-filen');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      };
+
+      document.getElementById('btn-reset-furniture').onclick = () => {
+        showConfirm('Vill du återställa till standardmöbleringen? Nuvarande placering ersätts.', () => {
+          pushUndo();
+          state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
+          syncAllFurnitureMeshes();
+          selectFurniture(null);
+          saveState();
+          modal.classList.add('hidden');
+          showToast('Standardmöblering återställd');
+        });
+      };
+    }
+
+    function addFurnitureFromCatalog(def) {
+      pushUndo();
+      // Placera i vardagsrummet (eller trädgården om utomhus) och dölj taket så man ser direkt
+      if (!def.outdoor && state.roofVisible) setRoofVisible(false);
+      const item = {
+        id: 'f-' + Date.now() + '-' + Math.floor(Math.random() * 999),
+        type: def.type,
+        name: def.name,
+        x: def.outdoor ? 7.5 : 7.3,
+        z: def.outdoor ? -4.5 : 9.4,
+        y: (def.defaultY || 0) / 100,
+        rot: 0,
+        w: def.w,
+        d: def.d,
+        h: def.h,
+        color: def.color,
+        outdoor: !!def.outdoor
+      };
+      state.furniture.push(item);
+      syncAllFurnitureMeshes();
+      selectFurniture(item.id);
+      saveState();
+      showToast(`Lade till ${item.name} – dra för att flytta`);
+    }
+
+    function renderScenesList() {
+      const box = document.getElementById('scenes-list');
+      box.innerHTML = '';
+      if (state.scenes.length === 0) {
+        box.innerHTML = '<div class="text-xs text-[#5c6b64] py-3 text-center">Inga sparade förslag ännu.</div>';
+        return;
+      }
+      state.scenes.forEach(sc => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 p-2 rounded-xl bg-white/80 border border-black/5';
+        row.innerHTML = `
+          <button class="flex-1 text-left text-xs font-medium text-[#1c2421] truncate">${sc.name}</button>
+          <button class="text-[11px] text-red-600 px-1.5 py-0.5 rounded hover:bg-red-500/10">Ta bort</button>
+        `;
+        row.children[0].onclick = () => {
+          pushUndo();
+          state.furniture = JSON.parse(JSON.stringify(sc.furniture));
+          syncAllFurnitureMeshes();
+          selectFurniture(null);
+          saveState();
+          showToast(`Laddade "${sc.name}"`);
+        };
+        row.children[1].onclick = () => {
+          state.scenes = state.scenes.filter(s => s.id !== sc.id);
+          saveState();
+          renderScenesList();
+        };
+        box.appendChild(row);
+      });
+    }
+
+    /* =========================================================================
+       8. RUMSETIKETTER I 2D-PROJEKTION & RENDER-LOOP
+       ========================================================================= */
+    const tmpVec = new THREE.Vector3();
+
+    function updateRoomLabels() {
+      const show = state.showLabels && !state.roofVisible;
+      const w = window.innerWidth, h = window.innerHeight;
+      ROOMS.forEach(r => {
+        const el = labelElements.get(r.id);
+        if (!el) return;
+        const visible = show || (state.showLabels && (r.id === 'altan' || r.id === 'tradgard'));
+        if (!visible) {
+          el.style.opacity = '0';
+          return;
+        }
+        tmpVec.set(r.cx, H.FLOOR_Y + 0.15, r.cz);
+        tmpVec.project(camera);
+        if (tmpVec.z > 1) {
+          el.style.opacity = '0';
+          return;
+        }
+        const x = (tmpVec.x * 0.5 + 0.5) * w;
+        const y = (-tmpVec.y * 0.5 + 0.5) * h;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        el.style.opacity = '1';
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      camCtrl.update(0.14);
+      updateRoomLabels();
+      renderer.render(scene, camera);
+    }
+
+    /* =========================================================================
+       9. INITIERING VID WINDOW.ONLOAD
+       ========================================================================= */
+    function initApp() {
+      loadState();
+
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xdbe8f2);
+      scene.fog = new THREE.Fog(0xdbe8f2, 55, 130);
+
+      camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 220);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      container.appendChild(renderer.domElement);
+
+      // Ljus (behagligt nordiskt dagsljus med mjuka skuggor)
+      const hemi = new THREE.HemisphereLight(0xf6fbff, 0x8ea17d, 0.72);
+      scene.add(hemi);
+
+      const sun = new THREE.DirectionalLight(0xfff7e8, 0.95);
+      sun.position.set(22, 32, 18);
+      sun.castShadow = true;
+      sun.shadow.mapSize.width = 2048;
+      sun.shadow.mapSize.height = 2048;
+      sun.shadow.camera.near = 2;
+      sun.shadow.camera.far = 95;
+      const d = 32;
+      sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
+      sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
+      sun.shadow.bias = -0.0005;
+      scene.add(sun);
+
+      initMaterials();
+      buildHouse178();
+      buildPlotAndNeighborhood();
+
+      // Möbelgrupp & markeringsring
+      furnitureGroup = new THREE.Group();
+      scene.add(furnitureGroup);
+
+      const ringGeo = new THREE.RingGeometry(0.88, 1.0, 36);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x2f3e36, side: THREE.DoubleSide, transparent: true, opacity: 0.75 });
+      selectionRing = new THREE.Mesh(ringGeo, ringMat);
+      selectionRing.rotation.x = -Math.PI / 2;
+      selectionRing.visible = false;
+      scene.add(selectionRing);
+
+      doorsGroup.visible = state.showDoors;
+      neighborsGroup.visible = state.showNeighbors;
+
+      raycaster = new THREE.Raycaster();
+      floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -H.FLOOR_Y);
+      camCtrl = new CameraController(camera, renderer.domElement);
+
+      syncAllFurnitureMeshes();
+      setupPointerEvents();
+      buildUI();
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      animate();
+
+      // Sök automatiskt efter senaste uppdatering vid varje start
+      checkForUpdates(false);
+    }
+
+    window.onload = initApp;
+  </script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.4.1" />
+  <meta name="app-version" content="v1.6.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -169,7 +169,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.4.1</span>
+          <span id="version-badge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.6.1</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -446,7 +446,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.4.1</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.6.1</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -483,12 +483,12 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.4.1
+       Version: v1.6.1
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.4.1';
+    const APP_VERSION = 'v1.6.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Exakta husmått i meter enligt Ritning 23127-1
@@ -707,49 +707,68 @@
             g.addColorStop(1, '#1f2226');
             ctx.fillStyle = g;
             ctx.fillRect(c * cw, r * rh, cw, rh - 2.5);
-            ctx.fillStyle = '#141619';
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
             ctx.fillRect(c * cw, (r + 1) * rh - 2.5, cw, 2.5);
           }
         }
       }, 256, 6, 4, true);
+
       const roofBump = createTexture((ctx, s) => {
+        ctx.fillStyle = '#404040'; ctx.fillRect(0, 0, s, s);
         const cols = 12, rows = 8, cw = s / cols, rh = s / rows;
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
             const g = ctx.createLinearGradient(c * cw, 0, (c + 1) * cw, 0);
-            g.addColorStop(0, '#222'); g.addColorStop(0.5, '#eee'); g.addColorStop(1, '#222');
+            g.addColorStop(0, '#202020'); g.addColorStop(0.5, '#e8e8e8'); g.addColorStop(1, '#202020');
             ctx.fillStyle = g;
             ctx.fillRect(c * cw, r * rh, cw, rh - 3);
-            ctx.fillStyle = '#000'; ctx.fillRect(c * cw, (r + 1) * rh - 3, cw, 3);
           }
         }
       }, 256, 6, 4, false);
 
-      // Mörkare varm 3-stavs Ekparkett (matchar altanens varma ekton) med träådring & sidenmatt lyster
+      // Vitlaserad 3-stavs Ekparkett (enligt Ekparkett.jpg) skalad i meter för helt enhetligt mönster i hela huset
       const parkettTex = createTexture((ctx, s) => {
-        ctx.fillStyle = '#a88961';
+        ctx.fillStyle = '#cfc1aa';
         ctx.fillRect(0, 0, s, s);
         const rows = 12;
         const rh = s / rows;
-        const shades = ['#ad8e66', '#a3835c', '#9a7a53', '#b4966e'];
+        const shades = ['#d6c9b4', '#cbbba3', '#ddd1bd', '#c3b299', '#d2c4ae', '#c8b89f'];
         for (let r = 0; r < rows; r++) {
-          let x = (r % 3) * -42;
+          let x = ((r * 73) % 140) - 140;
+          let idx = r * 5;
           while (x < s) {
-            const w = 68 + ((r * 37 + Math.abs(x)) % 52);
-            ctx.fillStyle = shades[(r + Math.floor(Math.abs(x))) % shades.length];
+            const w = 120 + ((r * 47 + idx * 31) % 90);
+            ctx.fillStyle = shades[(r + idx) % shades.length];
             ctx.fillRect(x, r * rh, w, rh - 1);
-            // Subtil träådring
-            ctx.fillStyle = 'rgba(65,42,20,0.08)';
-            ctx.fillRect(x, r * rh + rh * 0.35, w, 1.5);
-            ctx.fillRect(x, r * rh + rh * 0.70, w, 1);
-            // Skarvar
-            ctx.fillStyle = 'rgba(55,38,20,0.28)';
+            // Fina vitlaserade ekådringar längs stavarna
+            for (let g = 0; g < 4; g++) {
+              const gy = r * rh + ((g + 0.5) / 4) * (rh - 2);
+              ctx.fillStyle = g % 2 === 0 ? 'rgba(115,92,64,0.09)' : 'rgba(255,252,245,0.16)';
+              ctx.fillRect(x + 2, gy, w - 4, 1.4);
+            }
+            // Diskreta stavskarvar
+            ctx.fillStyle = 'rgba(95,78,56,0.22)';
             ctx.fillRect(x, r * rh, 1.2, rh);
-            ctx.fillRect(x, (r + 1) * rh - 1, w, 1.2);
+            ctx.fillRect(x, (r + 1) * rh - 1, w, 1.1);
             x += w;
+            idx++;
           }
         }
-      }, 256, 5, 5, true);
+      }, 512, 0.55, 0.55, true);
+
+      // Stora vita kakelplattor för våtutrymmen (WC/Dusch & Lilla WC)
+      const wetTileTex = createTexture((ctx, s) => {
+        ctx.fillStyle = '#d4d8dc'; // Tunn ljusgrå kakelfog
+        ctx.fillRect(0, 0, s, s);
+        const cols = 2, rows = 4;
+        const cw = s / cols, rh = s / rows;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            ctx.fillStyle = (r + c) % 2 === 0 ? '#fafaf8' : '#f5f6f4';
+            ctx.fillRect(c * cw + 2, r * rh + 2, cw - 4, rh - 4);
+          }
+        }
+      }, 512, 1, 1, true);
 
       // Klinker 20x20 CLAY med fog
       const clayTex = createTexture((ctx, s) => {
@@ -764,32 +783,32 @@
         }
       }, 256, 4, 4, true);
 
-      // Marksten Stil Grå i tydligt tegelstensmönster med relief
+      // Marksten Stil Grå – raka, parallella rektangulära stenar i tydligt förband (skalat i meter för ExtrudeGeometry)
       const pavingTex = createTexture((ctx, s) => {
-        ctx.fillStyle = '#5e6368';
+        ctx.fillStyle = '#7e848a';
         ctx.fillRect(0, 0, s, s);
-        const rows = 12, cols = 6;
+        const rows = 4, cols = 2;
         const rh = s / rows, cw = s / cols;
-        const stones = ['#92979d', '#898e94', '#9aa0a6', '#83888e'];
+        const stones = ['#b6bbc0', '#aeb3b8', '#bcc1c6', '#a8adb2'];
         for (let r = 0; r < rows; r++) {
-          const offset = (r % 2) * (cw / 2);
+          const offset = (r % 2) * (cw * 0.5);
           for (let c = -1; c <= cols; c++) {
             ctx.fillStyle = stones[(r * 3 + c + 4) % stones.length];
-            ctx.fillRect(c * cw + offset + 1.8, r * rh + 1.8, cw - 3.6, rh - 3.6);
+            ctx.fillRect(c * cw + offset + 4, r * rh + 4, cw - 8, rh - 8);
           }
         }
-      }, 256, 12, 8, true);
+      }, 512, 1.6, 1.6, true);
       const pavingBump = createTexture((ctx, s) => {
-        ctx.fillStyle = '#181818'; ctx.fillRect(0, 0, s, s);
-        const rows = 12, cols = 6, rh = s / rows, cw = s / cols;
+        ctx.fillStyle = '#202020'; ctx.fillRect(0, 0, s, s);
+        const rows = 4, cols = 2, rh = s / rows, cw = s / cols;
         for (let r = 0; r < rows; r++) {
-          const off = (r % 2) * (cw / 2);
+          const off = (r % 2) * (cw * 0.5);
           for (let c = -1; c <= cols; c++) {
-            ctx.fillStyle = '#dcdcdc';
-            ctx.fillRect(c * cw + off + 2, r * rh + 2, cw - 4, rh - 4);
+            ctx.fillStyle = '#e0e0e0';
+            ctx.fillRect(c * cw + off + 4, r * rh + 4, cw - 8, rh - 8);
           }
         }
-      }, 256, 12, 8, false);
+      }, 512, 1.6, 1.6, false);
 
       // Träaltan (varm trätrall)
       const deckTex = createTexture((ctx, s) => {
@@ -833,7 +852,8 @@
       }, 256, 10, 10, true);
 
       MATS.extWall     = new THREE.MeshStandardMaterial({ map: panelTex, bumpMap: panelBump, bumpScale: 0.028, roughness: 0.84 });
-      MATS.intWall     = new THREE.MeshStandardMaterial({ color: 0xf0efe9, roughness: 0.90 });
+      MATS.intWall     = new THREE.MeshStandardMaterial({ color: 0xf8f8f6, roughness: 0.88 });
+      MATS.wetTile     = new THREE.MeshStandardMaterial({ map: wetTileTex, roughness: 0.26, metalness: 0.04 });
       MATS.roof        = new THREE.MeshStandardMaterial({ map: roofTex, bumpMap: roofBump, bumpScale: 0.045, roughness: 0.62, metalness: 0.14 });
       MATS.trimDark    = new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.42, metalness: 0.35 });
       MATS.frameOut    = new THREE.MeshStandardMaterial({ color: 0x35393e, roughness: 0.42, metalness: 0.28 });
@@ -950,7 +970,7 @@
     /* =========================================================================
        3. EXAKT 3D-BYGGARE FÖR HUS 178 (Ritning 23127-1, 4 rum & kök, 83,8 m²)
        ========================================================================= */
-    function buildWallWithOpenings(parent, x1, z1, x2, z2, thickness, height, baseY, mat, openings = [], isExterior = false) {
+    function buildWallWithOpenings(parent, x1, z1, x2, z2, thickness, height, baseY, mat, openings = [], isExterior = false, innerSide = 0) {
       const dx = x2 - x1, dz = z2 - z1;
       const len = Math.hypot(dx, dz);
       const angle = Math.atan2(dz, dx);
@@ -961,10 +981,15 @@
       const sorted = [...openings].sort((a, b) => a.pos - b.pos);
       let cursor = 0;
 
+      // Ytterväggar får träpanel på utsidan och klarvit målad vägg (S 0500-N) på insidan
+      const wallMat = (isExterior && innerSide !== 0)
+        ? [mat, mat, MATS.intWall, mat, innerSide > 0 ? MATS.intWall : mat, innerSide < 0 ? MATS.intWall : mat]
+        : mat;
+
       const addWallSeg = (start, end, y0, h) => {
         const w = end - start;
         if (w <= 0.005 || h <= 0.005) return;
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, thickness), mat);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, thickness), wallMat);
         m.position.set(start + w / 2, y0 + h / 2, 0);
         m.castShadow = true;
         m.receiveShadow = true;
@@ -1177,59 +1202,67 @@
       houseGroup.add(makeBox(4.50, H.FLOOR_Y, 13.00, MATS.foundation, 2.25, 0, 6.50));
       houseGroup.add(makeBox(8.00, H.FLOOR_Y, 5.10, MATS.foundation, 8.50, 0, 10.05));
 
-      // 2) Invändiga golv (Parkett Shade Ek Cream White + Klinker 20x20 CLAY i Entré/WC/Bad/Tvätt)
+      // 2) Invändiga golv: Enhetlig vitlaserad 3-stavs Ekparkett i ett sammanhängande L-stycke + Klinker CLAY i våtutrymmen/entré
+      const parkettFloor = makeFlatPolygon([
+        [0.31,  0.31],
+        [4.19,  0.31],
+        [4.19,  7.81],
+        [12.19, 7.81],
+        [12.19, 12.29],
+        [0.31,  12.29]
+      ], H.FLOOR_Y + 0.001, MATS.parkett, 0.004);
+      houseGroup.add(parkettFloor);
+
       const addFloor = (w, d, x, z, mat) => {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
         m.rotation.x = -Math.PI / 2;
-        m.position.set(x, H.FLOOR_Y + 0.004, z);
+        m.position.set(x, H.FLOOR_Y + 0.009, z);
         m.receiveShadow = true;
         houseGroup.add(m);
       };
-      // Parkett i Sovrum 1 + Kök/Matplats + Vardagsrum + 1/2-Rum 1 & 2
-      addFloor(3.90, 8.20, 2.25, 4.40, MATS.parkett);
-      addFloor(7.80, 4.50, 8.35, 10.05, MATS.parkett);
-      // Klinker CLAY i Entré, WC, WC/DU och Tvätt
-      addFloor(3.90, 4.20, 2.25, 10.60, MATS.clay);
-      addFloor(1.20, 1.35, 4.15, 10.15, MATS.clay);
+      // Klinker 20x20 CLAY i WC/DU, Tvätt, Entré och Lilla WC
+      addFloor(2.44, 4.13, 1.53, 10.62, MATS.clay);
+      addFloor(2.10, 2.15, 3.80, 11.75, MATS.clay);
+      addFloor(1.30, 1.40, 4.20, 10.15, MATS.clay);
 
-      // 3) YTTERVÄGGAR (tjocklek 312 mm, alla fönster & dörrar exakt enligt 23127-1)
+      // 3) YTTERVÄGGAR (tjocklek 312 mm, träpanel ute & klarvit insida, alla fönster & dörrar exakt enligt 23127-1)
       const wt = H.WT, wh = H.WALL_H, fy = H.FLOOR_Y;
-      // Västra långväggen (X = 0.156, Z 0..13.00 – inga fönster)
-      buildWallWithOpenings(houseGroup, wt / 2, 0, wt / 2, 13.00, wt, wh, fy, MATS.extWall, [], true);
-      // Norra gaveln (Z = 0.156, X 0..4.50) – Sovrum 1 fönster 5x13
+      // Västra långväggen (X = 0.156, Z 0..13.00 – insida åt -Z lokalt)
+      buildWallWithOpenings(houseGroup, wt / 2, 0, wt / 2, 13.00, wt, wh, fy, MATS.extWall, [], true, -1);
+      // Norra gaveln (Z = 0.156, X 0..4.50 – insida åt +Z lokalt)
       buildWallWithOpenings(houseGroup, 0, wt / 2, 4.50, wt / 2, wt, wh, fy, MATS.extWall, [
         { type: 'window', pos: 3.40, w: 0.50, h: 1.30, sill: 0.85 }
-      ], true);
-      // Östra innergårdsväggen långa flygeln (X = 4.344, Z 0..7.50) – 2x 11x13 (Sovrum 1) + 2x 11x21 (Kök)
+      ], true, 1);
+      // Östra innergårdsväggen långa flygeln (X = 4.344, Z 0..7.50 – insida åt +Z lokalt)
       buildWallWithOpenings(houseGroup, 4.50 - wt / 2, 0, 4.50 - wt / 2, 7.50, wt, wh, fy, MATS.extWall, [
         { type: 'window', pos: 1.40, w: 1.10, h: 1.30, sill: 0.85 },
         { type: 'window', pos: 2.68, w: 1.10, h: 1.30, sill: 0.85 },
         { type: 'window', pos: 4.85, w: 1.10, h: 2.10, sill: 0.05 },
         { type: 'window', pos: 6.15, w: 1.10, h: 2.10, sill: 0.05 }
-      ], true);
-      // Norra innergårdsväggen korta flygeln (Z = 7.656, X 4.50..12.50) – 6x21 + 15x21 altandörr + 6x21 + 8x13
+      ], true, 1);
+      // Norra innergårdsväggen korta flygeln (Z = 7.656, X 4.50..12.50 – insida åt +Z lokalt)
       buildWallWithOpenings(houseGroup, 4.50, 7.50 + wt / 2, 12.50, 7.50 + wt / 2, wt, wh, fy, MATS.extWall, [
         { type: 'window', pos: 1.75, w: 0.60, h: 2.10, sill: 0.05 },
         { type: 'patio',  pos: 2.95, w: 1.50, h: 2.10, sill: 0.02 },
         { type: 'window', pos: 4.15, w: 0.60, h: 2.10, sill: 0.05 },
         { type: 'window', pos: 6.35, w: 0.80, h: 1.30, sill: 0.85 }
-      ], true);
-      // Östra gaveln korta flygeln (X = 12.344, Z 7.50..12.60)
-      buildWallWithOpenings(houseGroup, 12.50 - wt / 2, 7.50, 12.50 - wt / 2, 12.60, wt, wh, fy, MATS.extWall, [], true);
-      // Södra fasaden korta flygeln mot parkeringen (Z = 12.444, X 4.50..12.50) – 2x 11x5 + 8x13
+      ], true, 1);
+      // Östra gaveln korta flygeln (X = 12.344, Z 7.50..12.60 – insida åt +Z lokalt)
+      buildWallWithOpenings(houseGroup, 12.50 - wt / 2, 7.50, 12.50 - wt / 2, 12.60, wt, wh, fy, MATS.extWall, [], true, 1);
+      // Södra fasaden korta flygeln mot parkeringen (Z = 12.444, X 4.50..12.50 – insida åt -Z lokalt)
       buildWallWithOpenings(houseGroup, 4.50, 12.60 - wt / 2, 12.50, 12.60 - wt / 2, wt, wh, fy, MATS.extWall, [
         { type: 'window', pos: 2.30, w: 1.10, h: 0.50, sill: 1.65 },
         { type: 'window', pos: 3.55, w: 1.10, h: 0.50, sill: 1.65 },
         { type: 'window', pos: 6.35, w: 0.80, h: 1.30, sill: 0.85 }
-      ], true);
-      // Entréutstickets östra kortvägg (X = 4.344, Z 12.60..13.00)
-      buildWallWithOpenings(houseGroup, 4.50 - wt / 2, 12.60, 4.50 - wt / 2, 13.00, wt, wh, fy, MATS.extWall, [], true);
-      // Södra entréväggen (Z = 12.844, X 0..4.50) – Tvätt 5x5 + Sidoljus 4x21 + Ytterdörr 10x21
+      ], true, -1);
+      // Entréutstickets östra kortvägg (X = 4.344, Z 12.60..13.00 – insida åt +Z lokalt)
+      buildWallWithOpenings(houseGroup, 4.50 - wt / 2, 12.60, 4.50 - wt / 2, 13.00, wt, wh, fy, MATS.extWall, [], true, 1);
+      // Södra entréväggen (Z = 12.844, X 0..4.50 – insida åt -Z lokalt)
       buildWallWithOpenings(houseGroup, 0, 13.00 - wt / 2, 4.50, 13.00 - wt / 2, wt, wh, fy, MATS.extWall, [
         { type: 'window',    pos: 1.35, w: 0.50, h: 0.50, sill: 1.65 },
         { type: 'sidelight', pos: 2.95, w: 0.40, h: 2.10, sill: 0.02 },
         { type: 'extdoor',   pos: 3.65, w: 1.00, h: 2.10, sill: 0.02 }
-      ], true);
+      ], true, -1);
 
       // Entrétak (Mörkgrå PL20 RAL 7011) + betongtrappsteg framför huvudentrén
       houseGroup.add(makeBox(1.85, 0.12, 0.95, MATS.trimDark, 3.45, fy + 2.25, 13.45));
@@ -1271,6 +1304,35 @@
       ]);
       // Mellanvägg mellan 1/2-Rum 1 och 1/2-Rum 2 (Z = 10.05, X 9.65..12.19)
       buildWallWithOpenings(houseGroup, 9.65, 10.05, 12.50 - wt, 10.05, iw, wh, fy, MATS.intWall, []);
+
+      // 4b) STORA VITA KAKELPLATTOR I VÅTUTRYMMEN (WC/Dusch & Lilla WC)
+      const addTilePlane = (w, h, x, y, z, rotY) => {
+        const geo = new THREE.PlaneGeometry(w, h);
+        const uv = geo.attributes.uv;
+        // Exakt kakelskala (stora 60x30 cm plattor) oberoende av väggbredd
+        for (let i = 0; i < uv.count; i++) {
+          uv.setXY(i, uv.getX(i) * (w / 1.20), uv.getY(i) * (h / 1.20));
+        }
+        const m = new THREE.Mesh(geo, MATS.wetTile);
+        m.position.set(x, y + h / 2, z);
+        m.rotation.y = rotY;
+        m.receiveShadow = true;
+        houseGroup.add(m);
+      };
+      // WC / Dusch (X: 0.312..2.70, Z: 8.60..10.70)
+      addTilePlane(2.10, wh, 0.318, fy, 9.65, Math.PI / 2);     // Västra väggen
+      addTilePlane(2.38, wh, 1.51, fy, 8.605, 0);               // Norra väggen
+      addTilePlane(2.38, wh, 1.51, fy, 10.695, Math.PI);        // Södra väggen
+      addTilePlane(0.65, wh, 2.695, fy, 8.925, -Math.PI / 2);   // Östra väggen norr om dörr
+      addTilePlane(0.55, wh, 2.695, fy, 10.425, -Math.PI / 2);  // Östra väggen söder om dörr
+      addTilePlane(0.90, wh - 2.10, 2.695, fy + 2.10, 9.70, -Math.PI / 2); // Överstycke dörr
+      // Lilla WC (X: 3.60..4.80, Z: 9.50..10.80)
+      addTilePlane(1.20, wh, 4.20, fy, 9.505, 0);               // Norra väggen
+      addTilePlane(1.20, wh, 4.20, fy, 10.795, Math.PI);        // Södra väggen
+      addTilePlane(1.30, wh, 4.795, fy, 10.15, -Math.PI / 2);   // Östra väggen
+      addTilePlane(0.25, wh, 3.605, fy, 9.625, Math.PI / 2);    // Västra väggen norr om dörr
+      addTilePlane(0.25, wh, 3.605, fy, 10.675, Math.PI / 2);   // Västra väggen söder om dörr
+      addTilePlane(0.80, wh - 2.10, 3.605, fy + 2.10, 10.15, Math.PI / 2); // Överstycke dörr
 
       // 5) FAST INREDNING ENLIGT TILLVALSLISTA 178
       // Garderober Ballingslöv Harmoni vit (60x60x228 cm): 4x i Sovrum 1, 1x i 1/2-Rum 1, 1x i 1/2-Rum 2, ST i Entré
@@ -1398,19 +1460,19 @@
       const cableMat   = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.65 });
 
       grp.add(makeBox(0.145, 0.335, 0.075, backBody, x, y, z + 0.04));
-      grp.add(makeBox(0.155, 0.345, 0.035, whiteGlass, x, y - 0.005, z + 0.095));
-      grp.add(makeBox(0.012, 0.085, 0.006, greenLED, x, y + 0.08, z + 0.114, false, false));
-
-      // Böjd laddkabel från Wall Connector ned över markstenen och in i Teslans laddport (vänster bakskärm)
-      const curve = new THREE.CatmullRomCurve3([
+      // Böjd laddkabel från Wall Connector ned ovanpå markstenen (aldrig under ytan) in i Teslans laddport
+      const rawCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(x, y, z + 0.06),
-        new THREE.Vector3(x, y - 0.72, z + 0.18),
-        new THREE.Vector3(x - 0.05, 0.09, z + 0.85),
-        new THREE.Vector3(x - 0.12, 0.07, 14.85),
-        new THREE.Vector3(6.95, 0.42, 15.65),
+        new THREE.Vector3(x, y - 0.65, z + 0.16),
+        new THREE.Vector3(x - 0.04, 0.14, z + 0.52),
+        new THREE.Vector3(x - 0.08, 0.075, z + 1.15),
+        new THREE.Vector3(x - 0.15, 0.075, 14.55),
+        new THREE.Vector3(7.05, 0.12, 15.20),
+        new THREE.Vector3(6.94, 0.45, 15.68),
         new THREE.Vector3(6.88, 0.86, 15.96)
       ]);
-      const cableGeo = new THREE.TubeGeometry(curve, 32, 0.014, 10, false);
+      const clampedPts = rawCurve.getPoints(48).map(p => new THREE.Vector3(p.x, Math.max(p.y, 0.066), p.z));
+      const cableGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(clampedPts), 48, 0.014, 10, false);
       const cableMesh = new THREE.Mesh(cableGeo, cableMat);
       cableMesh.castShadow = true;
       grp.add(cableMesh);
@@ -1637,12 +1699,18 @@
         [1.60,  15.55]
       ], 0.006, parkMat, 0.03));
 
-      // Marksten Stil Grå i tegelstensmönster – fyller ytan mellan fasad & parkering samt löper hela vägen ned till asfalten framför Teslan
+      // Spegelvänd asfalterad triangel framför Teslan (till höger om 1P #2, mot vita staketet & gatan)
+      scene.add(makeFlatPolygon([
+        [11.60, 15.55],
+        [11.60, 18.20],
+        [13.80, 18.20]
+      ], 0.006, parkMat, 0.03));
+
+      // Marksten Stil Grå i rakt förband – fyller ytan mellan fasad, parkering & båda asfalttrianglarna
       scene.add(makeFlatPolygon([
         [-1.90, 12.60],
-        [13.40, 12.60],
-        [13.40, 18.20],
-        [11.60, 18.20],
+        [13.80, 12.60],
+        [13.80, 18.20],
         [11.60, 15.55],
         [1.60,  15.55],
         [-1.90, 18.20]

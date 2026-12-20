@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.8.3" />
+  <meta name="app-version" content="v1.8.8" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -249,6 +249,22 @@
       top: calc(68px + var(--safe-top));
       right: calc(12px + var(--safe-right));
     }
+    #drawer-rooms {
+      bottom: auto;
+      max-height: calc(100dvh - 148px - var(--safe-top) - var(--safe-bottom));
+    }
+    @media (min-width: 641px) and (max-width: 1366px) and (pointer: coarse) {
+      /* Flytta ned toppbaren 20 px på iPad för skarp visning under statusfältet */
+      .top-bar-pos {
+        top: calc(32px + var(--safe-top));
+      }
+      .drawer-pos, .sun-pop-pos {
+        top: calc(88px + var(--safe-top));
+      }
+      #drawer-rooms {
+        max-height: calc(100dvh - 168px - var(--safe-top) - var(--safe-bottom));
+      }
+    }
     @media (max-width: 640px) {
       /* Flytta ned toppbaren 16 px på iPhone för skarp visning under statusfältet */
       .top-bar-pos {
@@ -316,6 +332,10 @@
         bottom: calc(58px + max(8px, calc(var(--safe-bottom) - 10px)));
         width: auto !important;
       }
+      #drawer-rooms {
+        bottom: auto;
+        max-height: calc(100dvh - 146px - var(--safe-top) - var(--safe-bottom));
+      }
     }
   </style>
 </head>
@@ -328,16 +348,29 @@
   <header class="fixed top-bar-pos z-30 flex items-center justify-between gap-1.5 sm:gap-2 pointer-events-none">
     <!-- Vänster: App-identitet -->
     <div class="header-brand glass rounded-2xl px-3.5 py-2 flex items-center gap-2.5 pointer-events-auto shrink-0">
-      <div class="header-brand-icon w-8 h-8 rounded-xl bg-[#2f3e36] text-white flex items-center justify-center shrink-0">
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5z"/>
-          <path d="M9 21V12h6v9"/>
+      <div class="header-brand-icon w-8 h-8 rounded-xl overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
+        <svg class="w-full h-full" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="lv-icon-bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#3a4d43" />
+              <stop offset="55%" stop-color="#2b3932" />
+              <stop offset="100%" stop-color="#1c2621" />
+            </linearGradient>
+            <radialGradient id="lv-icon-glow" cx="28%" cy="20%" r="65%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14" />
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <rect width="120" height="120" fill="url(#lv-icon-bg)" />
+          <rect width="120" height="120" fill="url(#lv-icon-glow)" />
+          <path d="M29.5 56.2 L60 31.4 L90.5 56.2 V86.2 A3.8 3.8 0 0 1 86.7 90 H33.3 A3.8 3.8 0 0 1 29.5 86.2 Z" fill="none" stroke="#f7f7f4" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M48.8 90 V64.2 A2.8 2.8 0 0 1 51.6 61.4 H68.4 A2.8 2.8 0 0 1 71.2 64.2 V90" fill="none" stroke="#f7f7f4" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </div>
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.8.3</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.8.8</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -614,7 +647,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.8.3</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.8.8</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -651,15 +684,18 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.8.3
+       Version: v1.8.8
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.8.3';
+    const APP_VERSION = 'v1.8.8';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
-    // Exakta husmått i meter enligt Ritning 23127-1
+    // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
+    const HOUSE_COG = { x: 4.82, y: 1.25, z: 7.96 };
+
+    // Exakta husmått i meter (Ritning 23127-1)
     const H = {
       TOTAL_W: 12.50,
       TOTAL_L: 13.00,
@@ -1257,26 +1293,7 @@
       leftA.castShadow = true; leftA.receiveShadow = true;
       parent.add(leftA);
 
-      // Höger takfall på långa flygeln – delat med exakt ränndalsutskärning där korta flygeln möter (Z 7.50..12.60)
-      const rightAShape = new THREE.Shape();
-      // Lokala 2D-koordinater: u = Z (-0.50..13.50), v = avstånd från nock längs takfallet (0..slopeLenA)
-      rightAShape.moveTo(-0.50, 0);
-      rightAShape.lineTo(13.50, 0);
-      rightAShape.lineTo(13.50, slopeLenA);
-      rightAShape.lineTo(12.60 + eaveExt, slopeLenA);
-      // Ränndal in mot nockmötet vid Z = 10.05
-      rightAShape.lineTo(10.05, 0.05);
-      rightAShape.lineTo(7.50 - eaveExt, slopeLenA);
-      rightAShape.lineTo(-0.50, slopeLenA);
-      rightAShape.closePath();
-
-      const rightAGeo = new THREE.ExtrudeGeometry(rightAShape, { depth: thick, bevelEnabled: false });
-      const rightAMesh = new THREE.Mesh(rightAGeo, MATS.roof);
-      // Mappa shape (x=Z, y=slopeDist, z=thick) -> world
-      rightAMesh.rotation.order = 'YXZ';
-      rightAMesh.rotation.y = -Math.PI / 2;
-      rightAMesh.rotation.x = Math.PI / 2 - angA;
-      // Enklare, garanterat exakt ränndal via direkt 3D-polygon på lutande planet:
+      // Hjälpare för exakt ränndal via direkt 3D-polygon på lutande takplan
       const buildSlopedPoly = (pts2D, originX, originY, originZ, rotAxis, ang, isNeg) => {
         const sh = new THREE.Shape();
         sh.moveTo(pts2D[0][0], pts2D[0][1]);
@@ -1679,6 +1696,8 @@
       const cableMat   = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.65 });
 
       grp.add(makeBox(0.145, 0.335, 0.075, backBody, x, y, z + 0.04));
+      grp.add(makeBox(0.155, 0.345, 0.032, whiteGlass, x, y - 0.005, z + 0.095));
+      grp.add(makeBox(0.014, 0.085, 0.008, greenLED, x, y + 0.09, z + 0.114, false, false));
       // Böjd laddkabel från Wall Connector ned ovanpå markstenen (aldrig under ytan) in i Teslans laddport
       const rawCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(x, y, z + 0.06),
@@ -2780,50 +2799,15 @@
           return;
         }
         const data = JSON.parse(raw);
-        if (Array.isArray(data.furniture)) {
-          // Bevara alltid användarens egna möbler & placeringar vid uppdateringar (>= v1.0.3)
-          if (!data.appVersion || compareVersions('v1.0.3', data.appVersion) > 0) {
-            state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
-          } else {
-            state.furniture = data.furniture;
-            if (compareVersions('v1.1.0', data.appVersion) > 0) {
-              const oldCt = state.furniture.find(f => f.id === 'def-ctable');
-              if (oldCt) {
-                oldCt.name = 'Satsbord svart trä';
-                oldCt.w = 105; oldCt.d = 60; oldCt.h = 45; oldCt.color = '#222427';
-              }
-            }
-            if (compareVersions('v1.2.0', data.appVersion) > 0) {
-              ['def-bike', 'def-scoot'].forEach(id => {
-                if (!state.furniture.some(f => f.id === id)) {
-                  const defItem = DEFAULT_FURNITURE.find(f => f.id === id);
-                  if (defItem) state.furniture.push(JSON.parse(JSON.stringify(defItem)));
-                }
-              });
-            }
-            if (compareVersions('v1.3.0', data.appVersion) > 0) {
-              // Ta bort vardagsrumsmattan & uppdatera nya placeringar/möbler utan att radera användarens egna möbler
-              state.furniture = state.furniture.filter(f => f.id !== 'def-rug');
-              const updates = {
-                'def-tv':     { name: 'TV 77"', x: 4.95, z: 10.87, y: 0.78, rot: 90, w: 172, d: 8, h: 99 },
-                'def-tvb':    { name: 'TV-bänk svart', x: 5.12, z: 10.87, rot: 90, color: '#1b1d20' },
-                'def-sofa':   { x: 8.15, z: 10.87, rot: 270 },
-                'def-ctable': { x: 6.65, z: 10.87, rot: 270 },
-                'def-piano':  { x: 5.22, z: 8.07, rot: 0 },
-                'def-bike':   { x: 12.00, z: -1.65, rot: 28 },
-                'def-scoot':  { x: 11.95, z: -2.45, rot: 28 }
-              };
-              state.furniture.forEach(f => {
-                if (updates[f.id]) Object.assign(f, updates[f.id]);
-              });
-              ['def-besta', 'def-hejne'].forEach(id => {
-                if (!state.furniture.some(f => f.id === id)) {
-                  const defItem = DEFAULT_FURNITURE.find(f => f.id === id);
-                  if (defItem) state.furniture.push(JSON.parse(JSON.stringify(defItem)));
-                }
-              });
-            }
-          }
+        if (Array.isArray(data.furniture) && data.furniture.length > 0) {
+          // Bevara alltid användarens exakta möbler, positioner, rotationer, mått & hurtslägen vid varje uppdatering
+          state.furniture = data.furniture.map(f => ({
+            ...f,
+            x: typeof f.x === 'number' ? f.x : 7.0,
+            z: typeof f.z === 'number' ? f.z : 9.5,
+            y: typeof f.y === 'number' ? f.y : 0,
+            rot: typeof f.rot === 'number' ? f.rot : 0
+          }));
         } else {
           state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
         }
@@ -2836,6 +2820,8 @@
           state.mowerActive = data.settings.mowerActive ?? true;
           if (typeof data.settings.sunHour === 'number') state.sunHour = data.settings.sunHour;
         }
+        // Synka sparat versionsnummer lokalt utan att ändra några möbelpositioner
+        if (data.appVersion !== APP_VERSION) saveState();
       } catch (err) {
         console.warn('Kunde inte läsa lokal lagring, använder standarddata:', err);
         state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
@@ -2952,6 +2938,9 @@
     }
 
     function openDrawer(id) {
+      // Stäng solpanelen automatiskt så inga paneler överlappar
+      const sunPop = document.getElementById('sun-popover');
+      if (sunPop) sunPop.classList.add('opacity-0', 'pointer-events-none', '-translate-y-2');
       ['drawer-rooms', 'drawer-furniture', 'drawer-settings'].forEach(dId => {
         const el = document.getElementById(dId);
         const open = dId === id && el.classList.contains('pointer-events-none');
@@ -3012,15 +3001,15 @@
       document.getElementById('insp-rot-val').textContent = `${((item.rot || 0) % 360 + 360) % 360}°`;
       const distX = Math.min(Math.abs(item.x - 0.312), Math.abs(item.x - 4.188), Math.abs(item.x - 9.65), Math.abs(item.x - 12.188));
       const distZ = Math.min(Math.abs(item.z - 0.312), Math.abs(item.z - 3.85), Math.abs(item.z - 7.812), Math.abs(item.z - 12.288));
-      const nearestCm = Math.round(Math.min(distX, distZ) * 100);
+      const minDist = Math.round(Math.min(distX, distZ) * 100);
       document.getElementById('insp-dist').textContent = item.outdoor
-        ? `Utomhus • X ${item.x.toFixed(1)} m, Z ${item.z.toFixed(1)} m`
-        : (item.shed ? `Uteförråd • X ${item.x.toFixed(2)} m, Z ${item.z.toFixed(2)} m` : `Närmaste vägg (centrum): ${nearestCm} cm`);
+        ? `Position: ${item.x.toFixed(1)} m, ${item.z.toFixed(1)} m`
+        : `Närmaste vägg (centrum): ${minDist} cm`;
     }
 
     function setRoofVisible(visible) {
       state.roofVisible = visible;
-      roofGroup.visible = visible;
+      if (roofGroup) roofGroup.visible = visible;
       if (shedRoofGroup) shedRoofGroup.visible = visible;
       document.getElementById('roof-label').textContent = visible ? 'Tak: På' : 'Tak: Av';
       const dot = document.getElementById('roof-dot');
@@ -3029,27 +3018,26 @@
 
     function setActiveViewBtn(id) {
       document.querySelectorAll('.view-btn').forEach(b => {
-        const on = b.id === id;
-        b.classList.toggle('active', on);
-        b.classList.toggle('text-[#3b4742]', !on);
+        const isAct = b.id === id;
+        b.classList.toggle('active', isAct);
+        b.classList.toggle('text-[#3b4742]', !isAct);
       });
     }
 
     function bindUI() {
-      // Toppknappar
       document.getElementById('btn-undo').onclick = performUndo;
       document.getElementById('btn-rooms').onclick = () => openDrawer('drawer-rooms');
       document.getElementById('btn-furniture').onclick = () => openDrawer('drawer-furniture');
       document.getElementById('btn-settings').onclick = () => openDrawer('drawer-settings');
       document.querySelectorAll('[data-close-drawer]').forEach(b => b.onclick = closeAllDrawers);
 
-      // Sol- & tidskontroll
+      // Sol- & tidssimulator
       const sunPop = document.getElementById('sun-popover');
       const sunSlider = document.getElementById('sun-slider');
       sunSlider.value = state.sunHour;
       document.getElementById('btn-sun').onclick = () => {
         const isClosed = sunPop.classList.contains('pointer-events-none');
-        if (isClosed) closeAllDrawers();
+        closeAllDrawers();
         sunPop.classList.toggle('opacity-0', !isClosed);
         sunPop.classList.toggle('pointer-events-none', !isClosed);
         sunPop.classList.toggle('-translate-y-2', !isClosed);
@@ -3068,36 +3056,48 @@
         };
       });
 
-      // Zoom & återställ
+      // Zoom & återställ (använder husets exakta tyngdpunkt när kvarteret är dolt)
+      const getFocusOrigin = () => state.showNeighbors
+        ? { x: 6.2, y: 1.1, z: 7.2 }
+        : { x: HOUSE_COG.x, y: HOUSE_COG.y, z: HOUSE_COG.z };
+
       document.getElementById('btn-zoom-in').onclick = () => camCtrl.zoomBy(0.80);
       document.getElementById('btn-zoom-out').onclick = () => camCtrl.zoomBy(1.25);
       document.getElementById('btn-reset-cam').onclick = () => {
         setRoofVisible(true);
         setActiveViewBtn('view-ext');
-        camCtrl.setView(6.2, 1.1, 7.2, 22, 0.72, 1.05);
+        const o = getFocusOrigin();
+        camCtrl.setView(o.x, o.y, o.z, 22, 0.72, 1.05);
       };
 
       // Vylägen
       document.getElementById('view-ext').onclick = () => {
         setRoofVisible(true);
         setActiveViewBtn('view-ext');
-        camCtrl.setView(6.2, 1.1, 7.2, 22, 0.72, 1.05);
+        const o = getFocusOrigin();
+        camCtrl.setView(o.x, o.y, o.z, 22, 0.72, 1.05);
       };
       document.getElementById('view-plan').onclick = () => {
         setRoofVisible(false);
         setActiveViewBtn('view-plan');
-        camCtrl.setView(6.2, 0.5, 6.8, 17.5, 0.45, 0.52);
+        const o = getFocusOrigin();
+        camCtrl.setView(o.x, 0.5, o.z, 17.5, 0.45, 0.52);
       };
       document.getElementById('view-top').onclick = () => {
         setRoofVisible(false);
         setActiveViewBtn('view-top');
-        camCtrl.setView(6.2, 0.2, 6.6, 18.5, 0.001, 0.05);
+        const o = getFocusOrigin();
+        camCtrl.setView(o.x, 0.2, o.z, 18.5, 0.001, 0.05);
       };
       document.getElementById('view-area').onclick = () => {
         setRoofVisible(true);
         setActiveViewBtn('view-area');
-        // Kvartersvy vriden ~30° för att matcha situationsplanens orientering
-        camCtrl.setView(12.0, 0.5, 22.0, 62, 0.52, 0.42);
+        if (!state.showNeighbors) {
+          camCtrl.setView(HOUSE_COG.x, HOUSE_COG.y, HOUSE_COG.z, 28, 0.52, 0.55);
+        } else {
+          // Kvartersvy vriden ~30° för att matcha situationsplanens orientering
+          camCtrl.setView(12.0, 0.5, 22.0, 62, 0.52, 0.42);
+        }
       };
 
       document.getElementById('btn-toggle-roof').onclick = () => setRoofVisible(!state.roofVisible);
@@ -3288,7 +3288,15 @@
 
       document.getElementById('chk-labels').onchange = (e) => { state.showLabels = e.target.checked; saveState(); };
       document.getElementById('chk-doors').onchange = (e) => { state.showDoors = e.target.checked; doorsGroup.visible = state.showDoors; saveState(); };
-      document.getElementById('chk-neighbors').onchange = (e) => { state.showNeighbors = e.target.checked; neighborsGroup.visible = state.showNeighbors; saveState(); };
+      document.getElementById('chk-neighbors').onchange = (e) => {
+        state.showNeighbors = e.target.checked;
+        neighborsGroup.visible = state.showNeighbors;
+        // Räkna om kamerans rotationscentrum till husets exakta tyngdpunkt (X, Y, Z) när kvarteret döljs
+        const o = getFocusOrigin();
+        camCtrl.desiredTarget.set(o.x, o.y, o.z);
+        if (!state.showNeighbors && camCtrl.desiredRadius > 32) camCtrl.desiredRadius = 22;
+        saveState();
+      };
       document.getElementById('chk-snap').onchange = (e) => { state.snapEnabled = e.target.checked; syncSnapUI(); saveState(); };
       document.getElementById('chk-mower').onchange = (e) => { state.mowerActive = e.target.checked; saveState(); };
 
@@ -3456,7 +3464,9 @@
     }
 
     function updateRoomLabels() {
-      const w = window.innerWidth, h = window.innerHeight;
+      const wrap = document.getElementById('canvas-wrap');
+      const w = (wrap && wrap.clientWidth) || window.innerWidth;
+      const h = (wrap && wrap.clientHeight) || window.innerHeight;
       ROOMS.forEach(r => {
         const el = labelElements.get(r.id);
         if (!el) return;
@@ -3479,10 +3489,11 @@
 
     function onResize() {
       const wrap = document.getElementById('canvas-wrap');
-      const w = (wrap && wrap.clientWidth) || window.innerWidth;
-      const h = (wrap && wrap.clientHeight) || window.innerHeight;
+      const w = Math.max(1, (wrap && wrap.clientWidth) || window.innerWidth);
+      const h = Math.max(1, (wrap && wrap.clientHeight) || window.innerHeight);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h, false);
     }
 
@@ -3571,12 +3582,12 @@
       const wrap = document.getElementById('canvas-wrap');
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x9fc0de);
-      scene.fog = new THREE.Fog(0x9fc0de, 72, 175);
-
-      camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 260);
+      const initW = Math.max(1, wrap.clientWidth || window.innerWidth);
+      const initH = Math.max(1, wrap.clientHeight || window.innerHeight);
+      camera = new THREE.PerspectiveCamera(44, initW / initH, 0.1, 260);
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setSize(initW, initH, false);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.outputEncoding = THREE.sRGBEncoding;
@@ -3625,18 +3636,28 @@
       scene.add(selectionRing);
 
       syncAllFurniture();
-
-      // Tillämpa sparade visningsinställningar
       doorsGroup.visible = state.showDoors;
       neighborsGroup.visible = state.showNeighbors;
 
       camCtrl = new SmoothCameraController(camera, renderer.domElement);
+      if (!state.showNeighbors) {
+        camCtrl.target.set(HOUSE_COG.x, HOUSE_COG.y, HOUSE_COG.z);
+        camCtrl.desiredTarget.set(HOUSE_COG.x, HOUSE_COG.y, HOUSE_COG.z);
+      }
       setupPointerEvents();
       initRoomLabels();
       bindUI();
 
-      window.addEventListener('resize', onResize);
+      // Säkerställ att all lokal data alltid sparas innan sidan stängs, laddas om eller läggs i bakgrunden (iOS/iPadOS)
+      window.addEventListener('pagehide', saveState);
+      window.addEventListener('beforeunload', saveState);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') saveState();
+      });
       if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(onResize).observe(wrap);
+      }
       onResize();
       animate();
 

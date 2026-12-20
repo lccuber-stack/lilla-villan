@@ -662,6 +662,15 @@
       </div>
     </div>
 
+    <!-- Smart objektbyte (visar passande alternativ i samma kategori, t.ex. andra träd) -->
+    <div id="insp-swap-controls" class="hidden mb-3 pt-2 border-t border-black/10">
+      <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1.5">
+        <span>Byt ut mot</span>
+        <span id="insp-swap-cat" class="text-[10px] font-medium text-[#5c6b64]"></span>
+      </div>
+      <div id="insp-swap-list" class="flex flex-wrap gap-1.5"></div>
+    </div>
+
     <!-- Åtgärder -->
     <div class="flex gap-1.5">
       <button id="btn-dup-item" class="flex-1 py-2 rounded-xl bg-black/5 hover:bg-black/10 text-xs font-medium text-[#1c2421] pill-btn">Duplicera</button>
@@ -934,6 +943,10 @@
       { type: 'bushyplant',  name: 'Grön golvväxt (vit)',  w: 62,  d: 62,  h: 92,  color: '#346936', icon: '🪴' },
       { type: 'tallplant',   name: 'Hög grön växt (mörk)', w: 50,  d: 50,  h: 120, color: '#3b6b3a', icon: '🌿' },
       { type: 'cherrytree',  name: 'Körsbärsträd',         w: 260, d: 260, h: 340, color: '#f3b7c8', icon: '🌸', outdoor: true },
+      { type: 'appletree',   name: 'Äppelträd',            w: 250, d: 250, h: 310, color: '#4f8244', icon: '🌳', outdoor: true },
+      { type: 'birchtree',   name: 'Björk',                w: 220, d: 220, h: 420, color: '#6ea356', icon: '🌿', outdoor: true },
+      { type: 'mapletree',   name: 'Japansk lönn',         w: 230, d: 230, h: 270, color: '#b53a32', icon: '🍁', outdoor: true },
+      { type: 'sprucetree',  name: 'Gran',                 w: 210, d: 210, h: 430, color: '#2b5434', icon: '🌲', outdoor: true },
       { type: 'teslay',      name: 'Tesla Model Y (2026)', w: 480, d: 192, h: 161, color: '#f4f6f9', icon: '🚗', outdoor: true },
       { type: 'volvoex40',   name: 'Volvo EX40 (2026)',    w: 444, d: 186, h: 163, color: '#f5f6f8', icon: '🚙', outdoor: true },
       { type: 'person_man',   name: 'Vuxen man (asiat)',    w: 46,  d: 28,  h: 175, color: '#3b5266', icon: '🧑🏻' },
@@ -943,6 +956,20 @@
     ];
 
     const PERSON_TYPES = ['person_man', 'person_woman', 'person_boy', 'person_girl'];
+    const TREE_TYPES = ['cherrytree', 'appletree', 'birchtree', 'mapletree', 'sprucetree'];
+    const SWAP_GROUPS = [
+      { label: 'Träd', types: TREE_TYPES },
+      { label: 'Krukväxter', types: ['monstera', 'pilea', 'terracottaplant', 'bushyplant', 'tallplant'] },
+      { label: 'Sängar', types: ['brimnesbed', 'storklintabed', 'hemnesbed', 'bed140', 'doublebed', 'singlebed'] },
+      { label: 'Soffor & fåtölj', types: ['grunnarp', 'lsofa', 'armchair'] },
+      { label: 'Skrivbord & stol', types: ['alexdesk', 'alexdesk_clean', 'hattefjall'] },
+      { label: 'Förvaring', types: ['hemneschest', 'besta', 'tvbench', 'bookshelf', 'hejne'] },
+      { label: 'Bord & matgrupp', types: ['alhult', 'dining', 'coffeetable', 'patioset'] },
+      { label: 'Elbilar', types: ['teslay', 'volvoex40'] },
+      { label: 'Fordon', types: ['ecoride', 'ausom'] },
+      { label: 'Teknik', types: ['tv', 'imac27', 'sonossub', 'homepod', 'bambulab'] },
+      { label: 'Personer', types: PERSON_TYPES }
+    ];
     const CAR_TYPES = ['teslay', 'volvoex40'];
     const CHARGER_POS = { x: 7.60, y: H.FLOOR_Y + 1.15, z: 12.60 };
     const CUSTOM_COLORS = ['#7a847e', '#b89f82', '#d6c8b6', '#3a4240', '#c47d5b', '#e5e3dc', '#4b5d67', '#2f3e36'];
@@ -3090,8 +3117,7 @@
       if (x > 4.10 && x < 12.95 && z > 7.05 && z < 13.00) return false;
       if (x > 4.20 && x < 9.55 && z > 3.35 && z < 7.80) return false;
       if (x > 10.50 && x < 13.50 && z > -4.35 && z < 0.10) return false; // Inkl. laddstationen på norra sidan
-      const tree = state.furniture.find(f => f.type === 'cherrytree');
-      if (tree && Math.hypot(x - tree.x, z - tree.z) < 0.85) return false;
+      if (state.furniture.some(f => TREE_TYPES.includes(f.type) && Math.hypot(x - f.x, z - f.z) < 0.85)) return false;
       return true;
     }
 
@@ -4367,6 +4393,125 @@
           sp.receiveShadow = true;
           grp.add(sp);
         });
+      } else if (item.type === 'appletree') {
+        // Äppelträd med lummig grön krona och små röda äpplen
+        const barkMat = new THREE.MeshStandardMaterial({ color: 0x5c4330, roughness: 0.94 });
+        const leaf1 = new THREE.MeshStandardMaterial({ color: item.color || '#4f8244', roughness: 0.86 });
+        const leaf2 = new THREE.MeshStandardMaterial({ color: 0x629652, roughness: 0.86 });
+        const appleMat = new THREE.MeshStandardMaterial({ color: 0xd63638, roughness: 0.42 });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.17, h * 0.44, 12), barkMat);
+        trunk.position.y = h * 0.22;
+        trunk.castShadow = true;
+        grp.add(trunk);
+        const r = Math.min(w, d) * 0.28;
+        [
+          [0, h * 0.68, 0, r * 1.15, leaf1],
+          [-r * 0.80, h * 0.58, r * 0.30, r * 0.88, leaf2],
+          [r * 0.78, h * 0.60, -r * 0.25, r * 0.90, leaf1],
+          [0.10, h * 0.56, -r * 0.74, r * 0.82, leaf2],
+          [-0.20, h * 0.82, -0.10, r * 0.78, leaf1],
+          [0.35, h * 0.75, 0.48, r * 0.76, leaf2]
+        ].forEach(([bx, by, bz, br, lm]) => {
+          const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(br, 2), lm);
+          sp.position.set(bx, by, bz);
+          sp.castShadow = true;
+          sp.receiveShadow = true;
+          grp.add(sp);
+        });
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          const ar = r * (0.95 + (i % 3) * 0.18);
+          const apple = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), appleMat);
+          apple.position.set(Math.cos(a) * ar, h * (0.56 + (i % 4) * 0.06), Math.sin(a) * ar);
+          grp.add(apple);
+        }
+      } else if (item.type === 'birchtree') {
+        // Nordisk björk med vit näverstam, mörka markeringar & luftig ljusgrön krona
+        const birchBark = new THREE.MeshStandardMaterial({ color: 0xebeae4, roughness: 0.82 });
+        const barkMark  = new THREE.MeshStandardMaterial({ color: 0x2d2e30, roughness: 0.90 });
+        const leaf1 = new THREE.MeshStandardMaterial({ color: item.color || '#6ea356', roughness: 0.84 });
+        const leaf2 = new THREE.MeshStandardMaterial({ color: 0x86ba68, roughness: 0.84 });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.12, h * 0.62, 12), birchBark);
+        trunk.position.y = h * 0.31;
+        trunk.castShadow = true;
+        grp.add(trunk);
+        for (let i = 0; i < 6; i++) {
+          const band = new THREE.Mesh(new THREE.CylinderGeometry(0.095 - i * 0.005, 0.10 - i * 0.005, 0.06, 10), barkMark);
+          band.position.y = 0.25 + i * (h * 0.09);
+          grp.add(band);
+        }
+        const r = Math.min(w, d) * 0.25;
+        [
+          [0, h * 0.78, 0, r * 1.05, leaf1],
+          [-r * 0.68, h * 0.68, r * 0.25, r * 0.84, leaf2],
+          [r * 0.66, h * 0.70, -r * 0.22, r * 0.86, leaf1],
+          [0.08, h * 0.88, -0.10, r * 0.78, leaf2],
+          [-0.25, h * 0.60, -r * 0.55, r * 0.75, leaf1],
+          [0.28, h * 0.62, r * 0.55, r * 0.74, leaf2]
+        ].forEach(([bx, by, bz, br, lm]) => {
+          const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(br, 2), lm);
+          sp.position.set(bx, by, bz);
+          sp.scale.set(0.95, 1.15, 0.95);
+          sp.castShadow = true;
+          sp.receiveShadow = true;
+          grp.add(sp);
+        });
+      } else if (item.type === 'mapletree') {
+        // Japansk lönn med mörk förgrenad stam och djuprött bladverk i lager
+        const barkMat = new THREE.MeshStandardMaterial({ color: 0x453228, roughness: 0.92 });
+        const red1 = new THREE.MeshStandardMaterial({ color: item.color || '#b53a32', roughness: 0.86 });
+        const red2 = new THREE.MeshStandardMaterial({ color: 0xd14d3d, roughness: 0.86 });
+        const red3 = new THREE.MeshStandardMaterial({ color: 0x8f2924, roughness: 0.88 });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, h * 0.42, 10), barkMat);
+        trunk.position.y = h * 0.21;
+        trunk.castShadow = true;
+        grp.add(trunk);
+        [[-0.28, 0.45, 0.12], [0.30, -0.42, -0.14], [0.05, 0.12, -0.38]].forEach(([bx, rz, rx]) => {
+          const br = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.055, h * 0.30, 8), barkMat);
+          br.position.set(bx, h * 0.44, rx * 0.5);
+          br.rotation.set(rx, 0, rz);
+          br.castShadow = true;
+          grp.add(br);
+        });
+        const r = Math.min(w, d) * 0.26;
+        [
+          [0, h * 0.74, 0, r * 1.15, red1],
+          [-r * 0.85, h * 0.62, r * 0.32, r * 0.92, red2],
+          [r * 0.82, h * 0.64, -r * 0.28, r * 0.90, red3],
+          [0.10, h * 0.58, -r * 0.72, r * 0.84, red1],
+          [-0.22, h * 0.84, 0.15, r * 0.82, red2],
+          [0.34, h * 0.72, 0.50, r * 0.78, red3]
+        ].forEach(([bx, by, bz, br, rm]) => {
+          const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(br, 2), rm);
+          sp.position.set(bx, by, bz);
+          sp.scale.set(1.18, 0.68, 1.18);
+          sp.castShadow = true;
+          sp.receiveShadow = true;
+          grp.add(sp);
+        });
+      } else if (item.type === 'sprucetree') {
+        // Skandinavisk gran i täta mörkgröna barrskikt
+        const barkMat = new THREE.MeshStandardMaterial({ color: 0x4d3726, roughness: 0.95 });
+        const pine1 = new THREE.MeshStandardMaterial({ color: item.color || '#2b5434', roughness: 0.88 });
+        const pine2 = new THREE.MeshStandardMaterial({ color: 0x35663e, roughness: 0.88 });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.13, h * 0.32, 10), barkMat);
+        trunk.position.y = h * 0.16;
+        trunk.castShadow = true;
+        grp.add(trunk);
+        const baseR = Math.min(w, d) * 0.46;
+        [
+          [0.28, 1.00, 0.34, pine1],
+          [0.46, 0.82, 0.30, pine2],
+          [0.62, 0.64, 0.26, pine1],
+          [0.76, 0.45, 0.22, pine2],
+          [0.88, 0.26, 0.18, pine1]
+        ].forEach(([yFrac, rFrac, hFrac, pm]) => {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(baseR * rFrac, h * hFrac, 12), pm);
+          cone.position.y = h * yFrac + (h * hFrac) * 0.32;
+          cone.castShadow = true;
+          cone.receiveShadow = true;
+          grp.add(cone);
+        });
       } else if (PERSON_TYPES.includes(item.type)) {
         // Människor i verklig skala (vuxna & barn – asiater) med proportioner som skalar exakt till item.h cm
         const isChild = item.type === 'person_boy' || item.type === 'person_girl';
@@ -5344,8 +5489,75 @@
         personBox.classList.add('hidden');
       }
 
+      // Smart objektbyte: visa passande alternativ i samma kategori (t.ex. andra träd, sängar, bilar, växter)
+      const swapBox = document.getElementById('insp-swap-controls');
+      const swapGroup = SWAP_GROUPS.find(g => g.types.includes(item.type));
+      if (swapBox && swapGroup) {
+        const alternatives = swapGroup.types
+          .filter(t => t !== item.type)
+          .map(t => FURNITURE_CATALOG.find(c => c.type === t))
+          .filter(Boolean);
+        if (alternatives.length > 0) {
+          document.getElementById('insp-swap-cat').textContent = swapGroup.label;
+          const listEl = document.getElementById('insp-swap-list');
+          listEl.innerHTML = '';
+          alternatives.forEach(def => {
+            const btn = document.createElement('button');
+            btn.className = 'pill-btn px-2 py-1 rounded-lg bg-black/5 hover:bg-[#2f3e36] hover:text-white text-[11px] font-medium text-[#1c2421] flex items-center gap-1';
+            btn.innerHTML = `<span>${def.icon}</span><span>${def.name}</span>`;
+            btn.onclick = () => swapFurnitureType(item.id, def.type);
+            listEl.appendChild(btn);
+          });
+          swapBox.classList.remove('hidden');
+        } else {
+          swapBox.classList.add('hidden');
+        }
+      } else if (swapBox) {
+        swapBox.classList.add('hidden');
+      }
+
       updateInspectorReadout();
       panel.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-3');
+    }
+
+    function swapFurnitureType(id, newType) {
+      const item = state.furniture.find(f => f.id === id);
+      const def = FURNITURE_CATALOG.find(c => c.type === newType);
+      if (!item || !def || item.type === newType) return;
+      pushUndo();
+      const prevName = item.name;
+      const wasCustomPersonTag = PERSON_TYPES.includes(item.type) && item.personTag && item.personTag.trim() !== prevName;
+
+      item.type = def.type;
+      item.name = def.name;
+      item.w = def.w;
+      item.d = def.d;
+      item.h = def.h;
+      item.color = def.color;
+      item.outdoor = !!def.outdoor;
+      item.shed = !!def.shed;
+
+      delete item.extended;
+      delete item.folded;
+      delete item.bedMode;
+      delete item.drawerPull;
+      delete item.nestRatio;
+      delete item.alexLeftX;
+      delete item.alexRightX;
+
+      if (def.type === 'alexdesk' || def.type === 'alexdesk_clean') {
+        item.alexLeftX = -Math.round(def.w / 2 - 19);
+        item.alexRightX = Math.round(def.w / 2 - 19);
+      }
+      if (PERSON_TYPES.includes(def.type) && !wasCustomPersonTag) {
+        delete item.personTag;
+      }
+
+      rebuildFurnitureItem(item.id);
+      refreshChargerUI();
+      selectFurniture(item.id);
+      saveState();
+      showToast(`Bytte ${prevName} mot ${def.name}`);
     }
 
     function refreshChargerUI() {

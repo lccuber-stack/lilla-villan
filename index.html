@@ -346,12 +346,49 @@
       .fp-hint-pos {
         display: none;
       }
+      .top-bar-pos {
+        left: calc(8px + var(--safe-left));
+        right: calc(8px + var(--safe-right));
+        gap: 4px;
+      }
+      .header-brand {
+        padding: 6px 8px !important;
+        gap: 6px !important;
+      }
+      .header-brand-icon {
+        width: 26px !important;
+        height: 26px !important;
+      }
+      .header-title {
+        font-size: 12px !important;
+      }
+      .top-actions {
+        gap: 4px !important;
+      }
+      .top-action-btn {
+        height: 34px !important;
+        padding: 0 7px !important;
+        font-size: 11px !important;
+      }
+      .top-icon-btn {
+        width: 32px !important;
+        height: 34px !important;
+      }
+      .bottom-bar-pos {
+        padding: 4px !important;
+        gap: 2px !important;
+        max-width: calc(100vw - 12px - var(--safe-left) - var(--safe-right)) !important;
+      }
+      .bottom-nav-btn {
+        padding: 6px 7px !important;
+        font-size: 11px !important;
+      }
       .fps-pos {
-        top: calc(70px + var(--safe-top));
+        top: calc(56px + var(--safe-top));
         left: calc(8px + var(--safe-left));
       }
       .drawer-pos {
-        top: calc(76px + var(--safe-top));
+        top: calc(64px + var(--safe-top));
         left: calc(8px + var(--safe-left));
         right: calc(8px + var(--safe-right));
         bottom: calc(58px + max(8px, calc(var(--safe-bottom) - 10px)));
@@ -359,7 +396,7 @@
       }
       #drawer-rooms, #drawer-furniture, #drawer-settings {
         bottom: auto;
-        max-height: calc(100dvh - 146px - var(--safe-top) - var(--safe-bottom));
+        max-height: calc(100dvh - 134px - var(--safe-top) - var(--safe-bottom));
       }
     }
   </style>
@@ -2478,14 +2515,6 @@
         pt.position.set(x, y, z);
         pt.userData.baseIntensity = inten;
         pt.userData.lightId = lightId;
-        if (castShadow) {
-          pt.castShadow = true;
-          pt.shadow.mapSize.width = 128;
-          pt.shadow.mapSize.height = 128;
-          pt.shadow.camera.near = 0.2;
-          pt.shadow.camera.far = dist;
-          pt.shadow.bias = -0.003;
-        }
         indoorLightsGroup.add(pt);
       };
 
@@ -3988,12 +4017,6 @@
         const eveningBoost = 1.0 - lastDayFactor * 0.55;
         const flPt = new THREE.PointLight(0xffb260, isOn ? 0.90 * (0.55 + eveningBoost * 0.85) : 0, 4.6, 2.0);
         flPt.position.set(0, 0.04 + (h - 0.04) * 0.52, 0);
-        flPt.castShadow = true;
-        flPt.shadow.mapSize.width = 128;
-        flPt.shadow.mapSize.height = 128;
-        flPt.shadow.camera.near = 0.22;
-        flPt.shadow.camera.far = 4.6;
-        flPt.shadow.bias = -0.003;
         flPt.userData.isFloorLampLight = true;
         flPt.userData.furnitureId = item.id;
         flPt.userData.baseIntensity = 0.90;
@@ -6916,7 +6939,7 @@
     function getOptimalPixelRatio() {
       const dpr = window.devicePixelRatio || 1;
       const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints > 0);
-      return Math.min(dpr, isTouch ? 1.5 : 2);
+      return Math.min(dpr, isTouch ? 1.25 : 1.5);
     }
 
     function onResize() {

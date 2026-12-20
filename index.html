@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.17.1" />
+  <meta name="app-version" content="v1.21.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -151,10 +151,11 @@
       padding: 0;
       width: 100%;
       height: 100%;
-      min-height: 100dvh;
+      height: 100lvh;
+      min-height: -webkit-fill-available;
       overflow: hidden;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: #9fc0de;
+      background: #2f3e36;
       color: #1c2421;
       user-select: none;
       -webkit-user-select: none;
@@ -163,12 +164,10 @@
 
     #canvas-wrap {
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      width: 100%;
-      height: 100%;
+      inset: 0;
+      width: 100vw;
+      height: 100lvh;
+      min-height: 100%;
       overflow: hidden;
     }
 
@@ -249,20 +248,20 @@
       top: calc(68px + var(--safe-top));
       right: calc(12px + var(--safe-right));
     }
-    #drawer-rooms {
+    #drawer-rooms, #drawer-furniture, #drawer-settings {
       bottom: auto;
       max-height: calc(100dvh - 148px - var(--safe-top) - var(--safe-bottom));
     }
-    @media (min-width: 641px) and (max-width: 1366px) and (pointer: coarse) {
-      /* Flytta ned toppbaren 20 px på iPad för skarp visning under statusfältet */
+    @media (min-width: 641px) and (max-width: 1366px) and (any-pointer: coarse) {
+      /* Flytta ned toppbaren ytterligare 20 px på iPad för skarp visning under statusfältet */
       .top-bar-pos {
-        top: calc(32px + var(--safe-top));
+        top: calc(52px + var(--safe-top));
       }
       .drawer-pos, .sun-pop-pos {
-        top: calc(88px + var(--safe-top));
+        top: calc(108px + var(--safe-top));
       }
-      #drawer-rooms {
-        max-height: calc(100dvh - 168px - var(--safe-top) - var(--safe-bottom));
+      #drawer-rooms, #drawer-furniture, #drawer-settings {
+        max-height: calc(100dvh - 188px - var(--safe-top) - var(--safe-bottom));
       }
     }
     @media (max-width: 640px) {
@@ -332,7 +331,7 @@
         bottom: calc(58px + max(8px, calc(var(--safe-bottom) - 10px)));
         width: auto !important;
       }
-      #drawer-rooms {
+      #drawer-rooms, #drawer-furniture, #drawer-settings {
         bottom: auto;
         max-height: calc(100dvh - 146px - var(--safe-top) - var(--safe-bottom));
       }
@@ -370,7 +369,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.17.1</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.21.0</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -387,6 +386,11 @@
       <button id="btn-undo" title="Ångra (Ctrl+Z)" class="top-icon-btn glass pill-btn w-10 h-10 rounded-xl flex items-center justify-center text-[#2f3e36] opacity-50" disabled>
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+        </svg>
+      </button>
+      <button id="btn-redo" title="Gör om (Ctrl+Shift+Z)" class="top-icon-btn glass pill-btn w-10 h-10 rounded-xl flex items-center justify-center text-[#2f3e36] opacity-50" disabled>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/>
         </svg>
       </button>
       <button id="btn-rooms" title="Hoppa till rum" class="top-icon-btn sm:w-auto sm:px-3 glass pill-btn w-10 h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-[#1c2421]">
@@ -660,12 +664,16 @@
           <input id="chk-snap" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
         </label>
         <label class="flex items-center justify-between py-1 cursor-pointer">
+          <span class="text-sm text-[#1c2421]">Kollisionsskydd (väggar & möbler)</span>
+          <input id="chk-collision" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
+        </label>
+        <label class="flex items-center justify-between py-1 cursor-pointer">
           <span class="text-sm text-[#1c2421]">Robotgräsklippare aktiv</span>
           <input id="chk-mower" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
         </label>
         <div class="pt-1.5">
           <div class="flex items-center justify-between text-xs text-[#1c2421] mb-1">
-            <span>Kakelstorlek WC & badrum</span>
+            <span>Kakelstorlek badrum</span>
             <span id="wet-tile-val" class="font-semibold text-[#2f3e36]">20×20 cm</span>
           </div>
           <input id="rng-wet-tile" type="range" min="20" max="30" step="1" value="20" class="w-full h-1.5 rounded-lg cursor-pointer" />
@@ -685,7 +693,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.17.1</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.21.0</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -722,12 +730,12 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.17.1
+       Version: v1.21.0
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.17.1';
+    const APP_VERSION = 'v1.21.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
@@ -854,6 +862,7 @@
       showDoors: true,
       showNeighbors: true,
       snapEnabled: true,
+      collisionEnabled: true,
       mowerActive: true,
       wetTileCm: 20,
       plantsV17Added: true,
@@ -863,13 +872,14 @@
       furniture: [],
       scenes: [],
       undoStack: [],
+      redoStack: [],
       customColor: CUSTOM_COLORS[0]
     };
 
     // Three.js-objekt
     let scene, camera, renderer, raycaster;
     let sunLight, hemiLight;
-    let houseGroup, roofGroup, shedRoofGroup, doorsGroup, neighborsGroup, furnitureGroup, selectionRing;
+    let houseGroup, roofGroup, shadowRoofGroup, indoorLightsGroup, shedRoofGroup, doorsGroup, neighborsGroup, furnitureGroup, selectionRing;
     let floorPlane;
     let camCtrl;
     let mowerObj = null;
@@ -935,7 +945,7 @@
 
     const MATS = {};
     function initMaterials() {
-      // Stående träpanel – Varmgrå NCS S 2502-Y20R med riktig djupstruktur (bump)
+      // Stående träpanel – Varmgrå NCS S 2502-Y20R med riktig djupstruktur (världsskalas per vägg -> 100% glitchfri)
       const panelTex = createTexture((ctx, s) => {
         ctx.fillStyle = '#978f83';
         ctx.fillRect(0, 0, s, s);
@@ -951,7 +961,7 @@
           ctx.fillStyle = 'rgba(255,252,245,0.16)';
           ctx.fillRect(i * pw + 2.5, 0, 1.5, s);
         }
-      }, 256, 4, 1, true);
+      }, 256, 1, 1, true);
       const panelBump = createTexture((ctx, s) => {
         ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, s, s);
         const pw = s / 16;
@@ -959,7 +969,7 @@
           ctx.fillStyle = '#202020'; ctx.fillRect(i * pw, 0, 3, s);
           ctx.fillStyle = '#d8d8d8'; ctx.fillRect(i * pw + 3, 0, pw * 0.45, s);
         }
-      }, 256, 4, 1, false);
+      }, 256, 1, 1, false);
 
       // 2-kupig betongpanna Benders Mörkgrå med relief
       const roofTex = createTexture((ctx, s) => {
@@ -1184,6 +1194,7 @@
       MATS.kitchenTile = new THREE.MeshStandardMaterial({ map: kitchenTileTex, roughness: 0.58, metalness: 0.02 });
       MATS.roof        = new THREE.MeshStandardMaterial({ map: roofTex, bumpMap: roofBump, bumpScale: 0.045, roughness: 0.62, metalness: 0.14 });
       MATS.trimDark    = new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.42, metalness: 0.35 });
+      MATS.fasciaBrown = new THREE.MeshStandardMaterial({ color: 0x3b2f2a, roughness: 0.46, metalness: 0.24 });
       MATS.frameOut    = new THREE.MeshStandardMaterial({ color: 0x35393e, roughness: 0.42, metalness: 0.28 });
       MATS.frameIn     = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.55 });
       MATS.doorDark    = new THREE.MeshStandardMaterial({ color: 0x33373c, roughness: 0.48, metalness: 0.15 });
@@ -1215,6 +1226,22 @@
       m.castShadow = cast;
       m.receiveShadow = receive;
       return m;
+    }
+
+    // Världsskala UV-koordinater för stående träpanel (16 brädor per 2,40 m = 15 cm brädbredd utan sträckning)
+    function applyWorldPanelUV(geo, tileW = 2.40, tileH = 2.50) {
+      const pos = geo.attributes.position;
+      const norm = geo.attributes.normal;
+      const uv = geo.attributes.uv;
+      if (!pos || !norm || !uv) return;
+      for (let i = 0; i < pos.count; i++) {
+        const nx = Math.abs(norm.getX(i)), ny = Math.abs(norm.getY(i));
+        const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
+        if (ny > 0.5) uv.setXY(i, px / tileW, pz / tileW);
+        else if (nx > 0.5) uv.setXY(i, pz / tileW, py / tileH);
+        else uv.setXY(i, px / tileW, py / tileH);
+      }
+      uv.needsUpdate = true;
     }
 
     // Hjälpfunktion för platta polygoner (marksten & asfalttrianglar)
@@ -1259,8 +1286,8 @@
       }
 
       rotateBy(dx, dy) {
-        this.desiredTheta -= dx * 0.0055;
-        this.desiredPhi = THREE.MathUtils.clamp(this.desiredPhi - dy * 0.0055, 0.04, 1.48);
+        this.desiredTheta -= dx * 0.0034;
+        this.desiredPhi = THREE.MathUtils.clamp(this.desiredPhi - dy * 0.0034, 0.04, 1.48);
       }
 
       zoomBy(factor) {
@@ -1319,7 +1346,9 @@
       const addWallSeg = (start, end, y0, h) => {
         const w = end - start;
         if (w <= 0.005 || h <= 0.005) return;
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, thickness), wallMat);
+        const geo = new THREE.BoxGeometry(w, h, thickness);
+        if (isExterior) applyWorldPanelUV(geo);
+        const m = new THREE.Mesh(geo, wallMat);
         m.position.set(start + w / 2, y0 + h / 2, 0);
         m.castShadow = true;
         m.receiveShadow = true;
@@ -1339,24 +1368,39 @@
         // Fönster- eller dörrdetaljer i öppningen
         const cx = (opStart + opEnd) / 2;
         if (op.type === 'window' || op.type === 'patio' || op.type === 'sidelight') {
-          const fw = 0.06;
-          const fMat = isExterior ? MATS.frameOut : MATS.frameIn;
-          grp.add(makeBox(op.w, fw, thickness * 0.72, fMat, cx, op.sill, 0, false, true));
-          grp.add(makeBox(op.w, fw, thickness * 0.72, fMat, cx, topY - fw, 0, false, true));
-          grp.add(makeBox(fw, op.h, thickness * 0.72, fMat, opStart + fw / 2, op.sill, 0, false, true));
-          grp.add(makeBox(fw, op.h, thickness * 0.72, fMat, opEnd - fw / 2, op.sill, 0, false, true));
+          const fw = 0.068;
+          const outSign = innerSide !== 0 ? -innerSide : 1;
+          const outZ = outSign * (thickness * 0.42);
+          const inZ = -outSign * (thickness * 0.42);
+          // Yttre mörkgrå fönsterkarm (fullt synlig utifrån) + vit inre karm
+          grp.add(makeBox(op.w + 0.02, fw, 0.09, MATS.frameOut, cx, op.sill, outZ, false, true));
+          grp.add(makeBox(op.w + 0.02, fw, 0.09, MATS.frameOut, cx, topY - fw, outZ, false, true));
+          grp.add(makeBox(fw, op.h, 0.09, MATS.frameOut, opStart + fw / 2, op.sill, outZ, false, true));
+          grp.add(makeBox(fw, op.h, 0.09, MATS.frameOut, opEnd - fw / 2, op.sill, outZ, false, true));
+          // Mörkt plåtbleck under fönster på utsidan
+          if (op.type === 'window') {
+            grp.add(makeBox(op.w + 0.04, 0.022, 0.09, MATS.trimDark, cx, op.sill - 0.008, outSign * (thickness * 0.50), false, true));
+          }
+          // Inre vit karm + fönsterbänk
+          grp.add(makeBox(op.w, fw * 0.85, 0.07, MATS.frameIn, cx, op.sill, inZ, false, true));
+          grp.add(makeBox(op.w, fw * 0.85, 0.07, MATS.frameIn, cx, topY - fw * 0.85, inZ, false, true));
+          grp.add(makeBox(fw * 0.85, op.h, 0.07, MATS.frameIn, opStart + fw * 0.42, op.sill, inZ, false, true));
+          grp.add(makeBox(fw * 0.85, op.h, 0.07, MATS.frameIn, opEnd - fw * 0.42, op.sill, inZ, false, true));
           // Mittpost för dubbel altandörr
           if (op.type === 'patio') {
-            grp.add(makeBox(0.06, op.h, thickness * 0.6, fMat, cx, op.sill, 0, false, true));
+            grp.add(makeBox(0.065, op.h, thickness * 0.72, MATS.frameOut, cx, op.sill, 0, false, true));
           }
           // Glasruta
-          grp.add(makeBox(op.w - fw * 2, op.h - fw * 2, 0.03, MATS.glass, cx, op.sill + fw, 0, false, false));
+          grp.add(makeBox(op.w - fw * 1.8, op.h - fw * 1.8, 0.028, MATS.glass, cx, op.sill + fw * 0.9, 0, false, false));
         } else if (op.type === 'extdoor') {
-          grp.add(makeBox(op.w, op.h, 0.07, MATS.doorDark, cx, op.sill, 0, true, true));
-          // Smalt vertikalt glasparti i ytterdörren (Noret V78-G)
-          grp.add(makeBox(0.14, 0.95, 0.09, MATS.glass, cx - 0.14, op.sill + 0.92, 0, false, false));
-          // Handtag
-          grp.add(makeBox(0.12, 0.025, 0.14, MATS.chrome, cx + 0.34, op.sill + 1.00, 0, false, false));
+          // Hel mörkgrå ytterdörr utan glas + karm + handtag på vänster sida sett utifrån
+          const fw = 0.06;
+          grp.add(makeBox(op.w, fw, thickness * 0.82, MATS.frameOut, cx, topY - fw, 0, false, true));
+          grp.add(makeBox(fw, op.h, thickness * 0.82, MATS.frameOut, opStart + fw / 2, op.sill, 0, false, true));
+          grp.add(makeBox(fw, op.h, thickness * 0.82, MATS.frameOut, opEnd - fw / 2, op.sill, 0, false, true));
+          grp.add(makeBox(op.w - fw * 1.6, op.h - fw, 0.07, MATS.doorDark, cx, op.sill, 0, true, true));
+          // Handtag på vänster sida (sett utifrån på södra entréväggen)
+          grp.add(makeBox(0.12, 0.025, 0.14, MATS.chrome, cx - 0.34, op.sill + 1.00, 0, false, false));
         }
         cursor = opEnd;
       }
@@ -1444,16 +1488,16 @@
         [0, -zMaxA]
       ], 2.25, ridgeYA, 0, 'z', angA, true);
       parent.add(rA);
-
-      // Gavelfyllnader på långa flygeln (Z = 0 och Z = 13.00) – parallella med 30°-takfallet, 100% tätt utan glapp
+      // Gavelfyllnader på långa flygeln (Z = 0 och Z = 13.00) – parallella med 30°-takfallet, 100% tätt utan Z-fighting
       const gableA = new THREE.Shape();
-      gableA.moveTo(-2.25, -0.02);
-      gableA.lineTo(2.25, -0.02);
+      gableA.moveTo(-2.25, 0);
+      gableA.lineTo(2.25, 0);
       gableA.lineTo(2.25, 0.02);
       gableA.lineTo(0, 2.25 * Math.tan(angA) + 0.02);
       gableA.lineTo(-2.25, 0.02);
       gableA.closePath();
       const gableAGeo = new THREE.ExtrudeGeometry(gableA, { depth: H.WT, bevelEnabled: false });
+      applyWorldPanelUV(gableAGeo);
       [0, 13.00 - H.WT].forEach(gz => {
         const gm = new THREE.Mesh(gableAGeo, MATS.extWall);
         gm.position.set(2.25, wallTop, gz);
@@ -1478,16 +1522,16 @@
         [xEndB, 0]
       ], 0, ridgeYB, 10.05, 'x', angB, false);
       parent.add(southB);
-
-      // Gavelfyllnad på korta flygeln (X = 12.50) – parallell med 27°-takfallet, 100% tätt utan glapp
+      // Gavelfyllnad på korta flygeln (X = 12.50) – parallell med 27°-takfallet, 100% tätt utan Z-fighting
       const gableB = new THREE.Shape();
-      gableB.moveTo(-2.55, -0.02);
-      gableB.lineTo(2.55, -0.02);
+      gableB.moveTo(-2.55, 0);
+      gableB.lineTo(2.55, 0);
       gableB.lineTo(2.55, 0.02);
       gableB.lineTo(0, 2.55 * Math.tan(angB) + 0.02);
       gableB.lineTo(-2.55, 0.02);
       gableB.closePath();
       const gableBGeo = new THREE.ExtrudeGeometry(gableB, { depth: H.WT, bevelEnabled: false });
+      applyWorldPanelUV(gableBGeo);
       const gmB = new THREE.Mesh(gableBGeo, MATS.extWall);
       gmB.rotation.y = Math.PI / 2;
       gmB.position.set(12.50 - H.WT, wallTop, 10.05);
@@ -1556,30 +1600,31 @@
         m.receiveShadow = true;
         houseGroup.add(m);
       };
-      // Klinker 20x20 cm varm beige i WC/DU, Tvätt, Entré och Lilla WC
-      addFloor(2.44, 2.20, 1.53, 9.65, MATS.clay);  // WC/DU
-      addFloor(2.44, 1.93, 1.53, 11.72, MATS.clay); // Tvätt
-      addFloor(1.50, 2.50, 3.50, 11.45, MATS.clay); // Entré
-      addFloor(1.30, 1.40, 4.20, 10.15, MATS.clay); // Lilla WC
+      // 20x20 cm varm beige klinker i WC/Dusch, Tvätt, Lilla WC & Entré (slutar vid klinkergränsen strax innan Lilla WC)
+      addFloor(2.44, 2.20, 1.53, 9.65, MATS.clay);   // WC / Dusch
+      addFloor(2.44, 1.94, 1.53, 11.72, MATS.clay);  // Tvätt
+      addFloor(1.30, 1.40, 4.20, 10.15, MATS.clay);  // Lilla WC
+      addFloor(1.39, 1.79, 3.495, 11.795, MATS.clay); // Entré huvuddel (Z: 10.90..12.69)
+      addFloor(0.61, 1.39, 4.495, 11.595, MATS.clay); // Entré under ST & hatthylla (Z: 10.90..12.29)
 
-      // 3) YTTERVÄGGAR (312 mm tjocka, exakt enligt 23127-1 – träpanel ute, klarvit målad vägg inne)
+      // 3) YTTERVÄGGAR (312 mm tjocka, exakt enligt 23127-1 – 0 överlapp i hörnen = 0 Z-fighting, täta L- & entréhörn)
       const wt = H.WT, wh = H.WALL_H, fy = H.FLOOR_Y;
 
       // Västra långväggen (X = 0.156, Z 0..13.00 – insida åt -Z lokalt)
       buildWallWithOpenings(houseGroup, wt / 2, 0, wt / 2, 13.00, wt, wh, fy, MATS.extWall, [], true, -1);
-      // Norra gaveln (Z = 0.156, X 0..4.50 – insida åt +Z lokalt)
-      buildWallWithOpenings(houseGroup, 0, wt / 2, 4.50, wt / 2, wt, wh, fy, MATS.extWall, [
-        { type: 'window', pos: 3.40, w: 0.50, h: 1.30, sill: 0.85 }
+      // Norra gaveln (Z = 0.156, X wt..4.50-wt – insida åt +Z lokalt)
+      buildWallWithOpenings(houseGroup, wt, wt / 2, 4.50 - wt, wt / 2, wt, wh, fy, MATS.extWall, [
+        { type: 'window', pos: 3.40 - wt, w: 0.50, h: 1.30, sill: 0.85 }
       ], true, 1);
-      // Östra innergårdsväggen långa flygeln (X = 4.344, Z 0..7.50 – insida åt +Z lokalt)
-      buildWallWithOpenings(houseGroup, 4.50 - wt / 2, 0, 4.50 - wt / 2, 7.50, wt, wh, fy, MATS.extWall, [
+      // Östra innergårdsväggen långa flygeln (X = 4.344, Z 0..7.50+wt – täcker även L-hörnet vid pianot!)
+      buildWallWithOpenings(houseGroup, 4.50 - wt / 2, 0, 4.50 - wt / 2, 7.50 + wt, wt, wh, fy, MATS.extWall, [
         { type: 'window', pos: 1.40, w: 1.10, h: 1.30, sill: 0.85 },
         { type: 'window', pos: 2.68, w: 1.10, h: 1.30, sill: 0.85 },
         { type: 'window', pos: 4.85, w: 1.10, h: 2.10, sill: 0.05 },
         { type: 'window', pos: 6.15, w: 1.10, h: 2.10, sill: 0.05 }
       ], true, 1);
-      // Norra innergårdsväggen korta flygeln (Z = 7.656, X 4.50..12.50 – insida åt +Z lokalt)
-      buildWallWithOpenings(houseGroup, 4.50, 7.50 + wt / 2, 12.50, 7.50 + wt / 2, wt, wh, fy, MATS.extWall, [
+      // Norra innergårdsväggen korta flygeln (Z = 7.656, X 4.50..12.50-wt – insida åt +Z lokalt)
+      buildWallWithOpenings(houseGroup, 4.50, 7.50 + wt / 2, 12.50 - wt, 7.50 + wt / 2, wt, wh, fy, MATS.extWall, [
         { type: 'window', pos: 1.75, w: 0.60, h: 2.10, sill: 0.05 },
         { type: 'patio',  pos: 2.95, w: 1.50, h: 2.10, sill: 0.02 },
         { type: 'window', pos: 4.15, w: 0.60, h: 2.10, sill: 0.05 },
@@ -1587,63 +1632,65 @@
       ], true, 1);
       // Östra gaveln korta flygeln (X = 12.344, Z 7.50..12.60 – insida åt +Z lokalt)
       buildWallWithOpenings(houseGroup, 12.50 - wt / 2, 7.50, 12.50 - wt / 2, 12.60, wt, wh, fy, MATS.extWall, [], true, 1);
-      // Södra fasaden korta flygeln mot parkeringen (Z = 12.444, X 4.50..12.50 – insida åt -Z lokalt)
-      buildWallWithOpenings(houseGroup, 4.50, 12.60 - wt / 2, 12.50, 12.60 - wt / 2, wt, wh, fy, MATS.extWall, [
+      // Södra fasaden korta flygeln mot parkeringen (Z = 12.444, X 4.50..12.50-wt – insida åt -Z lokalt)
+      buildWallWithOpenings(houseGroup, 4.50, 12.60 - wt / 2, 12.50 - wt, 12.60 - wt / 2, wt, wh, fy, MATS.extWall, [
         { type: 'window', pos: 2.30, w: 1.10, h: 0.50, sill: 1.65 },
         { type: 'window', pos: 3.55, w: 1.10, h: 0.50, sill: 1.65 },
         { type: 'window', pos: 6.35, w: 0.80, h: 1.30, sill: 0.85 }
       ], true, -1);
-      // Entréutstickets östra kortvägg (X = 4.344, Z 12.60..13.00 – insida åt +Z lokalt)
-      buildWallWithOpenings(houseGroup, 4.50 - wt / 2, 12.60, 4.50 - wt / 2, 13.00, wt, wh, fy, MATS.extWall, [], true, 1);
-      // Södra entréväggen (Z = 12.844, X 0..4.50 – insida åt -Z lokalt)
-      buildWallWithOpenings(houseGroup, 0, 13.00 - wt / 2, 4.50, 13.00 - wt / 2, wt, wh, fy, MATS.extWall, [
-        { type: 'window',    pos: 1.35, w: 0.50, h: 0.50, sill: 1.65 },
-        { type: 'sidelight', pos: 2.95, w: 0.40, h: 2.10, sill: 0.02 },
-        { type: 'extdoor',   pos: 3.65, w: 1.00, h: 2.10, sill: 0.02 }
+      // Entréutstickets östra kortvägg (X = 4.344, Z 12.60-wt..13.00 – täcker även hörnet vid entrén!)
+      buildWallWithOpenings(houseGroup, 4.50 - wt / 2, 12.60 - wt, 4.50 - wt / 2, 13.00, wt, wh, fy, MATS.extWall, [], true, 1);
+      // Södra entréväggen (Z = 12.844, X wt..4.50-wt – insida åt -Z lokalt)
+      buildWallWithOpenings(houseGroup, wt, 13.00 - wt / 2, 4.50 - wt, 13.00 - wt / 2, wt, wh, fy, MATS.extWall, [
+        { type: 'window',    pos: 1.35 - wt, w: 0.50, h: 0.50, sill: 1.65 },
+        { type: 'sidelight', pos: 2.95 - wt, w: 0.40, h: 2.10, sill: 0.02 },
+        { type: 'extdoor',   pos: 3.65 - wt, w: 1.00, h: 2.10, sill: 0.02 }
       ], true, -1);
 
-      // Entrétak (Mörkgrå PL20 RAL 7011) + betongtrappsteg framför huvudentrén
-      houseGroup.add(makeBox(1.85, 0.12, 0.95, MATS.trimDark, 3.45, fy + 2.25, 13.45));
-      houseGroup.add(makeBox(1.90, 0.14, 1.05, MATS.foundation, 3.45, 0.01, 13.52, false, true));
+      // Vitmålad innerväggsfinish på de invändiga hörnkanterna vid pianot (Z = 7.812) och vid entrén (Z = 12.288)
+      houseGroup.add(makeBox(wt + 0.004, wh, 0.006, MATS.intWall, 4.50 - wt / 2, fy, 7.50 + wt + 0.003, false, true));
+      houseGroup.add(makeBox(wt + 0.004, wh, 0.006, MATS.intWall, 4.50 - wt / 2, fy, 12.60 - wt - 0.003, false, true));
 
-      // --- TESLA WALL CONNECTOR GEN 3 (345 x 155 x 110 mm) ---
-      // Monterad mitt emellan och under de två små 11x5-fönstren på framsidan (Z = 12.60, X = 7.425)
-      buildTeslaWallConnector(houseGroup, 7.425, fy + 1.10, 12.60);
+      // Mörkbrun horisontell skarv-/dropplist vid överkant yttervägg (enligt fasadbild) på gavlarna vid Sovrum 1, 1/2-Rummen & entrén
+      const trimY = fy + wh - 0.04;
+      houseGroup.add(makeBox(4.56, 0.065, 0.055, MATS.fasciaBrown, 2.25, trimY, -0.02));   // Gavel Sovrum 1 (Norr)
+      houseGroup.add(makeBox(0.055, 0.065, 5.16, MATS.fasciaBrown, 12.52, trimY, 10.05));  // Gavel 1/2-Rum 1 & 2 (Öst)
+      houseGroup.add(makeBox(4.56, 0.065, 0.055, MATS.fasciaBrown, 2.25, trimY, 13.02));   // Framsida vid ytterdörr (Syd)
 
-      // 4) INNERVÄGGAR (Vitmålade S 0500-N, tjocklek 100 mm)
-      const iw = H.IWT;
-      // Mellan Sovrum 1 och Kök/Matplats (Z = 3.85, dörr 9x21 till höger)
-      buildWallWithOpenings(houseGroup, wt, 3.85, 4.50 - wt, 3.85, iw, wh, fy, MATS.intWall, [
-        { type: 'intdoor', pos: 3.32, w: 0.90, h: 2.10, sill: 0 }
-      ]);
-      // Mellan Kök och WC/DU (Z = 8.55, X 0.312..2.75)
-      buildWallWithOpenings(houseGroup, wt, 8.55, 2.75, 8.55, iw, wh, fy, MATS.intWall, []);
-      // Mellan WC/DU och Entré/Hall (X = 2.75, Z 8.55..10.75, dörr 9x21)
-      buildWallWithOpenings(houseGroup, 2.75, 8.55, 2.75, 10.75, iw, wh, fy, MATS.intWall, [
-        { type: 'intdoor', pos: 1.15, w: 0.90, h: 2.10, sill: 0 }
-      ]);
-      // Mellan WC/DU och Tvätt (Z = 10.75, X 0.312..2.75)
-      buildWallWithOpenings(houseGroup, wt, 10.75, 2.75, 10.75, iw, wh, fy, MATS.intWall, []);
-      // Mellan Tvätt och Entré (X = 2.75, Z 10.75..12.68, dörr 9x21)
-      buildWallWithOpenings(houseGroup, 2.75, 10.75, 2.75, 12.68, iw, wh, fy, MATS.intWall, [
-        { type: 'intdoor', pos: 0.95, w: 0.90, h: 2.10, sill: 0 }
-      ]);
-      // Lilla WC-väggar (X 3.55..4.85, Z 9.45..10.85, dörr 8x21 mot Entré)
-      buildWallWithOpenings(houseGroup, 3.55, 9.45, 4.85, 9.45, iw, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, 4.85, 9.45, 4.85, 12.30, iw, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, 3.55, 10.85, 4.85, 10.85, iw, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, 3.55, 9.45, 3.55, 10.85, iw, wh, fy, MATS.intWall, [
-        { type: 'intdoor', pos: 0.70, w: 0.80, h: 2.10, sill: 0 }
-      ]);
-      // Mellan Vardagsrum och 1/2-Rum 1 & 2 (X = 9.65, Z 7.81..12.29, två dörrar 9x21)
-      buildWallWithOpenings(houseGroup, 9.65, 7.81, 9.65, 12.29, iw, wh, fy, MATS.intWall, [
-        { type: 'intdoor', pos: 1.55, w: 0.90, h: 2.10, sill: 0 },
-        { type: 'intdoor', pos: 2.95, w: 0.90, h: 2.10, sill: 0 }
-      ]);
-      // Mellanvägg mellan 1/2-Rum 1 och 1/2-Rum 2 (Z = 10.05, X 9.65..12.19)
-      buildWallWithOpenings(houseGroup, 9.65, 10.05, 12.50 - wt, 10.05, iw, wh, fy, MATS.intWall, []);
+      // Entrétrappa i betong + skärmtak över ytterdörren + Tesla Wall Connector på södra fasaden
+      houseGroup.add(makeBox(1.85, 0.14, 1.15, MATS.foundation, 3.35, 0.01, 13.58));
+      houseGroup.add(makeBox(1.96, 0.13, 1.05, MATS.trimDark, 3.35, fy + 2.22, 13.52));
+      buildTeslaWallConnector(houseGroup, 7.60, fy + 1.15, 12.60);
 
-      // 4b) KVADRATISKA VITA KAKELPLATTOR I VÅTUTRYMMEN (WC/Dusch & Lilla WC – justerbart 20x20 till 30x30 cm)
+      // 4) INNERVÄGGAR (100 mm tjocka, vitmålade S 0500-N, exakt enligt 23127-1)
+      const iwt = H.IWT;
+      // Sovrum 1 södra vägg (Z = 3.85, dörröppning vid X = 3.18..4.08)
+      buildWallWithOpenings(houseGroup, wt, 3.85, 4.50 - wt, 3.85, iwt, wh, fy, MATS.intWall, [
+        { type: 'door', pos: 3.63 - wt, w: 0.90, h: 2.10, sill: 0 }
+      ]);
+      // WC / Dusch norra vägg (Z = 8.55) & skiljevägg mot Tvätt (Z = 10.75)
+      buildWallWithOpenings(houseGroup, wt, 8.55, 2.75 + iwt / 2, 8.55, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, wt, 10.75, 2.75, 10.75, iwt, wh, fy, MATS.intWall, []);
+      // Östra väggen längs WC / Dusch & Tvätt (X = 2.75, dörrar till WC/Dusch & Tvätt)
+      buildWallWithOpenings(houseGroup, 2.75, 8.55, 2.75, 13.00 - wt, iwt, wh, fy, MATS.intWall, [
+        { type: 'door', pos: 9.70 - 8.55, w: 0.90, h: 2.10, sill: 0 },
+        { type: 'door', pos: 11.70 - 8.55, w: 0.90, h: 2.10, sill: 0 }
+      ]);
+      // Lilla WC (X: 3.55..4.85, Z: 9.45..10.85) + TV-vägg/entrévägg (X = 4.85 ned till Z = 12.288)
+      buildWallWithOpenings(houseGroup, 3.55 - iwt / 2, 9.45, 4.85 + iwt / 2, 9.45, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, 3.55 - iwt / 2, 10.85, 4.85 + iwt / 2, 10.85, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, 4.85, 9.45, 4.85, 12.60 - wt, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, 3.55, 9.45, 3.55, 10.85, iwt, wh, fy, MATS.intWall, [
+        { type: 'door', pos: 10.15 - 9.45, w: 0.80, h: 2.10, sill: 0 }
+      ]);
+      // 1/2-Rum 1 & 1/2-Rum 2 (västra väggen X = 9.65 med 2 dörrar + skiljevägg Z = 10.05)
+      buildWallWithOpenings(houseGroup, 9.65, 7.50 + wt, 9.65, 12.60 - wt, iwt, wh, fy, MATS.intWall, [
+        { type: 'door', pos: 9.35 - (7.50 + wt), w: 0.90, h: 2.10, sill: 0 },
+        { type: 'door', pos: 10.75 - (7.50 + wt), w: 0.90, h: 2.10, sill: 0 }
+      ]);
+      buildWallWithOpenings(houseGroup, 9.65, 10.05, 12.50 - wt, 10.05, iwt, wh, fy, MATS.intWall, []);
+
+      // 4b) KVADRATISKA VITA KAKELPLATTOR I BADRUMMET (WC/Dusch – justerbart 20x20 till 30x30 cm; Lilla WC har helvita målade väggar)
       const addTilePlane = (w, h, x, y, z, rotY) => {
         const geo = new THREE.PlaneGeometry(w, h);
         const uv = geo.attributes.uv;
@@ -1664,15 +1711,8 @@
       addTilePlane(0.65, wh, 2.695, fy, 8.925, -Math.PI / 2);   // Östra väggen norr om dörr
       addTilePlane(0.55, wh, 2.695, fy, 10.425, -Math.PI / 2);  // Östra väggen söder om dörr
       addTilePlane(0.90, wh - 2.10, 2.695, fy + 2.10, 9.70, -Math.PI / 2); // Överstycke dörr
-      // Lilla WC (X: 3.60..4.80, Z: 9.50..10.80)
-      addTilePlane(1.20, wh, 4.20, fy, 9.505, 0);               // Norra väggen
-      addTilePlane(1.20, wh, 4.20, fy, 10.795, Math.PI);        // Södra väggen
-      addTilePlane(1.30, wh, 4.795, fy, 10.15, -Math.PI / 2);   // Östra väggen
-      addTilePlane(0.25, wh, 3.605, fy, 9.625, Math.PI / 2);    // Västra väggen norr om dörr
-      addTilePlane(0.25, wh, 3.605, fy, 10.675, Math.PI / 2);   // Västra väggen söder om dörr
-      addTilePlane(0.80, wh - 2.10, 3.605, fy + 2.10, 10.15, Math.PI / 2); // Överstycke dörr
 
-      // 5) FAST INREDNING ENLIGT TILLVALSLISTA 178
+      // 5) FAST INREDNING ENLIGT TILLVALSLISTA 178 & PLANRITNING 23127-1
       // Garderober Ballingslöv Harmoni vit (60x60x228 cm): 4x i Sovrum 1, 1x i 1/2-Rum 1, 1x i 1/2-Rum 2, ST i Entré
       for (let i = 0; i < 4; i++) {
         houseGroup.add(makeBox(0.59, 2.28, 0.58, MATS.cabWhite, 0.65 + i * 0.60, fy, 3.50));
@@ -1681,7 +1721,45 @@
       houseGroup.add(makeBox(0.60, 2.28, 0.60, MATS.cabWhite, 10.05, fy, 11.95)); // G i 1/2-Rum 2
       houseGroup.add(makeBox(0.60, 2.28, 0.60, MATS.cabWhite, 4.48, fy, 11.20));  // ST i Entré
 
-      // Kök: Ballingslöv Aroma Vit + Fusion Grey kompositbänkskiva + Rostfria Siemens-vitvaror (hög detaljgrad)
+      // Entré: Standard hatthylla med klädstång & krokar + skohylla (söder om ST mot östra väggen) + hallspegel
+      const hatOak = new THREE.MeshStandardMaterial({ color: 0xc2a27a, roughness: 0.58 });
+      const hatWhite = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.42 });
+      const mirrorFrame = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.45, metalness: 0.3 });
+      // Hatthylla (X = 4.62, Z = 11.90, bredd 72 cm längs Z, djup 30 cm)
+      houseGroup.add(makeBox(0.30, 0.025, 0.72, hatWhite, 4.64, fy + 1.76, 11.90));
+      houseGroup.add(makeBox(0.02, 0.14, 0.72, hatWhite, 4.78, fy + 1.62, 11.90));
+      [11.58, 12.22].forEach(kz => houseGroup.add(makeBox(0.28, 0.12, 0.02, hatWhite, 4.65, fy + 1.64, kz)));
+      const coatRod = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.68, 10), MATS.chrome);
+      coatRod.rotation.x = Math.PI / 2;
+      coatRod.position.set(4.62, fy + 1.68, 11.90);
+      houseGroup.add(coatRod);
+      // 4 klädkrokar under hatthyllan
+      [11.66, 11.82, 11.98, 12.14].forEach(kz => {
+        houseGroup.add(makeBox(0.04, 0.016, 0.014, MATS.chrome, 4.75, fy + 1.66, kz, false, false));
+      });
+      // Matchande skohylla (2 plan i ek/krom under hatthyllan)
+      houseGroup.add(makeBox(0.28, 0.02, 0.70, hatOak, 4.65, fy + 0.10, 11.90));
+      houseGroup.add(makeBox(0.28, 0.02, 0.70, hatOak, 4.65, fy + 0.30, 11.90));
+      [[4.53, 11.57], [4.77, 11.57], [4.53, 12.23], [4.77, 12.23]].forEach(([sx, sz]) => {
+        houseGroup.add(makeBox(0.02, 0.34, 0.02, hatWhite, sx, fy, sz));
+      });
+      // Hallspegel: Vit profilerad helfigursspegel (62 x 168 cm) som står på golvet och lutar mot södra WC-väggen (enligt foto)
+      const hallMirror = new THREE.Group();
+      const mw = 0.62, mh = 1.68, mt = 0.036, mfb = 0.068;
+      const mirrorGlassMat = new THREE.MeshPhysicalMaterial({ color: 0xdbe6ee, roughness: 0.04, metalness: 0.85, clearcoat: 1.0, clearcoatRoughness: 0.04 });
+      // Vit profilerad ram (yttre list + inre profil + baksida + spegelglas)
+      hallMirror.add(makeBox(mw, mh, 0.014, hatWhite, 0, 0, -0.012));
+      hallMirror.add(makeBox(mw, mfb, mt, hatWhite, 0, mh - mfb, 0));
+      hallMirror.add(makeBox(mw, mfb, mt, hatWhite, 0, 0, 0));
+      hallMirror.add(makeBox(mfb, mh - mfb * 2, mt, hatWhite, -mw / 2 + mfb / 2, mfb, 0));
+      hallMirror.add(makeBox(mfb, mh - mfb * 2, mt, hatWhite,  mw / 2 - mfb / 2, mfb, 0));
+      hallMirror.add(makeBox(mw - mfb * 1.9, mh - mfb * 1.9, 0.008, mirrorGlassMat, 0, mfb * 0.95, 0.006, false, false));
+      // Står på golvet vid Z = 11.08 och lutar ~6° bakåt så överkanten vilar mot väggen vid Z = 10.90
+      hallMirror.position.set(3.86, fy, 11.08);
+      hallMirror.rotation.x = -0.105;
+      houseGroup.add(hallMirror);
+
+      // Kök: Helvita Ballingslöv ramluckor + Fusion Grey kompositbänkskiva + Rostfria Siemens-vitvaror (exakt enligt referensbild & planritning)
       const ovenGlass = new THREE.MeshPhysicalMaterial({ color: 0x101318, roughness: 0.08, metalness: 0.25, clearcoat: 1.0 });
       const ledWarm = new THREE.MeshBasicMaterial({ color: 0xfff1d0 });
 
@@ -1706,8 +1784,9 @@
         return m;
       };
 
-      // Helvit ramlucka / lådfront med försänkt spegelkant (Shaker-profil)
-      const addShakerFront = (w, h, x, y, z, faceDir) => {
+      // Helvit ramlucka / lådfront med försänkt spegelkant (Shaker-profil) + valfritt rostfritt handtag (HG105)
+      // handleOpt: 'horiz-top' | 'vert-bl' | 'vert-br' | 'vert-tl' | 'vert-tr' | null
+      const addShakerFront = (w, h, x, y, z, faceDir, handleOpt = null) => {
         const frame = Math.min(0.048, w * 0.16, h * 0.18);
         const t = 0.016;
         const g = new THREE.Group();
@@ -1722,62 +1801,96 @@
         g.add(makeBox(w - 0.004, frame, t, MATS.cabWhite, 0, 0, 0.008, false, true));
         g.add(makeBox(frame, Math.max(0.01, h - frame * 2), t, MATS.cabWhite, -w / 2 + frame / 2 + 0.002, frame, 0.008, false, true));
         g.add(makeBox(frame, Math.max(0.01, h - frame * 2), t, MATS.cabWhite,  w / 2 - frame / 2 - 0.002, frame, 0.008, false, true));
+        // Rostfritt handtag (HG105)
+        if (handleOpt === 'horiz-top') {
+          g.add(makeBox(Math.min(0.16, w * 0.45), 0.013, 0.024, MATS.chrome, 0, h - 0.055, 0.024, false, false));
+        } else if (handleOpt === 'vert-bl') {
+          g.add(makeBox(0.013, 0.14, 0.024, MATS.chrome, -w / 2 + 0.055, 0.055, 0.024, false, false));
+        } else if (handleOpt === 'vert-br') {
+          g.add(makeBox(0.013, 0.14, 0.024, MATS.chrome,  w / 2 - 0.055, 0.055, 0.024, false, false));
+        } else if (handleOpt === 'vert-tl') {
+          g.add(makeBox(0.013, 0.14, 0.024, MATS.chrome, -w / 2 + 0.055, h - 0.195, 0.024, false, false));
+        } else if (handleOpt === 'vert-tr') {
+          g.add(makeBox(0.013, 0.14, 0.024, MATS.chrome,  w / 2 - 0.055, h - 0.195, 0.024, false, false));
+        }
         houseGroup.add(g);
       };
 
-      // Högskåp Ugn/Mikro (U/M) norr om bänken (Z = 4.25)
-      houseGroup.add(makeBox(0.60, 2.28, 0.60, MATS.cabWhite, 0.63, fy, 4.25));
-      addShakerFront(0.58, 0.78, 0.931, fy + 0.08, 4.25, '+x');
-      addShakerFront(0.58, 0.38, 0.931, fy + 1.88, 4.25, '+x');
-      houseGroup.add(makeBox(0.03, 0.58, 0.56, MATS.steel, 0.935, fy + 0.88, 4.25)); // Inbyggnadsugn ram
-      houseGroup.add(makeBox(0.015, 0.42, 0.48, ovenGlass, 0.952, fy + 0.94, 4.25)); // Ugnsglas
-      houseGroup.add(makeBox(0.025, 0.022, 0.46, MATS.chrome, 0.97, fy + 1.38, 4.25)); // Ugnshandtag
-      houseGroup.add(makeBox(0.03, 0.36, 0.56, MATS.steel, 0.935, fy + 1.50, 4.25)); // Inbyggnadsmikro
-      houseGroup.add(makeBox(0.015, 0.24, 0.36, ovenGlass, 0.952, fy + 1.56, 4.20)); // Mikroglas
-      // Bänkskåp längs västra väggen (Z 4.55..8.45) + ramluckor & HG105 rostfria handtag
-      houseGroup.add(makeBox(0.60, 0.87, 3.90, MATS.cabWhite, 0.63, fy, 6.50));
-      houseGroup.add(makeFusionCounter(0.62, 0.032, 3.92, 0.64, fy + 0.87, 6.50));
-      [4.90, 5.50, 6.95, 7.65].forEach(hz => {
-        addShakerFront(0.58, 0.36, 0.931, fy + 0.48, hz, '+x');
-        addShakerFront(0.58, 0.36, 0.931, fy + 0.10, hz, '+x');
-        houseGroup.add(makeBox(0.025, 0.014, 0.16, MATS.chrome, 0.956, fy + 0.72, hz));
-        houseGroup.add(makeBox(0.025, 0.014, 0.16, MATS.chrome, 0.956, fy + 0.38, hz));
-      });
-      // Induktionshäll (glas med 4 zoner) + Tovenco Zilga II rostfri fläktkåpa (Z = 5.45)
-      houseGroup.add(makeBox(0.52, 0.012, 0.60, ovenGlass, 0.64, fy + 0.902, 5.45));
-      [[-0.12, -0.14], [0.12, -0.14], [-0.12, 0.14], [0.12, 0.14]].forEach(([hx, hz]) => {
+      // 1) Högskåp Ugn/Mikro (U/M) längst norrut (X: 0.312..0.912, Z: 3.90..4.50, inkl. takanslutning upp till 2.50 m)
+      houseGroup.add(makeBox(0.60, 2.50, 0.60, MATS.cabWhite, 0.612, fy, 4.20));
+      addShakerFront(0.58, 0.74, 0.913, fy + 0.12, 4.20, '+x', 'vert-tl');
+      addShakerFront(0.58, 0.38, 0.913, fy + 1.88, 4.20, '+x', 'vert-bl');
+      houseGroup.add(makeBox(0.028, 0.58, 0.56, MATS.steel, 0.916, fy + 0.88, 4.20)); // Inbyggnadsugn ram
+      houseGroup.add(makeBox(0.015, 0.42, 0.48, ovenGlass, 0.932, fy + 0.94, 4.20)); // Ugnsglas
+      houseGroup.add(makeBox(0.024, 0.020, 0.46, MATS.chrome, 0.948, fy + 1.38, 4.20)); // Ugnshandtag
+      houseGroup.add(makeBox(0.028, 0.36, 0.56, MATS.steel, 0.916, fy + 1.49, 4.20)); // Inbyggnadsmikro
+      houseGroup.add(makeBox(0.015, 0.24, 0.36, ovenGlass, 0.932, fy + 1.55, 4.15)); // Mikroglas
+
+      // 2) Västra bänkskåpsraden (X: 0.312..0.912, Z: 4.50..8.50) + Fusion Grey-skiva + indragen sockel
+      houseGroup.add(makeBox(0.54, 0.12, 4.00, MATS.cabWhite, 0.582, fy, 6.50));       // Sockel
+      houseGroup.add(makeBox(0.60, 0.75, 4.00, MATS.cabWhite, 0.612, fy + 0.12, 6.50)); // Stomme
+      houseGroup.add(makeFusionCounter(0.62, 0.032, 4.00, 0.622, fy + 0.87, 6.50));     // Bänkskiva
+
+      // Exakt skåp- och luckindelning längs västra väggen (norr -> söder, enligt bild & planritning):
+      // - Skåp 1 (Z 4.50..5.10, 60 cm): 2 lådor
+      addShakerFront(0.59, 0.36, 0.913, fy + 0.50, 4.80, '+x', 'horiz-top');
+      addShakerFront(0.59, 0.36, 0.913, fy + 0.13, 4.80, '+x', 'horiz-top');
+      // - Skåp 2 under induktionshäll (Z 5.10..5.90, 80 cm): 2 breda lådor
+      addShakerFront(0.79, 0.36, 0.913, fy + 0.50, 5.50, '+x', 'horiz-top');
+      addShakerFront(0.79, 0.36, 0.913, fy + 0.13, 5.50, '+x', 'horiz-top');
+      // - Smalt utdragsskåp (Z 5.90..6.10, 20 cm): 1 hög lucka med vertikalt handtag
+      addShakerFront(0.19, 0.73, 0.913, fy + 0.13, 6.00, '+x', 'vert-tl');
+      // - Rostfri Siemens diskmaskin DM (Z 6.10..6.70, 60 cm)
+      houseGroup.add(makeBox(0.025, 0.73, 0.585, MATS.steel, 0.918, fy + 0.13, 6.40));
+      houseGroup.add(makeBox(0.030, 0.065, 0.565, ovenGlass, 0.922, fy + 0.785, 6.40));
+      // - Diskbänksskåp under vask (Z 6.70..7.40, 70 cm): 2 breda lådfronter
+      addShakerFront(0.69, 0.36, 0.913, fy + 0.50, 7.05, '+x', 'horiz-top');
+      addShakerFront(0.69, 0.36, 0.913, fy + 0.13, 7.05, '+x', 'horiz-top');
+      // - Hörnsidans lucka (Z 7.40..7.90, 50 cm): 1 fullhög lucka med vertikalt handtag
+      addShakerFront(0.49, 0.73, 0.913, fy + 0.13, 7.65, '+x', 'vert-tl');
+
+      // Induktionshäll (Z = 5.50) + Tovenco Zilga II rostfri fläktkåpa
+      houseGroup.add(makeBox(0.52, 0.012, 0.62, ovenGlass, 0.62, fy + 0.902, 5.50));
+      [[-0.12, -0.15], [0.12, -0.15], [-0.12, 0.15], [0.12, 0.15]].forEach(([hx, hz]) => {
         const ring = new THREE.Mesh(new THREE.RingGeometry(0.065, 0.078, 18), new THREE.MeshBasicMaterial({ color: 0x6b7280, side: THREE.DoubleSide }));
         ring.rotation.x = -Math.PI / 2;
-        ring.position.set(0.64 + hx, fy + 0.916, 5.45 + hz);
+        ring.position.set(0.62 + hx, fy + 0.916, 5.50 + hz);
         houseGroup.add(ring);
       });
-      houseGroup.add(makeBox(0.48, 0.07, 0.60, MATS.steel, 0.60, fy + 1.58, 5.45));
-      houseGroup.add(makeBox(0.28, 0.85, 0.30, MATS.steel, 0.50, fy + 1.65, 5.45));
-      // Underlimmad vask SQ 50 + Mora Lynx böjd blandare (Z = 6.95) + Rostfri diskmaskin (Z = 6.25)
-      houseGroup.add(makeBox(0.42, 0.015, 0.52, MATS.steel, 0.64, fy + 0.90, 6.95));
-      houseGroup.add(makeBox(0.36, 0.01, 0.46, MATS.trimDark, 0.64, fy + 0.908, 6.95));
-      const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.26, 12), MATS.chrome);
-      faucet.position.set(0.42, fy + 1.03, 6.95);
-      houseGroup.add(faucet);
-      houseGroup.add(makeBox(0.14, 0.022, 0.022, MATS.chrome, 0.49, fy + 1.15, 6.95));
-      houseGroup.add(makeBox(0.03, 0.72, 0.58, MATS.steel, 0.94, fy + 0.14, 6.25));
-      houseGroup.add(makeBox(0.035, 0.05, 0.54, ovenGlass, 0.945, fy + 0.78, 6.25));
-      // Överskåp (Z 6.00..8.45) + 4 helvita ramluckor + varm belysningslist under
-      houseGroup.add(makeBox(0.36, 0.80, 2.45, MATS.cabWhite, 0.51, fy + 1.48, 7.22));
-      [6.30, 6.91, 7.52, 8.13].forEach(uz => addShakerFront(0.59, 0.78, 0.691, fy + 1.49, uz, '+x'));
-      houseGroup.add(makeBox(0.04, 0.012, 2.30, ledWarm, 0.55, fy + 1.468, 7.22, false, false));
+      houseGroup.add(makeBox(0.48, 0.065, 0.60, MATS.steel, 0.58, fy + 1.56, 5.50));
+      houseGroup.add(makeBox(0.28, 0.88, 0.30, MATS.steel, 0.48, fy + 1.62, 5.50));
 
-      // L-format hörnskåp mellan bänken och kyl/frys (enligt Tillvalskatalogen)
-      houseGroup.add(makeBox(0.33, 0.87, 0.60, MATS.cabWhite, 1.093, fy, 8.15));
-      addShakerFront(0.31, 0.36, 1.093, fy + 0.48, 7.849, '-z');
-      addShakerFront(0.31, 0.36, 1.093, fy + 0.10, 7.849, '-z');
-      houseGroup.add(makeFusionCounter(0.34, 0.032, 0.62, 1.093, fy + 0.87, 8.15));
-      houseGroup.add(makeBox(0.14, 0.014, 0.025, MATS.chrome, 1.093, fy + 0.72, 7.824));
-      houseGroup.add(makeBox(0.14, 0.014, 0.025, MATS.chrome, 1.093, fy + 0.38, 7.824));
-      // Överskåp i L-hörnet fram till kylskåpet + ramlucka + belysningslist
-      houseGroup.add(makeBox(0.57, 0.80, 0.36, MATS.cabWhite, 0.973, fy + 1.48, 8.30));
-      addShakerFront(0.54, 0.78, 0.973, fy + 1.49, 8.119, '-z');
-      houseGroup.add(makeBox(0.52, 0.012, 0.04, ledWarm, 0.973, fy + 1.468, 8.26, false, false));
+      // Underlimmad vask SQ 50 + Mora Lynx böjd blandare (Z = 7.05)
+      houseGroup.add(makeBox(0.42, 0.015, 0.52, MATS.steel, 0.62, fy + 0.90, 7.05));
+      houseGroup.add(makeBox(0.36, 0.010, 0.46, MATS.trimDark, 0.62, fy + 0.908, 7.05));
+      const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.017, 0.27, 12), MATS.chrome);
+      faucet.position.set(0.40, fy + 1.035, 7.05);
+      houseGroup.add(faucet);
+      houseGroup.add(makeBox(0.15, 0.022, 0.022, MATS.chrome, 0.47, fy + 1.16, 7.05));
+
+      // 3) Saknat överskåp mellan U/M och fläkten (Z: 4.50..5.05) + takanslutning
+      houseGroup.add(makeBox(0.36, 1.02, 0.55, MATS.cabWhite, 0.492, fy + 1.48, 4.775));
+      addShakerFront(0.54, 0.78, 0.673, fy + 1.49, 4.775, '+x', 'vert-br');
+      houseGroup.add(makeBox(0.04, 0.012, 0.50, ledWarm, 0.52, fy + 1.468, 4.775, false, false));
+
+      // 4) Södra överskåpsraden (Z: 6.00..8.50) + 4 helvita ramluckor med handtag + takanslutning + LED-list
+      houseGroup.add(makeBox(0.36, 1.02, 2.50, MATS.cabWhite, 0.492, fy + 1.48, 7.25));
+      addShakerFront(0.61, 0.78, 0.673, fy + 1.49, 6.31, '+x', 'vert-bl');
+      addShakerFront(0.61, 0.78, 0.673, fy + 1.49, 6.93, '+x', 'vert-br');
+      addShakerFront(0.44, 0.78, 0.673, fy + 1.49, 7.465, '+x', 'vert-bl');
+      addShakerFront(0.44, 0.78, 0.673, fy + 1.49, 7.915, '+x', 'vert-bl');
+      houseGroup.add(makeBox(0.04, 0.012, 2.38, ledWarm, 0.52, fy + 1.468, 7.25, false, false));
+
+      // 5) L-format bänkskåp & överskåp i linje med hörnet och Kyl/Frys (X: 0.912..1.312, Z: 7.90..8.50)
+      houseGroup.add(makeBox(0.40, 0.12, 0.54, MATS.cabWhite, 1.112, fy, 8.23));
+      houseGroup.add(makeBox(0.40, 0.75, 0.60, MATS.cabWhite, 1.112, fy + 0.12, 8.20));
+      addShakerFront(0.39, 0.36, 1.112, fy + 0.50, 7.899, '-z', 'horiz-top');
+      addShakerFront(0.39, 0.36, 1.112, fy + 0.13, 7.899, '-z', 'horiz-top');
+      houseGroup.add(makeFusionCounter(0.38, 0.032, 0.62, 1.122, fy + 0.87, 8.19));
+      // Överskåp i L-hörnet helt i linje (X: 0.672..1.312, Z: 8.14..8.50)
+      houseGroup.add(makeBox(0.64, 1.02, 0.36, MATS.cabWhite, 0.992, fy + 1.48, 8.32));
+      addShakerFront(0.62, 0.78, 0.992, fy + 1.49, 8.139, '-z', 'vert-br');
+      houseGroup.add(makeBox(0.58, 0.012, 0.04, ledWarm, 0.992, fy + 1.468, 8.28, false, false));
 
       // Stänkskydd i köket: Matt vitt 10x30-kakel i halvförband (längs västra & södra L-väggen + bakom fläkten)
       const addKitchenTile = (w, h, x, y, z, rotY) => {
@@ -1792,21 +1905,21 @@
         m.receiveShadow = true;
         houseGroup.add(m);
       };
-      // Mellan bänkskiva (fy+0.90) och överskåp (fy+1.48) längs västra köksväggen
-      addKitchenTile(3.93, 0.58, 0.318, fy + 0.90, 6.515, Math.PI / 2);
-      // Hela vägen upp bakom fläktkåpan (Z 4.55..6.00)
-      addKitchenTile(1.45, 1.02, 0.318, fy + 1.48, 5.275, Math.PI / 2);
-      // L-vinkeln bakom hörnbänken fram till kylskåpet (X 0.32..1.255)
-      addKitchenTile(0.94, 0.58, 0.788, fy + 0.90, 8.495, Math.PI);
+      addKitchenTile(4.00, 0.58, 0.318, fy + 0.90, 6.50, Math.PI / 2);
+      addKitchenTile(0.95, 1.02, 0.318, fy + 1.48, 5.525, Math.PI / 2);
+      addKitchenTile(1.00, 0.58, 0.812, fy + 0.90, 8.495, Math.PI);
 
-      // Kyl & Frys rostfria Siemens med långa kromhandtag (L-vinkel mot badrumsvägg Z = 8.15)
-      houseGroup.add(makeBox(0.59, 1.92, 0.62, MATS.steel, 1.55, fy, 8.15));
-      houseGroup.add(makeBox(0.59, 1.92, 0.62, MATS.steel, 2.16, fy, 8.15));
-      houseGroup.add(makeBox(0.022, 0.75, 0.03, MATS.chrome, 1.79, fy + 0.85, 7.82));
-      houseGroup.add(makeBox(0.022, 0.75, 0.03, MATS.chrome, 1.92, fy + 0.85, 7.82));
-      houseGroup.add(makeBox(1.20, 0.36, 0.62, MATS.cabWhite, 1.855, fy + 1.92, 8.15));
-      addShakerFront(0.58, 0.34, 1.55, fy + 1.93, 7.839, '-z');
-      addShakerFront(0.58, 0.34, 2.16, fy + 1.93, 7.839, '-z');
+      // 6) Kyl & Frys rostfria Siemens exakt i linje med hörnskåpet (X: 1.312..2.512, Z: 7.88..8.50) + överskåp & takanslutning
+      houseGroup.add(makeBox(0.594, 1.92, 0.62, MATS.steel, 1.610, fy, 8.19));
+      houseGroup.add(makeBox(0.594, 1.92, 0.62, MATS.steel, 2.212, fy, 8.19));
+      houseGroup.add(makeBox(0.022, 0.75, 0.03, MATS.chrome, 1.855, fy + 0.85, 7.86));
+      houseGroup.add(makeBox(0.022, 0.75, 0.03, MATS.chrome, 1.967, fy + 0.85, 7.86));
+      houseGroup.add(makeBox(1.20, 0.58, 0.62, MATS.cabWhite, 1.912, fy + 1.92, 8.19));
+      addShakerFront(0.585, 0.36, 1.610, fy + 1.93, 7.879, '-z', 'vert-br');
+      addShakerFront(0.585, 0.36, 2.212, fy + 1.93, 7.879, '-z', 'vert-bl');
+      // Ventilationsgaller ovanför kyl & frys
+      houseGroup.add(makeBox(0.46, 0.07, 0.012, MATS.trimDark, 1.610, fy + 2.36, 7.878, false, false));
+      houseGroup.add(makeBox(0.46, 0.07, 0.012, MATS.trimDark, 2.212, fy + 2.36, 7.878, false, false));
 
       // Badrum WC/DU (4,6 m²): Imber II 90x90 klarglas duschhörna med kromprofiler, Mono 60 kommod, skulpterad WC
       houseGroup.add(makeBox(0.02, 1.95, 0.90, MATS.showerGlass, 1.25, fy, 9.05, false, false));
@@ -1826,46 +1939,85 @@
       houseGroup.add(makeBox(0.62, 0.04, 0.46, MATS.ceramic, 1.85, fy + 0.82, 10.45));
       houseGroup.add(makeBox(0.03, 0.14, 0.03, MATS.chrome, 1.85, fy + 0.86, 10.58));
       houseGroup.add(makeBox(0.60, 0.78, 0.025, MATS.glass, 1.85, fy + 1.06, 10.66));
-      houseGroup.add(makeBox(0.46, 0.025, 0.012, ledWarm, 1.85, fy + 1.76, 10.64, false, false));
 
-      // Lilla WC (1,3 m²): Skulpterad WC-stol + Spira 40 cm tvättställ
+      // Lilla WC (1,3 m²): Skulpterad WC-stol + litet handfat & spegel
       const wcBowl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.40, 18), MATS.ceramic);
-      wcBowl2.scale.set(1.3, 1, 1); wcBowl2.position.set(4.44, fy + 0.20, 10.15); wcBowl2.castShadow = true;
+      wcBowl2.scale.set(1.30, 1, 1); wcBowl2.position.set(4.42, fy + 0.20, 10.15); wcBowl2.castShadow = true;
       houseGroup.add(wcBowl2);
-      houseGroup.add(makeBox(0.18, 0.42, 0.34, MATS.ceramic, 4.68, fy + 0.38, 10.15));
-      houseGroup.add(makeBox(0.40, 0.12, 0.30, MATS.ceramic, 4.15, fy + 0.78, 10.60));
-      houseGroup.add(makeBox(0.025, 0.12, 0.025, MATS.chrome, 4.15, fy + 0.90, 10.68));
+      houseGroup.add(makeBox(0.17, 0.42, 0.34, MATS.ceramic, 4.68, fy + 0.38, 10.15));
+      houseGroup.add(makeBox(0.42, 0.14, 0.26, MATS.ceramic, 4.02, fy + 0.76, 10.66));
+      houseGroup.add(makeBox(0.025, 0.11, 0.025, MATS.chrome, 4.02, fy + 0.90, 10.74));
+      houseGroup.add(makeBox(0.44, 0.62, 0.02, MATS.glass, 4.02, fy + 1.12, 10.78));
 
-      // Tvättstuga (3,9 m²): Tvättbänk, rostfri diskbänk, 100 cm överskåp, detaljerade Siemens TM & TT med runda glasluckor
-      houseGroup.add(makeBox(0.60, 0.88, 1.20, MATS.cabWhite, 0.63, fy, 11.95));
-      houseGroup.add(makeBox(0.62, 0.03, 1.22, MATS.steel, 0.64, fy + 0.88, 11.95));
-      houseGroup.add(makeBox(0.36, 0.72, 1.00, MATS.cabWhite, 0.51, fy + 1.52, 11.95));
-      [1.48, 2.12].forEach(mx => {
-        houseGroup.add(makeBox(0.59, 0.85, 0.59, MATS.cabWhite, mx, fy, 11.12));
-        houseGroup.add(makeBox(0.55, 0.09, 0.02, ovenGlass, mx, fy + 0.74, 11.42));
-        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.03, 20), ovenGlass);
+      // Tvätt (3,9 m²) – exakt enligt Planritning 23127-1:
+      // NV hörn: FTX / TP-enhet (60x60x195 cm) + bänk med tvättho & blandare längs västra väggen
+      // Norra väggen: Tvättmaskin (VM) + Torktumlare/Tvättmaskin #2 bredvid med väggskåp (V. SKÅP) & ELC/MEDIA ovanför
+      [1.26, 1.88].forEach((mx, idx) => {
+        houseGroup.add(makeBox(0.60, 0.85, 0.60, MATS.cabWhite, mx, fy, 11.10));
+        // Panel & programvred upptill
+        houseGroup.add(makeBox(0.56, 0.11, 0.012, MATS.cabRecess, mx, fy + 0.72, 11.404, false, false));
+        houseGroup.add(makeBox(0.16, 0.04, 0.015, ovenGlass, mx + 0.14, fy + 0.755, 11.408, false, false));
+        // Stor rund lucka (mörk glaslucka med kromring)
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.018, 10, 22), idx === 0 ? MATS.chrome : MATS.steel);
+        ring.position.set(mx, fy + 0.42, 11.406);
+        houseGroup.add(ring);
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.018, 18), ovenGlass);
         drum.rotation.x = Math.PI / 2;
-        drum.position.set(mx, fy + 0.42, 11.425);
+        drum.position.set(mx, fy + 0.42, 11.402);
         houseGroup.add(drum);
-        const drumRing = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.018, 8, 20), MATS.chrome);
-        drumRing.position.set(mx, fy + 0.42, 11.43);
-        houseGroup.add(drumRing);
       });
+      houseGroup.add(makeBox(0.60, 0.72, 0.35, MATS.cabWhite, 1.26, fy + 1.50, 10.98)); // V. SKÅP
+      houseGroup.add(makeBox(0.64, 0.56, 0.06, MATS.cabWhite, 2.02, fy + 1.44, 10.84)); // ELC / MEDIA / GVF
+      // SÖ hörn: VVX (frånluftsvärmeväxlare, 58x58x195 cm)
+      houseGroup.add(makeBox(0.58, 1.95, 0.58, new THREE.MeshStandardMaterial({ color: 0xdfe4e8, roughness: 0.42 }), 2.38, fy, 12.38));
 
-      // 6) DÖRRÖPPNINGSZONER (bågar på golvet)
-      addDoorSwingArc(doorsGroup, 3.90, 3.85, 0.85, Math.PI, Math.PI * 1.5);         // Sovrum 1
-      addDoorSwingArc(doorsGroup, 2.75, 9.25, 0.85, -Math.PI * 0.5, 0);              // WC/DU
-      addDoorSwingArc(doorsGroup, 2.75, 11.25, 0.85, -Math.PI * 0.5, 0);             // Tvätt
-      addDoorSwingArc(doorsGroup, 3.55, 10.55, 0.75, Math.PI * 0.5, Math.PI);        // Lilla WC
-      addDoorSwingArc(doorsGroup, 4.15, 13.00, 0.95, Math.PI, Math.PI * 1.5);        // Huvudentré
-      addDoorSwingArc(doorsGroup, 9.65, 9.80, 0.85, 0, Math.PI * 0.5);               // 1/2-Rum 1
-      addDoorSwingArc(doorsGroup, 9.65, 10.30, 0.85, -Math.PI * 0.5, 0);             // 1/2-Rum 2
-      addDoorSwingArc(doorsGroup, 6.70, 7.50, 0.72, 0, Math.PI * 0.5);               // Altandörr V
-      addDoorSwingArc(doorsGroup, 8.20, 7.50, 0.72, Math.PI * 0.5, Math.PI);         // Altandörr H
+      // 6) DÖRRÖPPNINGSZONER (exakt enligt planritning 23127-1: 0=+X, PI/2=-Z, PI=-X, -PI/2=+Z)
+      addDoorSwingArc(doorsGroup, 3.18, 3.85,  0.86, 0, Math.PI / 2);              // Sovrum 1 (inåt mot norr)
+      addDoorSwingArc(doorsGroup, 2.75, 9.25,  0.86, -Math.PI / 2, 0);             // WC / Dusch (utåt i hallen)
+      addDoorSwingArc(doorsGroup, 2.75, 11.25, 0.86, -Math.PI / 2, 0);             // Tvätt (utåt i entrén)
+      addDoorSwingArc(doorsGroup, 3.55, 10.55, 0.76, Math.PI / 2, Math.PI);        // Lilla WC (utåt i hallen)
+      addDoorSwingArc(doorsGroup, 9.65, 8.90,  0.86, -Math.PI / 2, 0);             // 1/2-Rum 1 (inåt mot öster)
+      addDoorSwingArc(doorsGroup, 9.65, 11.20, 0.86, 0, Math.PI / 2);              // 1/2-Rum 2 (inåt mot öster)
+      addDoorSwingArc(doorsGroup, 4.15, 13.00, 0.96, Math.PI, Math.PI * 1.5);      // Ytterdörr (utåt mot söder)
 
-      // 7) TAK
+      // 7) TAK + OSYNLIGT SKUGGTAK (ger korrekt inomhusljus när taket är dolt) + OSYNLIGA TAKLAMPOR
       buildRoof(roofGroup);
       houseGroup.add(roofGroup);
+
+      // Osynligt skuggtak: syns aldrig för kameran, men kastar naturlig takskugga när taket är av
+      shadowRoofGroup = new THREE.Group();
+      const shadowOnlyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
+      const srLong = new THREE.Mesh(new THREE.BoxGeometry(4.54, 0.08, 13.04), shadowOnlyMat);
+      srLong.position.set(2.25, H.FLOOR_Y + H.WALL_H + 0.04, 6.50);
+      srLong.castShadow = true;
+      shadowRoofGroup.add(srLong);
+      const srShort = new THREE.Mesh(new THREE.BoxGeometry(8.04, 0.08, 5.14), shadowOnlyMat);
+      srShort.position.set(8.50, H.FLOOR_Y + H.WALL_H + 0.04, 10.05);
+      srShort.castShadow = true;
+      shadowRoofGroup.add(srShort);
+      shadowRoofGroup.visible = false; // Aktivt endast när roofVisible === false
+      houseGroup.add(shadowRoofGroup);
+
+      // Osynliga, mjuka varmvita taklampor i alla rum för naturtrogen inomhusbelysning
+      indoorLightsGroup = new THREE.Group();
+      const ceilingLightY = H.FLOOR_Y + H.WALL_H - 0.22;
+      const roomLights = [
+        [2.25, 2.00, 0.48, 7.5],   // Sovrum 1
+        [2.25, 6.10, 0.52, 8.5],   // Kök & Matplats
+        [7.40, 10.05, 0.55, 9.0],  // Vardagsrum
+        [11.00, 8.90, 0.42, 6.0],  // 1/2-Rum 1
+        [11.00, 11.20, 0.42, 6.0], // 1/2-Rum 2
+        [1.50, 9.65, 0.40, 5.5],   // WC / Dusch
+        [3.65, 11.20, 0.40, 5.5],  // Entré & Lilla WC
+        [1.50, 11.75, 0.36, 5.0]   // Tvätt
+      ];
+      roomLights.forEach(([lx, lz, inten, dist]) => {
+        const pl = new THREE.PointLight(0xfff4e2, inten, dist, 1.8);
+        pl.position.set(lx, ceilingLightY, lz);
+        indoorLightsGroup.add(pl);
+      });
+      houseGroup.add(indoorLightsGroup);
+
       houseGroup.add(doorsGroup);
       scene.add(houseGroup);
     }
@@ -2199,9 +2351,9 @@
       // Robotgräsklippare + laddstation på din gräsmatta
       buildRoboticMower(scene);
 
-      // Gröna häckar runt yttergränserna på tomt 178 (utom gränsen mot grannen 177 som har vitt staket!)
-      scene.add(makeBox(0.65, 1.15, 29.5, MATS.hedge, -2.2, 0, 1.7));
-      scene.add(makeBox(17.6, 1.15, 0.65, MATS.hedge, 6.5, 0, -13.0));
+      // Gröna häckar runt yttergränserna på tomt 178 – tätt hörn i NV utan glipa eller överlapp
+      scene.add(makeBox(0.65, 1.15, 29.125, MATS.hedge, -2.2, 0, 1.8875));
+      scene.add(makeBox(17.775, 1.15, 0.65, MATS.hedge, 6.3625, 0, -13.0));
 
       // Vitt trästaket mellan din tomt (178) och grannens tomt (177) – närmare hus 177 (X = 15.2)
       buildWhiteFence(scene, 15.2, -12.8, 17.8);
@@ -2283,19 +2435,19 @@
       sShape.lineTo(-1.125, 2.64);
       sShape.closePath();
       const sGeo = new THREE.ExtrudeGeometry(sShape, { depth: 3.15, bevelEnabled: false });
-      sGeo.translate(0, 0, -1.575);
-      const body = new THREE.Mesh(sGeo, MATS.extWall);
-      body.rotation.y = -Math.PI / 2;
-      body.position.y = 0.14;
-      body.castShadow = true;
-      body.receiveShadow = true;
-      g.add(body);
-      g.add(makeBox(0.95, 2.02, 0.06, MATS.doorDark, 0, 0.16, 1.13));
+      applyWorldPanelUV(sGeo);
+      const sMesh = new THREE.Mesh(sGeo, MATS.extWall);
+      sMesh.rotation.y = -Math.PI / 2;
+      sMesh.position.set(1.575, 0.14, 0);
+      sMesh.castShadow = true;
+      sMesh.receiveShadow = true;
+      g.add(sMesh);
+      g.add(makeBox(0.92, 1.98, 0.06, MATS.doorDark, 0, 0.15, 1.12));
       g.add(createShedRoofMesh(3.65, 2.85, 2.54));
       parent.add(g);
     }
 
-    // Hus 178:s eget uteförråd (Ritning 23127-5: 3.152x2.252 m ytter, 2.70x1.80 m inner, ihåligt + avtagbart tak)
+    // Hus 178:s eget uteförråd (Ritning 23127-5: 3.152x2.252 m ytter, 2.70x1.80 m inner, ihåligt + avtagbart tak, 0 Z-fighting)
     function buildOwnShed(parent, roofParent, x, y, z, rotY) {
       const g = new THREE.Group();
       g.position.set(x, y, z);
@@ -2303,6 +2455,16 @@
       const t = 0.226;
       const w = 3.152, d = 2.252;
       const hFront = 2.08, hBack = 2.64;
+
+      const makeShedWall = (bw, bh, bd, px, py, pz) => {
+        const geo = new THREE.BoxGeometry(bw, bh, bd);
+        applyWorldPanelUV(geo);
+        const m = new THREE.Mesh(geo, MATS.extWall);
+        m.position.set(px, py + bh / 2, pz);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        return m;
+      };
 
       g.add(makeBox(w, 0.14, d, MATS.foundation, 0, 0, 0));
       const sFloor = new THREE.Mesh(new THREE.PlaneGeometry(2.70, 1.80), MATS.deck);
@@ -2312,21 +2474,26 @@
       g.add(sFloor);
 
       // Bakvägg (-Z)
-      g.add(makeBox(w, hBack, t, MATS.extWall, 0, 0.14, -d / 2 + t / 2));
+      g.add(makeShedWall(w, hBack, t, 0, 0.14, -d / 2 + t / 2));
       // Framvägg (+Z) med dörröppning
-      g.add(makeBox((w - 0.96) / 2, hFront, t, MATS.extWall, -w / 2 + (w - 0.96) / 4, 0.14, d / 2 - t / 2));
-      g.add(makeBox((w - 0.96) / 2, hFront, t, MATS.extWall, w / 2 - (w - 0.96) / 4, 0.14, d / 2 - t / 2));
-      g.add(makeBox(0.96, 0.08, t, MATS.extWall, 0, 0.14 + 2.00, d / 2 - t / 2));
+      g.add(makeShedWall((w - 0.96) / 2, hFront, t, -w / 2 + (w - 0.96) / 4, 0.14, d / 2 - t / 2));
+      g.add(makeShedWall((w - 0.96) / 2, hFront, t, w / 2 - (w - 0.96) / 4, 0.14, d / 2 - t / 2));
+      g.add(makeShedWall(0.96, 0.08, t, 0, 0.14 + 2.00, d / 2 - t / 2));
       g.add(makeBox(0.92, 1.98, 0.06, MATS.doorDark, 0, 0.15, d / 2 - 0.04));
 
-      // Två sluttande sidoväggar som följer 14° taklutning
+      // Två sluttande sidoväggar (kortade mellan bak- och framvägg så 0 Z-fighting uppstår)
+      const zBackIn = -d / 2 + t;
+      const zFrontIn = d / 2 - t;
+      const hAtBackIn = hBack - (t / d) * (hBack - hFront);
+      const hAtFrontIn = hFront + (t / d) * (hBack - hFront);
       const sideShape = new THREE.Shape();
-      sideShape.moveTo(-d / 2, 0);
-      sideShape.lineTo(d / 2, 0);
-      sideShape.lineTo(d / 2, hFront);
-      sideShape.lineTo(-d / 2, hBack);
+      sideShape.moveTo(zBackIn, 0);
+      sideShape.lineTo(zFrontIn, 0);
+      sideShape.lineTo(zFrontIn, hAtFrontIn);
+      sideShape.lineTo(zBackIn, hAtBackIn);
       sideShape.closePath();
       const sideGeo = new THREE.ExtrudeGeometry(sideShape, { depth: t, bevelEnabled: false });
+      applyWorldPanelUV(sideGeo);
       [-w / 2, w / 2 - t].forEach(sx => {
         const sw = new THREE.Mesh(sideGeo, MATS.extWall);
         sw.rotation.y = -Math.PI / 2;
@@ -3362,8 +3529,128 @@
     }
 
     /* =========================================================================
-       6. INTERAKTION (Peka, Markera, Dra-och-släpp, Orbit, Pan & Zoom)
+       6. KOLLISIONSDETEKTERING & INTERAKTION (Peka, Markera, Dra-och-släpp, Orbit, Pan & Zoom)
        ========================================================================= */
+    // Fasta väggar & fast inredning som axelparallella kollisionsboxar [x1, z1, x2, z2, yMin, yMax]
+    const STATIC_COLLIDERS = [
+      // Ytterväggar (med fönster/altandörrar stängda för möbler)
+      [0.00, 0.00, 0.312, 13.00, 0, 2.6],       // Västra ytterväggen
+      [0.00, 0.00, 4.50, 0.312, 0, 2.6],        // Norra gaveln
+      [4.188, 0.00, 4.50, 7.812, 0, 2.6],       // Östra innergårdsväggen långa flygeln
+      [4.188, 7.50, 12.50, 7.812, 0, 2.6],      // Norra innergårdsväggen korta flygeln
+      [12.188, 7.50, 12.50, 12.60, 0, 2.6],     // Östra gaveln korta flygeln
+      [4.188, 12.288, 12.50, 12.60, 0, 2.6],    // Södra fasaden korta flygeln
+      [4.188, 12.288, 4.50, 13.00, 0, 2.6],     // Entréutstick östra kortvägg
+      [0.00, 12.688, 4.50, 13.00, 0, 2.6],      // Södra entréväggen
+      // Innerväggar (öppna i dörrhålen så möbler kan flyttas mellan rum om de får plats)
+      [0.312, 3.80, 3.18, 3.90, 0, 2.6],        // Sovrum 1 vägg V om dörr
+      [4.08, 3.80, 4.188, 3.90, 0, 2.6],        // Sovrum 1 vägg Ö om dörr
+      [0.312, 8.50, 2.80, 8.60, 0, 2.6],        // WC/Dusch norra vägg
+      [0.312, 10.70, 2.75, 10.80, 0, 2.6],      // Skiljevägg WC/Dusch & Tvätt
+      [2.70, 8.55, 2.80, 9.25, 0, 2.6],         // WC/Dusch östra N
+      [2.70, 10.15, 2.80, 11.25, 0, 2.6],       // Hall/Tvätt vägg mitt
+      [2.70, 12.15, 2.80, 12.688, 0, 2.6],      // Tvätt östra S
+      [3.50, 9.40, 4.90, 9.50, 0, 2.6],         // Lilla WC norr
+      [3.50, 10.80, 4.90, 10.90, 0, 2.6],       // Lilla WC syd
+      [4.80, 9.45, 4.90, 12.288, 0, 2.6],       // TV-vägg / entrévägg
+      [3.50, 9.45, 3.60, 9.75, 0, 2.6],         // Lilla WC väst N
+      [3.50, 10.55, 3.60, 10.85, 0, 2.6],       // Lilla WC väst S
+      [9.60, 7.812, 9.70, 8.90, 0, 2.6],        // 1/2-Rum 1 vägg N
+      [9.60, 9.80, 9.70, 10.30, 0, 2.6],        // 1/2-Rum 1/2 mittpelare
+      [9.60, 11.20, 9.70, 12.288, 0, 2.6],      // 1/2-Rum 2 vägg S
+      [9.65, 10.00, 12.188, 10.10, 0, 2.6],     // Skiljevägg 1/2-Rum 1 & 2
+      // Fast inredning: Kök, garderober & våtrum
+      [0.312, 3.90, 0.92, 8.50, 0, 2.5],        // Västra köksraden
+      [0.92, 7.88, 2.52, 8.50, 0, 2.5],         // L-hörn + Kyl & Frys
+      [0.35, 3.21, 2.75, 3.80, 0, 2.3],         // 4 garderober i Sovrum 1
+      [9.75, 7.85, 10.35, 8.45, 0, 2.3],        // Garderob i 1/2-Rum 1
+      [9.75, 11.65, 10.35, 12.25, 0, 2.3],      // Garderob i 1/2-Rum 2
+      [4.18, 10.90, 4.78, 11.50, 0, 2.3]        // Städskåp (ST) i Entré
+    ];
+
+    function getItemFootprint(item, cx, cz, rotDeg) {
+      const hw = Math.max(0.05, (item.w || 50) / 200 - 0.015);
+      const hd = Math.max(0.05, (item.d || 50) / 200 - 0.015);
+      const rad = THREE.MathUtils.degToRad(rotDeg || 0);
+      const c = Math.cos(rad), s = Math.sin(rad);
+      const ux = c, uz = -s;
+      const vx = s, vz = c;
+      return {
+        cx, cz, ux, uz, vx, vz, hw, hd,
+        corners: [
+          [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
+          [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
+          [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
+          [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd]
+        ]
+      };
+    }
+
+    function satRectsOverlap(a, b) {
+      const axes = [[a.ux, a.uz], [a.vx, a.vz], [b.ux, b.uz], [b.vx, b.vz]];
+      for (let i = 0; i < 4; i++) {
+        const ax = axes[i][0], az = axes[i][1];
+        let minA = Infinity, maxA = -Infinity, minB = Infinity, maxB = -Infinity;
+        for (let k = 0; k < 4; k++) {
+          const pA = a.corners[k][0] * ax + a.corners[k][1] * az;
+          const pB = b.corners[k][0] * ax + b.corners[k][1] * az;
+          if (pA < minA) minA = pA;
+          if (pA > maxA) maxA = pA;
+          if (pB < minB) minB = pB;
+          if (pB > maxB) maxB = pB;
+        }
+        if (maxA <= minB + 0.002 || maxB <= minA + 0.002) return false;
+      }
+      return true;
+    }
+
+    function makeAABBPoly(x1, z1, x2, z2) {
+      const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
+      const hw = (x2 - x1) / 2, hd = (z2 - z1) / 2;
+      return {
+        cx, cz, ux: 1, uz: 0, vx: 0, vz: 1, hw, hd,
+        corners: [[x2, z2], [x1, z2], [x1, z1], [x2, z1]]
+      };
+    }
+
+    function checkFurnitureCollision(item, nx, nz, nrot) {
+      if (!state.collisionEnabled) return false;
+      // Mattor ligger under möbler och blockeras aldrig av andra möbler
+      const isRug = item.type === 'rug';
+      const yMin = (item.y || 0);
+      const yMax = yMin + (item.h || 50) / 100;
+      const fp = getItemFootprint(item, nx, nz, nrot);
+
+      // 1) Kontrollera mot husets väggar & fasta skåp (gäller inomhusmöbler)
+      if (!item.outdoor && !item.shed) {
+        for (let i = 0; i < STATIC_COLLIDERS.length; i++) {
+          const c = STATIC_COLLIDERS[i];
+          if (yMax <= c[4] + 0.02 || yMin >= c[5] - 0.02) continue;
+          // Tillåt väggmonterad TV & smala väggobjekt att ligga tätt mot vägg (4 cm marginal)
+          const pad = item.type === 'tv' ? 0.04 : 0;
+          if (satRectsOverlap(fp, makeAABBPoly(c[0] + pad, c[1] + pad, c[2] - pad, c[3] - pad))) {
+            return true;
+          }
+        }
+      }
+
+      // 2) Kontrollera mot övriga möbler på överlappande höjd (så växter ovanpå byråer fungerar fritt!)
+      if (!isRug) {
+        for (let i = 0; i < state.furniture.length; i++) {
+          const other = state.furniture[i];
+          if (other.id === item.id || other.type === 'rug') continue;
+          if (!!other.outdoor !== !!item.outdoor || !!other.shed !== !!item.shed) continue;
+          const oMin = (other.y || 0);
+          const oMax = oMin + (other.h || 50) / 100;
+          if (yMax <= oMin + 0.025 || yMin >= oMax - 0.025) continue;
+          if (satRectsOverlap(fp, getItemFootprint(other, other.x, other.z, other.rot))) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
     const pointer = new THREE.Vector2();
     let isOrbiting = false, isPanning = false, isDraggingItem = false;
     let dragOffset = new THREE.Vector3();
@@ -3470,8 +3757,24 @@
               nx = Math.round(nx * 20) / 20; // 5 cm steg
               nz = Math.round(nz * 20) / 20;
             }
-            item.x = THREE.MathUtils.clamp(nx, -2.0, 14.5);
-            item.z = THREE.MathUtils.clamp(nz, -12.4, 15.0);
+            nx = THREE.MathUtils.clamp(nx, -2.0, 14.5);
+            nz = THREE.MathUtils.clamp(nz, -12.4, 15.0);
+
+            // Kollisionskontroll med mjuk väggglidning längs X eller Z
+            let blocked = false;
+            if (!checkFurnitureCollision(item, nx, nz, item.rot)) {
+              item.x = nx;
+              item.z = nz;
+            } else if (!checkFurnitureCollision(item, nx, item.z, item.rot)) {
+              item.x = nx;
+              blocked = true;
+            } else if (!checkFurnitureCollision(item, item.x, nz, item.rot)) {
+              item.z = nz;
+              blocked = true;
+            } else {
+              blocked = true;
+            }
+            if (selectionRing) selectionRing.material.color.setHex(blocked ? 0xdc2626 : 0x2f3e36);
 
             const mesh = furnitureMeshes.get(item.id);
             if (mesh) {
@@ -3496,6 +3799,7 @@
         const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
 
         if (isDraggingItem && dragSnapshotPushed) saveState();
+        if (selectionRing) selectionRing.material.color.setHex(0x2f3e36);
 
         // Klick / tap utan drag -> markera eller avmarkera möbel
         if (moved < 6 && activeTouches.size === 0 && !isPanning) {
@@ -3599,6 +3903,7 @@
           state.showDoors = data.settings.showDoors ?? true;
           state.showNeighbors = data.settings.showNeighbors ?? true;
           state.snapEnabled = data.settings.snapEnabled ?? true;
+          state.collisionEnabled = data.settings.collisionEnabled ?? true;
           state.mowerActive = data.settings.mowerActive ?? true;
           if (typeof data.settings.wetTileCm === 'number') {
             state.wetTileCm = THREE.MathUtils.clamp(Math.round(data.settings.wetTileCm), 20, 30);
@@ -3625,6 +3930,7 @@
             showDoors: state.showDoors,
             showNeighbors: state.showNeighbors,
             snapEnabled: state.snapEnabled,
+            collisionEnabled: state.collisionEnabled,
             mowerActive: state.mowerActive,
             wetTileCm: state.wetTileCm,
             plantsV17Added: true,
@@ -3642,74 +3948,71 @@
     function pushUndo() {
       state.undoStack.push(JSON.stringify(state.furniture));
       if (state.undoStack.length > 25) state.undoStack.shift();
-      updateUndoBtn();
+      state.redoStack = [];
+      updateUndoRedoBtns();
     }
 
     function performUndo() {
       if (state.undoStack.length === 0) return;
+      state.redoStack.push(JSON.stringify(state.furniture));
+      if (state.redoStack.length > 25) state.redoStack.shift();
       state.furniture = JSON.parse(state.undoStack.pop());
-      updateUndoBtn();
+      updateUndoRedoBtns();
       syncAllFurniture();
       if (state.selectedId && !state.furniture.some(f => f.id === state.selectedId)) selectFurniture(null);
       saveState();
       showToast('Ångrade senaste ändringen');
     }
 
-    function updateUndoBtn() {
-      const btn = document.getElementById('btn-undo');
-      const has = state.undoStack.length > 0;
-      btn.disabled = !has;
-      btn.classList.toggle('opacity-50', !has);
+    function performRedo() {
+      if (state.redoStack.length === 0) return;
+      state.undoStack.push(JSON.stringify(state.furniture));
+      if (state.undoStack.length > 25) state.undoStack.shift();
+      state.furniture = JSON.parse(state.redoStack.pop());
+      updateUndoRedoBtns();
+      syncAllFurniture();
+      if (state.selectedId && !state.furniture.some(f => f.id === state.selectedId)) selectFurniture(null);
+      saveState();
+      showToast('Gjorde om ändringen');
     }
 
-    function compareVersions(a, b) {
-      const pa = a.replace(/^v/i, '').split('.').map(Number);
-      const pb = b.replace(/^v/i, '').split('.').map(Number);
-      for (let i = 0; i < 3; i++) {
-        if ((pa[i] || 0) > (pb[i] || 0)) return 1;
-        if ((pa[i] || 0) < (pb[i] || 0)) return -1;
+    function updateUndoRedoBtns() {
+      const undoBtn = document.getElementById('btn-undo');
+      const hasUndo = state.undoStack.length > 0;
+      undoBtn.disabled = !hasUndo;
+      undoBtn.classList.toggle('opacity-50', !hasUndo);
+
+      const redoBtn = document.getElementById('btn-redo');
+      if (redoBtn) {
+        const hasRedo = state.redoStack.length > 0;
+        redoBtn.disabled = !hasRedo;
+        redoBtn.classList.toggle('opacity-50', !hasRedo);
       }
-      return 0;
     }
 
-    // Självdetekterande uppdatering mot GitHub Pages (körs automatiskt vid start + via knapp)
     async function checkForUpdates(manual = false) {
       const statusEl = document.getElementById('update-status');
-      const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
-      if (!isHttp) {
-        const msg = 'Körs lokalt (fil). Publicera på GitHub Pages för automatiska uppdateringar.';
-        statusEl.textContent = msg;
-        if (manual) showToast(msg);
-        return;
-      }
-
-      if (manual) statusEl.textContent = 'Söker efter senaste version på GitHub...';
+      if (manual && statusEl) statusEl.textContent = 'Söker efter ny version på GitHub...';
       try {
-        const baseUrl = window.location.href.split('?')[0].split('#')[0];
-        const res = await fetch(`${baseUrl}?nocache=${Date.now()}`, { cache: 'no-store' });
+        const res = await fetch(window.location.href.split('?')[0] + '?t=' + Date.now(), { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const html = await res.text();
-        const match = html.match(/<meta\s+name=["']app-version["']\s+content=["'](v[\d.]+)["']/i);
+        const match = html.match(/<meta\s+name="app-version"\s+content="([^"]+)"/i);
         const remoteVer = match ? match[1] : null;
-
-        if (remoteVer && compareVersions(remoteVer, APP_VERSION) > 0) {
+        if (remoteVer && remoteVer !== APP_VERSION) {
+          if (statusEl) statusEl.textContent = `Ny version hittad (${remoteVer})! Laddar om...`;
+          showToast(`Ny version ${remoteVer} tillgänglig – uppdaterar...`, 3000);
           saveState();
-          statusEl.textContent = `Ny version hittad (${remoteVer})! Uppdaterar...`;
-          showToast(`Uppdaterar Lilla Villan till ${remoteVer}...`);
-          if ('caches' in window) {
-            const keys = await caches.keys();
-            await Promise.all(keys.map(k => caches.delete(k)));
-          }
           setTimeout(() => {
-            window.location.replace(`${baseUrl}?v=${encodeURIComponent(remoteVer)}&t=${Date.now()}`);
-          }, 700);
+            window.location.replace(window.location.href.split('?')[0] + '?v=' + encodeURIComponent(remoteVer));
+          }, 1200);
         } else {
-          statusEl.textContent = `Du kör senaste versionen (${APP_VERSION}). Din data är säkert sparad lokalt.`;
+          if (statusEl) statusEl.textContent = `Du har senaste versionen (${APP_VERSION}).`;
           if (manual) showToast(`Du har redan senaste versionen (${APP_VERSION})`);
         }
       } catch (err) {
-        statusEl.textContent = 'Kunde inte nå GitHub just nu (offline?). Din lokala data fungerar som vanligt.';
-        if (manual) showToast('Kunde inte hämta uppdatering just nu');
+        if (statusEl) statusEl.textContent = `Kör lokalt/offline (${APP_VERSION}).`;
+        if (manual) showToast('Kunde inte nå GitHub just nu');
       }
     }
 
@@ -3836,7 +4139,8 @@
     function updateInspectorReadout() {
       const item = state.furniture.find(f => f.id === state.selectedId);
       if (!item) return;
-      document.getElementById('insp-rot-val').textContent = `${((item.rot || 0) % 360 + 360) % 360}°`;
+      const cwDeg = (360 - (((item.rot || 0) % 360 + 360) % 360)) % 360;
+      document.getElementById('insp-rot-val').textContent = `${cwDeg}°`;
       const distX = Math.min(Math.abs(item.x - 0.312), Math.abs(item.x - 4.188), Math.abs(item.x - 9.65), Math.abs(item.x - 12.188));
       const distZ = Math.min(Math.abs(item.z - 0.312), Math.abs(item.z - 3.85), Math.abs(item.z - 7.812), Math.abs(item.z - 12.288));
       const minDist = Math.round(Math.min(distX, distZ) * 100);
@@ -3848,6 +4152,7 @@
     function setRoofVisible(visible) {
       state.roofVisible = visible;
       if (roofGroup) roofGroup.visible = visible;
+      if (shadowRoofGroup) shadowRoofGroup.visible = !visible;
       if (shedRoofGroup) shedRoofGroup.visible = visible;
       document.getElementById('roof-label').textContent = visible ? 'Tak: På' : 'Tak: Av';
       const dot = document.getElementById('roof-dot');
@@ -3878,6 +4183,7 @@
 
     function bindUI() {
       document.getElementById('btn-undo').onclick = performUndo;
+      document.getElementById('btn-redo').onclick = performRedo;
       document.getElementById('btn-rooms').onclick = () => openDrawer('drawer-rooms');
       document.getElementById('btn-furniture').onclick = () => openDrawer('drawer-furniture');
       document.getElementById('btn-settings').onclick = () => openDrawer('drawer-settings');
@@ -3973,8 +4279,14 @@
         btn.onclick = () => {
           const item = state.furniture.find(f => f.id === state.selectedId);
           if (!item) return;
+          // Positiva grader (+15° / +90°) roterar medurs i 3D-vyn
+          const newRot = ((item.rot || 0) - parseInt(btn.dataset.rot, 10) + 360) % 360;
+          if (checkFurnitureCollision(item, item.x, item.z, newRot)) {
+            showToast('Kan inte rotera här – krockar med vägg eller annan möbel');
+            return;
+          }
           pushUndo();
-          item.rot = ((item.rot || 0) + parseInt(btn.dataset.rot, 10) + 360) % 360;
+          item.rot = newRot;
           const m = furnitureMeshes.get(item.id);
           if (m) m.rotation.y = THREE.MathUtils.degToRad(item.rot);
           updateInspectorReadout();
@@ -4164,6 +4476,7 @@
       document.getElementById('chk-labels').checked = state.showLabels;
       document.getElementById('chk-doors').checked = state.showDoors;
       document.getElementById('chk-neighbors').checked = state.showNeighbors;
+      document.getElementById('chk-collision').checked = state.collisionEnabled;
       document.getElementById('chk-mower').checked = state.mowerActive;
       updateWetTileSize(state.wetTileCm);
       syncSnapUI();
@@ -4180,6 +4493,7 @@
         saveState();
       };
       document.getElementById('chk-snap').onchange = (e) => { state.snapEnabled = e.target.checked; syncSnapUI(); saveState(); };
+      document.getElementById('chk-collision').onchange = (e) => { state.collisionEnabled = e.target.checked; saveState(); };
       document.getElementById('chk-mower').onchange = (e) => { state.mowerActive = e.target.checked; saveState(); };
       document.getElementById('rng-wet-tile').oninput = (e) => {
         updateWetTileSize(parseInt(e.target.value, 10));
@@ -4224,9 +4538,26 @@
         e.target.value = '';
       };
 
-      // Tangentbordsgenvägar (Ctrl+Z / Cmd+Z & Delete)
+      const installBtn = document.getElementById('btn-install-app');
+      if (installBtn) {
+        installBtn.onclick = async () => {
+          if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+          } else {
+            showToast('Välj "Dela → Lägg till på hemskärmen" (iOS/iPad) eller "Arkiv → Lägg till i Dock" (Mac)', 4200);
+          }
+        };
+      }
+
+      // Tangentbordsgenvägar (Ctrl/Cmd+Z för Ångra, Ctrl/Cmd+Shift+Z eller Ctrl+Y för Gör om, Delete)
       window.addEventListener('keydown', e => {
-        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        const key = e.key.toLowerCase();
+        if ((e.metaKey || e.ctrlKey) && ((key === 'z' && e.shiftKey) || key === 'y')) {
+          e.preventDefault();
+          performRedo();
+        } else if ((e.metaKey || e.ctrlKey) && key === 'z') {
           e.preventDefault();
           performUndo();
         } else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedId && document.activeElement.tagName !== 'INPUT') {
@@ -4355,8 +4686,8 @@
 
     function onResize() {
       const wrap = document.getElementById('canvas-wrap');
-      const w = Math.max(1, (wrap && wrap.clientWidth) || window.innerWidth);
-      const h = Math.max(1, (wrap && wrap.clientHeight) || window.innerHeight);
+      const w = Math.max(1, (wrap && wrap.clientWidth) || window.innerWidth, document.documentElement.clientWidth || 0);
+      const h = Math.max(1, (wrap && wrap.clientHeight) || window.innerHeight, document.documentElement.clientHeight || 0);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -4521,6 +4852,10 @@
         if (document.visibilityState === 'hidden') saveState();
       });
       if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+      window.addEventListener('resize', onResize);
+      window.addEventListener('orientationchange', () => setTimeout(onResize, 120));
+      document.addEventListener('fullscreenchange', () => setTimeout(onResize, 60));
+      document.addEventListener('webkitfullscreenchange', () => setTimeout(onResize, 60));
       if (typeof ResizeObserver !== 'undefined') {
         new ResizeObserver(onResize).observe(wrap);
       }

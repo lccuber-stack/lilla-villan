@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.22.1" />
+  <meta name="app-version" content="v1.23.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -369,7 +369,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.22.1</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.23.1</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -725,7 +725,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.22.1</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.23.1</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -762,12 +762,12 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.22.1
+       Version: v1.23.1
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.22.1';
+    const APP_VERSION = 'v1.23.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
@@ -811,6 +811,7 @@
       { type: 'grunnarp',    name: 'Grunnarp bäddsoffa',   w: 232, d: 89,  h: 87,  color: '#d8d1c5', icon: '🛋️' },
       { type: 'hemnesbed',   name: 'Hemnes dagbädd',       w: 209, d: 89,  h: 83,  color: '#f5f5f2', icon: '🛏️' },
       { type: 'alexdesk',    name: 'Alex skrivbord 185',   w: 185, d: 64,  h: 73,  color: '#5a422e', icon: '💻' },
+      { type: 'alexdesk_clean', name: 'Alex skrivbord (rent)', w: 185, d: 64, h: 73, color: '#5a422e', icon: '🪑' },
       { type: 'hattefjall',  name: 'Hattefjäll stol',      w: 68,  d: 68,  h: 105, color: '#8f9396', icon: '🪑' },
       { type: 'hemneschest', name: 'Hemnes byrå 3 lådor',  w: 108, d: 50,  h: 96,  color: '#f4f4f0', icon: '🗄️' },
       { type: 'besta',       name: 'Bestå byrå 180',       w: 180, d: 42,  h: 76,  color: '#f5f5f2', icon: '🗄️' },
@@ -827,6 +828,11 @@
       { type: 'coffeetable', name: 'Satsbord svart trä',   w: 105, d: 60,  h: 45,  color: '#222427', icon: '🪵' },
       { type: 'tvbench',     name: 'HEMNES TV-bänk 183',   w: 183, d: 47,  h: 57,  color: '#2b2420', icon: '📺' },
       { type: 'tv',          name: 'TV 77"',               w: 172, d: 8,   h: 99,  color: '#17191c', icon: '🖥️', defaultY: 78 },
+      { type: 'sonossub',    name: 'Sonos Subwoofer',      w: 40,  d: 16,  h: 39,  color: '#15171b', icon: '🔊' },
+      { type: 'homepod',     name: 'HomePod (gen 2)',      w: 14,  d: 14,  h: 17,  color: '#1c1e22', icon: '🔈' },
+      { type: 'imac27',      name: 'iMac 27" (2015)',      w: 65,  d: 20,  h: 52,  color: '#d4d8dd', icon: '🖥️' },
+      { type: 'bambulab',    name: 'Bambu Lab X2D Combo',  w: 39,  d: 41,  h: 70,  color: '#2b2f36', icon: '🖨️' },
+      { type: 'floorlamp',   name: 'Golvlampa vardagsrum', w: 30,  d: 30,  h: 142, color: '#f3ebd8', icon: '💡' },
       { type: 'dining',      name: 'Matbord + 6 st',       w: 180, d: 95,  h: 75,  color: '#c49f72', icon: '🍽️' },
       { type: 'bookshelf',   name: 'Bokhylla',             w: 100, d: 34,  h: 195, color: '#e6e2da', icon: '📚' },
       { type: 'rug',         name: 'Matta',                w: 240, d: 170, h: 2,   color: '#546b60', icon: '🟩' },
@@ -850,7 +856,8 @@
       hemnesbed: 55,
       hemneschest: 35,
       tvbench: 35,
-      alexdesk: 35
+      alexdesk: 35,
+      alexdesk_clean: 35
     };
     const BEDDING_COLORS = [
       { id: 'angslilja', name: 'Ängslilja (grågrön)', hex: '#b7c4b5' },
@@ -893,7 +900,13 @@
       { id: 'def-pilea',      type: 'pilea',           name: 'Elefantöra (Pilea)',   x: 0.58, z: 2.22,  y: 0.96, rot: 90,  w: 40,  d: 38,  h: 34,  color: '#5a9443' },
       { id: 'def-terraplant', type: 'terracottaplant', name: 'Krukväxt terrakotta',  x: 1.42, z: 4.12,  y: 0.76, rot: 0,   w: 42,  d: 42,  h: 55,  color: '#3b7338' },
       { id: 'def-bushyplant', type: 'bushyplant',      name: 'Grön golvväxt (vit)',  x: 3.78, z: 4.62,  y: 0,    rot: 0,   w: 62,  d: 62,  h: 92,  color: '#346936' },
-      { id: 'def-tallplant',  type: 'tallplant',       name: 'Hög grön växt (mörk)', x: 9.18, z: 11.88, y: 0,    rot: 20,  w: 50,  d: 50,  h: 120, color: '#3b6b3a' }
+      { id: 'def-tallplant',  type: 'tallplant',       name: 'Hög grön växt (mörk)', x: 9.18, z: 11.88, y: 0,    rot: 20,  w: 50,  d: 50,  h: 120, color: '#3b6b3a' },
+      // Elektronik & belysning: 2x HomePod gen 2 i Sovrum 1, 27" iMac på BESTÅ i köket, Sonos Subwoofer & Golvlampa i vardagsrummet
+      { id: 'def-homepod1',   type: 'homepod',         name: 'HomePod (gen 2)',      x: 0.58, z: 1.84,  y: 0.96, rot: 90,  w: 14,  d: 14,  h: 17,  color: '#1c1e22' },
+      { id: 'def-homepod2',   type: 'homepod',         name: 'HomePod (gen 2)',      x: 0.58, z: 2.60,  y: 0.96, rot: 90,  w: 14,  d: 14,  h: 17,  color: '#1c1e22' },
+      { id: 'def-imac',       type: 'imac27',          name: 'iMac 27" (2015)',      x: 2.28, z: 4.12,  y: 0.76, rot: 0,   w: 65,  d: 20,  h: 52,  color: '#d4d8dd' },
+      { id: 'def-sonossub',   type: 'sonossub',        name: 'Sonos Subwoofer',      x: 5.14, z: 9.70,  y: 0,    rot: 90,  w: 40,  d: 16,  h: 39,  color: '#15171b' },
+      { id: 'def-floorlamp',  type: 'floorlamp',       name: 'Golvlampa vardagsrum', x: 9.18, z: 9.85,  y: 0,    rot: 0,   w: 30,  d: 30,  h: 142, color: '#f3ebd8' }
     ];
 
     const state = {
@@ -906,6 +919,7 @@
       mowerActive: true,
       wetTileCm: 20,
       plantsV17Added: true,
+      techV23Added: true,
       sunHour: 14.0,
       activeView: 'ext',
       selectedId: null,
@@ -2067,6 +2081,72 @@
       });
       houseGroup.add(indoorLightsGroup);
 
+      // Taklampor: 3-armad kökslampa över matbordet, runda taklampor i köket & skiktad rund vardagsrumslampa (från dina foton)
+      const lampMetal = new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.42, metalness: 0.55 });
+      const lampBulb  = new THREE.MeshBasicMaterial({ color: 0xfff3d4 });
+      const lampWood  = new THREE.MeshStandardMaterial({ color: 0xc29e74, roughness: 0.62 });
+      const lampWhite = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.35 });
+      const ceilY = fy + wh;
+
+      // 1) 3-armad kökslampa över ÅLHULT matbord (X = 2.65, Z = 6.10, riktad längs Z)
+      const diningLamp = new THREE.Group();
+      diningLamp.position.set(2.65, ceilY, 6.10);
+      diningLamp.add(makeBox(0.10, 0.035, 0.44, lampMetal, 0, -0.035, 0, false, false)); // Takkopp
+      [-0.14, 0.14].forEach(cz => {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.54, 8), lampMetal);
+        rod.position.set(0, -0.29, cz);
+        diningLamp.add(rod);
+      });
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 1.06, 10), lampMetal);
+      bar.rotation.x = Math.PI / 2;
+      bar.position.set(0, -0.56, 0);
+      diningLamp.add(bar);
+      [-0.48, 0, 0.48].forEach(sz => {
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 8), lampMetal);
+        stem.position.set(0, -0.63, sz);
+        diningLamp.add(stem);
+        const shade = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.11, 18, 1, true), lampMetal);
+        shade.position.set(0, -0.73, sz);
+        diningLamp.add(shade);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), lampBulb);
+        bulb.position.set(0, -0.76, sz);
+        diningLamp.add(bulb);
+      });
+      houseGroup.add(diningLamp);
+
+      // 2) Runda taklampor i kökets arbetsdel (3 st stilrena runda plafonder)
+      [4.75, 6.05, 7.35].forEach(kz => {
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.045, 20), lampWhite);
+        rim.position.set(1.52, ceilY - 0.025, kz);
+        houseGroup.add(rim);
+        const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.01, 18), lampBulb);
+        glow.position.set(1.52, ceilY - 0.048, kz);
+        houseGroup.add(glow);
+      });
+
+      // 3) Vardagsrumslampan (skiktad rund trä-/fanérlampa i lager från ditt foto, över soffgruppen)
+      const lvLamp = new THREE.Group();
+      lvLamp.position.set(6.95, ceilY, 10.65);
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.42, 8), lampMetal);
+      cord.position.y = -0.21;
+      lvLamp.add(cord);
+      [
+        [0.14, 0.055, -0.42],
+        [0.21, 0.060, -0.47],
+        [0.26, 0.065, -0.53],
+        [0.22, 0.060, -0.59],
+        [0.16, 0.050, -0.64]
+      ].forEach(([rad, lh, ly]) => {
+        const ring = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.92, rad, lh, 24), lampWood);
+        ring.position.y = ly;
+        ring.castShadow = true;
+        lvLamp.add(ring);
+      });
+      const lvBulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), lampBulb);
+      lvBulb.position.y = -0.62;
+      lvLamp.add(lvBulb);
+      houseGroup.add(lvLamp);
+
       houseGroup.add(doorsGroup);
       scene.add(houseGroup);
     }
@@ -3003,10 +3083,8 @@
         b1.rotation.z = 0.65;
         grp.add(b1);
         const b2 = makeBox(0.014, 0.90, 0.008, braceMat, 0, 0.56, -d / 2 + 0.02);
-        b2.rotation.z = -0.65;
-        grp.add(b2);
-      } else if (item.type === 'alexdesk') {
-        // Skrivbord 185x64 cm i mörk ekfanér med två vita IKEA ALEX hurtsar (36x58x70 cm), skärm, tangentbord & mus
+      } else if (item.type === 'alexdesk' || item.type === 'alexdesk_clean') {
+        // Skrivbord 185x64 cm i mörk ekfanér med två vita IKEA ALEX hurtsar (36x58x70 cm); 'alexdesk_clean' är helt tomt utan datortillbehör
         const darkOak = new THREE.MeshStandardMaterial({ color: item.color || '#563e2a', roughness: 0.46, metalness: 0.04 });
         const alexWhite = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.42 });
         const drawerIn = new THREE.MeshStandardMaterial({ color: 0xe6e5df, roughness: 0.72 });
@@ -3030,6 +3108,8 @@
           });
         });
         grp.add(makeBox(w, 0.034, d, darkOak, 0, 0.70, 0));
+
+        if (item.type === 'alexdesk') {
         // Ultrawide-skärm, alu-fot, tangentbord & mus
         grp.add(makeBox(0.76, 0.36, 0.024, darkMat, 0, 0.85, -d * 0.26));
         grp.add(makeBox(0.73, 0.33, 0.008, screenGlass, 0, 0.865, -d * 0.245, false, false));
@@ -3123,6 +3203,104 @@
         yVol.position.set(0, 0.176, 0.033);
         yeti.add(yVol);
         grp.add(yeti);
+        }
+      } else if (item.type === 'sonossub') {
+        // Sonos Sub (Gen 3/4) – 40,2 x 15,8 x 38,9 cm, glansig svart med karakteristisk centrerad akustisk öppning
+        const subGloss = new THREE.MeshPhysicalMaterial({ color: item.color || '#15171b', roughness: 0.12, metalness: 0.15, clearcoat: 1.0, clearcoatRoughness: 0.06 });
+        const slotDark = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.7 });
+        const sideW = (w - 0.08) / 2;
+        const capH = 0.085;
+        grp.add(makeBox(w, capH, d, subGloss, 0, 0.01, 0));                  // Botten
+        grp.add(makeBox(w, capH, d, subGloss, 0, h - capH, 0));              // Topp
+        grp.add(makeBox(sideW, h - capH * 2, d, subGloss, -w / 2 + sideW / 2, capH, 0)); // Vänster pelare
+        grp.add(makeBox(sideW, h - capH * 2, d, subGloss,  w / 2 - sideW / 2, capH, 0)); // Höger pelare
+        // Diskret mörk inre ram i det öppna mittutrymmet + 4 låga gummifötter
+        grp.add(makeBox(0.084, 0.01, d - 0.01, slotDark, 0, capH, 0, false, false));
+        grp.add(makeBox(0.084, 0.01, d - 0.01, slotDark, 0, h - capH - 0.01, 0, false, false));
+        [[-w / 2 + 0.04, -d / 2 + 0.03], [w / 2 - 0.04, -d / 2 + 0.03], [-w / 2 + 0.04, d / 2 - 0.03], [w / 2 - 0.04, d / 2 - 0.03]].forEach(([fx, fz]) => {
+          grp.add(makeBox(0.03, 0.01, 0.03, slotDark, fx, 0, fz, false, false));
+        });
+      } else if (item.type === 'homepod') {
+        // Apple HomePod (gen 2, Midnight/Svart) – Ø 14,2 cm, höjd 16,8 cm, vävt nät & glansig touch-topp med mjukt sken
+        const meshBlack = new THREE.MeshStandardMaterial({ color: item.color || '#1c1e22', roughness: 0.86, metalness: 0.06 });
+        const topGlass  = new THREE.MeshPhysicalMaterial({ color: 0x0e1014, roughness: 0.08, metalness: 0.2, clearcoat: 1.0 });
+        const r = Math.min(w, d) / 2;
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.94, r * 0.92, h * 0.88, 24), meshBlack);
+        body.position.y = h * 0.46;
+        body.castShadow = true; body.receiveShadow = true;
+        grp.add(body);
+        const capTop = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.78, r * 0.94, h * 0.12, 24), meshBlack);
+        capTop.position.y = h * 0.94;
+        grp.add(capTop);
+        const touch = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.70, r * 0.70, 0.006, 22), topGlass);
+        touch.position.y = h - 0.002;
+        grp.add(touch);
+        // Subtil vit touch-ring / glöd på ovansidan
+        const glow = new THREE.Mesh(new THREE.RingGeometry(r * 0.16, r * 0.24, 18), new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+        glow.rotation.x = -Math.PI / 2;
+        glow.position.y = h + 0.002;
+        grp.add(glow);
+      } else if (item.type === 'imac27') {
+        // Apple 27" iMac (2015) – 65,0 x 20,3 x 51,6 cm, silver aluminium, svart glasfront & klassisk L-fot
+        const aluMat   = new THREE.MeshStandardMaterial({ color: item.color || '#d4d8dd', roughness: 0.28, metalness: 0.76 });
+        const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x101318, roughness: 0.06, metalness: 0.25, clearcoat: 1.0 });
+        const dispMat  = new THREE.MeshStandardMaterial({ color: 0x1e2c3e, roughness: 0.12, metalness: 0.15 });
+        // L-formad aluminiumfot
+        grp.add(makeBox(0.22, 0.008, d, aluMat, 0, 0, 0));
+        const neck = makeBox(0.18, 0.20, 0.012, aluMat, 0, 0.008, -0.04);
+        neck.rotation.x = 0.22;
+        grp.add(neck);
+        // Skärmkropp (65 x 44 cm, silverhaka nedtill + svart glas upptill + avsmalnande silverbaksida)
+        const scrY = 0.11;
+        const scrH = h - scrY;
+        grp.add(makeBox(w, scrH, 0.022, aluMat, 0, scrY, -0.01));
+        grp.add(makeBox(w - 0.006, 0.068, 0.006, aluMat, 0, scrY + 0.002, 0.004, false, false)); // Silverhaka
+        grp.add(makeBox(w - 0.006, scrH - 0.072, 0.006, glassMat, 0, scrY + 0.070, 0.004, false, false)); // Svart glasram
+        grp.add(makeBox(w - 0.048, scrH - 0.116, 0.004, dispMat, 0, scrY + 0.092, 0.007, false, false));  // 5K-skärmyta
+        // Liten svart logga på hakan
+        grp.add(makeBox(0.018, 0.020, 0.003, darkMat, 0, scrY + 0.026, 0.008, false, false));
+      } else if (item.type === 'bambulab') {
+        // Bambu Lab X2D Combo (39,2 x 40,6 x 70,2 cm inkl. AMS 2 Pro med 4 spolar på toppen)
+        const bodyGrey  = new THREE.MeshStandardMaterial({ color: item.color || '#2b2f36', roughness: 0.36, metalness: 0.45 });
+        const frameAlu  = new THREE.MeshStandardMaterial({ color: 0xb9c0c8, roughness: 0.28, metalness: 0.72 });
+        const doorGlass = new THREE.MeshPhysicalMaterial({ color: 0x1a222b, transparent: true, opacity: 0.55, roughness: 0.08, clearcoat: 1.0 });
+        const bedMat    = new THREE.MeshStandardMaterial({ color: 0x3b3f46, roughness: 0.7 });
+        const printerH  = h * 0.66;
+        const amsH      = h * 0.32;
+
+        // Skrivarchassi + tonad glasdörr framtill + byggplatta inuti
+        grp.add(makeBox(w, printerH, d - 0.02, bodyGrey, 0, 0, -0.01));
+        grp.add(makeBox(w - 0.04, printerH - 0.08, 0.014, doorGlass, 0, 0.04, d / 2 - 0.005, false, false));
+        grp.add(makeBox(w - 0.08, 0.018, d - 0.10, bedMat, 0, 0.12, 0));
+        grp.add(makeBox(w - 0.02, 0.036, 0.02, frameAlu, 0, printerH - 0.038, d / 2 - 0.01));
+        // Liten pekskärm upptill höger
+        grp.add(makeBox(0.11, 0.055, 0.018, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), w / 2 - 0.09, printerH - 0.06, d / 2 + 0.008, false, false));
+
+        // AMS 2 Pro på toppen med mörkt rundat lock & 4 färgade filamentspolar
+        grp.add(makeBox(w - 0.02, amsH * 0.42, d - 0.08, bodyGrey, 0, printerH + 0.005, -0.01));
+        grp.add(makeBox(w - 0.03, amsH * 0.56, d - 0.10, doorGlass, 0, printerH + amsH * 0.42, -0.01, false, false));
+        const spoolColors = [0xf8fafc, 0xef4444, 0x3b82f6, 0x22c55e];
+        spoolColors.forEach((col, i) => {
+          const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.058, 16), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 }));
+          sp.rotation.z = Math.PI / 2;
+          sp.position.set(-w * 0.34 + i * (w * 0.225), printerH + amsH * 0.50, -0.01);
+          grp.add(sp);
+        });
+      } else if (item.type === 'floorlamp') {
+        // Varmvit rispappers-golvlampa från vardagsrumsfotot (30 x 30 x 142 cm)
+        const paperMat = new THREE.MeshStandardMaterial({
+          color: item.color || '#f3ebd8',
+          emissive: 0xffe4b0,
+          emissiveIntensity: 0.42,
+          roughness: 0.92
+        });
+        const ribMat = new THREE.MeshStandardMaterial({ color: 0xd6cab2, roughness: 0.85 });
+        // Liten mörk bas + hög varmvit papperskropp med horisontella ribbor
+        grp.add(makeBox(w * 0.82, 0.04, d * 0.82, darkMat, 0, 0, 0));
+        grp.add(makeBox(w, h - 0.04, d, paperMat, 0, 0.04, 0));
+        for (let ry = 0.16; ry < h - 0.08; ry += 0.14) {
+          grp.add(makeBox(w + 0.006, 0.008, d + 0.006, ribMat, 0, ry, 0, false, false));
+        }
       } else if (item.type === 'ecoride') {
         // Svart Ecoride Elcykel (185 x 65 x 112 cm, 28" hjul, pakethållarbatteri)
         const frameMat = new THREE.MeshStandardMaterial({ color: item.color || '#1b1d20', roughness: 0.35, metalness: 0.5 });
@@ -3794,7 +3972,7 @@
     }
 
     const pointer = new THREE.Vector2();
-    let isOrbiting = false, isPanning = false, isDraggingItem = false;
+    let isOrbiting = false, isPanning = false, isDraggingItem = false, isPassingThrough = false;
     let dragOffset = new THREE.Vector3();
     let lastX = 0, lastY = 0, downX = 0, downY = 0;
     let activeTouches = new Map();
@@ -3896,17 +4074,27 @@
             let nx = fl.x + dragOffset.x;
             let nz = fl.z + dragOffset.z;
             if (state.snapEnabled) {
-              nx = Math.round(nx * 20) / 20; // 5 cm steg
-              nz = Math.round(nz * 20) / 20;
+              nx = Math.round(nx / 0.05) * 0.05;
+              nz = Math.round(nz / 0.05) * 0.05;
             }
-            nx = THREE.MathUtils.clamp(nx, -2.0, 14.5);
-            nz = THREE.MathUtils.clamp(nz, -12.4, 15.0);
+            nx = THREE.MathUtils.clamp(nx, -2.0, 14.8);
+            nz = THREE.MathUtils.clamp(nz, -12.5, 17.5);
 
-            // Kollisionskontroll med mjuk väggglidning längs X eller Z
+            // Smart kollisionskontroll: mjuk glidning mot väggar/möbler, men dra > 55 cm förbi ett hinder för att passera igenom till nästa rum!
             let blocked = false;
-            if (!checkFurnitureCollision(item, nx, nz, item.rot)) {
+            const collidesAtTarget = checkFurnitureCollision(item, nx, nz, item.rot);
+            const pullDist = Math.hypot(nx - item.x, nz - item.z);
+
+            if (!collidesAtTarget) {
               item.x = nx;
               item.z = nz;
+              isPassingThrough = false;
+            } else if (isPassingThrough || pullDist > 0.55) {
+              // Användaren drar medvetet igenom hindret -> låt möbeln följa pekaren fritt tills den når fri yta
+              isPassingThrough = true;
+              item.x = nx;
+              item.z = nz;
+              blocked = true;
             } else if (!checkFurnitureCollision(item, nx, item.z, item.rot)) {
               item.x = nx;
               blocked = true;
@@ -3916,7 +4104,9 @@
             } else {
               blocked = true;
             }
-            if (selectionRing) selectionRing.material.color.setHex(blocked ? 0xdc2626 : 0x2f3e36);
+            if (selectionRing) {
+              selectionRing.material.color.setHex(isPassingThrough ? 0xf59e0b : (blocked ? 0xdc2626 : 0x2f3e36));
+            }
 
             const mesh = furnitureMeshes.get(item.id);
             if (mesh) {
@@ -3942,7 +4132,7 @@
 
         if (isDraggingItem && dragSnapshotPushed) saveState();
         if (selectionRing) selectionRing.material.color.setHex(0x2f3e36);
-
+        isPassingThrough = false;
         // Klick / tap utan drag -> markera eller avmarkera möbel
         if (moved < 6 && activeTouches.size === 0 && !isPanning) {
           const hit = pickFurniture(e.clientX, e.clientY);
@@ -4036,6 +4226,15 @@
               }
             });
           }
+          // Lägg automatiskt till ny elektronik & golvlampa (en gång) utan att röra befintliga sparade möbler
+          if (!data.settings || !data.settings.techV23Added) {
+            ['def-homepod1', 'def-homepod2', 'def-imac', 'def-sonossub', 'def-floorlamp'].forEach(tid => {
+              if (!state.furniture.some(f => f.id === tid)) {
+                const tDef = DEFAULT_FURNITURE.find(f => f.id === tid);
+                if (tDef) state.furniture.push(JSON.parse(JSON.stringify(tDef)));
+              }
+            });
+          }
         } else {
           state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
         }
@@ -4051,6 +4250,7 @@
             state.wetTileCm = THREE.MathUtils.clamp(Math.round(data.settings.wetTileCm), 20, 30);
           }
           state.plantsV17Added = true;
+          state.techV23Added = true;
           if (typeof data.settings.sunHour === 'number') state.sunHour = data.settings.sunHour;
         }
         // Synka sparat versionsnummer lokalt utan att ändra några möbelpositioner
@@ -4076,6 +4276,7 @@
             mowerActive: state.mowerActive,
             wetTileCm: state.wetTileCm,
             plantsV17Added: true,
+            techV23Added: true,
             sunHour: state.sunHour
           },
           furniture: state.furniture,
@@ -4209,7 +4410,7 @@
 
       // Visa hurts-reglage när Alex skrivbord är markerat
       const alexBox = document.getElementById('insp-alex-controls');
-      if (item.type === 'alexdesk') {
+      if (item.type === 'alexdesk' || item.type === 'alexdesk_clean') {
         const lx = item.alexLeftX !== undefined ? item.alexLeftX : -72;
         const rx = item.alexRightX !== undefined ? item.alexRightX : 72;
         document.getElementById('insp-alex-l').value = lx;
@@ -4503,7 +4704,7 @@
       const bindAlexSlider = (inputId, valId, prop) => {
         document.getElementById(inputId).oninput = (e) => {
           const item = state.furniture.find(f => f.id === state.selectedId);
-          if (!item || item.type !== 'alexdesk') return;
+          if (!item || (item.type !== 'alexdesk' && item.type !== 'alexdesk_clean')) return;
           const v = parseInt(e.target.value, 10) || 0;
           item[prop] = v;
           document.getElementById(valId).textContent = `${v > 0 ? '+' : ''}${v} cm`;
@@ -4813,7 +5014,7 @@
         outdoor: !!def.outdoor,
         shed: !!def.shed
       };
-      if (def.type === 'alexdesk') {
+      if (def.type === 'alexdesk' || def.type === 'alexdesk_clean') {
         item.alexLeftX = -Math.round(def.w / 2 - 19);
         item.alexRightX = Math.round(def.w / 2 - 19);
       }

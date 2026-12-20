@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.13.0" />
+  <meta name="app-version" content="v1.16.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -370,7 +370,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.13.0</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.16.1</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -524,12 +524,32 @@
     <!-- Utdragsreglage för IKEA ÅLHULT matbord (170 cm / 220 cm) -->
     <div id="insp-alhult-controls" class="hidden mb-3 pt-2 border-t border-black/10">
       <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1.5">
-        <span>Bordslängd (ÅLHULT)</span>
-        <span id="insp-alhult-state" class="font-semibold text-[#1c2421]">170 cm</span>
+        <span>Utdragbart matbord</span>
+        <span id="insp-alhult-state" class="font-semibold text-[#1c2421]">170 cm (standard)</span>
       </div>
       <button id="btn-toggle-alhult" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
         Fäll ut till 220 cm
       </button>
+    </div>
+
+    <!-- Fällreglage för Gymstick WalkingPad Elite (Utfällt / Ihopfällt stående) -->
+    <div id="insp-walkpad-controls" class="hidden mb-3 pt-2 border-t border-black/10">
+      <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1.5">
+        <span>Gåbandsläge</span>
+        <span id="insp-walkpad-state" class="font-semibold text-[#1c2421]">Utfällt</span>
+      </div>
+      <button id="btn-toggle-walkpad" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
+        Ställ upp (ihopfällt)
+      </button>
+    </div>
+
+    <!-- Färgväljare för sängkläder (visas på alla sängar) -->
+    <div id="insp-bedding-controls" class="hidden mb-3 pt-2 border-t border-black/10">
+      <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1.5">
+        <span>Sängkläder</span>
+        <span id="insp-bedding-name" class="font-semibold text-[#1c2421]">Ängslilja</span>
+      </div>
+      <div id="insp-bedding-swatches" class="flex items-center gap-2"></div>
     </div>
 
     <!-- Åtgärder -->
@@ -658,7 +678,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.13.0</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.16.1</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -695,12 +715,12 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.13.0
+       Version: v1.16.1
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.13.0';
+    const APP_VERSION = 'v1.16.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
@@ -758,7 +778,7 @@
       { type: 'lsofa',       name: 'Hörnsoffa',            w: 255, d: 195, h: 82,  color: '#767d79', icon: '🛋️' },
       { type: 'armchair',    name: 'Fåtölj',               w: 82,  d: 85,  h: 80,  color: '#9c6644', icon: '🪑' },
       { type: 'coffeetable', name: 'Satsbord svart trä',   w: 105, d: 60,  h: 45,  color: '#222427', icon: '🪵' },
-      { type: 'tvbench',     name: 'TV-bänk svart',        w: 180, d: 42,  h: 48,  color: '#1b1d20', icon: '📺' },
+      { type: 'tvbench',     name: 'HEMNES TV-bänk 183',   w: 183, d: 47,  h: 57,  color: '#2b2420', icon: '📺' },
       { type: 'tv',          name: 'TV 77"',               w: 172, d: 8,   h: 99,  color: '#17191c', icon: '🖥️', defaultY: 78 },
       { type: 'dining',      name: 'Matbord + 6 st',       w: 180, d: 95,  h: 75,  color: '#c49f72', icon: '🍽️' },
       { type: 'bookshelf',   name: 'Bokhylla',             w: 100, d: 34,  h: 195, color: '#e6e2da', icon: '📚' },
@@ -771,36 +791,45 @@
 
     const CUSTOM_COLORS = ['#dcd7ce', '#7b8781', '#3b4240', '#b89167', '#586e62', '#8f5d47', '#26292e'];
 
+    const BED_TYPES = ['brimnesbed', 'storklintabed', 'hemnesbed', 'doublebed', 'bed140', 'singlebed'];
+    const BEDDING_COLORS = [
+      { id: 'angslilja', name: 'Ängslilja (grågrön)', hex: '#b7c4b5' },
+      { id: 'vit',       name: 'Vitt',                hex: '#f3f2ee' },
+      { id: 'gra',       name: 'Grå',                 hex: '#9aa0a6' },
+      { id: 'ljusbla',   name: 'Ljusblå',             hex: '#a9c3d8' },
+      { id: 'ljusbrun',  name: 'Ljusbrunt',           hex: '#c2a588' }
+    ];
+
     // Standardmöblering anpassad efter dina exakta möbler & önskemål i Hus 178 (23127-1)
     const DEFAULT_FURNITURE = [
-      // Sovrum 1: BRIMNES 160x200 roterad 90° medurs (förvaringsgavel mot högra fönsterväggen), Alex-skrivbord + Hattefjäll i övre vänstra hörnet, Hemnes byrå + 65" TV på vänstra väggen
-      { id: 'def-bed1',   type: 'brimnesbed',  name: 'BRIMNES säng 160',     x: 3.01,  z: 1.92, y: 0,    rot: 270, w: 166, d: 234, h: 111, color: '#f5f5f2' },
+      // Sovrum 1: BRIMNES 160x200 roterad 90° medurs (förvaringsgavel mot högra fönsterväggen), Ängslilja sängkläder, Alex-skrivbord + Hattefjäll i övre vänstra hörnet, Hemnes byrå
+      { id: 'def-bed1',   type: 'brimnesbed',  name: 'BRIMNES säng 160',     x: 3.01,  z: 1.92, y: 0,    rot: 270, w: 166, d: 234, h: 111, color: '#f5f5f2', beddingColor: '#b7c4b5' },
       { id: 'def-adesk',  type: 'alexdesk',    name: 'Alex skrivbord 185',   x: 1.25,  z: 0.65, y: 0,    rot: 0,   w: 185, d: 64,  h: 73,  color: '#5a422e', alexLeftX: -72, alexRightX: 72 },
       { id: 'def-chair',  type: 'hattefjall',  name: 'Hattefjäll stol',      x: 1.25,  z: 1.18, y: 0,    rot: 180, w: 68,  d: 68,  h: 105, color: '#8f9396' },
       { id: 'def-hchest', type: 'hemneschest', name: 'Hemnes byrå 3 lådor',  x: 0.58,  z: 2.22, y: 0,    rot: 90,  w: 108, d: 50,  h: 96,  color: '#f4f4f0' },
       // Kök / Matplats: BESTÅ-byrå (180x42x76 cm) längs köksväggen mot Sovrum 1 + IKEA ÅLHULT matgrupp (Beige/Brun, 170/220 cm)
       { id: 'def-besta',  type: 'besta',       name: 'Bestå byrå 180',          x: 2.04,  z: 4.12, y: 0,    rot: 0,   w: 180, d: 42,  h: 76,  color: '#f5f5f2' },
       { id: 'def-dining', type: 'alhult',      name: 'ÅLHULT matgrupp 170/220', x: 2.65,  z: 6.10, y: 0,    rot: 90,  w: 170, d: 80,  h: 75,  color: '#6b4c32', extended: false },
-      // Vardagsrum: 77" TV & svart TV-bänk centrerade på väggen, Grunnarp parallell med TV, satsbord roterat 90° medurs emellan, Yamaha CSP-170 mot altandörrsväggen, WalkingPad Elite mot väggen intill 1/2-Rum 1
+      // Vardagsrum: 77" TV & mörkbrun HEMNES TV-bänk (183x47x57), Grunnarp parallell med TV, satsbord emellan, Yamaha CSP-170, WalkingPad Elite 20 cm närmare altanfönstren
       { id: 'def-sofa',   type: 'grunnarp',    name: 'Grunnarp bäddsoffa',   x: 8.15,  z: 10.87,y: 0,    rot: 270, w: 232, d: 89,  h: 87,  color: '#d8d1c5' },
       { id: 'def-ctable', type: 'coffeetable', name: 'Satsbord svart trä',   x: 6.65,  z: 10.87,y: 0,    rot: 270, w: 105, d: 60,  h: 45,  color: '#222427' },
-      { id: 'def-tvb',    type: 'tvbench',     name: 'TV-bänk svart',        x: 5.12,  z: 10.87,y: 0,    rot: 90,  w: 180, d: 42,  h: 48,  color: '#1b1d20' },
+      { id: 'def-tvb',    type: 'tvbench',     name: 'HEMNES TV-bänk 183',   x: 5.14,  z: 10.87,y: 0,    rot: 90,  w: 183, d: 47,  h: 57,  color: '#2b2420', hemnesTvV16: true },
       { id: 'def-tv',     type: 'tv',          name: 'TV 77"',               x: 4.95,  z: 10.87,y: 0.78, rot: 90,  w: 172, d: 8,   h: 99,  color: '#17191c' },
       { id: 'def-piano',  type: 'piano',       name: 'Yamaha CSP-170 (Vit)', x: 5.22,  z: 8.07, y: 0,    rot: 0,   w: 141, d: 47,  h: 104, color: '#f4f4f1' },
-      { id: 'def-walkpad',type: 'walkingpad',  name: 'WalkingPad Elite',     x: 9.14,  z: 8.65, y: 0,    rot: 90,  w: 155, d: 78,  h: 103, color: '#2b2f35' },
+      { id: 'def-walkpad',type: 'walkingpad',  name: 'WalkingPad Elite',     x: 8.72,  z: 8.45, y: 0,    rot: 0,   w: 155, d: 78,  h: 103, color: '#2b2f35', folded: false, walkpadRotV15: true, walkpadPosV16: true },
       // 1/2-Rum 1: IKEA STORKLINTA 140x200 med 2 sänglådor
-      { id: 'def-bed140', type: 'storklintabed',name:'STORKLINTA säng 140',  x: 11.42, z: 8.86, y: 0,    rot: 0,   w: 149, d: 209, h: 101, color: '#f5f5f2' },
+      { id: 'def-bed140', type: 'storklintabed',name:'STORKLINTA säng 140',  x: 11.42, z: 8.86, y: 0,    rot: 0,   w: 149, d: 209, h: 101, color: '#f5f5f2', beddingColor: '#f3f2ee' },
       // 1/2-Rum 2: Hemnes dagbädd
-      { id: 'def-hemnes', type: 'hemnesbed',   name: 'Hemnes dagbädd',       x: 11.70, z: 11.18,y: 0,    rot: 270, w: 209, d: 89,  h: 83,  color: '#f5f5f2' },
-      // Uteplats, Uteförråd (HEJNE längst ned till höger + Ecoride & Ausom i ~30° vinkel ovanför) & Trädgård
+      { id: 'def-hemnes', type: 'hemnesbed',   name: 'Hemnes dagbädd',       x: 11.70, z: 11.18,y: 0,    rot: 270, w: 209, d: 89,  h: 83,  color: '#f5f5f2', beddingColor: '#f3f2ee' },
+      // Uteplats (Altan) & Trädgård
       { id: 'def-patio',  type: 'patioset',    name: 'Utemöbelgrupp',        x: 6.85,  z: 5.55, y: 0,    rot: 0,   w: 180, d: 100, h: 75,  color: '#b89f82' },
-      { id: 'def-hejne',  type: 'hejne',       name: 'Hejne hylla 78',       x: 12.48, z: -0.73,y: 0,    rot: 180, w: 78,  d: 50,  h: 172, color: '#dfc59a', shed: true },
-      { id: 'def-bike',   type: 'ecoride',     name: 'Ecoride Elcykel',      x: 12.00, z: -1.65,y: 0,    rot: 28,  w: 185, d: 65,  h: 112, color: '#1b1d20', shed: true },
-      { id: 'def-scoot',  type: 'ausom',       name: 'Ausom K20 Pro',        x: 11.95, z: -2.45,y: 0,    rot: 28,  w: 117, d: 72,  h: 133, color: '#272a2e', shed: true },
-      { id: 'def-cherry', type: 'cherrytree',  name: 'Körsbärsträd',         x: 7.60,  z: -4.80,y: 0,    rot: 0,   w: 260, d: 260, h: 340, color: '#f3b7c8', outdoor: true }
+      { id: 'def-cherry', type: 'cherrytree',  name: 'Körsbärsträd',         x: 8.40,  z: -6.20,y: 0,    rot: 0,   w: 260, d: 260, h: 340, color: '#f3b7c8', outdoor: true },
+      // Uteförråd (4,9 m²): Hejne hylla, Ecoride elcykel & Ausom K20 Pro elskoter
+      { id: 'def-hejne',  type: 'hejne',       name: 'Hejne hylla 78',       x: 12.60, z: -2.70,y: 0,    rot: 0,   w: 78,  d: 50,  h: 172, color: '#dfc59a', shed: true },
+      { id: 'def-ecoride',type: 'ecoride',     name: 'Ecoride Elcykel',      x: 11.85, z: -1.15,y: 0,    rot: 0,   w: 185, d: 65,  h: 112, color: '#1b1d20', shed: true },
+      { id: 'def-ausom',  type: 'ausom',       name: 'Ausom K20 Pro',        x: 11.65, z: -2.15,y: 0,    rot: 15,  w: 117, d: 72,  h: 133, color: '#272a2e', shed: true }
     ];
 
-    // Globalt app-tillstånd
     const state = {
       roofVisible: true,
       showLabels: true,
@@ -1096,6 +1125,39 @@
         }
       }, 256, 10, 10, true);
 
+      // Kompositsten Fusion Grey – marmorerad grå kvartssten med ljusa & mörka ådringar (enligt tillvalsbild)
+      const fusionGreyTex = createTexture((ctx, s) => {
+        ctx.fillStyle = '#929495';
+        ctx.fillRect(0, 0, s, s);
+        for (let i = 0; i < 160; i++) {
+          const x = (i * 131 + (i % 7) * 19) % s;
+          const y = (i * 89 + (i % 5) * 23) % s;
+          const r = 10 + (i % 24);
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(225,227,228,0.16)' : (i % 3 === 1 ? 'rgba(92,94,96,0.18)' : 'rgba(65,67,70,0.12)');
+          ctx.beginPath();
+          ctx.ellipse(x, y, r * 1.4, r * 0.75, (i % 6) * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        for (let v = 0; v < 26; v++) {
+          ctx.beginPath();
+          let vx = (v * 53) % s, vy = (v * 97) % s;
+          ctx.moveTo(vx, vy);
+          for (let step = 0; step < 9; step++) {
+            vx += ((v * 17 + step * 29) % 34) - 14;
+            vy += ((v * 23 + step * 19) % 30) - 12;
+            ctx.lineTo(vx, vy);
+          }
+          ctx.strokeStyle = v % 3 === 0 ? 'rgba(235,237,238,0.28)' : 'rgba(58,60,63,0.34)';
+          ctx.lineWidth = v % 4 === 0 ? 2.4 : 1.3;
+          ctx.stroke();
+        }
+        for (let i = 0; i < 2400; i++) {
+          const px = (i * 79) % s, py = (i * 149 + Math.floor(i / 6)) % s;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(240,242,244,0.12)' : 'rgba(48,50,52,0.15)';
+          ctx.fillRect(px, py, 2, 2);
+        }
+      }, 512, 1, 1, true);
+
       MATS.extWall     = new THREE.MeshStandardMaterial({ map: panelTex, bumpMap: panelBump, bumpScale: 0.028, roughness: 0.84 });
       MATS.intWall     = new THREE.MeshStandardMaterial({ color: 0xf8f8f6, roughness: 0.88 });
       MATS.wetTile     = new THREE.MeshStandardMaterial({ map: wetTileTex, roughness: 0.26, metalness: 0.04 });
@@ -1116,8 +1178,10 @@
       MATS.hedge       = new THREE.MeshStandardMaterial({ map: grassTex, color: 0x456b3d, roughness: 0.92 });
       MATS.whiteFence  = new THREE.MeshStandardMaterial({ color: 0xefefe9, roughness: 0.62 });
       MATS.foundation  = new THREE.MeshStandardMaterial({ color: 0x76797c, roughness: 0.90 });
-      MATS.cabWhite    = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.36, metalness: 0.04 });
-      MATS.fusionGrey  = new THREE.MeshStandardMaterial({ color: 0x5d6166, roughness: 0.24, metalness: 0.15 });
+      MATS.cabWhite    = new THREE.MeshStandardMaterial({ color: 0xf8f8f6, roughness: 0.34, metalness: 0.03 });
+      MATS.cabRecess   = new THREE.MeshStandardMaterial({ color: 0xefefe9, roughness: 0.42, metalness: 0.02 });
+      MATS.cabSeam     = new THREE.MeshStandardMaterial({ color: 0xd0d2cf, roughness: 0.72 });
+      MATS.fusionGrey  = new THREE.MeshStandardMaterial({ map: fusionGreyTex, roughness: 0.24, metalness: 0.08 });
       MATS.steel       = new THREE.MeshStandardMaterial({ color: 0xbec4ca, roughness: 0.22, metalness: 0.85 });
       MATS.chrome      = new THREE.MeshStandardMaterial({ color: 0xe2e7ec, roughness: 0.10, metalness: 0.95 });
       MATS.ceramic     = new THREE.MeshPhysicalMaterial({ color: 0xfafaf8, roughness: 0.14, clearcoat: 0.85, clearcoatRoughness: 0.1 });
@@ -1600,19 +1664,64 @@
       // Kök: Ballingslöv Aroma Vit + Fusion Grey kompositbänkskiva + Rostfria Siemens-vitvaror (hög detaljgrad)
       const ovenGlass = new THREE.MeshPhysicalMaterial({ color: 0x101318, roughness: 0.08, metalness: 0.25, clearcoat: 1.0 });
       const ledWarm = new THREE.MeshBasicMaterial({ color: 0xfff1d0 });
+
+      // Världsskalad Fusion Grey-bänkskiva så mönstret aldrig blir utdraget
+      const makeFusionCounter = (w, h, d, x, y, z) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        const pos = geo.attributes.position;
+        const norm = geo.attributes.normal;
+        const uv = geo.attributes.uv;
+        const tile = 0.58;
+        for (let i = 0; i < pos.count; i++) {
+          const nx = Math.abs(norm.getX(i)), ny = Math.abs(norm.getY(i));
+          const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
+          if (ny > 0.5) uv.setXY(i, px / tile, pz / tile);
+          else if (nx > 0.5) uv.setXY(i, pz / tile, py / tile);
+          else uv.setXY(i, px / tile, py / tile);
+        }
+        const m = new THREE.Mesh(geo, MATS.fusionGrey);
+        m.position.set(x, y + h / 2, z);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        return m;
+      };
+
+      // Helvit ramlucka / lådfront med försänkt spegelkant (Shaker-profil)
+      const addShakerFront = (w, h, x, y, z, faceDir) => {
+        const frame = Math.min(0.048, w * 0.16, h * 0.18);
+        const t = 0.016;
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        if (faceDir === '+x') g.rotation.y = Math.PI / 2;
+        else if (faceDir === '-z') g.rotation.y = Math.PI;
+        // Tunn skuggfog + försänkt spegelpanel
+        g.add(makeBox(w + 0.004, h + 0.004, 0.004, MATS.cabSeam, 0, -0.002, 0.001, false, false));
+        g.add(makeBox(w - 0.006, h - 0.006, 0.008, MATS.cabRecess, 0, 0.003, 0.004, false, true));
+        // 4 upphöjda ramlister runt kanten
+        g.add(makeBox(w - 0.004, frame, t, MATS.cabWhite, 0, h - frame, 0.008, false, true));
+        g.add(makeBox(w - 0.004, frame, t, MATS.cabWhite, 0, 0, 0.008, false, true));
+        g.add(makeBox(frame, Math.max(0.01, h - frame * 2), t, MATS.cabWhite, -w / 2 + frame / 2 + 0.002, frame, 0.008, false, true));
+        g.add(makeBox(frame, Math.max(0.01, h - frame * 2), t, MATS.cabWhite,  w / 2 - frame / 2 - 0.002, frame, 0.008, false, true));
+        houseGroup.add(g);
+      };
+
       // Högskåp Ugn/Mikro (U/M) norr om bänken (Z = 4.25)
       houseGroup.add(makeBox(0.60, 2.28, 0.60, MATS.cabWhite, 0.63, fy, 4.25));
+      addShakerFront(0.58, 0.78, 0.931, fy + 0.08, 4.25, '+x');
+      addShakerFront(0.58, 0.38, 0.931, fy + 1.88, 4.25, '+x');
       houseGroup.add(makeBox(0.03, 0.58, 0.56, MATS.steel, 0.935, fy + 0.88, 4.25)); // Inbyggnadsugn ram
       houseGroup.add(makeBox(0.015, 0.42, 0.48, ovenGlass, 0.952, fy + 0.94, 4.25)); // Ugnsglas
       houseGroup.add(makeBox(0.025, 0.022, 0.46, MATS.chrome, 0.97, fy + 1.38, 4.25)); // Ugnshandtag
       houseGroup.add(makeBox(0.03, 0.36, 0.56, MATS.steel, 0.935, fy + 1.50, 4.25)); // Inbyggnadsmikro
       houseGroup.add(makeBox(0.015, 0.24, 0.36, ovenGlass, 0.952, fy + 1.56, 4.20)); // Mikroglas
-      // Bänkskåp längs västra väggen (Z 4.55..8.45) + lådfogar & HG105 rostfria handtag
+      // Bänkskåp längs västra väggen (Z 4.55..8.45) + ramluckor & HG105 rostfria handtag
       houseGroup.add(makeBox(0.60, 0.87, 3.90, MATS.cabWhite, 0.63, fy, 6.50));
-      houseGroup.add(makeBox(0.62, 0.032, 3.92, MATS.fusionGrey, 0.64, fy + 0.87, 6.50));
+      houseGroup.add(makeFusionCounter(0.62, 0.032, 3.92, 0.64, fy + 0.87, 6.50));
       [4.90, 5.50, 6.95, 7.65].forEach(hz => {
-        houseGroup.add(makeBox(0.025, 0.014, 0.16, MATS.chrome, 0.945, fy + 0.72, hz));
-        houseGroup.add(makeBox(0.025, 0.014, 0.16, MATS.chrome, 0.945, fy + 0.38, hz));
+        addShakerFront(0.58, 0.36, 0.931, fy + 0.48, hz, '+x');
+        addShakerFront(0.58, 0.36, 0.931, fy + 0.10, hz, '+x');
+        houseGroup.add(makeBox(0.025, 0.014, 0.16, MATS.chrome, 0.956, fy + 0.72, hz));
+        houseGroup.add(makeBox(0.025, 0.014, 0.16, MATS.chrome, 0.956, fy + 0.38, hz));
       });
       // Induktionshäll (glas med 4 zoner) + Tovenco Zilga II rostfri fläktkåpa (Z = 5.45)
       houseGroup.add(makeBox(0.52, 0.012, 0.60, ovenGlass, 0.64, fy + 0.902, 5.45));
@@ -1633,17 +1742,21 @@
       houseGroup.add(makeBox(0.14, 0.022, 0.022, MATS.chrome, 0.49, fy + 1.15, 6.95));
       houseGroup.add(makeBox(0.03, 0.72, 0.58, MATS.steel, 0.94, fy + 0.14, 6.25));
       houseGroup.add(makeBox(0.035, 0.05, 0.54, ovenGlass, 0.945, fy + 0.78, 6.25));
-      // Överskåp (Z 6.00..8.45) + varm belysningslist under
+      // Överskåp (Z 6.00..8.45) + 4 helvita ramluckor + varm belysningslist under
       houseGroup.add(makeBox(0.36, 0.80, 2.45, MATS.cabWhite, 0.51, fy + 1.48, 7.22));
+      [6.30, 6.91, 7.52, 8.13].forEach(uz => addShakerFront(0.59, 0.78, 0.691, fy + 1.49, uz, '+x'));
       houseGroup.add(makeBox(0.04, 0.012, 2.30, ledWarm, 0.55, fy + 1.468, 7.22, false, false));
 
       // L-format hörnskåp mellan bänken och kyl/frys (enligt Tillvalskatalogen)
       houseGroup.add(makeBox(0.33, 0.87, 0.60, MATS.cabWhite, 1.093, fy, 8.15));
-      houseGroup.add(makeBox(0.34, 0.032, 0.62, MATS.fusionGrey, 1.093, fy + 0.87, 8.15));
-      houseGroup.add(makeBox(0.14, 0.014, 0.025, MATS.chrome, 1.093, fy + 0.72, 7.835));
-      houseGroup.add(makeBox(0.14, 0.014, 0.025, MATS.chrome, 1.093, fy + 0.38, 7.835));
-      // Överskåp i L-hörnet fram till kylskåpet + belysningslist
+      addShakerFront(0.31, 0.36, 1.093, fy + 0.48, 7.849, '-z');
+      addShakerFront(0.31, 0.36, 1.093, fy + 0.10, 7.849, '-z');
+      houseGroup.add(makeFusionCounter(0.34, 0.032, 0.62, 1.093, fy + 0.87, 8.15));
+      houseGroup.add(makeBox(0.14, 0.014, 0.025, MATS.chrome, 1.093, fy + 0.72, 7.824));
+      houseGroup.add(makeBox(0.14, 0.014, 0.025, MATS.chrome, 1.093, fy + 0.38, 7.824));
+      // Överskåp i L-hörnet fram till kylskåpet + ramlucka + belysningslist
       houseGroup.add(makeBox(0.57, 0.80, 0.36, MATS.cabWhite, 0.973, fy + 1.48, 8.30));
+      addShakerFront(0.54, 0.78, 0.973, fy + 1.49, 8.119, '-z');
       houseGroup.add(makeBox(0.52, 0.012, 0.04, ledWarm, 0.973, fy + 1.468, 8.26, false, false));
 
       // Stänkskydd i köket: Matt vitt 10x30-kakel i halvförband (längs västra & södra L-väggen + bakom fläkten)
@@ -1672,6 +1785,8 @@
       houseGroup.add(makeBox(0.022, 0.75, 0.03, MATS.chrome, 1.79, fy + 0.85, 7.82));
       houseGroup.add(makeBox(0.022, 0.75, 0.03, MATS.chrome, 1.92, fy + 0.85, 7.82));
       houseGroup.add(makeBox(1.20, 0.36, 0.62, MATS.cabWhite, 1.855, fy + 1.92, 8.15));
+      addShakerFront(0.58, 0.34, 1.55, fy + 1.93, 7.839, '-z');
+      addShakerFront(0.58, 0.34, 2.16, fy + 1.93, 7.839, '-z');
 
       // Badrum WC/DU (4,6 m²): Imber II 90x90 klarglas duschhörna med kromprofiler, Mono 60 kommod, skulpterad WC
       houseGroup.add(makeBox(0.02, 1.95, 0.90, MATS.showerGlass, 1.25, fy, 9.05, false, false));
@@ -2395,41 +2510,63 @@
           grp.add(makeBox(0.038, 0.44, 0.038, pWhite, lx, 0, benchZ + lz));
         });
       } else if (item.type === 'walkingpad') {
-        // Gymstick WalkingPad Elite gåband (155 x 77,5 x 103 cm) + svart skyddsmatta under (175 x 95 cm)
+        // Gymstick WalkingPad Elite gåband (Utfällt: 155x78x103 cm, Ihopfällt: stående vertikalt längst ut till höger mot sovrumsväggen) + svart skyddsmatta
         const matBlack  = new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.94 });
         const frameGrey = new THREE.MeshStandardMaterial({ color: 0x4b5058, roughness: 0.42, metalness: 0.45 });
         const bodyBlack = new THREE.MeshStandardMaterial({ color: 0x1d2025, roughness: 0.45, metalness: 0.35 });
         const beltMat   = new THREE.MeshStandardMaterial({ color: 0x191b1f, roughness: 0.88 });
         const accentYel = new THREE.MeshStandardMaterial({ color: 0xd4b22a, roughness: 0.5 });
 
-        // 1) Svart skyddsmatta under gåbandet (10 cm marginal runtom)
-        grp.add(makeBox(w + 0.20, 0.008, d + 0.18, matBlack, 0, 0, 0, false, true));
+        // 1) Svart skyddsmatta under gåbandet (ligger kvar i samma position i både utfällt och ihopfällt läge)
+        const matW = Math.max(1.75, w + 0.20);
+        const matD = Math.max(0.95, d + 0.17);
+        grp.add(makeBox(matW, 0.008, matD, matBlack, 0, 0, 0, false, true));
 
-        // 2) Platt gåbandsplattform med mörkgrå aluminiumsarg, svart löpband & fällfog i mitten
-        const deckH = 0.11;
-        grp.add(makeBox(w, deckH, d, frameGrey, 0, 0.012, 0));
-        grp.add(makeBox(w - 0.34, 0.014, d - 0.18, beltMat, -0.08, 0.012 + deckH, 0));
-        // Fällfog över plattformen
-        grp.add(makeBox(0.014, deckH + 0.018, d + 0.004, bodyBlack, -0.06, 0.012, 0, false, false));
-        // Främre motorkåpa (+X) med diskret LED-display
-        grp.add(makeBox(0.24, deckH + 0.022, d - 0.04, bodyBlack, w / 2 - 0.13, 0.012, 0));
-        grp.add(makeBox(0.06, 0.006, 0.20, new THREE.MeshBasicMaterial({ color: 0x94a3b8 }), w / 2 - 0.14, 0.012 + deckH + 0.024, 0, false, false));
-        // Gula varningsmarkeringar vid bakre rullen (-X)
-        [-d / 2 + 0.055, d / 2 - 0.055].forEach(sz => {
-          grp.add(makeBox(0.08, 0.006, 0.05, accentYel, -w / 2 + 0.06, 0.012 + deckH + 0.002, sz, false, false));
-        });
+        if (item.folded) {
+          // IHOPFÄLLT STÅENDE LÄGE: Står vertikalt på högkant längst ut till höger (+X) mot sovrumsväggen
+          const standX = matW / 2 - 0.16; // Längst ut till höger på mattan mot sovrumsväggen
+          const foldH = 0.98;             // 98 cm hög när den står på högkant
+          const slabT = 0.085;            // Tjocklek per hopvikt halva
+          // Basstöd / hjul längst ned
+          grp.add(makeBox(0.22, 0.04, d - 0.04, bodyBlack, standX, 0.008, 0));
+          // Bakre hopvikta halvan (närmast sovrumsväggen +X)
+          grp.add(makeBox(slabT, foldH, d, frameGrey, standX + slabT * 0.52, 0.02, 0));
+          // Främre hopvikta halvan (mot rummet -X) med synlig matta på insidan/framsidan
+          grp.add(makeBox(slabT, foldH - 0.04, d - 0.02, frameGrey, standX - slabT * 0.52, 0.02, 0));
+          grp.add(makeBox(0.012, foldH - 0.18, d - 0.18, beltMat, standX - slabT - 0.004, 0.09, 0));
+          // Gångjärn upptill där bandet är dubbelvikt
+          grp.add(makeBox(slabT * 2 + 0.02, 0.045, d + 0.01, bodyBlack, standX, 0.02 + foldH - 0.02, 0));
+          // Infälld svart handtagsbygel vertikalt längs sidorna
+          [-d / 2 + 0.035, d / 2 - 0.035].forEach(pz => {
+            grp.add(makeBox(0.045, foldH - 0.06, 0.04, bodyBlack, standX - slabT - 0.015, 0.04, pz));
+          });
+          grp.add(makeBox(0.045, 0.055, d - 0.02, bodyBlack, standX - slabT - 0.015, foldH - 0.02, 0));
+        } else {
+          // UTFÄLLT LÄGE: Full längd med plattform, löpband, fällfog & uppfälld handtagsbygel
+          const deckH = 0.11;
+          grp.add(makeBox(w, deckH, d, frameGrey, 0, 0.012, 0));
+          grp.add(makeBox(w - 0.34, 0.014, d - 0.18, beltMat, -0.08, 0.012 + deckH, 0));
+          // Fällfog över plattformen
+          grp.add(makeBox(0.014, deckH + 0.018, d + 0.004, bodyBlack, -0.06, 0.012, 0, false, false));
+          // Främre motorkåpa (+X) med diskret LED-display
+          grp.add(makeBox(0.24, deckH + 0.022, d - 0.04, bodyBlack, w / 2 - 0.13, 0.012, 0));
+          grp.add(makeBox(0.06, 0.006, 0.20, new THREE.MeshBasicMaterial({ color: 0x94a3b8 }), w / 2 - 0.14, 0.012 + deckH + 0.024, 0, false, false));
+          // Gula varningsmarkeringar vid bakre rullen (-X)
+          [-d / 2 + 0.055, d / 2 - 0.055].forEach(sz => {
+            grp.add(makeBox(0.08, 0.006, 0.05, accentYel, -w / 2 + 0.06, 0.012 + deckH + 0.002, sz, false, false));
+          });
 
-        // 3) Uppfälld svart handtagsbygel längst fram (+X) med surfplattehållare
-        const postX = w / 2 - 0.18;
-        const postH = Math.max(0.75, h - 0.10);
-        [-d / 2 + 0.035, d / 2 - 0.035].forEach(pz => {
-          grp.add(makeBox(0.055, postH, 0.042, bodyBlack, postX, 0.08, pz));
-        });
-        // Övre vinklad tvärslå / handtag & mobil-/surfplatteskåra
-        const bar = makeBox(0.085, 0.042, d - 0.02, bodyBlack, postX - 0.02, 0.08 + postH - 0.02, 0);
-        bar.rotation.z = 0.14;
-        grp.add(bar);
-        grp.add(makeBox(0.04, 0.055, 0.20, frameGrey, postX - 0.03, 0.08 + postH, 0));
+          // Uppfälld svart handtagsbygel längst fram (+X) med surfplattehållare
+          const postX = w / 2 - 0.18;
+          const postH = Math.max(0.75, h - 0.10);
+          [-d / 2 + 0.035, d / 2 - 0.035].forEach(pz => {
+            grp.add(makeBox(0.055, postH, 0.042, bodyBlack, postX, 0.08, pz));
+          });
+          const bar = makeBox(0.085, 0.042, d - 0.02, bodyBlack, postX - 0.02, 0.08 + postH - 0.02, 0);
+          bar.rotation.z = 0.14;
+          grp.add(bar);
+          grp.add(makeBox(0.04, 0.055, 0.20, frameGrey, postX - 0.03, 0.08 + postH, 0));
+        }
       } else if (item.type === 'alhult') {
         // IKEA ÅLHULT utdragbart matbord (170 cm standard / 220 cm utfällt, djup 80 cm, höjd 75 cm) med samma bruna skiva som BESTÅ-byrån
         const topBrown = new THREE.MeshStandardMaterial({ color: 0x6b4c32, roughness: 0.48, metalness: 0.04 });
@@ -2497,9 +2634,11 @@
           grp.add(cush);
         });
       } else if (item.type === 'hemnesbed') {
-        // IKEA HEMNES dagbädd med 3 lådor, vit (209 x 89 x 83 cm)
+        // IKEA HEMNES dagbädd med 3 lådor, vit (209 x 89 x 83 cm) + valbar sängklädesfärg
         const hWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f5f5f2', roughness: 0.55 });
-        const matt = new THREE.MeshStandardMaterial({ color: 0xefeee9, roughness: 0.9 });
+        const bedCol = new THREE.Color(item.beddingColor || '#f3f2ee');
+        const matt = new THREE.MeshStandardMaterial({ color: bedCol, roughness: 0.9 });
+        const pillowMat = new THREE.MeshStandardMaterial({ color: bedCol.clone().lerp(new THREE.Color(0xffffff), 0.18), roughness: 0.88 });
         // Bakstycke & gavlar (83 cm höga)
         grp.add(makeBox(w, h, 0.06, hWhite, 0, 0, -d / 2 + 0.03));
         grp.add(makeBox(0.06, h, d, hWhite, -w / 2 + 0.03, 0, 0));
@@ -2511,8 +2650,13 @@
           grp.add(makeBox(dw - 0.02, 0.26, 0.025, hWhite, i * dw, 0.05, d / 2 - 0.02));
           grp.add(makeBox(0.03, 0.03, 0.03, darkMat, i * dw, 0.18, d / 2 + 0.005));
         });
-        // Madrass
+        // Madrass & ryggkuddar i vald sängklädesfärg
         grp.add(makeBox(w - 0.14, 0.18, d - 0.10, matt, 0, 0.36, 0.02));
+        [-0.55, 0, 0.55].forEach(px => {
+          const pil = makeBox(0.46, 0.24, 0.16, pillowMat, px, 0.53, -d / 2 + 0.16);
+          pil.rotation.x = -0.15;
+          grp.add(pil);
+        });
       } else if (item.type === 'hemneschest') {
         // IKEA HEMNES byrå med 3 lådor, vitbets (108 x 50 x 96 cm)
         const hWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f4f4f0', roughness: 0.55 });
@@ -2763,12 +2907,14 @@
         grp.add(makeBox(0.12, h * 0.35, d, mainMat, -w / 2 + 0.06, h * 0.36, 0));
         grp.add(makeBox(0.12, h * 0.35, d, mainMat, w / 2 - 0.06, h * 0.36, 0));
       } else if (item.type === 'brimnesbed') {
-        // IKEA BRIMNES sängstomme med förvaring och gavel, vit, 160x200 (166 x 234 x 111 cm)
+        // IKEA BRIMNES sängstomme med förvaring och gavel, vit, 160x200 (166 x 234 x 111 cm) + valbar sängklädesfärg
         const bWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f5f5f2', roughness: 0.46 });
         const seamMat = new THREE.MeshStandardMaterial({ color: 0xd6d6d2, roughness: 0.75 });
         const shelfBack = new THREE.MeshStandardMaterial({ color: 0xe4e4df, roughness: 0.75 });
+        const bedCol = new THREE.Color(item.beddingColor || '#b7c4b5');
         const mattMat = new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 0.88 });
-        const duvetMat = new THREE.MeshStandardMaterial({ color: 0xefeee9, roughness: 0.92 });
+        const duvetMat = new THREE.MeshStandardMaterial({ color: bedCol, roughness: 0.92 });
+        const pillowMat = new THREE.MeshStandardMaterial({ color: bedCol.clone().lerp(new THREE.Color(0xffffff), 0.14), roughness: 0.90 });
         const headD = 0.28; // 28 cm djup förvaringsgavel
         const frameH = 0.47; // 47 cm sängram & fotgavel
         const bodyLen = Math.max(1.2, d - headD);
@@ -2805,20 +2951,22 @@
           });
         });
 
-        // 160x200 resårmadrass, täcke & 2 kuddar
+        // 160x200 resårmadrass, påslakan & 2 örngott i vald sängklädesfärg (t.ex. Ängslilja blek grågrön)
         grp.add(makeBox(w - 0.06, 0.22, bodyLen - 0.06, mattMat, 0, frameH - 0.06, bodyZ));
-        grp.add(makeBox(w - 0.04, 0.08, bodyLen * 0.68, duvetMat, 0, frameH + 0.14, bodyZ + bodyLen * 0.14));
+        grp.add(makeBox(w - 0.04, 0.08, bodyLen * 0.70, duvetMat, 0, frameH + 0.14, bodyZ + bodyLen * 0.13));
         [-w * 0.23, w * 0.23].forEach(px => {
-          const pil = makeBox(w * 0.38, 0.14, 0.42, mattMat, px, frameH + 0.16, -d / 2 + headD + 0.26);
+          const pil = makeBox(w * 0.38, 0.14, 0.42, pillowMat, px, frameH + 0.16, -d / 2 + headD + 0.26);
           pil.rotation.x = 0.16;
           grp.add(pil);
         });
       } else if (item.type === 'storklintabed') {
-        // IKEA STORKLINTA sängstomme med 2 sänglådor, vit, 140x200 (149 x 209 x 101 cm)
+        // IKEA STORKLINTA sängstomme med 2 sänglådor, vit, 140x200 (149 x 209 x 101 cm) + valbar sängklädesfärg
         const sWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f5f5f2', roughness: 0.46 });
         const seamMat = new THREE.MeshStandardMaterial({ color: 0xd6d6d2, roughness: 0.75 });
+        const bedCol = new THREE.Color(item.beddingColor || '#f3f2ee');
         const mattMat = new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 0.88 });
-        const duvetMat = new THREE.MeshStandardMaterial({ color: 0xefeee9, roughness: 0.92 });
+        const duvetMat = new THREE.MeshStandardMaterial({ color: bedCol, roughness: 0.92 });
+        const pillowMat = new THREE.MeshStandardMaterial({ color: bedCol.clone().lerp(new THREE.Color(0xffffff), 0.14), roughness: 0.90 });
         const headT = 0.06;
         const footH = 0.39; // 39 cm fotgavel enligt IKEA mått
         const bodyLen = Math.max(1.2, d - headT);
@@ -2836,20 +2984,23 @@
           });
         });
 
-        // 140x200 resårmadrass, täcke & 2 kuddar
+        // 140x200 resårmadrass, täcke & 2 kuddar i vald sängklädesfärg
         grp.add(makeBox(w - 0.08, 0.21, bodyLen - 0.06, mattMat, 0, footH - 0.04, bodyZ));
-        grp.add(makeBox(w - 0.06, 0.07, bodyLen * 0.66, duvetMat, 0, footH + 0.15, bodyZ + bodyLen * 0.15));
+        grp.add(makeBox(w - 0.06, 0.07, bodyLen * 0.68, duvetMat, 0, footH + 0.15, bodyZ + bodyLen * 0.14));
         [-w * 0.22, w * 0.22].forEach(px => {
-          const pil = makeBox(w * 0.36, 0.13, 0.40, mattMat, px, footH + 0.17, -d / 2 + headT + 0.24);
+          const pil = makeBox(w * 0.36, 0.13, 0.40, pillowMat, px, footH + 0.17, -d / 2 + headT + 0.24);
           pil.rotation.x = 0.15;
           grp.add(pil);
         });
       } else if (item.type === 'doublebed' || item.type === 'bed140' || item.type === 'singlebed') {
+        const bedCol = new THREE.Color(item.beddingColor || '#f3f2ee');
+        const duvetMat = new THREE.MeshStandardMaterial({ color: bedCol, roughness: 0.92 });
+        const pillowMat = new THREE.MeshStandardMaterial({ color: bedCol.clone().lerp(new THREE.Color(0xffffff), 0.14), roughness: 0.90 });
         grp.add(makeBox(w, h * 0.65, d, mainMat, 0, 0.05, 0));
         grp.add(makeBox(w, h * 1.65, 0.10, darkMat, 0, 0, -d / 2 + 0.05));
-        grp.add(makeBox(w - 0.08, h * 0.30, d * 0.72, lightMat, 0, h * 0.70, d * 0.10));
+        grp.add(makeBox(w - 0.08, h * 0.30, d * 0.72, duvetMat, 0, h * 0.70, d * 0.10));
         const pillows = item.type === 'singlebed' ? [0] : [-w * 0.24, w * 0.24];
-        pillows.forEach(px => grp.add(makeBox(w * 0.38, 0.14, 0.42, lightMat, px, h * 0.72, -d / 2 + 0.34)));
+        pillows.forEach(px => grp.add(makeBox(w * 0.38, 0.14, 0.42, pillowMat, px, h * 0.72, -d / 2 + 0.34)));
       } else if (item.type === 'dining' || item.type === 'patioset') {
         // Bordsskiva + 4 kraftiga bordsben
         grp.add(makeBox(w, 0.05, d, mainMat, 0, h - 0.05, 0));
@@ -2886,10 +3037,45 @@
           grp.add(makeBox(0.042, h2 - 0.035, 0.042, blkWood, x2 + lx, 0, z2 + lz));
         });
       } else if (item.type === 'tvbench') {
-        grp.add(makeBox(w, h - 0.10, d, mainMat, 0, 0.10, 0));
-        [-w / 2 + 0.12, w / 2 - 0.12].forEach(lx => {
-          grp.add(makeBox(0.04, 0.10, 0.04, woodMat, lx, 0, -d / 2 + 0.08));
-          grp.add(makeBox(0.04, 0.10, 0.04, woodMat, lx, 0, d / 2 - 0.08));
+        // IKEA HEMNES TV-bänk i svartbrun bets (183 x 47 x 57 cm) med 3 öppna fack upptill & 3 lådor med knoppar nedtill
+        const hDark   = new THREE.MeshStandardMaterial({ color: item.color || '#2b2420', roughness: 0.56, metalness: 0.04 });
+        const hInner  = new THREE.MeshStandardMaterial({ color: 0x1d1815, roughness: 0.78 });
+        const hSeam   = new THREE.MeshStandardMaterial({ color: 0x15110f, roughness: 0.85 });
+        const knobMat = new THREE.MeshStandardMaterial({ color: 0x45474a, roughness: 0.32, metalness: 0.78 });
+        const legH = 0.10;
+        const bodyH = h - legH - 0.032;
+        const innerW = w - 0.06;
+        const innerD = d - 0.04;
+
+        // 4 kraftiga hörnstolpar/ben i massiv furu (går hela vägen upp till toppskivan)
+        [[-innerW / 2 + 0.028, -innerD / 2 + 0.028], [innerW / 2 - 0.028, -innerD / 2 + 0.028],
+         [-innerW / 2 + 0.028,  innerD / 2 - 0.028], [innerW / 2 - 0.028,  innerD / 2 - 0.028]].forEach(([lx, lz]) => {
+          grp.add(makeBox(0.052, h - 0.032, 0.052, hDark, lx, 0, lz));
+        });
+        // Lätt utskjutande profilerad toppskiva
+        grp.add(makeBox(w, 0.032, d, hDark, 0, h - 0.032, 0));
+        // Sidopaneler, bakstycke & bottenplatta
+        grp.add(makeBox(0.026, bodyH, innerD - 0.04, hDark, -innerW / 2 + 0.028, legH, 0));
+        grp.add(makeBox(0.026, bodyH, innerD - 0.04, hDark,  innerW / 2 - 0.028, legH, 0));
+        grp.add(makeBox(innerW - 0.06, bodyH, 0.02, hInner, 0, legH, -innerD / 2 + 0.025));
+        grp.add(makeBox(innerW - 0.04, 0.028, innerD - 0.02, hDark, 0, legH, 0));
+        // Hyllplan som skiljer de 3 öppna mediafacken från de 3 lådorna
+        const shelfY = legH + bodyH * 0.57;
+        grp.add(makeBox(innerW - 0.06, 0.024, innerD - 0.04, hDark, 0, shelfY, -0.005));
+        // 2 vertikala avdelare mellan de 3 öppna facken upptill
+        const colW = (innerW - 0.11) / 3;
+        [-colW / 2, colW / 2].forEach(dx => {
+          grp.add(makeBox(0.024, h - 0.032 - shelfY, innerD - 0.05, hDark, dx, shelfY, -0.005));
+        });
+        // 3 stora lådor nedtill med skuggspalt & centrerade mörka metallknoppar
+        const drawH = shelfY - legH - 0.036;
+        [-1, 0, 1].forEach(i => {
+          const cx = i * colW;
+          grp.add(makeBox(colW - 0.008, drawH + 0.006, 0.010, hSeam, cx, legH + 0.024, innerD / 2 - 0.022, false, false));
+          grp.add(makeBox(colW - 0.018, drawH - 0.006, innerD - 0.06, hDark, cx, legH + 0.030, -0.004));
+          const knob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 10), knobMat);
+          knob.position.set(cx, legH + 0.030 + drawH / 2, innerD / 2 - 0.012);
+          grp.add(knob);
         });
       } else if (item.type === 'tv') {
         grp.add(makeBox(w, h, Math.max(0.04, d), darkMat, 0, 0, 0));
@@ -3177,6 +3363,22 @@
             if (base.type === 'piano' && base.d === 50) {
               return { ...base, d: 47 };
             }
+            // Engångsrotation 90° medurs för WalkingPad Elite (bevarar framtida egna ändringar)
+            if (base.id === 'def-walkpad' && !base.walkpadRotV15) {
+              return { ...base, rot: ((base.rot || 0) - 90 + 360) % 360, x: Math.min(base.x, 8.72), walkpadRotV15: true };
+            }
+            // Flytta WalkingPad Elite + skyddsmatta 20 cm närmare altanfönstren (en gång)
+            if (base.id === 'def-walkpad' && !base.walkpadPosV16) {
+              return { ...base, z: Math.round((base.z - 0.20) * 100) / 100, w: 155, d: 78, h: 103, walkpadPosV16: true };
+            }
+            // Uppgradera TV-bänken i vardagsrummet till mörkbrun IKEA HEMNES TV-bänk (183x47x57 cm)
+            if (base.id === 'def-tvb' && !base.hemnesTvV16) {
+              return { ...base, name: 'HEMNES TV-bänk 183', x: Math.max(base.x, 5.14), w: 183, d: 47, h: 57, color: '#2b2420', hemnesTvV16: true };
+            }
+            // Sätt Ängslilja (blek grågrön) som förval på sängen i Sovrum 1
+            if (base.id === 'def-bed1' && !base.beddingColor) {
+              return { ...base, beddingColor: '#b7c4b5' };
+            }
             return base;
           });
           // Lägg automatiskt till Gymstick WalkingPad Elite om den inte redan finns i sparad möblering
@@ -3350,18 +3552,15 @@
       document.getElementById('insp-y').value = yCm;
       document.getElementById('insp-y-val').textContent = `${yCm} cm`;
 
-      // Visa sidledes-reglage för Alex-hurtsar om Alex skrivbord är markerat
+      // Visa hurts-reglage när Alex skrivbord är markerat
       const alexBox = document.getElementById('insp-alex-controls');
       if (item.type === 'alexdesk') {
-        const maxCm = Math.max(10, Math.round(item.w / 2 - 19));
-        const lVal = item.alexLeftX !== undefined ? item.alexLeftX : -maxCm;
-        const rVal = item.alexRightX !== undefined ? item.alexRightX : maxCm;
-        const inpL = document.getElementById('insp-alex-l');
-        const inpR = document.getElementById('insp-alex-r');
-        inpL.min = -maxCm; inpL.max = maxCm; inpL.value = lVal;
-        inpR.min = -maxCm; inpR.max = maxCm; inpR.value = rVal;
-        document.getElementById('insp-alex-l-val').textContent = `${lVal > 0 ? '+' : ''}${lVal} cm`;
-        document.getElementById('insp-alex-r-val').textContent = `${rVal > 0 ? '+' : ''}${rVal} cm`;
+        const lx = item.alexLeftX !== undefined ? item.alexLeftX : -72;
+        const rx = item.alexRightX !== undefined ? item.alexRightX : 72;
+        document.getElementById('insp-alex-l').value = lx;
+        document.getElementById('insp-alex-l-val').textContent = `${lx > 0 ? '+' : ''}${lx} cm`;
+        document.getElementById('insp-alex-r').value = rx;
+        document.getElementById('insp-alex-r-val').textContent = `${rx > 0 ? '+' : ''}${rx} cm`;
         alexBox.classList.remove('hidden');
       } else {
         alexBox.classList.add('hidden');
@@ -3376,6 +3575,48 @@
         alhultBox.classList.remove('hidden');
       } else {
         alhultBox.classList.add('hidden');
+      }
+
+      // Visa fäll ut / fäll ihop-knapp för Gymstick WalkingPad Elite (stående längst till höger mot sovrumsväggen)
+      const wpBox = document.getElementById('insp-walkpad-controls');
+      if (item.type === 'walkingpad') {
+        const isFold = !!item.folded;
+        document.getElementById('insp-walkpad-state').textContent = isFold ? 'Ihopfällt (stående)' : 'Utfällt (155 cm)';
+        document.getElementById('btn-toggle-walkpad').textContent = isFold ? 'Fäll ut gåbandet' : 'Ställ upp (ihopfällt)';
+        wpBox.classList.remove('hidden');
+      } else {
+        wpBox.classList.add('hidden');
+      }
+
+      // Visa sängklädesfärger när en säng är markerad
+      const bedBox = document.getElementById('insp-bedding-controls');
+      if (BED_TYPES.includes(item.type)) {
+        const curHex = item.beddingColor || (item.id === 'def-bed1' ? '#b7c4b5' : '#f3f2ee');
+        const found = BEDDING_COLORS.find(c => c.hex.toLowerCase() === curHex.toLowerCase());
+        document.getElementById('insp-bedding-name').textContent = found ? found.name : 'Anpassad';
+        const swWrap = document.getElementById('insp-bedding-swatches');
+        swWrap.innerHTML = '';
+        BEDDING_COLORS.forEach(c => {
+          const btn = document.createElement('button');
+          btn.title = c.name;
+          btn.className = 'w-7 h-7 rounded-full border-2 shadow-sm transition-transform hover:scale-105';
+          btn.style.background = c.hex;
+          btn.style.borderColor = c.hex.toLowerCase() === curHex.toLowerCase() ? '#2f3e36' : 'rgba(0,0,0,0.12)';
+          btn.onclick = () => {
+            pushUndo();
+            item.beddingColor = c.hex;
+            document.getElementById('insp-bedding-name').textContent = c.name;
+            swWrap.querySelectorAll('button').forEach(b => b.style.borderColor = 'rgba(0,0,0,0.12)');
+            btn.style.borderColor = '#2f3e36';
+            rebuildFurnitureItem(item.id);
+            saveState();
+            showToast(`Sängkläder: ${c.name}`);
+          };
+          swWrap.appendChild(btn);
+        });
+        bedBox.classList.remove('hidden');
+      } else {
+        bedBox.classList.add('hidden');
       }
 
       updateInspectorReadout();
@@ -3570,6 +3811,19 @@
         rebuildFurnitureItem(item.id);
         saveState();
         showToast(item.extended ? 'ÅLHULT utfällt till 220 cm' : 'ÅLHULT ihopfällt till 170 cm');
+      };
+
+      // Fäll ut / ställ upp Gymstick WalkingPad Elite (behåller mattans position på golvet)
+      document.getElementById('btn-toggle-walkpad').onclick = () => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item || item.type !== 'walkingpad') return;
+        pushUndo();
+        item.folded = !item.folded;
+        document.getElementById('insp-walkpad-state').textContent = item.folded ? 'Ihopfällt (stående)' : 'Utfällt (155 cm)';
+        document.getElementById('btn-toggle-walkpad').textContent = item.folded ? 'Fäll ut gåbandet' : 'Ställ upp (ihopfällt)';
+        rebuildFurnitureItem(item.id);
+        saveState();
+        showToast(item.folded ? 'WalkingPad Elite stående mot sovrumsväggen' : 'WalkingPad Elite utfällt');
       };
 
       document.getElementById('btn-dup-item').onclick = () => {

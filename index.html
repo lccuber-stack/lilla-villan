@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.24.1" />
+  <meta name="app-version" content="v1.25.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -369,7 +369,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.24.1</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.25.1</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -588,6 +588,17 @@
       </button>
     </div>
 
+    <!-- Elbilsladdning i inspektören (visas när en bil är markerad) -->
+    <div id="insp-car-controls" class="hidden mb-3 pt-2 border-t border-black/10">
+      <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1.5">
+        <span>Tesla Wall Connector</span>
+        <span id="insp-car-charge-state" class="font-semibold text-[#1c2421]">Ej inkopplad</span>
+      </div>
+      <button id="btn-toggle-car-charge" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
+        Ladda denna bil
+      </button>
+    </div>
+
     <!-- Åtgärder -->
     <div class="flex gap-1.5">
       <button id="btn-dup-item" class="flex-1 py-2 rounded-xl bg-black/5 hover:bg-black/10 text-xs font-medium text-[#1c2421] pill-btn">Duplicera</button>
@@ -712,6 +723,19 @@
         </div>
       </div>
 
+      <!-- Elbilsladdning: Tesla Wall Connector (2 lägen + bilval) -->
+      <div class="space-y-2 bg-black/[0.03] rounded-2xl p-3">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Tesla Wall Connector</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-charger-charging" class="pill-btn py-2 rounded-xl text-xs font-medium bg-[#2f3e36] text-white">Laddning</button>
+          <button id="btn-charger-holstered" class="pill-btn py-2 rounded-xl text-xs font-medium bg-white text-[#1c2421] border border-black/10">Upphängd</button>
+        </div>
+        <label id="charger-car-wrap" class="block pt-0.5">
+          <span class="text-[11px] text-[#5c6b64] block mb-1">Bil som laddas</span>
+          <select id="sel-charging-car" class="w-full px-2.5 py-2 rounded-xl bg-white border border-black/10 text-xs font-medium text-[#1c2421]"></select>
+        </label>
+      </div>
+
       <!-- Installera som app (Chrome / Docka / Hemskärm) -->
       <div class="space-y-2 bg-black/[0.03] rounded-2xl p-3">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Installera som app</div>
@@ -725,7 +749,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.24.1</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.25.1</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -762,12 +786,12 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.24.1
+       Version: v1.25.1
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.24.1';
+    const APP_VERSION = 'v1.25.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
@@ -846,12 +870,15 @@
       { type: 'terracottaplant', name: 'Krukväxt terrakotta', w: 42, d: 42, h: 55, color: '#3b7338', icon: '🪴' },
       { type: 'bushyplant',  name: 'Grön golvväxt (vit)',  w: 62,  d: 62,  h: 92,  color: '#346936', icon: '🪴' },
       { type: 'tallplant',   name: 'Hög grön växt (mörk)', w: 50,  d: 50,  h: 120, color: '#3b6b3a', icon: '🌿' },
-      { type: 'cherrytree',  name: 'Körsbärsträd',         w: 260, d: 260, h: 340, color: '#f3b7c8', icon: '🌸', outdoor: true }
+      { type: 'cherrytree',  name: 'Körsbärsträd',         w: 260, d: 260, h: 340, color: '#f3b7c8', icon: '🌸', outdoor: true },
+      { type: 'teslay',      name: 'Tesla Model Y (2026)', w: 480, d: 192, h: 161, color: '#f4f6f9', icon: '🚗', outdoor: true },
+      { type: 'volvoex40',   name: 'Volvo EX40 (2026)',    w: 444, d: 186, h: 163, color: '#f5f6f8', icon: '🚙', outdoor: true }
     ];
 
-    const CUSTOM_COLORS = ['#dcd7ce', '#7b8781', '#3b4240', '#b89167', '#586e62', '#8f5d47', '#26292e'];
-
-    const BED_TYPES = ['brimnesbed', 'storklintabed', 'hemnesbed', 'doublebed', 'bed140', 'singlebed'];
+    const CAR_TYPES = ['teslay', 'volvoex40'];
+    const CHARGER_POS = { x: 7.60, y: H.FLOOR_Y + 1.15, z: 12.60 };
+    const CUSTOM_COLORS = ['#7a847e', '#b89f82', '#d6c8b6', '#3a4240', '#c47d5b', '#e5e3dc', '#4b5d67', '#2f3e36'];
+    const BED_TYPES = ['brimnesbed', 'storklintabed', 'hemnesbed', 'bed140', 'doublebed', 'singlebed'];
     const DRAWER_MAX_CM = {
       brimnesbed: 55,
       storklintabed: 55,
@@ -910,7 +937,9 @@
       { id: 'def-homepod2',   type: 'homepod',         name: 'HomePod (gen 2)',      x: 0.58, z: 2.60,  y: 0.96, rot: 90,  w: 14,  d: 14,  h: 17,  color: '#1c1e22' },
       { id: 'def-imac',       type: 'imac27',          name: 'iMac 27" (2015)',      x: 2.28, z: 4.12,  y: 0.76, rot: 0,   w: 65,  d: 20,  h: 52,  color: '#d4d8dd' },
       { id: 'def-sonossub',   type: 'sonossub',        name: 'Sonos Subwoofer',      x: 5.14, z: 9.70,  y: 0,    rot: 90,  w: 40,  d: 16,  h: 39,  color: '#15171b' },
-      { id: 'def-floorlamp',  type: 'floorlamp',       name: 'Golvlampa vardagsrum', x: 9.18, z: 9.85,  y: 0,    rot: 0,   w: 30,  d: 30,  h: 142, color: '#f3ebd8' }
+      { id: 'def-floorlamp',  type: 'floorlamp',       name: 'Golvlampa vardagsrum', x: 9.18, z: 9.85,  y: 0,    rot: 0,   w: 30,  d: 30,  h: 142, color: '#f3ebd8' },
+      // Parkering: Flytt- & roterbar vit Tesla Model Y Performance 2026 (1P #2)
+      { id: 'def-tesla',      type: 'teslay',          name: 'Tesla Model Y (2026)', x: 9.10, z: 16.88, y: 0,    rot: 0,   w: 480, d: 192, h: 161, color: '#f4f6f9', outdoor: true }
     ];
 
     const state = {
@@ -925,6 +954,9 @@
       plantsV17Added: true,
       techV23Added: true,
       patioV24Added: true,
+      carsV25Added: true,
+      chargerMode: 'charging',
+      chargingCarId: 'def-tesla',
       sunHour: 14.0,
       activeView: 'ext',
       selectedId: null,
@@ -938,7 +970,7 @@
     // Three.js-objekt
     let scene, camera, renderer, raycaster;
     let sunLight, hemiLight;
-    let houseGroup, roofGroup, shadowRoofGroup, indoorLightsGroup, shedRoofGroup, doorsGroup, neighborsGroup, furnitureGroup, selectionRing;
+    let houseGroup, roofGroup, shadowRoofGroup, indoorLightsGroup, shedRoofGroup, doorsGroup, neighborsGroup, furnitureGroup, chargerCableGroup, selectionRing;
     let floorPlane;
     let camCtrl;
     let mowerObj = null;
@@ -1949,228 +1981,375 @@
         m.receiveShadow = true;
         houseGroup.add(m);
       };
-      addKitchenTile(4.00, 0.58, 0.318, fy + 0.90, 6.50, Math.PI / 2);
-      addKitchenTile(0.95, 1.02, 0.318, fy + 1.48, 5.525, Math.PI / 2);
-      addKitchenTile(1.00, 0.58, 0.812, fy + 0.90, 8.495, Math.PI);
+      addKitchenTile(4.00, 0.58, 0.318, fy + 0.90, 6.50, Math.PI / 2);     // Västra köksraden
+      addKitchenTile(0.95, 1.02, 0.318, fy + 1.48, 5.525, Math.PI / 2);    // Bakom fläktkåpan upp till tak
+      addKitchenTile(1.00, 0.58, 0.812, fy + 0.90, 8.494, Math.PI);        // Södra L-väggen mot WC/Dusch
 
-      // 6) Kyl & Frys rostfria Siemens exakt i linje med hörnskåpet (X: 1.312..2.512, Z: 7.88..8.50) + överskåp & takanslutning
-      houseGroup.add(makeBox(0.594, 1.92, 0.62, MATS.steel, 1.610, fy, 8.19));
-      houseGroup.add(makeBox(0.594, 1.92, 0.62, MATS.steel, 2.212, fy, 8.19));
-      houseGroup.add(makeBox(0.022, 0.75, 0.03, MATS.chrome, 1.855, fy + 0.85, 7.86));
-      houseGroup.add(makeBox(0.022, 0.75, 0.03, MATS.chrome, 1.967, fy + 0.85, 7.86));
-      houseGroup.add(makeBox(1.20, 0.58, 0.62, MATS.cabWhite, 1.912, fy + 1.92, 8.19));
-      addShakerFront(0.585, 0.36, 1.610, fy + 1.93, 7.879, '-z', 'vert-br');
-      addShakerFront(0.585, 0.36, 2.212, fy + 1.93, 7.879, '-z', 'vert-bl');
-      // Ventilationsgaller ovanför kyl & frys
-      houseGroup.add(makeBox(0.46, 0.07, 0.012, MATS.trimDark, 1.610, fy + 2.36, 7.878, false, false));
-      houseGroup.add(makeBox(0.46, 0.07, 0.012, MATS.trimDark, 2.212, fy + 2.36, 7.878, false, false));
-
-      // Badrum WC/DU (4,6 m²): Imber II 90x90 klarglas duschhörna med kromprofiler, Mono 60 kommod, skulpterad WC
-      houseGroup.add(makeBox(0.02, 1.95, 0.90, MATS.showerGlass, 1.25, fy, 9.05, false, false));
-      houseGroup.add(makeBox(0.90, 1.95, 0.02, MATS.showerGlass, 0.80, fy, 9.50, false, false));
-      houseGroup.add(makeBox(0.035, 1.95, 0.035, MATS.chrome, 1.25, fy, 9.50)); // Kromhörnprofil
-      const rainHead = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.015, 18), MATS.chrome);
-      rainHead.position.set(0.62, fy + 2.08, 9.05);
-      houseGroup.add(rainHead);
-      houseGroup.add(makeBox(0.025, 0.95, 0.025, MATS.chrome, 0.40, fy + 1.15, 9.05));
-      // Skulpterad WC-stol IFÖ Spira 6260 (mot västra väggen Z = 10.15)
-      const wcBowl1 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.40, 18), MATS.ceramic);
-      wcBowl1.scale.set(1.35, 1, 1); wcBowl1.position.set(0.68, fy + 0.20, 10.15); wcBowl1.castShadow = true;
-      houseGroup.add(wcBowl1);
-      houseGroup.add(makeBox(0.18, 0.44, 0.35, MATS.ceramic, 0.42, fy + 0.38, 10.15));
-      // Badrumskommod Mono 60 vit (2 lådor + porslinsho + blandare + LED-spegel)
-      houseGroup.add(makeBox(0.60, 0.52, 0.44, MATS.cabWhite, 1.85, fy + 0.30, 10.45));
-      houseGroup.add(makeBox(0.62, 0.04, 0.46, MATS.ceramic, 1.85, fy + 0.82, 10.45));
-      houseGroup.add(makeBox(0.03, 0.14, 0.03, MATS.chrome, 1.85, fy + 0.86, 10.58));
-      houseGroup.add(makeBox(0.60, 0.78, 0.025, MATS.glass, 1.85, fy + 1.06, 10.66));
-
-      // Lilla WC (1,3 m²): Skulpterad WC-stol + litet handfat & spegel
-      const wcBowl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.40, 18), MATS.ceramic);
-      wcBowl2.scale.set(1.30, 1, 1); wcBowl2.position.set(4.42, fy + 0.20, 10.15); wcBowl2.castShadow = true;
-      houseGroup.add(wcBowl2);
-      houseGroup.add(makeBox(0.17, 0.42, 0.34, MATS.ceramic, 4.68, fy + 0.38, 10.15));
-      houseGroup.add(makeBox(0.42, 0.14, 0.26, MATS.ceramic, 4.02, fy + 0.76, 10.66));
-      houseGroup.add(makeBox(0.025, 0.11, 0.025, MATS.chrome, 4.02, fy + 0.90, 10.74));
-      houseGroup.add(makeBox(0.44, 0.62, 0.02, MATS.glass, 4.02, fy + 1.12, 10.78));
-
-      // Tvätt (3,9 m²) – exakt enligt Planritning 23127-1:
-      // NV hörn: FTX / TP-enhet (60x60x195 cm) + vit tvättbänk med rostfri tvättho & blandare längs västra väggen
-      houseGroup.add(makeBox(0.60, 1.95, 0.60, new THREE.MeshStandardMaterial({ color: 0xe6eaee, roughness: 0.42 }), 0.62, fy, 11.10));
-      // Tvättbänk (Ballingslöv Harmoni vit, 60 x 122 x 90 cm) med rostfri diskbänk/tvättho & Mora-blandare
-      houseGroup.add(makeBox(0.58, 0.88, 1.22, MATS.cabWhite, 0.61, fy, 12.02));
-      houseGroup.add(makeBox(0.60, 0.025, 1.24, MATS.steel, 0.62, fy + 0.88, 12.02));
-      houseGroup.add(makeBox(0.38, 0.015, 0.44, MATS.trimDark, 0.62, fy + 0.896, 11.78)); // Tvättho
-      const washFaucet = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.016, 0.26, 12), MATS.chrome);
-      washFaucet.position.set(0.42, fy + 1.03, 11.78);
-      houseGroup.add(washFaucet);
-      houseGroup.add(makeBox(0.14, 0.020, 0.020, MATS.chrome, 0.49, fy + 1.15, 11.78));
-      // Norra väggen: Tvättmaskin (VM) + Torktumlare/Tvättmaskin #2 bredvid med väggskåp (V. SKÅP) & ELC/MEDIA ovanför
-      [1.26, 1.88].forEach((mx, idx) => {
-        houseGroup.add(makeBox(0.60, 0.85, 0.60, MATS.cabWhite, mx, fy, 11.10));
-        // Panel & programvred upptill
-        houseGroup.add(makeBox(0.56, 0.11, 0.012, MATS.cabRecess, mx, fy + 0.72, 11.404, false, false));
-        houseGroup.add(makeBox(0.16, 0.04, 0.015, ovenGlass, mx + 0.14, fy + 0.755, 11.408, false, false));
-        // Stor rund lucka (mörk glaslucka med kromring)
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.018, 10, 22), idx === 0 ? MATS.chrome : MATS.steel);
-        ring.position.set(mx, fy + 0.42, 11.406);
-        houseGroup.add(ring);
-        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.018, 18), ovenGlass);
-        drum.rotation.x = Math.PI / 2;
-        drum.position.set(mx, fy + 0.42, 11.402);
-        houseGroup.add(drum);
+      // 6) Rostfri Kyl & Frys (Siemens, X: 1.312..2.512, Z: 7.90..8.50) med överskåp & takanslutning
+      [1.612, 2.212].forEach((kx, idx) => {
+        houseGroup.add(makeBox(0.585, 1.86, 0.60, MATS.steel, kx, fy, 8.20));
+        houseGroup.add(makeBox(0.022, 0.62, 0.032, MATS.chrome, kx + (idx === 0 ? 0.23 : -0.23), fy + 0.88, 7.885, false, false));
+        houseGroup.add(makeBox(0.59, 0.64, 0.60, MATS.cabWhite, kx, fy + 1.86, 8.20));
+        addShakerFront(0.58, 0.42, kx, fy + 1.87, 7.899, '-z', idx === 0 ? 'vert-bl' : 'vert-br');
       });
-      houseGroup.add(makeBox(0.60, 0.72, 0.35, MATS.cabWhite, 1.26, fy + 1.50, 10.98)); // V. SKÅP
-      houseGroup.add(makeBox(0.64, 0.56, 0.06, MATS.cabWhite, 2.02, fy + 1.44, 10.84)); // ELC / MEDIA / GVF
-      // SÖ hörn: VVX (frånluftsvärmeväxlare, 58x58x195 cm)
-      houseGroup.add(makeBox(0.58, 1.95, 0.58, new THREE.MeshStandardMaterial({ color: 0xdfe4e8, roughness: 0.42 }), 2.38, fy, 12.38));
 
-      // 6) DÖRRÖPPNINGSZONER (exakt enligt planritning 23127-1: 0=+X, PI/2=-Z, PI=-X, -PI/2=+Z)
-      addDoorSwingArc(doorsGroup, 3.18, 3.85,  0.86, 0, Math.PI / 2);              // Sovrum 1 (inåt mot norr)
-      addDoorSwingArc(doorsGroup, 2.75, 9.25,  0.86, -Math.PI / 2, 0);             // WC / Dusch (utåt i hallen)
-      addDoorSwingArc(doorsGroup, 2.75, 11.25, 0.86, -Math.PI / 2, 0);             // Tvätt (utåt i entrén)
-      addDoorSwingArc(doorsGroup, 3.55, 10.55, 0.76, Math.PI / 2, Math.PI);        // Lilla WC (utåt i hallen)
-      addDoorSwingArc(doorsGroup, 9.65, 8.90,  0.86, -Math.PI / 2, 0);             // 1/2-Rum 1 (inåt mot öster)
-      addDoorSwingArc(doorsGroup, 9.65, 11.20, 0.86, 0, Math.PI / 2);              // 1/2-Rum 2 (inåt mot öster)
-      addDoorSwingArc(doorsGroup, 4.15, 13.00, 0.96, Math.PI, Math.PI * 1.5);      // Ytterdörr (utåt mot söder)
+      // WC / Dusch (X: 0.312..2.70, Z: 8.60..10.70): Ifö Spira WC, kommod + handfat + spegel, vikbar glasduschvägg & takdusch
+      houseGroup.add(makeBox(0.36, 0.42, 0.56, MATS.ceramic, 0.68, fy, 10.18));       // WC-stol bas
+      houseGroup.add(makeBox(0.18, 0.42, 0.38, MATS.ceramic, 0.43, fy + 0.38, 10.18));// Cistern
+      houseGroup.add(makeBox(0.80, 0.56, 0.45, MATS.cabWhite, 1.85, fy + 0.28, 10.46)); // Kommod
+      houseGroup.add(makeBox(0.82, 0.05, 0.47, MATS.ceramic, 1.85, fy + 0.84, 10.46));  // Tvättställ
+      houseGroup.add(makeBox(0.03, 0.14, 0.08, MATS.chrome, 1.85, fy + 0.89, 10.58, false, false)); // Blandare
+      houseGroup.add(makeBox(0.76, 0.72, 0.12, MATS.cabWhite, 1.85, fy + 1.18, 10.63)); // Spegelskåp
+      // Glasduschhörna i NV (X: 0.32..1.30, Z: 8.60..9.55) + kromad takdusch
+      houseGroup.add(makeBox(0.014, 2.00, 0.90, MATS.showerGlass, 1.30, fy, 9.05, false, false));
+      houseGroup.add(makeBox(0.92, 2.00, 0.014, MATS.showerGlass, 0.84, fy, 9.52, false, false));
+      houseGroup.add(makeBox(0.025, 2.00, 0.025, MATS.chrome, 1.30, fy, 9.51, false, false));
+      const showerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.15, 10), MATS.chrome);
+      showerPole.position.set(0.82, fy + 1.65, 8.66);
+      houseGroup.add(showerPole);
+      const showerHead = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.018, 16), MATS.chrome);
+      showerHead.position.set(0.82, fy + 2.18, 8.92);
+      houseGroup.add(showerHead);
 
-      // 7) TAK + OSYNLIGT SKUGGTAK (ger korrekt inomhusljus när taket är dolt) + OSYNLIGA TAKLAMPOR
+      // Lilla WC (X: 3.60..4.80, Z: 9.50..10.80): Ifö Spira WC-stol & litet handfat med spegel
+      houseGroup.add(makeBox(0.56, 0.42, 0.36, MATS.ceramic, 4.42, fy, 10.15));
+      houseGroup.add(makeBox(0.18, 0.42, 0.36, MATS.ceramic, 4.68, fy + 0.38, 10.15));
+      houseGroup.add(makeBox(0.42, 0.14, 0.30, MATS.ceramic, 3.92, fy + 0.76, 10.62));
+      houseGroup.add(makeBox(0.40, 0.62, 0.025, MATS.chrome, 3.92, fy + 1.12, 10.77, false, false));
+
+      // Tvätt (X: 0.312..2.70, Z: 10.80..12.688): FTX/TP, tvättbänk med ho, 2x Siemens tvätt/tork + väggskåp, ELC/MEDIA & VVX
+      houseGroup.add(makeBox(0.60, 2.10, 0.60, MATS.cabWhite, 0.62, fy, 11.12)); // FTX/TP i NV hörnet
+      // Vit Ballingslöv tvättbänk (Z: 11.46..12.56) + rostfri diskbänk/tvättho & blandare
+      houseGroup.add(makeBox(0.60, 0.86, 1.10, MATS.cabWhite, 0.62, fy, 12.01));
+      houseGroup.add(makeBox(0.62, 0.03, 1.12, MATS.steel, 0.63, fy + 0.86, 12.01));
+      houseGroup.add(makeBox(0.42, 0.012, 0.48, MATS.trimDark, 0.62, fy + 0.89, 11.86));
+      const tvFaucet = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.24, 10), MATS.chrome);
+      tvFaucet.position.set(0.38, fy + 1.01, 11.86);
+      houseGroup.add(tvFaucet);
+      houseGroup.add(makeBox(0.14, 0.02, 0.02, MATS.chrome, 0.44, fy + 1.12, 11.86));
+      // 2 st Siemens tvättmaskin & torktumlare bredvid varandra längs norra väggen (X = 1.48 & 2.10, Z = 11.12)
+      [1.48, 2.10].forEach(mx => {
+        houseGroup.add(makeBox(0.59, 0.85, 0.58, MATS.cabWhite, mx, fy, 11.12));
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 18), MATS.trimDark);
+        drum.rotation.x = Math.PI / 2;
+        drum.position.set(mx, fy + 0.44, 11.41);
+        houseGroup.add(drum);
+        const drumIn = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.035, 16), ovenGlass);
+        drumIn.rotation.x = Math.PI / 2;
+        drumIn.position.set(mx, fy + 0.44, 11.412);
+        houseGroup.add(drumIn);
+      });
+      houseGroup.add(makeBox(0.60, 0.70, 0.34, MATS.cabWhite, 1.48, fy + 1.45, 10.98)); // V. SKÅP
+      houseGroup.add(makeBox(0.52, 0.62, 0.14, MATS.cabWhite, 2.14, fy + 1.48, 10.88)); // GVF / ELC / MEDIA
+      houseGroup.add(makeBox(0.60, 1.85, 0.56, MATS.cabWhite, 2.38, fy, 12.38));        // VVX i SÖ hörnet
+
+      // 5b) Taklampor (kökets 3-armade lampa över matbordet, 3 runda kökslampor & nya vardagsrumslampan – syns när taket är dolt/på)
+      const lampCordMat = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.7 });
+      const lampWarm = new THREE.MeshStandardMaterial({ color: 0xfff8eb, emissive: 0xffe8bd, emissiveIntensity: 0.55, roughness: 0.4 });
+      const lampWood = new THREE.MeshStandardMaterial({ color: 0xd4b287, roughness: 0.65 });
+      const ceilY = fy + wh - 0.03;
+
+      // 3-armad kökslampa över matbordet (X = 2.65, Z = 6.10)
+      houseGroup.add(makeBox(0.12, 0.03, 0.76, lampCordMat, 2.65, ceilY - 0.03, 6.10, false, false));
+      [-0.30, 0, 0.30].forEach(dz => {
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.68, 6), lampCordMat);
+        cord.position.set(2.65, ceilY - 0.36, 6.10 + dz);
+        houseGroup.add(cord);
+        const shade = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.14, 16, 1, true), lampWarm);
+        shade.position.set(2.65, ceilY - 0.72, 6.10 + dz);
+        houseGroup.add(shade);
+      });
+      // 3 runda taklampor (plafonder) i köksgången
+      [[1.55, 5.20], [1.55, 6.80], [2.95, 8.65]].forEach(([lx, lz]) => {
+        const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 20), lampWarm);
+        pl.position.set(lx, ceilY - 0.04, lz);
+        houseGroup.add(pl);
+      });
+      // Nya skiktade runda vardagsrumslampan (X = 7.45, Z = 10.40)
+      const lrCord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.36, 6), lampCordMat);
+      lrCord.position.set(7.45, ceilY - 0.18, 10.40);
+      houseGroup.add(lrCord);
+      [0.28, 0.22, 0.15].forEach((r, i) => {
+        const ring = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.82, r, 0.085, 22), i === 1 ? lampWood : lampWarm);
+        ring.position.set(7.45, ceilY - 0.40 - i * 0.055, 10.40);
+        houseGroup.add(ring);
+      });
+
+      // 6) Dörröppningszoner (visas när taket är dolt – exakt svängriktning enligt planritning 23127-1)
+      addDoorSwingArc(doorsGroup, 4.08, 3.85, 0.90, Math.PI / 2, Math.PI);        // Sovrum 1 (9x21V inåt)
+      addDoorSwingArc(doorsGroup, 2.75, 10.15, 0.90, 0, Math.PI / 2);             // WC/Dusch (9x21V utåt i hallen)
+      addDoorSwingArc(doorsGroup, 2.75, 12.15, 0.90, 0, Math.PI / 2);             // Tvätt (9x21V utåt i hallen)
+      addDoorSwingArc(doorsGroup, 3.55, 9.75, 0.80, Math.PI, Math.PI * 1.5);      // Lilla WC (8x21V utåt i hallen)
+      addDoorSwingArc(doorsGroup, 9.65, 9.80, 0.90, 0, Math.PI / 2);              // 1/2-Rum 1 (inåt)
+      addDoorSwingArc(doorsGroup, 9.65, 10.30, 0.90, -Math.PI / 2, 0);            // 1/2-Rum 2 (inåt)
+      addDoorSwingArc(doorsGroup, 4.15, 13.00, 1.00, Math.PI, Math.PI * 1.5);     // Ytterdörr (10x21/H utåt)
+
+      // 7) Sadeltak + osynligt skuggtak (när taket är dolt, så solen aldrig överexponerar insidan) + mjuka osynliga taklampor i alla rum
       buildRoof(roofGroup);
-      houseGroup.add(roofGroup);
 
-      // Osynligt skuggtak: syns aldrig för kameran, men kastar naturlig takskugga när taket är av
       shadowRoofGroup = new THREE.Group();
       const shadowOnlyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
-      const srLong = new THREE.Mesh(new THREE.BoxGeometry(4.54, 0.08, 13.04), shadowOnlyMat);
-      srLong.position.set(2.25, H.FLOOR_Y + H.WALL_H + 0.04, 6.50);
-      srLong.castShadow = true;
-      shadowRoofGroup.add(srLong);
-      const srShort = new THREE.Mesh(new THREE.BoxGeometry(8.04, 0.08, 5.14), shadowOnlyMat);
-      srShort.position.set(8.50, H.FLOOR_Y + H.WALL_H + 0.04, 10.05);
-      srShort.castShadow = true;
-      shadowRoofGroup.add(srShort);
-      shadowRoofGroup.visible = false; // Aktivt endast när roofVisible === false
-      houseGroup.add(shadowRoofGroup);
+      const addShadowCap = (w, d, x, z) => {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), shadowOnlyMat);
+        cap.position.set(x, fy + wh + 0.08, z);
+        cap.castShadow = true;
+        shadowRoofGroup.add(cap);
+      };
+      addShadowCap(4.56, 13.06, 2.25, 6.50);
+      addShadowCap(8.06, 5.16, 8.50, 10.05);
+      shadowRoofGroup.visible = false;
 
-      // Osynliga, mjuka varmvita taklampor i alla rum för naturtrogen inomhusbelysning
       indoorLightsGroup = new THREE.Group();
-      const ceilingLightY = H.FLOOR_Y + H.WALL_H - 0.22;
       const roomLights = [
-        [2.25, 2.00, 0.48, 7.5],   // Sovrum 1
-        [2.25, 6.10, 0.52, 8.5],   // Kök & Matplats
-        [7.40, 10.05, 0.55, 9.0],  // Vardagsrum
-        [11.00, 8.90, 0.42, 6.0],  // 1/2-Rum 1
-        [11.00, 11.20, 0.42, 6.0], // 1/2-Rum 2
-        [1.50, 9.65, 0.40, 5.5],   // WC / Dusch
-        [3.65, 11.20, 0.40, 5.5],  // Entré & Lilla WC
-        [1.50, 11.75, 0.36, 5.0]   // Tvätt
+        [2.25, 2.00, 0.34, 6.5], // Sovrum 1
+        [2.25, 6.10, 0.42, 8.0], // Kök & Matplats
+        [7.45, 10.05, 0.46, 8.5],// Vardagsrum
+        [11.00, 8.90, 0.30, 5.2],// 1/2-Rum 1
+        [11.00, 11.20, 0.30, 5.2],// 1/2-Rum 2
+        [1.55, 9.65, 0.30, 4.5], // WC / Dusch
+        [3.65, 11.65, 0.30, 5.0] // Entré / Lilla WC / Tvätt
       ];
       roomLights.forEach(([lx, lz, inten, dist]) => {
-        const pl = new THREE.PointLight(0xfff4e2, inten, dist, 1.8);
-        pl.position.set(lx, ceilingLightY, lz);
-        indoorLightsGroup.add(pl);
-      });
-      houseGroup.add(indoorLightsGroup);
-
-      // Taklampor: 3-armad kökslampa över matbordet, runda taklampor i köket & skiktad rund vardagsrumslampa (från dina foton)
-      const lampMetal = new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.42, metalness: 0.55 });
-      const lampBulb  = new THREE.MeshBasicMaterial({ color: 0xfff3d4 });
-      const lampWood  = new THREE.MeshStandardMaterial({ color: 0xc29e74, roughness: 0.62 });
-      const lampWhite = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.35 });
-      const ceilY = fy + wh;
-
-      // 1) 3-armad kökslampa över ÅLHULT matbord (X = 2.65, Z = 6.10, riktad längs Z)
-      const diningLamp = new THREE.Group();
-      diningLamp.position.set(2.65, ceilY, 6.10);
-      diningLamp.add(makeBox(0.10, 0.035, 0.44, lampMetal, 0, -0.035, 0, false, false)); // Takkopp
-      [-0.14, 0.14].forEach(cz => {
-        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.54, 8), lampMetal);
-        rod.position.set(0, -0.29, cz);
-        diningLamp.add(rod);
-      });
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 1.06, 10), lampMetal);
-      bar.rotation.x = Math.PI / 2;
-      bar.position.set(0, -0.56, 0);
-      diningLamp.add(bar);
-      [-0.48, 0, 0.48].forEach(sz => {
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 8), lampMetal);
-        stem.position.set(0, -0.63, sz);
-        diningLamp.add(stem);
-        const shade = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.11, 18, 1, true), lampMetal);
-        shade.position.set(0, -0.73, sz);
-        diningLamp.add(shade);
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), lampBulb);
-        bulb.position.set(0, -0.76, sz);
-        diningLamp.add(bulb);
-      });
-      houseGroup.add(diningLamp);
-
-      // 2) Runda taklampor i kökets arbetsdel (3 st stilrena runda plafonder)
-      [4.75, 6.05, 7.35].forEach(kz => {
-        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.045, 20), lampWhite);
-        rim.position.set(1.52, ceilY - 0.025, kz);
-        houseGroup.add(rim);
-        const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.01, 18), lampBulb);
-        glow.position.set(1.52, ceilY - 0.048, kz);
-        houseGroup.add(glow);
+        const pt = new THREE.PointLight(0xfff4e2, inten, dist, 1.7);
+        pt.position.set(lx, fy + wh - 0.18, lz);
+        indoorLightsGroup.add(pt);
       });
 
-      // 3) Vardagsrumslampan (skiktad rund trä-/fanérlampa i lager från ditt foto, över soffgruppen)
-      const lvLamp = new THREE.Group();
-      lvLamp.position.set(6.95, ceilY, 10.65);
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.42, 8), lampMetal);
-      cord.position.y = -0.21;
-      lvLamp.add(cord);
-      [
-        [0.14, 0.055, -0.42],
-        [0.21, 0.060, -0.47],
-        [0.26, 0.065, -0.53],
-        [0.22, 0.060, -0.59],
-        [0.16, 0.050, -0.64]
-      ].forEach(([rad, lh, ly]) => {
-        const ring = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.92, rad, lh, 24), lampWood);
-        ring.position.y = ly;
-        ring.castShadow = true;
-        lvLamp.add(ring);
-      });
-      const lvBulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), lampBulb);
-      lvBulb.position.y = -0.62;
-      lvLamp.add(lvBulb);
-      houseGroup.add(lvLamp);
-
-      houseGroup.add(doorsGroup);
       scene.add(houseGroup);
+      scene.add(roofGroup);
+      scene.add(shadowRoofGroup);
+      scene.add(indoorLightsGroup);
+      scene.add(doorsGroup);
     }
 
-    // Tesla Wall Connector Gen 3 (345 x 155 x 110 mm) med grön LED & inkopplad laddkabel till Teslan
+    // Tesla Wall Connector Gen 3 (345 x 155 x 110 mm) – laddbox på väggen + separat dynamisk kabelgrupp
     function buildTeslaWallConnector(parent, x, y, z) {
       const grp = new THREE.Group();
       const whiteGlass = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.14, metalness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.06 });
       const backBody   = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.5 });
       const greenLED   = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-      const cableMat   = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.65 });
 
       grp.add(makeBox(0.145, 0.335, 0.075, backBody, x, y, z + 0.04));
       grp.add(makeBox(0.155, 0.345, 0.032, whiteGlass, x, y - 0.005, z + 0.095));
       grp.add(makeBox(0.014, 0.085, 0.008, greenLED, x, y + 0.09, z + 0.114, false, false));
-      // Böjd laddkabel från Wall Connector ned ovanpå markstenen (aldrig under ytan) in i Teslans laddport
+      parent.add(grp);
+
+      chargerCableGroup = new THREE.Group();
+      parent.add(chargerCableGroup);
+    }
+
+    // Uppdatera laddkabeln dynamiskt: antingen upphängd på väggen eller inkopplad i vald bils laddport
+    function updateChargerCable() {
+      if (!chargerCableGroup) return;
+      while (chargerCableGroup.children.length > 0) {
+        chargerCableGroup.remove(chargerCableGroup.children[0]);
+      }
+
+      const cableMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.65 });
+      const { x, y, z } = CHARGER_POS;
+      const targetCar = state.chargerMode === 'charging'
+        ? state.furniture.find(f => f.id === state.chargingCarId && CAR_TYPES.includes(f.type))
+        : null;
+
+      if (!targetCar) {
+        // Läge 2: Kabel snyggt upprullad och upphängd på Tesla Wall Connector
+        for (let i = 0; i < 3; i++) {
+          const loop = new THREE.Mesh(new THREE.TorusGeometry(0.16 + i * 0.012, 0.013, 10, 28), cableMat);
+          loop.scale.set(0.75, 1.28, 1);
+          loop.position.set(x, y - 0.04, z + 0.065 + i * 0.014);
+          loop.castShadow = true;
+          chargerCableGroup.add(loop);
+        }
+        // Laddhandtag i hållaren på höger sida om boxen
+        chargerCableGroup.add(makeBox(0.05, 0.12, 0.07, cableMat, x + 0.105, y + 0.08, z + 0.08));
+        return;
+      }
+
+      // Läge 1: Laddkabel kopplad till vald bil (laddport bak vänster på både Tesla Model Y & Volvo EX40)
+      const L = (targetCar.w || 480) / 100;
+      const W = (targetCar.d || 192) / 100;
+      const localPortX = targetCar.type === 'volvoex40' ? -L / 2 + 0.56 : -L / 2 + 0.24;
+      const localPortZ = -W / 2 + 0.02;
+      const portY = targetCar.type === 'volvoex40' ? 0.90 : 0.86;
+      const rad = THREE.MathUtils.degToRad(targetCar.rot || 0);
+      const cosR = Math.cos(rad), sinR = Math.sin(rad);
+
+      const portX = targetCar.x + localPortX * cosR + localPortZ * sinR;
+      const portZ = targetCar.z - localPortX * sinR + localPortZ * cosR;
+      // Normal riktning ut från laddporten (lokalt -Z -> värld: (-sinR, -cosR))
+      const outX = -sinR, outZ = -cosR;
+      const prePortX = portX + outX * 0.34;
+      const prePortZ = portZ + outZ * 0.34;
+      const dropX = portX + outX * 0.72;
+      const dropZ = portZ + outZ * 0.72;
+
+      const midX = (x + dropX) * 0.5;
+      const midZ = Math.max(z + 0.55, (z + 0.55 + dropZ) * 0.5);
+
       const rawCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(x, y, z + 0.06),
-        new THREE.Vector3(x, y - 0.65, z + 0.16),
-        new THREE.Vector3(x - 0.04, 0.14, z + 0.52),
-        new THREE.Vector3(x - 0.08, 0.075, z + 1.15),
-        new THREE.Vector3(x - 0.15, 0.075, 14.55),
-        new THREE.Vector3(7.05, 0.12, 15.20),
-        new THREE.Vector3(6.94, 0.45, 15.68),
-        new THREE.Vector3(6.88, 0.86, 15.96)
+        new THREE.Vector3(x, y - 0.65, z + 0.18),
+        new THREE.Vector3(x, 0.12, z + 0.52),
+        new THREE.Vector3(midX, 0.075, midZ),
+        new THREE.Vector3(dropX, 0.09, dropZ),
+        new THREE.Vector3(prePortX, portY * 0.55, prePortZ),
+        new THREE.Vector3(portX + outX * 0.06, portY, portZ + outZ * 0.06),
+        new THREE.Vector3(portX, portY, portZ)
       ]);
-      const clampedPts = rawCurve.getPoints(48).map(p => new THREE.Vector3(p.x, Math.max(p.y, 0.066), p.z));
-      const cableGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(clampedPts), 48, 0.014, 10, false);
+      const clampedPts = rawCurve.getPoints(52).map(p => new THREE.Vector3(p.x, Math.max(p.y, 0.066), p.z));
+      const cableGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(clampedPts), 52, 0.014, 10, false);
       const cableMesh = new THREE.Mesh(cableGeo, cableMat);
       cableMesh.castShadow = true;
-      grp.add(cableMesh);
-      // Laddhandtag i bilen
-      grp.add(makeBox(0.06, 0.07, 0.12, cableMat, 6.88, 0.83, 15.94));
-      parent.add(grp);
+      chargerCableGroup.add(cableMesh);
+
+      // Laddhandtag i bilens laddport (roterat längs bilens riktning)
+      const plug = makeBox(0.06, 0.07, 0.12, cableMat, portX + outX * 0.03, portY - 0.03, portZ + outZ * 0.03);
+      plug.rotation.y = rad;
+      chargerCableGroup.add(plug);
+    }
+
+    // Vit 2026 Volvo EX40 – skulpterad el-SUV (4440 x 1863 x 1630 mm) med Crystal White-lack, svart kontrasttak, Thors hammare & vertikala bakljus
+    function buildVolvoEX40(parent, x, y, z, rotY) {
+      const car = new THREE.Group();
+      car.position.set(x, y, z);
+      car.rotation.y = rotY;
+
+      const crystalWhite = new THREE.MeshPhysicalMaterial({
+        color: 0xf5f6f8, roughness: 0.16, metalness: 0.12,
+        clearcoat: 1.0, clearcoatRoughness: 0.05
+      });
+      const glossBlack = new THREE.MeshPhysicalMaterial({
+        color: 0x13161a, roughness: 0.14, metalness: 0.20,
+        clearcoat: 1.0, clearcoatRoughness: 0.06
+      });
+      const darkTrim   = new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.55, metalness: 0.22 });
+      const tintedGlass = new THREE.MeshPhysicalMaterial({
+        color: 0x0d131a, transparent: true, opacity: 0.50,
+        roughness: 0.05, metalness: 0.22, clearcoat: 1.0, depthWrite: false
+      });
+      const tireMat    = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.88 });
+      const rimAlloy   = new THREE.MeshStandardMaterial({ color: 0xcbd2da, roughness: 0.22, metalness: 0.86 });
+      const rimDark    = new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.35, metalness: 0.7 });
+      const frontLED   = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const rearLED    = new THREE.MeshBasicMaterial({ color: 0xee1c25 });
+
+      const L = 4.44, W = 1.86;
+
+      // Kontakt-skugga under bilen
+      const shadowPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(L + 0.24, W + 0.24),
+        new THREE.MeshBasicMaterial({ color: 0x0b0e12, transparent: true, opacity: 0.36, depthWrite: false })
+      );
+      shadowPlane.rotation.x = -Math.PI / 2;
+      shadowPlane.position.y = 0.015;
+      car.add(shadowPlane);
+
+      // 1) Karossens nedre SUV-profil (rakare, skarpare Volvo-linjer & hög midjelinje)
+      const bodyProfile = new THREE.Shape();
+      bodyProfile.moveTo(-L / 2 + 0.10, 0.24);
+      bodyProfile.lineTo(L / 2 - 0.10, 0.23);
+      bodyProfile.quadraticCurveTo(L / 2 + 0.02, 0.30, L / 2 - 0.02, 0.82);
+      bodyProfile.quadraticCurveTo(L / 2 - 0.06, 0.96, L / 2 - 0.36, 1.00);
+      bodyProfile.lineTo(0.86, 1.04);
+      bodyProfile.lineTo(-1.82, 1.08);
+      bodyProfile.quadraticCurveTo(-L / 2 + 0.04, 1.05, -L / 2 + 0.02, 0.84);
+      bodyProfile.lineTo(-L / 2 + 0.08, 0.24);
+      bodyProfile.closePath();
+
+      const bodyGeo = new THREE.ExtrudeGeometry(bodyProfile, {
+        depth: W - 0.22, bevelEnabled: true, bevelThickness: 0.11, bevelSize: 0.06, bevelSegments: 4
+      });
+      bodyGeo.translate(0, 0, -(W - 0.22) / 2);
+      const bodyMesh = new THREE.Mesh(bodyGeo, crystalWhite);
+      bodyMesh.castShadow = true; bodyMesh.receiveShadow = true;
+      car.add(bodyMesh);
+
+      // 2) Kontrasterande svart tak & kupé (EX40-signatur med kraftig bakre C-stolpe)
+      const cabinProfile = new THREE.Shape();
+      cabinProfile.moveTo(0.92, 1.00);
+      cabinProfile.lineTo(0.38, 1.56);
+      cabinProfile.quadraticCurveTo(-0.35, 1.62, -1.52, 1.57);
+      cabinProfile.lineTo(-L / 2 + 0.18, 1.05);
+      cabinProfile.closePath();
+
+      const cabinGeo = new THREE.ExtrudeGeometry(cabinProfile, {
+        depth: W - 0.44, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.035, bevelSegments: 3
+      });
+      cabinGeo.translate(0, 0, -(W - 0.44) / 2);
+      const cabinMesh = new THREE.Mesh(cabinGeo, tintedGlass);
+      cabinMesh.renderOrder = 2;
+      car.add(cabinMesh);
+
+      // Svart kontrasttak-platta & svarta takrails
+      car.add(makeBox(1.94, 0.055, W - 0.42, glossBlack, -0.56, 1.565, 0));
+      [-W / 2 + 0.26, W / 2 - 0.26].forEach(rz => {
+        car.add(makeBox(1.75, 0.035, 0.035, glossBlack, -0.58, 1.615, rz));
+      });
+      // Svart nedre SUV-hasplåt/tröskel runt om
+      car.add(makeBox(L - 0.24, 0.13, W - 0.08, darkTrim, 0, 0.19, 0));
+
+      // 3) Stängd EX40-frontgrill med diagonal Volvo-ribba + "Thors hammare" LED-strålkastare
+      car.add(makeBox(0.04, 0.26, 0.72, crystalWhite, L / 2 + 0.01, 0.56, 0));
+      const diag = makeBox(0.02, 0.024, 0.44, MATS.chrome, L / 2 + 0.035, 0.68, 0, false, false);
+      diag.rotation.x = 0.52;
+      car.add(diag);
+      const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 16), MATS.chrome);
+      badge.rotation.z = Math.PI / 2;
+      badge.position.set(L / 2 + 0.035, 0.69, 0);
+      car.add(badge);
+
+      // Thors hammare framlyktor på vänster & höger sida
+      [-0.66, 0.66].forEach(lz => {
+        car.add(makeBox(0.05, 0.13, 0.34, glossBlack, L / 2 - 0.01, 0.72, lz));
+        car.add(makeBox(0.055, 0.024, 0.24, frontLED, L / 2, 0.77, lz, false, false));
+        car.add(makeBox(0.055, 0.095, 0.026, frontLED, L / 2, 0.735, lz + (lz > 0 ? -0.10 : 0.10), false, false));
+      });
+      // Registreringsskylt fram & bak
+      car.add(makeBox(0.02, 0.11, 0.48, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), L / 2 + 0.03, 0.36, 0));
+      car.add(makeBox(0.02, 0.11, 0.48, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), -L / 2 - 0.01, 0.48, 0));
+
+      // 4) Ikoniska vertikala L-formade Volvo-bakljus längs C-stolpen
+      [-0.78, 0.78].forEach(lz => {
+        const tailVert = makeBox(0.06, 0.56, 0.09, rearLED, -L / 2 + 0.06, 0.88, lz, false, false);
+        tailVert.rotation.z = -0.22;
+        car.add(tailVert);
+        car.add(makeBox(0.055, 0.09, 0.30, rearLED, -L / 2 - 0.01, 0.82, lz + (lz > 0 ? -0.10 : 0.10), false, false));
+      });
+
+      // Svarta sidospeglar & dörrhandtag
+      [-W / 2 - 0.05, W / 2 + 0.05].forEach(mz => {
+        car.add(makeBox(0.16, 0.095, 0.16, glossBlack, 0.62, 1.02, mz));
+      });
+      [-W / 2 - 0.005, W / 2 + 0.005].forEach(hz => {
+        car.add(makeBox(0.14, 0.024, 0.018, crystalWhite, 0.08, 0.90, hz, false, false));
+        car.add(makeBox(0.14, 0.024, 0.018, crystalWhite, -0.78, 0.91, hz, false, false));
+      });
+
+      // 5) 4 st 19" 5-ekrade diamantfrästa Volvo-hjul (hjulbas 2,70 m)
+      const wheelR = 0.355;
+      [[1.35, -W / 2 + 0.10, -1], [1.35, W / 2 - 0.10, 1], [-1.35, -W / 2 + 0.10, -1], [-1.35, W / 2 - 0.10, 1]].forEach(([wx, wz, side]) => {
+        const wg = new THREE.Group();
+        wg.position.set(wx, wheelR, wz);
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(wheelR + 0.04, 0.032, 8, 20, Math.PI), darkTrim);
+        arch.position.set(0, 0.02, side * 0.08);
+        wg.add(arch);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, 0.25, 26), tireMat);
+        tire.rotation.x = Math.PI / 2; tire.castShadow = true;
+        wg.add(tire);
+        const backing = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.66, wheelR * 0.66, 0.04, 20), rimDark);
+        backing.rotation.x = Math.PI / 2; backing.position.z = side * 0.10;
+        wg.add(backing);
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2;
+          const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.055, wheelR * 0.66, 0.022), rimAlloy);
+          spoke.position.set(Math.cos(a) * wheelR * 0.33, Math.sin(a) * wheelR * 0.33, side * 0.118);
+          spoke.rotation.z = a + Math.PI / 2;
+          wg.add(spoke);
+        }
+        car.add(wg);
+      });
+
+      parent.add(car);
     }
 
     // Vit Tesla Model Y Performance 2026 ("Juniper") – skulpterad 3D-modell med pärlemorlack & 21" ekerfälgar (4796 x 1920 x 1611 mm)
@@ -2471,9 +2650,6 @@
         curb.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
         scene.add(curb);
       });
-
-      // Vit Tesla Model Y Performance 2026 parkerad på 1P #2 (närmast det vita staketet, fronten mot staketet +X)
-      buildTeslaModelY(scene, 9.10, 0.035, 16.88, 0);
 
       // Hus 178:s eget uteförråd (4,9 m² – Ritning 23127-5) med ihålig insida, avtagbart tak & ingen takklippning
       shedRoofGroup = new THREE.Group();
@@ -3115,6 +3291,8 @@
         b1.rotation.z = 0.65;
         grp.add(b1);
         const b2 = makeBox(0.014, 0.90, 0.008, braceMat, 0, 0.56, -d / 2 + 0.02);
+        b2.rotation.z = -0.65;
+        grp.add(b2);
       } else if (item.type === 'alexdesk' || item.type === 'alexdesk_clean') {
         // Skrivbord 185x64 cm i mörk ekfanér med två vita IKEA ALEX hurtsar (36x58x70 cm); 'alexdesk_clean' är helt tomt utan datortillbehör
         const darkOak = new THREE.MeshStandardMaterial({ color: item.color || '#563e2a', roughness: 0.46, metalness: 0.04 });
@@ -3415,6 +3593,10 @@
         handle.position.set(cx + 0.06, 0.012 + 0.17, cz);
         handle.rotation.z = -0.5;
         grp.add(handle);
+      } else if (item.type === 'teslay') {
+        buildTeslaModelY(grp, 0, 0.015, 0, 0);
+      } else if (item.type === 'volvoex40') {
+        buildVolvoEX40(grp, 0, 0.015, 0, 0);
       } else if (item.type === 'ecoride') {
         // Svart Ecoride Elcykel (185 x 65 x 112 cm, 28" hjul, pakethållarbatteri)
         const frameMat = new THREE.MeshStandardMaterial({ color: item.color || '#1b1d20', roughness: 0.35, metalness: 0.5 });
@@ -3936,6 +4118,8 @@
         furnitureMeshes.set(item.id, mesh);
       });
       updateSelectionRing();
+      updateChargerCable();
+      refreshChargerUI();
     }
 
     function rebuildFurnitureItem(id) {
@@ -3947,6 +4131,7 @@
       furnitureGroup.add(mesh);
       furnitureMeshes.set(id, mesh);
       updateSelectionRing();
+      if (CAR_TYPES.includes(item.type)) updateChargerCable();
     }
 
     function updateSelectionRing() {
@@ -4192,7 +4377,7 @@
               nz = Math.round(nz / 0.05) * 0.05;
             }
             nx = THREE.MathUtils.clamp(nx, -2.0, 14.8);
-            nz = THREE.MathUtils.clamp(nz, -12.5, 17.5);
+            nz = THREE.MathUtils.clamp(nz, -12.5, 17.8);
 
             // Smart kollisionskontroll: mjuk glidning mot väggar/möbler, men dra > 55 cm förbi ett hinder för att passera igenom till nästa rum!
             let blocked = false;
@@ -4226,6 +4411,9 @@
             if (mesh) {
               mesh.position.x = item.x;
               mesh.position.z = item.z;
+            }
+            if (CAR_TYPES.includes(item.type) && state.chargingCarId === item.id) {
+              updateChargerCable();
             }
             updateSelectionRing();
             updateInspectorReadout();
@@ -4360,6 +4548,13 @@
               }
             });
           }
+          // Lägg automatiskt till flytt- & roterbar Tesla Model Y (en gång) utan att röra befintliga sparade möbler
+          if (!data.settings || !data.settings.carsV25Added) {
+            if (!state.furniture.some(f => f.id === 'def-tesla')) {
+              const tDef = DEFAULT_FURNITURE.find(f => f.id === 'def-tesla');
+              if (tDef) state.furniture.push(JSON.parse(JSON.stringify(tDef)));
+            }
+          }
         } else {
           state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
         }
@@ -4377,6 +4572,13 @@
           state.plantsV17Added = true;
           state.techV23Added = true;
           state.patioV24Added = true;
+          state.carsV25Added = true;
+          if (data.settings.chargerMode === 'charging' || data.settings.chargerMode === 'holstered') {
+            state.chargerMode = data.settings.chargerMode;
+          }
+          if (data.settings.chargingCarId !== undefined) {
+            state.chargingCarId = data.settings.chargingCarId;
+          }
           if (typeof data.settings.sunHour === 'number') state.sunHour = data.settings.sunHour;
         }
         // Synka sparat versionsnummer lokalt utan att ändra några möbelpositioner
@@ -4404,6 +4606,9 @@
             plantsV17Added: true,
             techV23Added: true,
             patioV24Added: true,
+            carsV25Added: true,
+            chargerMode: state.chargerMode,
+            chargingCarId: state.chargingCarId,
             sunHour: state.sunHour
           },
           furniture: state.furniture,
@@ -4641,8 +4846,66 @@
         nestBox.classList.add('hidden');
       }
 
+      // Visa laddknapp i inspektören när en elbil (Tesla / Volvo EX40) är markerad
+      const carBox = document.getElementById('insp-car-controls');
+      if (CAR_TYPES.includes(item.type)) {
+        const isChargingThis = state.chargerMode === 'charging' && state.chargingCarId === item.id;
+        document.getElementById('insp-car-charge-state').textContent = isChargingThis ? 'Laddar (inkopplad)' : 'Ej inkopplad';
+        document.getElementById('btn-toggle-car-charge').textContent = isChargingThis ? 'Koppla ur (häng upp kabel)' : 'Koppla in laddkabel här';
+        carBox.classList.remove('hidden');
+      } else {
+        carBox.classList.add('hidden');
+      }
+
       updateInspectorReadout();
       panel.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-3');
+    }
+
+    function refreshChargerUI() {
+      const btnCharge = document.getElementById('btn-charger-charging');
+      const btnHolster = document.getElementById('btn-charger-holstered');
+      const sel = document.getElementById('sel-charging-car');
+      const wrap = document.getElementById('charger-car-wrap');
+      if (!btnCharge || !btnHolster || !sel) return;
+
+      const isCharging = state.chargerMode === 'charging';
+      btnCharge.className = isCharging
+        ? 'pill-btn py-2 rounded-xl text-xs font-medium bg-[#2f3e36] text-white'
+        : 'pill-btn py-2 rounded-xl text-xs font-medium bg-white text-[#1c2421] border border-black/10';
+      btnHolster.className = !isCharging
+        ? 'pill-btn py-2 rounded-xl text-xs font-medium bg-[#2f3e36] text-white'
+        : 'pill-btn py-2 rounded-xl text-xs font-medium bg-white text-[#1c2421] border border-black/10';
+      if (wrap) wrap.classList.toggle('opacity-50', !isCharging);
+
+      const cars = state.furniture.filter(f => CAR_TYPES.includes(f.type));
+      sel.innerHTML = '';
+      if (cars.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Ingen bil utplacerad';
+        sel.appendChild(opt);
+      } else {
+        cars.forEach((c, idx) => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = `${c.name}${cars.length > 1 ? ` #${idx + 1}` : ''}`;
+          sel.appendChild(opt);
+        });
+        if (!cars.some(c => c.id === state.chargingCarId)) {
+          state.chargingCarId = cars[0].id;
+        }
+        sel.value = state.chargingCarId || cars[0].id;
+      }
+
+      // Synka även inspektören om en bil är markerad
+      const selItem = state.furniture.find(f => f.id === state.selectedId);
+      if (selItem && CAR_TYPES.includes(selItem.type)) {
+        const isThis = state.chargerMode === 'charging' && state.chargingCarId === selItem.id;
+        const stEl = document.getElementById('insp-car-charge-state');
+        const btEl = document.getElementById('btn-toggle-car-charge');
+        if (stEl) stEl.textContent = isThis ? 'Laddar (inkopplad)' : 'Ej inkopplad';
+        if (btEl) btEl.textContent = isThis ? 'Koppla ur (häng upp kabel)' : 'Koppla in laddkabel här';
+      }
     }
 
     function updateInspectorReadout() {
@@ -4798,6 +5061,9 @@
           item.rot = newRot;
           const m = furnitureMeshes.get(item.id);
           if (m) m.rotation.y = THREE.MathUtils.degToRad(item.rot);
+          if (CAR_TYPES.includes(item.type) && state.chargingCarId === item.id) {
+            updateChargerCable();
+          }
           updateInspectorReadout();
           saveState();
         };
@@ -4916,6 +5182,51 @@
         const nextVal = (item.nestRatio || 0) >= 50 ? 0 : 100;
         applyNestRatio(nextVal);
         showToast(nextVal === 100 ? 'Lilla satsbordet inskjutet' : 'Satsbordet utdraget');
+      };
+
+      // Växla laddkabel direkt från bil-inspektören
+      document.getElementById('btn-toggle-car-charge').onclick = () => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item || !CAR_TYPES.includes(item.type)) return;
+        const isThis = state.chargerMode === 'charging' && state.chargingCarId === item.id;
+        if (isThis) {
+          state.chargerMode = 'holstered';
+          showToast('Laddkabel upphängd på Wall Connector');
+        } else {
+          state.chargerMode = 'charging';
+          state.chargingCarId = item.id;
+          showToast(`Laddkabel inkopplad i ${item.name}`);
+        }
+        updateChargerCable();
+        refreshChargerUI();
+        saveState();
+      };
+
+      // Inställningar: Tesla Wall Connector-läge & bilval
+      document.getElementById('btn-charger-charging').onclick = () => {
+        state.chargerMode = 'charging';
+        const cars = state.furniture.filter(f => CAR_TYPES.includes(f.type));
+        if (cars.length > 0 && !cars.some(c => c.id === state.chargingCarId)) {
+          state.chargingCarId = cars[0].id;
+        }
+        updateChargerCable();
+        refreshChargerUI();
+        saveState();
+        showToast('Wall Connector: Laddningsläge');
+      };
+      document.getElementById('btn-charger-holstered').onclick = () => {
+        state.chargerMode = 'holstered';
+        updateChargerCable();
+        refreshChargerUI();
+        saveState();
+        showToast('Wall Connector: Kabel upphängd på väggen');
+      };
+      document.getElementById('sel-charging-car').onchange = (e) => {
+        state.chargingCarId = e.target.value || null;
+        state.chargerMode = 'charging';
+        updateChargerCable();
+        refreshChargerUI();
+        saveState();
       };
 
       document.getElementById('btn-dup-item').onclick = () => {
@@ -5122,16 +5433,18 @@
       });
 
       renderScenesList();
+      refreshChargerUI();
     }
 
     function addFurnitureFromDef(def) {
       pushUndo();
+      const isCar = CAR_TYPES.includes(def.type);
       const item = {
         id: 'f-' + Date.now() + '-' + Math.floor(Math.random() * 999),
         type: def.type,
         name: def.name,
-        x: def.outdoor ? 7.5 : (def.shed ? 12.0 : 7.3),
-        z: def.outdoor ? -4.5 : (def.shed ? -1.8 : 9.4),
+        x: isCar ? 4.10 : (def.outdoor ? 7.5 : (def.shed ? 12.0 : 7.3)),
+        z: isCar ? 16.88 : (def.outdoor ? -4.5 : (def.shed ? -1.8 : 9.4)),
         y: (def.defaultY || 0) / 100,
         rot: def.shed ? 90 : 0,
         w: def.w,

@@ -2669,10 +2669,10 @@
         [15.20, 18.20]
       ], 0.006, parkMat, 0.03));
 
-      // Marksten Stil Grå i rakt förband – fyller ytan mellan fasad, parkering & båda asfalttrianglarna
+      // Marksten Stil Grå i rakt förband – fyller ytan mellan fasad, parkering & båda asfalttrianglarna ända ut till vita staketet
       scene.add(makeFlatPolygon([
         [-1.90, 12.60],
-        [13.80, 12.60],
+        [15.20, 12.60],
         [15.20, 18.20],
         [11.60, 15.55],
         [1.60,  15.55],
@@ -5733,6 +5733,7 @@
     function buildSkyDome() {
       if (!scene || skyGroup) return;
       skyGroup = new THREE.Group();
+      skyGroup.visible = false;
 
       // Stor himmelkupol med mjuk gradient (dag -> skymning -> natt)
       const skyGeo = new THREE.SphereGeometry(185, 32, 24);
@@ -5769,6 +5770,7 @@
       });
       const skyDome = new THREE.Mesh(skyGeo, skyMat);
       skyDome.userData.skyMat = skyMat;
+      skyDome.visible = false;
       skyGroup.add(skyDome);
 
       // Synlig sol med mjuk aura
@@ -5861,6 +5863,7 @@
       starsPoints = new THREE.Points(starGeo, starMat);
       skyGroup.add(starsPoints);
 
+      skyGroup.visible = true;
       scene.add(skyGroup);
     }
 
@@ -5917,18 +5920,14 @@
       // Visuell sol i himmelkupolen (rör sig över himlen)
       const skyDist = 142;
       const sunVisualAlt = THREE.MathUtils.clamp(alt, -0.25, 0.92);
-      const sunVisualHoriz = skyDist * Math.cos(sunVisualAlt);
       if (sunMesh) {
+        const sunHoriz = skyDist * Math.cos(sunVisualAlt);
         sunMesh.position.set(
-          6.5 + sunVisualHoriz * Math.sin(worldAng),
+          6.5 + sunHoriz * Math.sin(worldAng),
           skyDist * Math.sin(sunVisualAlt),
-          7.5 - sunVisualHoriz * Math.cos(worldAng)
+          7.5 - sunHoriz * Math.cos(worldAng)
         );
-        sunMesh.visible = hour >= 5.0 && hour <= 21.8;
-        const sunCoreMat = sunMesh.children[0] && sunMesh.children[0].material;
-        if (sunCoreMat) {
-          sunCoreMat.color.copy(new THREE.Color(0xff8a3d).lerp(new THREE.Color(0xfff4c2), elevNorm));
-        }
+        sunMesh.visible = sunVisualAlt > -0.06;
       }
 
       // Synlig måne på motsatt sida av himlen (tydligast på natten)

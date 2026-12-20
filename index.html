@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.24.0" />
+  <meta name="app-version" content="v1.24.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -369,7 +369,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.24.0</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.24.1</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -725,7 +725,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.24.0</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.24.1</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -762,12 +762,12 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.24.0
+       Version: v1.24.1
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.24.0';
+    const APP_VERSION = 'v1.24.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
@@ -836,6 +836,8 @@
       { type: 'dining',      name: 'Matbord + 6 st',       w: 180, d: 95,  h: 75,  color: '#c49f72', icon: '🍽️' },
       { type: 'bookshelf',   name: 'Bokhylla',             w: 100, d: 34,  h: 195, color: '#e6e2da', icon: '📚' },
       { type: 'rug',         name: 'Matta',                w: 240, d: 170, h: 2,   color: '#546b60', icon: '🟩' },
+      { type: 'hallmirror',  name: 'Hallspegel (lutande)', w: 62,  d: 18,  h: 168, color: '#f4f4f0', icon: '🪞' },
+      { type: 'banhcan',     name: 'Bánh căn-ugn + kanna', w: 100, d: 80,  h: 55,  color: '#b85d38', icon: '🔥' },
       { type: 'patioset',    name: 'Utemöbelgrupp',        w: 180, d: 100, h: 75,  color: '#b89f82', icon: '☀️' },
       { type: 'ecoride',     name: 'Ecoride Elcykel',      w: 185, d: 65,  h: 112, color: '#1b1d20', icon: '🚲', shed: true },
       { type: 'ausom',       name: 'Ausom K20 Pro',        w: 117, d: 72,  h: 133, color: '#272a2e', icon: '🛴', shed: true },
@@ -888,8 +890,10 @@
       { id: 'def-bed140', type: 'storklintabed',name:'STORKLINTA säng 140',  x: 11.42, z: 8.86, y: 0,    rot: 0,   w: 149, d: 209, h: 101, color: '#f5f5f2', beddingColor: '#f3f2ee' },
       // 1/2-Rum 2: Hemnes dagbädd
       { id: 'def-hemnes', type: 'hemnesbed',   name: 'Hemnes dagbädd',       x: 11.70, z: 11.18,y: 0,    rot: 270, w: 209, d: 89,  h: 83,  color: '#f5f5f2', beddingColor: '#f3f2ee' },
-      // Uteplats (Altan) & Trädgård
-      { id: 'def-patio',  type: 'patioset',    name: 'Utemöbelgrupp',        x: 6.85,  z: 5.55, y: 0,    rot: 0,   w: 180, d: 100, h: 75,  color: '#b89f82' },
+      // Entré: Flytt- och roterbar lutande hallspegel
+      { id: 'def-hallmirror', type: 'hallmirror', name: 'Hallspegel (lutande)', x: 3.86, z: 11.08, y: 0, rot: 0, w: 62, d: 18, h: 168, color: '#f4f4f0' },
+      // Uteplats (Altan): Bánh căn-ugn på plåtunderlag med vattenkanna bredvid & Trädgård
+      { id: 'def-banhcan',type: 'banhcan',     name: 'Bánh căn-ugn + kanna', x: 6.85,  z: 5.55, y: 0,    rot: 0,   w: 100, d: 80,  h: 55,  color: '#b85d38' },
       { id: 'def-cherry', type: 'cherrytree',  name: 'Körsbärsträd',         x: 8.40,  z: -6.20,y: 0,    rot: 0,   w: 260, d: 260, h: 340, color: '#f3b7c8', outdoor: true },
       // Uteförråd (4,9 m²): Hejne hylla, Ecoride elcykel & Ausom K20 Pro elskoter
       { id: 'def-hejne',  type: 'hejne',       name: 'Hejne hylla 78',       x: 12.60, z: -2.70,y: 0,    rot: 0,   w: 78,  d: 50,  h: 172, color: '#dfc59a', shed: true },
@@ -920,6 +924,7 @@
       wetTileCm: 20,
       plantsV17Added: true,
       techV23Added: true,
+      patioV24Added: true,
       sunHour: 14.0,
       activeView: 'ext',
       selectedId: null,
@@ -1797,21 +1802,6 @@
       [[4.53, 11.57], [4.77, 11.57], [4.53, 12.23], [4.77, 12.23]].forEach(([sx, sz]) => {
         houseGroup.add(makeBox(0.02, 0.34, 0.02, hatWhite, sx, fy, sz));
       });
-      // Hallspegel: Vit profilerad helfigursspegel (62 x 168 cm) som står på golvet och lutar mot södra WC-väggen (enligt foto)
-      const hallMirror = new THREE.Group();
-      const mw = 0.62, mh = 1.68, mt = 0.036, mfb = 0.068;
-      const mirrorGlassMat = new THREE.MeshPhysicalMaterial({ color: 0xdbe6ee, roughness: 0.04, metalness: 0.85, clearcoat: 1.0, clearcoatRoughness: 0.04 });
-      // Vit profilerad ram (yttre list + inre profil + baksida + spegelglas)
-      hallMirror.add(makeBox(mw, mh, 0.014, hatWhite, 0, 0, -0.012));
-      hallMirror.add(makeBox(mw, mfb, mt, hatWhite, 0, mh - mfb, 0));
-      hallMirror.add(makeBox(mw, mfb, mt, hatWhite, 0, 0, 0));
-      hallMirror.add(makeBox(mfb, mh - mfb * 2, mt, hatWhite, -mw / 2 + mfb / 2, mfb, 0));
-      hallMirror.add(makeBox(mfb, mh - mfb * 2, mt, hatWhite,  mw / 2 - mfb / 2, mfb, 0));
-      hallMirror.add(makeBox(mw - mfb * 1.9, mh - mfb * 1.9, 0.008, mirrorGlassMat, 0, mfb * 0.95, 0.006, false, false));
-      // Står på golvet vid Z = 11.08 och lutar ~6° bakåt så överkanten vilar mot väggen vid Z = 10.90
-      hallMirror.position.set(3.86, fy, 11.08);
-      hallMirror.rotation.x = -0.105;
-      houseGroup.add(hallMirror);
 
       // Kök: Helvita Ballingslöv ramluckor + Fusion Grey kompositbänkskiva + Rostfria Siemens-vitvaror (exakt enligt referensbild & planritning)
       const ovenGlass = new THREE.MeshPhysicalMaterial({ color: 0x101318, roughness: 0.08, metalness: 0.25, clearcoat: 1.0 });
@@ -3343,6 +3333,88 @@
         for (let ry = 0.16; ry < h - 0.08; ry += 0.14) {
           grp.add(makeBox(w + 0.006, 0.008, d + 0.006, ribMat, 0, ry, 0, false, false));
         }
+      } else if (item.type === 'hallmirror') {
+        // Flytt- & roterbar vit profilerad helfigursspegel (62 x 168 cm) som står på golvet & lutar lätt bakåt
+        const mWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f4f4f0', roughness: 0.42 });
+        const mGlass = new THREE.MeshPhysicalMaterial({ color: 0xdbe6ee, roughness: 0.04, metalness: 0.85, clearcoat: 1.0, clearcoatRoughness: 0.04 });
+        const frame = new THREE.Group();
+        const mt = 0.036, mfb = 0.068;
+        frame.add(makeBox(w, h, 0.014, mWhite, 0, 0, -0.012));
+        frame.add(makeBox(w, mfb, mt, mWhite, 0, h - mfb, 0));
+        frame.add(makeBox(w, mfb, mt, mWhite, 0, 0, 0));
+        frame.add(makeBox(mfb, Math.max(0.1, h - mfb * 2), mt, mWhite, -w / 2 + mfb / 2, mfb, 0));
+        frame.add(makeBox(mfb, Math.max(0.1, h - mfb * 2), mt, mWhite,  w / 2 - mfb / 2, mfb, 0));
+        frame.add(makeBox(Math.max(0.1, w - mfb * 1.9), Math.max(0.1, h - mfb * 1.9), 0.008, mGlass, 0, mfb * 0.95, 0.006, false, false));
+        frame.position.z = d * 0.25;
+        frame.rotation.x = -0.105;
+        grp.add(frame);
+      } else if (item.type === 'banhcan') {
+        // Vietnamesisk Bánh căn-ugn på skyddande plåtunderlag + vattenkanna bredvid
+        const plateMat = new THREE.MeshStandardMaterial({ color: 0x8f969e, roughness: 0.34, metalness: 0.72 });
+        const clayMat  = new THREE.MeshStandardMaterial({ color: item.color || '#b85d38', roughness: 0.86 });
+        const rimDark  = new THREE.MeshStandardMaterial({ color: 0x3a241b, roughness: 0.9 });
+        const emberMat = new THREE.MeshStandardMaterial({ color: 0x2b1812, emissive: 0xff5a1f, emissiveIntensity: 0.85, roughness: 0.8 });
+        const lidMat   = new THREE.MeshStandardMaterial({ color: 0xc97349, roughness: 0.82 });
+        const canMat   = new THREE.MeshStandardMaterial({ color: 0x3b6e5c, roughness: 0.38, metalness: 0.25 });
+
+        // 1) Skyddande plåtunderlag på altanen
+        grp.add(makeBox(w, 0.012, d, plateMat, 0, 0, 0, false, true));
+
+        // 2) Rund rustik terrakottaugn (förskjuten åt vänster på plåten)
+        const ox = -w * 0.14;
+        const ovenR = Math.min(w, d) * 0.32;
+        const ovenH = Math.max(0.28, h * 0.62);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(ovenR, ovenR * 0.88, ovenH, 22), clayMat);
+        body.position.set(ox, 0.012 + ovenH / 2, 0);
+        body.castShadow = true; body.receiveShadow = true;
+        grp.add(body);
+        // Glödöppning framtill för kol/ved
+        grp.add(makeBox(ovenR * 0.62, ovenH * 0.38, 0.04, rimDark, ox, 0.04, ovenR * 0.88));
+        grp.add(makeBox(ovenR * 0.50, ovenH * 0.22, 0.03, emberMat, ox, 0.055, ovenR * 0.89, false, false));
+
+        // 3) Ovansida med 8 runda bánh căn-formar & små terrakottalock
+        const topPlate = new THREE.Mesh(new THREE.CylinderGeometry(ovenR * 1.03, ovenR * 1.01, 0.032, 22), clayMat);
+        topPlate.position.set(ox, 0.012 + ovenH + 0.014, 0);
+        topPlate.castShadow = true;
+        grp.add(topPlate);
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          const mr = ovenR * 0.64;
+          const mx = ox + Math.cos(a) * mr;
+          const mz = Math.sin(a) * mr;
+          const mold = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.030, 0.018, 12), rimDark);
+          mold.position.set(mx, 0.012 + ovenH + 0.032, mz);
+          grp.add(mold);
+          // Varannan form har ett litet rundat terrakottalock på
+          if (i % 2 === 0) {
+            const lid = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), lidMat);
+            lid.position.set(mx, 0.012 + ovenH + 0.038, mz);
+            grp.add(lid);
+            const knob = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), lidMat);
+            knob.position.set(mx, 0.012 + ovenH + 0.074, mz);
+            grp.add(knob);
+          }
+        }
+
+        // 4) Vattenkanna bredvid ugnen på plåtunderlaget (höger sida)
+        const cx = w * 0.28, cz = d * 0.08;
+        const canBody = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.24, 18), canMat);
+        canBody.position.set(cx, 0.012 + 0.12, cz);
+        canBody.castShadow = true;
+        grp.add(canBody);
+        // Pip med stril & bärhandtag
+        const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.020, 0.22, 10), canMat);
+        spout.position.set(cx - 0.13, 0.012 + 0.17, cz);
+        spout.rotation.z = 0.78;
+        grp.add(spout);
+        const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.014, 0.025, 12), MATS.chrome);
+        rose.position.set(cx - 0.21, 0.012 + 0.25, cz);
+        rose.rotation.z = 0.78;
+        grp.add(rose);
+        const handle = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.011, 8, 16, Math.PI * 1.2), canMat);
+        handle.position.set(cx + 0.06, 0.012 + 0.17, cz);
+        handle.rotation.z = -0.5;
+        grp.add(handle);
       } else if (item.type === 'ecoride') {
         // Svart Ecoride Elcykel (185 x 65 x 112 cm, 28" hjul, pakethållarbatteri)
         const frameMat = new THREE.MeshStandardMaterial({ color: item.color || '#1b1d20', roughness: 0.35, metalness: 0.5 });
@@ -4277,6 +4349,17 @@
               }
             });
           }
+          // Lägg till flyttbar hallspegel + byt ut altanens utemöbelgrupp mot Bánh căn-ugn (en gång)
+          if (!data.settings || !data.settings.patioV24Added) {
+            const pIdx = state.furniture.findIndex(f => f.id === 'def-patio');
+            if (pIdx !== -1) state.furniture.splice(pIdx, 1);
+            ['def-hallmirror', 'def-banhcan'].forEach(gid => {
+              if (!state.furniture.some(f => f.id === gid)) {
+                const gDef = DEFAULT_FURNITURE.find(f => f.id === gid);
+                if (gDef) state.furniture.push(JSON.parse(JSON.stringify(gDef)));
+              }
+            });
+          }
         } else {
           state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
         }
@@ -4293,6 +4376,7 @@
           }
           state.plantsV17Added = true;
           state.techV23Added = true;
+          state.patioV24Added = true;
           if (typeof data.settings.sunHour === 'number') state.sunHour = data.settings.sunHour;
         }
         // Synka sparat versionsnummer lokalt utan att ändra några möbelpositioner
@@ -4319,6 +4403,7 @@
             wetTileCm: state.wetTileCm,
             plantsV17Added: true,
             techV23Added: true,
+            patioV24Added: true,
             sunHour: state.sunHour
           },
           furniture: state.furniture,

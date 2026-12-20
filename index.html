@@ -2215,7 +2215,9 @@
         rum1: '1/2-Rum 1',
         rum2: '1/2-Rum 2',
         bad: 'WC / Dusch',
-        entre: 'Entré / Tvätt'
+        wc: 'Lilla WC',
+        tvatt: 'Tvätt',
+        entre: 'Entré'
       };
       indoorLightsGroup.userData.lightNames = ROOM_LIGHT_NAMES;
 
@@ -2296,11 +2298,13 @@
         ['rum1',    11.00, 8.90, 0.82, 3.4],
         ['rum2',    11.00, 11.20, 0.82, 3.4],
         ['bad',     1.55, 9.65, 0.78, 3.4],
+        ['wc',      4.18, 10.15, 0.58, 2.4],
+        ['tvatt',   1.55, 11.75, 0.78, 3.3],
         ['entre',   3.65, 11.65, 0.85, 4.2]
       ].forEach(([lid, lx, lz, inten, dist]) => {
         const lightY = fy + wh - 0.28;
         addRoomPointLight(lid, lx, lightY, lz, inten, dist, false);
-        addSphericalOrb(lid, lx, lightY, lz, 0.10, 0.24, 0.32, false);
+        addSphericalOrb(lid, lx, lightY, lz, lid === 'wc' ? 0.08 : 0.10, lid === 'wc' ? 0.19 : 0.24, 0.30, false);
       });
 
       scene.add(houseGroup);
@@ -2470,38 +2474,38 @@
 
       // Svart kontrasttak-platta & svarta takrails
       car.add(makeBox(1.94, 0.055, W - 0.42, glossBlack, -0.56, 1.565, 0));
-      [-W / 2 + 0.26, W / 2 - 0.26].forEach(rz => {
-        car.add(makeBox(1.75, 0.035, 0.035, glossBlack, -0.58, 1.615, rz));
-      });
-      // Svart nedre SUV-hasplåt/tröskel runt om
-      car.add(makeBox(L - 0.24, 0.13, W - 0.08, darkTrim, 0, 0.19, 0));
+      // 4) Ikoniska vertikala L-formade Volvo-bakljus som följer C-stolpens lutning & bakluckans hörn tätt
+      const addTailSeg = (p0, p1, thickX, thickZ, mat) => {
+        const dir = new THREE.Vector3().subVectors(p1, p0);
+        const len = dir.length();
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(thickX, len, thickZ), mat);
+        seg.position.copy(p0).addScaledVector(dir, 0.5);
+        seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        car.add(seg);
+      };
+      [-1, 1].forEach(side => {
+        // Övre C-stolpslykta (följer bakrutans ytterkant dikt an mot kupén)
+        const cBot = new THREE.Vector3(-L / 2 + 0.14, 1.03, side * 0.735);
+        const cTop = new THREE.Vector3(-1.60, 1.50, side * 0.725);
+        addTailSeg(cBot, cTop, 0.048, 0.082, glossBlack);
+        addTailSeg(
+          new THREE.Vector3(cBot.x - 0.018, cBot.y + 0.02, side * 0.742),
+          new THREE.Vector3(cTop.x - 0.018, cTop.y - 0.02, side * 0.732),
+          0.026, 0.048, rearLED
+        );
 
-      // 3) Stängd EX40-frontgrill med diagonal Volvo-ribba + "Thors hammare" LED-strålkastare
-      car.add(makeBox(0.04, 0.26, 0.72, crystalWhite, L / 2 + 0.01, 0.56, 0));
-      const diag = makeBox(0.02, 0.024, 0.44, MATS.chrome, L / 2 + 0.035, 0.68, 0, false, false);
-      diag.rotation.x = 0.52;
-      car.add(diag);
-      const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 16), MATS.chrome);
-      badge.rotation.z = Math.PI / 2;
-      badge.position.set(L / 2 + 0.035, 0.69, 0);
-      car.add(badge);
+        // Mellandel som mjukt binder ihop C-stolpen med karossens bakskuldra
+        const sBot = new THREE.Vector3(-L / 2 - 0.018, 0.86, side * 0.775);
+        addTailSeg(sBot, cBot, 0.052, 0.088, glossBlack);
+        addTailSeg(
+          new THREE.Vector3(sBot.x - 0.014, sBot.y + 0.01, side * 0.778),
+          new THREE.Vector3(cBot.x - 0.018, cBot.y + 0.01, side * 0.742),
+          0.028, 0.050, rearLED
+        );
 
-      // Thors hammare framlyktor på vänster & höger sida
-      [-0.66, 0.66].forEach(lz => {
-        car.add(makeBox(0.05, 0.13, 0.34, glossBlack, L / 2 - 0.01, 0.72, lz));
-        car.add(makeBox(0.055, 0.024, 0.24, frontLED, L / 2, 0.77, lz, false, false));
-        car.add(makeBox(0.055, 0.095, 0.026, frontLED, L / 2, 0.735, lz + (lz > 0 ? -0.10 : 0.10), false, false));
-      });
-      // Registreringsskylt fram & bak
-      car.add(makeBox(0.02, 0.11, 0.48, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), L / 2 + 0.03, 0.36, 0));
-      car.add(makeBox(0.02, 0.11, 0.48, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), -L / 2 - 0.01, 0.48, 0));
-
-      // 4) Ikoniska vertikala L-formade Volvo-bakljus längs C-stolpen
-      [-0.78, 0.78].forEach(lz => {
-        const tailVert = makeBox(0.06, 0.56, 0.09, rearLED, -L / 2 + 0.06, 0.88, lz, false, false);
-        tailVert.rotation.z = -0.22;
-        car.add(tailVert);
-        car.add(makeBox(0.055, 0.09, 0.30, rearLED, -L / 2 - 0.01, 0.82, lz + (lz > 0 ? -0.10 : 0.10), false, false));
+        // Nedre horisontell L-del in över bakluckan med svart infattning & tunn LED-list
+        car.add(makeBox(0.045, 0.082, 0.30, glossBlack, -L / 2 - 0.028, 0.815, side * 0.665, false, false));
+        car.add(makeBox(0.032, 0.046, 0.27, rearLED, -L / 2 - 0.042, 0.833, side * 0.665, false, false));
       });
 
       // Svarta sidospeglar & dörrhandtag

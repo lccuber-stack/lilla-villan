@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.27.4" />
+  <meta name="app-version" content="v1.27.5" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -343,7 +343,6 @@
       }
     }
     @media (max-width: 640px) {
-/* ... existing code ... -->
       .fp-hint-pos {
         display: none;
       }
@@ -396,7 +395,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.27.4</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.27.5</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -500,7 +499,7 @@
       <div id="fp-joy-knob" class="absolute w-11 h-11 rounded-full bg-[#2f3e36]/85 shadow-md border-2 border-white/80 pointer-events-none"></div>
     </div>
     <div class="fixed fp-hint-pos z-20 glass rounded-xl px-3 py-1.5 text-[11px] font-medium text-[#3b4742] pointer-events-none whitespace-nowrap">
-      WASD / Piltangenter för att gå • Shift snabbare • Dra för att se dig omkring • Esc avsluta
+      WASD / Piltangenter för att gå • Dra för att titta • Klicka på möbel för att markera & flytta • Esc avsluta
     </div>
   </div>
 
@@ -830,7 +829,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.27.4</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.27.5</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -872,7 +871,7 @@
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.27.4';
+    const APP_VERSION = 'v1.27.5';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
@@ -1416,7 +1415,7 @@
 
       MATS.extWall     = new THREE.MeshStandardMaterial({ map: panelTex, bumpMap: panelBump, bumpScale: 0.028, roughness: 0.84 });
       MATS.intWall     = new THREE.MeshStandardMaterial({ color: 0xf7f7f4, emissive: 0xffffff, emissiveIntensity: 0.08, roughness: 0.88 });
-      MATS.intWall.userData.maxEnvIntensity = 0.42;
+      MATS.intWall.userData.maxEnvIntensity = 0.22;
       // Elittak – skivor (Klarvit NCS S 0500-N, 60x120 cm i halvförband) + slätt gipstak för badrum
       const ceilingTex = createTexture((ctx, s) => {
         ctx.fillStyle = '#f4f4f1';
@@ -1442,6 +1441,7 @@
       MATS.fasciaBrown = new THREE.MeshStandardMaterial({ color: 0x3b2f2a, roughness: 0.46, metalness: 0.24 });
       MATS.frameOut    = new THREE.MeshStandardMaterial({ color: 0x35393e, roughness: 0.42, metalness: 0.28 });
       MATS.frameIn     = new THREE.MeshStandardMaterial({ color: 0xeae9e3, roughness: 0.58 });
+      MATS.frameIn.userData.maxEnvIntensity = 0.20;
       MATS.doorDark    = new THREE.MeshStandardMaterial({ color: 0x33373c, roughness: 0.48, metalness: 0.15 });
       MATS.glass       = new THREE.MeshPhysicalMaterial({ color: 0xa6cbe0, transparent: true, opacity: 0.42, roughness: 0.06, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.05 });
       MATS.showerGlass = new THREE.MeshPhysicalMaterial({ color: 0xcce8f4, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.08, clearcoat: 1.0 });
@@ -1455,7 +1455,9 @@
       MATS.whiteFence  = new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: 0.62 });
       MATS.foundation  = new THREE.MeshStandardMaterial({ color: 0x676b6f, roughness: 0.90 });
       MATS.cabWhite    = new THREE.MeshStandardMaterial({ color: 0xefefe9, roughness: 0.36, metalness: 0.03 });
+      MATS.cabWhite.userData.maxEnvIntensity = 0.20;
       MATS.cabRecess   = new THREE.MeshStandardMaterial({ color: 0xe3e3dc, roughness: 0.44, metalness: 0.02 });
+      MATS.cabRecess.userData.maxEnvIntensity = 0.20;
       MATS.cabSeam     = new THREE.MeshStandardMaterial({ color: 0xbec2be, roughness: 0.72 });
       MATS.fusionGrey  = new THREE.MeshStandardMaterial({ map: fusionGreyTex, roughness: 0.24, metalness: 0.08 });
       MATS.steel       = new THREE.MeshStandardMaterial({ color: 0xbec4ca, roughness: 0.22, metalness: 0.85 });
@@ -1898,6 +1900,8 @@
       ], true, -1);
 
       // Vitmålad innerväggsfinish på de invändiga hörnkanterna vid pianot (Z = 7.812) och vid entrén (Z = 12.288)
+      houseGroup.add(makeBox(wt, wh, 0.008, MATS.intWall, 4.50 - wt / 2, fy, 7.50 + wt + 0.004, false, true));
+      houseGroup.add(makeBox(wt, wh, 0.008, MATS.intWall, 4.50 - wt / 2, fy, 12.60 - wt - 0.004, false, true));
       // Entrétrappa i betong + skärmtak över ytterdörren + 2 infällda downlights + Tesla Wall Connector på södra fasaden
       houseGroup.add(makeBox(1.85, 0.14, 1.15, MATS.foundation, 3.35, 0.01, 13.58));
       houseGroup.add(makeBox(1.96, 0.13, 1.05, MATS.trimDark, 3.35, fy + 2.22, 13.52));
@@ -2282,7 +2286,8 @@
 
       // 5b) Taklampor (kökets 3-armade lampa över matbordet, 3 runda kökslampor & nya vardagsrumslampan – syns när taket är dolt/på)
       const lampCordMat = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.7 });
-      const lampKitchenBlack = new THREE.MeshStandardMaterial({ color: 0x23272c, roughness: 0.45, metalness: 0.35 });
+      const lampKitchenBlack = new THREE.MeshStandardMaterial({ color: 0x202429, roughness: 0.54, metalness: 0.18 });
+      lampKitchenBlack.userData.maxEnvIntensity = 0.35;
       const lampWarm = new THREE.MeshStandardMaterial({ color: 0xfff8eb, emissive: 0xffe8bd, emissiveIntensity: 0.55, roughness: 0.4 });
       const lampWood = new THREE.MeshStandardMaterial({ color: 0x5a422e, roughness: 0.48, metalness: 0.04 });
       const lampWoodWarm = new THREE.MeshStandardMaterial({ color: 0x6b4c32, roughness: 0.50, metalness: 0.04 });
@@ -2298,10 +2303,10 @@
         shade.position.set(2.65, ceilY - 0.72, 6.10 + dz);
         houseGroup.add(shade);
       });
-      // 3 runda taklampor (plafonder) längs köksgången – svarta med sfärisk ljuskälla inuti
+      // 3 runda taklampor (plafonder) längs köksgången – svarta med sfärisk ljuskälla snyggt infälld underifrån
       [[1.38, 5.15], [1.38, 6.95], [3.15, 8.55]].forEach(([lx, lz]) => {
-        const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 20), lampKitchenBlack);
-        pl.position.set(lx, ceilY - 0.035, lz);
+        const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 20), lampKitchenBlack);
+        pl.position.set(lx, ceilY - 0.032, lz);
         houseGroup.add(pl);
       });
       // Skiktad träfärgad pendellampa i vardagsrummet (enligt bild)
@@ -2315,14 +2320,13 @@
       [
         [0.13, 0.06, 0.00, lampWoodWarm],
         [0.20, 0.075, -0.06, lampWood],
-        [0.24, 0.08, -0.13, lampWoodWarm],
-        [0.19, 0.07, -0.20, lampWood],
-        [0.12, 0.06, -0.26, lampWoodWarm]
-      ].forEach(([r, h, dy, mat]) => {
-        const ring = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.86, r, h, 24), mat);
-        ring.position.set(lrX, ceilY - 0.42 + dy, lrZ);
-        ring.castShadow = false;
-        houseGroup.add(ring);
+        [0.25, 0.085, -0.13, lampWoodWarm],
+        [0.20, 0.075, -0.20, lampWood],
+        [0.13, 0.06, -0.26, lampWoodWarm]
+      ].forEach(([rad, th, dy, mat]) => {
+        const tier = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.86, rad, th, 20), mat);
+        tier.position.set(lrX, ceilY - 0.40 + dy, lrZ);
+        houseGroup.add(tier);
       });
 
       // IKEA REGNSKUR / SUNNEBY taklampa i Sovrum 1 (Ø 50 cm, höjd 46 cm, vit takkopp, vit sladd & veckad textilskärm)
@@ -2330,13 +2334,12 @@
       const sr1ShadeY = ceilY - 0.56; // Center på lampskärmen (botten vid ~1.83 m så man går fritt under i 1st Person)
       const sunnebyWhite = new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.45 });
       const regnskurFabric = new THREE.MeshStandardMaterial({
-        color: 0xf8f8f5,
-        emissive: 0xffe6bd,
-        emissiveIntensity: 0.14,
-        roughness: 0.88,
+        color: 0xfbfaf6,
+        roughness: 0.90,
         transparent: true,
-        opacity: 0.78,
-        side: THREE.DoubleSide
+        opacity: 0.82,
+        side: THREE.DoubleSide,
+        depthWrite: false
       });
       regnskurFabric.userData.maxEnvIntensity = 0.15;
       const regnskurRibMat = new THREE.MeshStandardMaterial({ color: 0xe6e6e1, roughness: 0.85 });
@@ -2492,14 +2495,14 @@
         addSphericalOrb('kok_matbord', 2.65, ceilY - 0.76, 6.10 + dz, 0.052, 0.13, 0.22, true);
       });
 
-      // 2) 3 runda taklampor (plafonder) längs köksgången – sfärisk ljuskälla i varje lampa
+      // 2) 3 runda taklampor (plafonder) längs köksgången – sfärisk ljuskälla i varje lampa (sticker ej upp genom ovansidan)
       [
         ['kok_plafond_1', 1.38, 5.15],
         ['kok_plafond_2', 1.38, 6.95],
         ['kok_plafond_3', 3.15, 8.55]
       ].forEach(([lid, lx, lz]) => {
         addRoomPointLight(lid, lx, ceilY - 0.14, lz, 0.55, 3.6, false);
-        addSphericalOrb(lid, lx, ceilY - 0.065, lz, 0.072, 0.17, 0.26, true);
+        addSphericalOrb(lid, lx, ceilY - 0.072, lz, 0.048, 0.13, 0.26, true);
       });
 
       // 3) Vardagsrum: sfärisk ljuskälla inuti den skiktade träpendeln (skuggkastande så ljuset inte läcker in i släckta sovrum)
@@ -5240,7 +5243,18 @@
         if (state.firstPerson) {
           downX = lastX = e.clientX;
           downY = lastY = e.clientY;
-          isOrbiting = true;
+          const hit = pickFurniture(e.clientX, e.clientY);
+          if (hit && hit.id === state.selectedId) {
+            isDraggingItem = true;
+            isOrbiting = false;
+            dragSnapshotPushed = false;
+            const fl = intersectFloor(e.clientX, e.clientY);
+            const item = state.furniture.find(f => f.id === hit.id);
+            if (fl && item) dragOffset.set(item.x - fl.x, 0, item.z - fl.z);
+          } else {
+            isDraggingItem = false;
+            isOrbiting = true;
+          }
           return;
         }
 
@@ -5277,7 +5291,7 @@
         if (!activeTouches.has(e.pointerId)) return;
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-        if (state.firstPerson) {
+        if (state.firstPerson && !isDraggingItem) {
           const dx = e.clientX - lastX;
           const dy = e.clientY - lastY;
           lastX = e.clientX; lastY = e.clientY;
@@ -5307,7 +5321,7 @@
         if (isDraggingItem && state.selectedId) {
           const fl = intersectFloor(e.clientX, e.clientY);
           const item = state.furniture.find(f => f.id === state.selectedId);
-          if (fl && item) {
+          if (fl && item && (!state.firstPerson || Math.hypot(fl.x - fpState.pos.x, fl.z - fpState.pos.z) < 14)) {
             if (!dragSnapshotPushed) { pushUndo(); dragSnapshotPushed = true; }
             let nx = fl.x + dragOffset.x;
             let nz = fl.z + dragOffset.z;
@@ -5378,39 +5392,23 @@
         }
 
         const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
-        // Klick / tap utan drag -> kolla först klick på lampa, annars markera/avmarkera möbel
+        // Klick / tap utan drag -> kolla först klick på lampa, annars markera/avmarkera möbel (fungerar i både vanlig vy och 1st Person)
         if (moved < 6 && activeTouches.size === 0 && !isPanning) {
-          if (state.firstPerson) {
-            const lightHit = pickLightSource(e.clientX, e.clientY);
-            const furnHit = pickFurniture(e.clientX, e.clientY);
-            if (lightHit && (!furnHit || lightHit.distance <= furnHit.distance + 0.15)) {
-              toggleRoomLight(lightHit.lightId);
-            } else if (furnHit) {
-              const clickedItem = state.furniture.find(f => f.id === furnHit.id);
-              if (clickedItem && clickedItem.type === 'floorlamp') {
-                clickedItem.lightOn = !(clickedItem.lightOn !== false);
-                rebuildFurnitureItem(clickedItem.id);
-                saveState();
-                showToast(`${clickedItem.name}: ${clickedItem.lightOn ? 'Tänd' : 'Släckt'}`, 1600);
-              }
+          const lightHit = pickLightSource(e.clientX, e.clientY);
+          const furnHit = pickFurniture(e.clientX, e.clientY);
+          if (lightHit && (!furnHit || lightHit.distance <= furnHit.distance + 0.15)) {
+            toggleRoomLight(lightHit.lightId);
+          } else if (furnHit) {
+            const clickedItem = state.furniture.find(f => f.id === furnHit.id);
+            if (clickedItem && clickedItem.type === 'floorlamp') {
+              clickedItem.lightOn = !(clickedItem.lightOn !== false);
+              rebuildFurnitureItem(clickedItem.id);
+              saveState();
+              showToast(`${clickedItem.name}: ${clickedItem.lightOn ? 'Tänd' : 'Släckt'}`, 1600);
             }
-          } else {
-            const lightHit = pickLightSource(e.clientX, e.clientY);
-            const furnHit = pickFurniture(e.clientX, e.clientY);
-            if (lightHit && (!furnHit || lightHit.distance <= furnHit.distance + 0.15)) {
-              toggleRoomLight(lightHit.lightId);
-            } else if (furnHit) {
-              const clickedItem = state.furniture.find(f => f.id === furnHit.id);
-              if (clickedItem && clickedItem.type === 'floorlamp') {
-                clickedItem.lightOn = !(clickedItem.lightOn !== false);
-                rebuildFurnitureItem(clickedItem.id);
-                saveState();
-                showToast(`${clickedItem.name}: ${clickedItem.lightOn ? 'Tänd' : 'Släckt'}`, 1600);
-              }
-              selectFurniture(furnHit.id);
-            } else if (state.selectedId) {
-              selectFurniture(null);
-            }
+            selectFurniture(furnHit.id);
+          } else if (state.selectedId) {
+            selectFurniture(null);
           }
         }
 
@@ -6698,7 +6696,10 @@
     function getCameraFocusPosition(isCar, isOutdoor, isShed) {
       let fx = null;
       let fz = null;
-      if (camera && floorPlane && raycaster) {
+      if (state.firstPerson) {
+        fx = fpState.pos.x - Math.sin(fpState.yaw) * 1.8;
+        fz = fpState.pos.z - Math.cos(fpState.yaw) * 1.8;
+      } else if (camera && floorPlane && raycaster) {
         raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
         const hit = new THREE.Vector3();
         if (raycaster.ray.intersectPlane(floorPlane, hit)) {
@@ -6762,7 +6763,7 @@
       }
       state.furniture.push(item);
       syncAllFurniture();
-      if (!isOutdoor) setRoofVisible(false);
+      if (!isOutdoor && !state.firstPerson) setRoofVisible(false);
       selectFurniture(item.id);
       closeAllDrawers();
       saveState();

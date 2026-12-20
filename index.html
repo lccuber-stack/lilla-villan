@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.26.0" />
+  <meta name="app-version" content="v1.27.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -293,6 +293,15 @@
       top: calc(68px + var(--safe-top));
       right: calc(12px + var(--safe-right));
     }
+    .fp-joy-pos {
+      left: calc(18px + var(--safe-left));
+      bottom: calc(78px + var(--safe-bottom));
+    }
+    .fp-hint-pos {
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(74px + var(--safe-bottom));
+    }
     #drawer-rooms, #drawer-furniture, #drawer-settings {
       bottom: auto;
       max-height: calc(100dvh - 148px - var(--safe-top) - var(--safe-bottom));
@@ -369,6 +378,13 @@
         bottom: calc(58px + max(8px, calc(var(--safe-bottom) - 10px)));
         width: auto !important;
       }
+      .fp-joy-pos {
+        left: calc(14px + var(--safe-left));
+        bottom: calc(64px + max(8px, calc(var(--safe-bottom) - 10px)));
+      }
+      .fp-hint-pos {
+        display: none;
+      }
       .drawer-pos {
         top: calc(76px + var(--safe-top));
         left: calc(8px + var(--safe-left));
@@ -414,7 +430,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.26.0</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.27.0</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -493,6 +509,7 @@
     <button id="view-plan" class="bottom-nav-btn view-btn pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-[#3b4742]">Planvy</button>
     <button id="view-top" class="bottom-nav-btn view-btn pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-[#3b4742]">Uppifrån</button>
     <button id="view-area" class="bottom-nav-btn view-btn pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-[#3b4742]">Kvarter</button>
+    <button id="view-fp" class="bottom-nav-btn view-btn pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-[#3b4742]">1st Person</button>
     <div class="w-px h-5 bg-black/10 mx-0.5 shrink-0"></div>
     <button id="btn-toggle-roof" class="bottom-nav-btn pill-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap flex items-center gap-1.5 text-[#1c2421] hover:bg-black/5">
       <span id="roof-dot" class="w-2 h-2 rounded-full bg-emerald-600"></span>
@@ -502,6 +519,17 @@
       Magnet
     </button>
   </nav>
+
+  <!-- Förstapersons-HUD: Touch-joystick (iPhone/iPad) & diskret kontrolltips (Mac/PC) -->
+  <div id="fp-hud" class="hidden">
+    <div id="fp-joy-base" class="fixed fp-joy-pos z-30 w-28 h-28 rounded-full glass flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing">
+      <div class="w-16 h-16 rounded-full border border-[#2f3e36]/15 pointer-events-none"></div>
+      <div id="fp-joy-knob" class="absolute w-11 h-11 rounded-full bg-[#2f3e36]/85 shadow-md border-2 border-white/80 pointer-events-none"></div>
+    </div>
+    <div class="fixed fp-hint-pos z-20 glass rounded-xl px-3 py-1.5 text-[11px] font-medium text-[#3b4742] pointer-events-none whitespace-nowrap">
+      WASD / Piltangenter för att gå • Shift snabbare • Dra för att se dig omkring • Esc avsluta
+    </div>
+  </div>
 
   <!-- Inspektör för markerad möbel -->
   <aside id="inspector-panel" class="fixed inspector-pos z-30 w-72 glass rounded-2xl p-3.5 transition-all duration-200 opacity-0 pointer-events-none translate-y-3">
@@ -821,7 +849,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.26.0</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.27.0</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -863,7 +891,7 @@
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.26.0';
+    const APP_VERSION = 'v1.27.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
@@ -1058,6 +1086,7 @@
       sunHour: 14.0,
       roomLights: {},
       activeView: 'ext',
+      firstPerson: false,
       selectedId: null,
       furniture: [],
       scenes: [],
@@ -1077,6 +1106,19 @@
     let lastDayFactor = 1.0;
     let deferredInstallPrompt = null;
     const mowerState = { x: 4.5, z: -6.2, angle: 0.4, speed: 0.85 };
+    const fpState = {
+      pos: new THREE.Vector3(6.6, H.FLOOR_Y, 9.6),
+      groundY: H.FLOOR_Y,
+      eyeHeight: 1.65,
+      yaw: 0.72,
+      pitch: -0.04,
+      keys: {},
+      joyX: 0,
+      joyY: 0,
+      joyPointerId: null,
+      speed: 2.9,
+      sprintSpeed: 4.9
+    };
     const furnitureMeshes = new Map();
     const labelElements = new Map();
     const personLabelElements = new Map();
@@ -4820,6 +4862,136 @@
       return false;
     }
 
+    // Kollisionskontroll för förstapersonsläget (släpper igenom alla innerdörrar samt ytterdörr & altandörr)
+    function isInsideFPDoorway(x, z) {
+      // Ytterdörr (södra entréväggen)
+      if (x >= 3.12 && x <= 4.18 && z >= 12.42 && z <= 13.22) return true;
+      // Dubbel altandörr (norra innergårdsväggen korta flygeln)
+      if (x >= 6.68 && x <= 8.22 && z >= 7.25 && z <= 8.05) return true;
+      return false;
+    }
+
+    function checkFPCollision(nx, nz) {
+      if (nx < -24 || nx > 42 || nz < -24 || nz > 74) return true;
+      if (isInsideFPDoorway(nx, nz)) return false;
+      const r = 0.22;
+      for (let i = 0; i < STATIC_COLLIDERS.length; i++) {
+        const c = STATIC_COLLIDERS[i];
+        if (nx + r > c[0] && nx - r < c[2] && nz + r > c[1] && nz - r < c[3]) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function getGroundHeightAt(x, z) {
+      const inLongWing = x >= 0.0 && x <= 4.50 && z >= 0.0 && z <= 13.00;
+      const inShortWing = x >= 4.50 && x <= 12.50 && z >= 7.50 && z <= 12.60;
+      const onPatio = x >= 4.50 && x <= 9.20 && z >= 3.70 && z <= 7.50;
+      if (inLongWing || inShortWing || onPatio) return H.FLOOR_Y;
+      const inShed = x >= 10.60 && x <= 13.40 && z >= -3.40 && z <= -0.20;
+      if (inShed) return 0.145;
+      const onPlot178 = x >= -2.20 && x <= 15.20 && z >= -13.00 && z <= 18.20;
+      if (onPlot178) return 0.02;
+      const onRoads = (z >= 18.20 && z <= 24.60) || (x >= 31.80 && x <= 39.40);
+      if (onRoads) return 0.01;
+      return -0.44;
+    }
+
+    function enterFirstPerson() {
+      if (state.firstPerson) return;
+      state.firstPerson = true;
+      selectFurniture(null);
+      closeAllDrawers();
+      setRoofVisible(true);
+      setActiveViewBtn('view-fp');
+
+      // Starta i vardagsrummet i ögonhöjd vänd mot kök, piano & altandörr (eller vid nuvarande fria kameramål)
+      let sx = 6.65, sz = 9.75;
+      if (camCtrl && camCtrl.target) {
+        const tx = camCtrl.target.x, tz = camCtrl.target.z;
+        if (tx > -18 && tx < 38 && tz > -18 && tz < 65 && !checkFPCollision(tx, tz)) {
+          sx = tx;
+          sz = tz;
+        }
+      }
+      fpState.pos.set(sx, getGroundHeightAt(sx, sz), sz);
+      fpState.groundY = fpState.pos.y;
+      fpState.yaw = 0.65;
+      fpState.pitch = -0.04;
+      fpState.keys = {};
+      fpState.joyX = 0;
+      fpState.joyY = 0;
+
+      camera.fov = 62;
+      camera.updateProjectionMatrix();
+
+      const hud = document.getElementById('fp-hud');
+      if (hud) hud.classList.remove('hidden');
+      const zoomBtns = document.querySelector('.zoom-pos');
+      if (zoomBtns) zoomBtns.classList.add('hidden');
+
+      showToast('1st Person: Gå med WASD / piltangenter eller joystick, dra för att titta', 3200);
+    }
+
+    function exitFirstPerson() {
+      if (!state.firstPerson) return;
+      state.firstPerson = false;
+      fpState.keys = {};
+      fpState.joyX = 0;
+      fpState.joyY = 0;
+
+      camera.fov = 44;
+      camera.updateProjectionMatrix();
+
+      const hud = document.getElementById('fp-hud');
+      if (hud) hud.classList.add('hidden');
+      const zoomBtns = document.querySelector('.zoom-pos');
+      if (zoomBtns) zoomBtns.classList.remove('hidden');
+    }
+
+    function updateFirstPerson(dt) {
+      if (!state.firstPerson || !camera) return;
+
+      let moveFwd = 0;
+      let moveRight = 0;
+      if (fpState.keys['w'] || fpState.keys['arrowup']) moveFwd += 1;
+      if (fpState.keys['s'] || fpState.keys['arrowdown']) moveFwd -= 1;
+      if (fpState.keys['d'] || fpState.keys['arrowright']) moveRight += 1;
+      if (fpState.keys['a'] || fpState.keys['arrowleft']) moveRight -= 1;
+
+      moveFwd += -fpState.joyY;
+      moveRight += fpState.joyX;
+
+      const mag = Math.hypot(moveFwd, moveRight);
+      if (mag > 0.01) {
+        const norm = mag > 1 ? 1 / mag : 1;
+        const f = moveFwd * norm;
+        const r = moveRight * norm;
+        const spd = fpState.keys['shift'] ? fpState.sprintSpeed : fpState.speed;
+
+        const sinY = Math.sin(fpState.yaw);
+        const cosY = Math.cos(fpState.yaw);
+        const dx = (-sinY * f + cosY * r) * spd * dt;
+        const dz = (-cosY * f - sinY * r) * spd * dt;
+
+        const nx = fpState.pos.x + dx;
+        const nz = fpState.pos.z + dz;
+        if (!checkFPCollision(nx, fpState.pos.z)) fpState.pos.x = nx;
+        if (!checkFPCollision(fpState.pos.x, nz)) fpState.pos.z = nz;
+      }
+
+      const targetGround = getGroundHeightAt(fpState.pos.x, fpState.pos.z);
+      fpState.groundY += (targetGround - fpState.groundY) * Math.min(1, dt * 10);
+
+      const eyeY = fpState.groundY + fpState.eyeHeight;
+      camera.position.set(fpState.pos.x, eyeY, fpState.pos.z);
+      const lookX = fpState.pos.x - Math.sin(fpState.yaw) * Math.cos(fpState.pitch);
+      const lookY = eyeY + Math.sin(fpState.pitch);
+      const lookZ = fpState.pos.z - Math.cos(fpState.yaw) * Math.cos(fpState.pitch);
+      camera.lookAt(lookX, lookY, lookZ);
+    }
+
     const pointer = new THREE.Vector2();
     let isOrbiting = false, isPanning = false, isDraggingItem = false, isPassingThrough = false;
     let dragOffset = new THREE.Vector3();
@@ -4885,12 +5057,20 @@
 
       dom.addEventListener('wheel', e => {
         e.preventDefault();
+        if (state.firstPerson) return;
         camCtrl.zoomBy(e.deltaY > 0 ? 1.10 : 0.91);
       }, { passive: false });
 
       dom.addEventListener('pointerdown', e => {
         dom.setPointerCapture(e.pointerId);
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (state.firstPerson) {
+          downX = lastX = e.clientX;
+          downY = lastY = e.clientY;
+          isOrbiting = true;
+          return;
+        }
 
         if (activeTouches.size === 2) {
           isOrbiting = false; isPanning = false; isDraggingItem = false;
@@ -4924,6 +5104,17 @@
       dom.addEventListener('pointermove', e => {
         if (!activeTouches.has(e.pointerId)) return;
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (state.firstPerson) {
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          lastX = e.clientX; lastY = e.clientY;
+          if (isOrbiting) {
+            fpState.yaw -= dx * 0.0042;
+            fpState.pitch = THREE.MathUtils.clamp(fpState.pitch - dy * 0.0036, -1.25, 1.25);
+          }
+          return;
+        }
 
         if (activeTouches.size === 2) {
           const pts = Array.from(activeTouches.values());
@@ -5016,21 +5207,37 @@
         const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
         // Klick / tap utan drag -> kolla först klick på lampa, annars markera/avmarkera möbel
         if (moved < 6 && activeTouches.size === 0 && !isPanning) {
-          const lightHit = pickLightSource(e.clientX, e.clientY);
-          const furnHit = pickFurniture(e.clientX, e.clientY);
-          if (lightHit && (!furnHit || lightHit.distance <= furnHit.distance + 0.15)) {
-            toggleRoomLight(lightHit.lightId);
-          } else if (furnHit) {
-            const clickedItem = state.furniture.find(f => f.id === furnHit.id);
-            if (clickedItem && clickedItem.type === 'floorlamp') {
-              clickedItem.lightOn = !(clickedItem.lightOn !== false);
-              rebuildFurnitureItem(clickedItem.id);
-              saveState();
-              showToast(`${clickedItem.name}: ${clickedItem.lightOn ? 'Tänd' : 'Släckt'}`, 1600);
+          if (state.firstPerson) {
+            const lightHit = pickLightSource(e.clientX, e.clientY);
+            const furnHit = pickFurniture(e.clientX, e.clientY);
+            if (lightHit && (!furnHit || lightHit.distance <= furnHit.distance + 0.15)) {
+              toggleRoomLight(lightHit.lightId);
+            } else if (furnHit) {
+              const clickedItem = state.furniture.find(f => f.id === furnHit.id);
+              if (clickedItem && clickedItem.type === 'floorlamp') {
+                clickedItem.lightOn = !(clickedItem.lightOn !== false);
+                rebuildFurnitureItem(clickedItem.id);
+                saveState();
+                showToast(`${clickedItem.name}: ${clickedItem.lightOn ? 'Tänd' : 'Släckt'}`, 1600);
+              }
             }
-            selectFurniture(furnHit.id);
-          } else if (state.selectedId) {
-            selectFurniture(null);
+          } else {
+            const lightHit = pickLightSource(e.clientX, e.clientY);
+            const furnHit = pickFurniture(e.clientX, e.clientY);
+            if (lightHit && (!furnHit || lightHit.distance <= furnHit.distance + 0.15)) {
+              toggleRoomLight(lightHit.lightId);
+            } else if (furnHit) {
+              const clickedItem = state.furniture.find(f => f.id === furnHit.id);
+              if (clickedItem && clickedItem.type === 'floorlamp') {
+                clickedItem.lightOn = !(clickedItem.lightOn !== false);
+                rebuildFurnitureItem(clickedItem.id);
+                saveState();
+                showToast(`${clickedItem.name}: ${clickedItem.lightOn ? 'Tänd' : 'Släckt'}`, 1600);
+              }
+              selectFurniture(furnHit.id);
+            } else if (state.selectedId) {
+              selectFurniture(null);
+            }
           }
         }
 
@@ -5702,24 +5909,28 @@
 
       // Vylägen
       document.getElementById('view-ext').onclick = () => {
+        exitFirstPerson();
         setRoofVisible(true);
         setActiveViewBtn('view-ext');
         const o = getFocusOrigin();
         camCtrl.setView(o.x, o.y, o.z, 22, 0.72, 1.05);
       };
       document.getElementById('view-plan').onclick = () => {
+        exitFirstPerson();
         setRoofVisible(false);
         setActiveViewBtn('view-plan');
         const o = getFocusOrigin();
         camCtrl.setView(o.x, 0.5, o.z, 17.5, 0.45, 0.52);
       };
       document.getElementById('view-top').onclick = () => {
+        exitFirstPerson();
         setRoofVisible(false);
         setActiveViewBtn('view-top');
         const o = getFocusOrigin();
         camCtrl.setView(o.x, 0.2, o.z, 18.5, 0.001, 0.05);
       };
       document.getElementById('view-area').onclick = () => {
+        exitFirstPerson();
         setRoofVisible(true);
         setActiveViewBtn('view-area');
         if (!state.showNeighbors) {
@@ -5729,6 +5940,61 @@
           camCtrl.setView(12.0, 0.5, 22.0, 62, 0.52, 0.42);
         }
       };
+      document.getElementById('view-fp').onclick = () => {
+        if (state.firstPerson) {
+          document.getElementById('view-ext').click();
+        } else {
+          enterFirstPerson();
+        }
+      };
+
+      // Touch-joystick för förstapersonsläget (fungerar parallellt med svep-för-att-titta på iPhone/iPad)
+      const joyBase = document.getElementById('fp-joy-base');
+      const joyKnob = document.getElementById('fp-joy-knob');
+      if (joyBase && joyKnob) {
+        const maxR = 36;
+        const updateJoy = (clientX, clientY) => {
+          const rect = joyBase.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          let dx = clientX - cx;
+          let dy = clientY - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxR) {
+            dx = (dx / dist) * maxR;
+            dy = (dy / dist) * maxR;
+          }
+          joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+          fpState.joyX = dx / maxR;
+          fpState.joyY = dy / maxR;
+        };
+        const resetJoy = () => {
+          fpState.joyPointerId = null;
+          fpState.joyX = 0;
+          fpState.joyY = 0;
+          joyKnob.style.transform = 'translate(0px, 0px)';
+        };
+        joyBase.addEventListener('pointerdown', e => {
+          e.stopPropagation();
+          joyBase.setPointerCapture(e.pointerId);
+          fpState.joyPointerId = e.pointerId;
+          updateJoy(e.clientX, e.clientY);
+        });
+        joyBase.addEventListener('pointermove', e => {
+          if (e.pointerId !== fpState.joyPointerId) return;
+          e.stopPropagation();
+          updateJoy(e.clientX, e.clientY);
+        });
+        joyBase.addEventListener('pointerup', e => {
+          if (e.pointerId !== fpState.joyPointerId) return;
+          e.stopPropagation();
+          resetJoy();
+        });
+        joyBase.addEventListener('pointercancel', e => {
+          if (e.pointerId !== fpState.joyPointerId) return;
+          resetJoy();
+        });
+      }
 
       document.getElementById('btn-toggle-roof').onclick = () => setRoofVisible(!state.roofVisible);
 
@@ -5985,6 +6251,12 @@
         btn.className = 'w-full px-3 py-2.5 rounded-xl bg-black/[0.03] hover:bg-black/[0.07] flex items-center justify-between text-left pill-btn';
         btn.innerHTML = `<span class="text-xs font-medium text-[#1c2421]">${r.name}</span><span class="text-[11px] font-semibold text-[#5c6b64]">${r.area}</span>`;
         btn.onclick = () => {
+          if (state.firstPerson) {
+            fpState.pos.set(r.cx, getGroundHeightAt(r.cx, r.cz), r.cz);
+            fpState.groundY = fpState.pos.y;
+            closeAllDrawers();
+            return;
+          }
           if (r.id !== 'tradgard' && r.id !== 'altan') setRoofVisible(false);
           camCtrl.setView(r.cx, 0.8, r.cz, r.camDist, r.theta, r.phi);
           closeAllDrawers();
@@ -6128,32 +6400,53 @@
         e.target.value = '';
       };
 
+      // Installera som app (Chrome / Edge / Docka / Hemskärm)
       const installBtn = document.getElementById('btn-install-app');
       if (installBtn) {
         installBtn.onclick = async () => {
           if (deferredInstallPrompt) {
             deferredInstallPrompt.prompt();
-            await deferredInstallPrompt.userChoice;
+            const choice = await deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') showToast('Lilla Villan installeras som app!');
             deferredInstallPrompt = null;
           } else {
-            showToast('Välj "Dela → Lägg till på hemskärmen" (iOS/iPad) eller "Arkiv → Lägg till i Dock" (Mac)', 4200);
+            showToast('Använd webbläsarens meny (Dela → Lägg till på hemskärmen / i Dock)', 4000);
           }
         };
       }
 
-      // Tangentbordsgenvägar (Ctrl/Cmd+Z för Ångra, Ctrl/Cmd+Shift+Z eller Ctrl+Y för Gör om, Delete)
+      // Tangentbordsgenvägar (Ctrl/Cmd+Z för Ångra, Ctrl/Cmd+Shift+Z eller Ctrl+Y för Gör om, Delete, samt WASD/piltangenter i 1st Person)
       window.addEventListener('keydown', e => {
         const key = e.key.toLowerCase();
+        const inInput = document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA');
+        if (state.firstPerson && !inInput) {
+          if (key === 'escape') {
+            e.preventDefault();
+            document.getElementById('view-ext').click();
+            return;
+          }
+          if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(key)) {
+            e.preventDefault();
+            fpState.keys[key] = true;
+            return;
+          }
+        }
         if ((e.metaKey || e.ctrlKey) && ((key === 'z' && e.shiftKey) || key === 'y')) {
           e.preventDefault();
           performRedo();
         } else if ((e.metaKey || e.ctrlKey) && key === 'z') {
           e.preventDefault();
           performUndo();
-        } else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedId && document.activeElement.tagName !== 'INPUT') {
+        } else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedId && !inInput) {
           document.getElementById('btn-del-item').click();
         }
       });
+
+      window.addEventListener('keyup', e => {
+        const key = e.key.toLowerCase();
+        if (fpState.keys[key]) fpState.keys[key] = false;
+      });
+      window.addEventListener('blur', () => { fpState.keys = {}; });
 
       renderScenesList();
       refreshChargerUI();
@@ -6357,7 +6650,7 @@
         const el = labelElements.get(r.id);
         if (!el) return;
         const isOutdoor = r.id === 'tradgard' || r.id === 'altan';
-        const visible = state.showLabels && (isOutdoor || !state.roofVisible) && camCtrl.radius < 42;
+        const visible = !state.firstPerson && state.showLabels && (isOutdoor || !state.roofVisible) && camCtrl.radius < 42;
         if (!visible) {
           el.style.opacity = '0';
           return;
@@ -6398,7 +6691,11 @@
       }
       if (sunMesh && camera) sunMesh.lookAt(camera.position);
       if (moonMesh && camera) moonMesh.lookAt(camera.position);
-      camCtrl.update(0.14);
+      if (state.firstPerson) {
+        updateFirstPerson(dt);
+      } else {
+        camCtrl.update(0.14);
+      }
       updateRoomLabels();
       updatePersonLabels();
       renderer.render(scene, camera);

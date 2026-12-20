@@ -177,6 +177,7 @@
       height: 100%;
       outline: none;
       touch-action: none;
+      filter: contrast(1.16);
     }
 
     /* Platt, modern glasmorfism */
@@ -2175,7 +2176,7 @@
       ].forEach(([r, h, dy, mat]) => {
         const ring = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.86, r, h, 24), mat);
         ring.position.set(lrX, ceilY - 0.42 + dy, lrZ);
-        ring.castShadow = true;
+        ring.castShadow = false;
         houseGroup.add(ring);
       });
 
@@ -2218,18 +2219,18 @@
       };
       indoorLightsGroup.userData.lightNames = ROOM_LIGHT_NAMES;
 
-      const addSphericalOrb = (lightId, x, y, z, coreR, haloR, hitR, inFixture) => {
+      const addSphericalOrb = (lightId, x, y, z, coreR, haloR, hitR, inFixture = false) => {
         const orbGrp = new THREE.Group();
         orbGrp.position.set(x, y, z);
         orbGrp.userData.isLightOrb = true;
         orbGrp.userData.lightId = lightId;
         orbGrp.userData.inFixture = inFixture;
 
-        const coreMat = new THREE.MeshBasicMaterial({ color: 0xffe0b2, fog: false });
+        const coreMat = new THREE.MeshBasicMaterial({ color: 0xffcf88, fog: false });
         const haloMat = new THREE.MeshBasicMaterial({
-          color: 0xffcf8c,
+          color: 0xffa654,
           transparent: true,
-          opacity: 0.24,
+          opacity: 0.26,
           depthWrite: false,
           fog: false
         });
@@ -2253,16 +2254,24 @@
         indoorLightsGroup.add(orbGrp);
       };
 
-      const addRoomPointLight = (lightId, x, y, z, inten, dist) => {
-        const pt = new THREE.PointLight(0xffe1b8, inten, dist, 1.05);
+      const addRoomPointLight = (lightId, x, y, z, inten, dist, castShadow = false) => {
+        const pt = new THREE.PointLight(0xffb566, inten, dist, 2.0);
         pt.position.set(x, y, z);
         pt.userData.baseIntensity = inten;
         pt.userData.lightId = lightId;
+        if (castShadow) {
+          pt.castShadow = true;
+          pt.shadow.mapSize.width = 256;
+          pt.shadow.mapSize.height = 256;
+          pt.shadow.camera.near = 0.2;
+          pt.shadow.camera.far = dist;
+          pt.shadow.bias = -0.003;
+        }
         indoorLightsGroup.add(pt);
       };
 
-      // 1) Taklampa över matbordet: 3 sfäriska ljuskällor inuti skärmarna (1 gemensam styrning)
-      addRoomPointLight('kok_matbord', 2.65, ceilY - 0.80, 6.10, 0.34, 8.8);
+      // 1) Taklampa över matbordet: 3 sfäriska ljuskällor inuti skärmarna (1 gemensam styrning, skuggkastande mot väggar)
+      addRoomPointLight('kok_matbord', 2.65, ceilY - 0.80, 6.10, 0.95, 5.8, true);
       [-0.30, 0, 0.30].forEach(dz => {
         addSphericalOrb('kok_matbord', 2.65, ceilY - 0.76, 6.10 + dz, 0.052, 0.13, 0.22, true);
       });
@@ -2273,24 +2282,24 @@
         ['kok_plafond_2', 1.38, 6.95],
         ['kok_plafond_3', 3.15, 8.55]
       ].forEach(([lid, lx, lz]) => {
-        addRoomPointLight(lid, lx, ceilY - 0.14, lz, 0.20, 7.0);
+        addRoomPointLight(lid, lx, ceilY - 0.14, lz, 0.55, 3.6, false);
         addSphericalOrb(lid, lx, ceilY - 0.065, lz, 0.072, 0.17, 0.26, true);
       });
 
-      // 3) Vardagsrum: sfärisk ljuskälla inuti den skiktade träpendeln
-      addRoomPointLight('vardagsrum', lrX, ceilY - 0.56, lrZ, 0.486, 11.4);
+      // 3) Vardagsrum: sfärisk ljuskälla inuti den skiktade träpendeln (skuggkastande så ljuset inte läcker in i släckta sovrum)
+      addRoomPointLight('vardagsrum', lrX, ceilY - 0.56, lrZ, 1.25, 7.0, true);
       addSphericalOrb('vardagsrum', lrX, ceilY - 0.55, lrZ, 0.095, 0.27, 0.34, true);
 
-      // 4) Övriga rum utan takarmatur: egen sfärisk ljuskälla i taknivå
+      // 4) Övriga rum utan takarmatur: egen sfärisk ljuskälla med rumsbegränsad räckvidd
       [
-        ['sovrum1', 2.25, 2.00, 0.378, 8.8],
-        ['rum1',    11.00, 8.90, 0.315, 7.8],
-        ['rum2',    11.00, 11.20, 0.315, 7.8],
-        ['bad',     1.55, 9.65, 0.306, 6.8],
-        ['entre',   3.65, 11.65, 0.342, 7.6]
+        ['sovrum1', 2.25, 2.00, 1.00, 4.6],
+        ['rum1',    11.00, 8.90, 0.82, 3.4],
+        ['rum2',    11.00, 11.20, 0.82, 3.4],
+        ['bad',     1.55, 9.65, 0.78, 3.4],
+        ['entre',   3.65, 11.65, 0.85, 4.2]
       ].forEach(([lid, lx, lz, inten, dist]) => {
         const lightY = fy + wh - 0.28;
-        addRoomPointLight(lid, lx, lightY, lz, inten, dist);
+        addRoomPointLight(lid, lx, lightY, lz, inten, dist, false);
         addSphericalOrb(lid, lx, lightY, lz, 0.10, 0.24, 0.32, false);
       });
 
@@ -3709,24 +3718,24 @@
         const isOn = item.lightOn !== false;
         const paperMat = new THREE.MeshStandardMaterial({
           color: item.color || '#f3ebd8',
-          emissive: 0xffe4b0,
-          emissiveIntensity: isOn ? 0.34 : 0.0,
+          emissive: 0xffbe6b,
+          emissiveIntensity: isOn ? 0.36 : 0.0,
           roughness: 0.92,
           transparent: true,
           opacity: isOn ? 0.72 : 0.88,
           depthWrite: false
         });
         const ribMat = new THREE.MeshStandardMaterial({ color: 0xd6cab2, roughness: 0.85 });
-        const bulbCoreMat = new THREE.MeshBasicMaterial({ color: isOn ? 0xffe4b5 : 0x7c8085, fog: false });
+        const bulbCoreMat = new THREE.MeshBasicMaterial({ color: isOn ? 0xffcf88 : 0x5d6166, fog: false });
         const bulbHaloMat = new THREE.MeshBasicMaterial({
-          color: 0xffcf88,
+          color: 0xffa654,
           transparent: true,
-          opacity: 0.28,
+          opacity: 0.30,
           depthWrite: false,
           fog: false
         });
 
-        // Liten mörk bas + 3 sfäriska ljuskällor inuti lampan + varm punktljuskälla
+        // Liten mörk bas + 3 sfäriska ljuskällor inuti lampan + varm skuggkastande punktljuskälla
         grp.add(makeBox(w * 0.82, 0.04, d * 0.82, darkMat, 0, 0, 0));
         const bulbR = Math.min(w, d) * 0.20;
         const haloR = Math.min(w, d) * 0.38;
@@ -3742,14 +3751,20 @@
           }
         });
         const eveningBoost = 1.0 - lastDayFactor * 0.55;
-        const flPt = new THREE.PointLight(0xffd79e, isOn ? 0.42 * (0.65 + eveningBoost * 0.95) : 0, 6.2, 1.1);
+        const flPt = new THREE.PointLight(0xffb260, isOn ? 0.90 * (0.55 + eveningBoost * 0.85) : 0, 4.6, 2.0);
         flPt.position.set(0, 0.04 + (h - 0.04) * 0.52, 0);
+        flPt.castShadow = true;
+        flPt.shadow.mapSize.width = 256;
+        flPt.shadow.mapSize.height = 256;
+        flPt.shadow.camera.near = 0.22;
+        flPt.shadow.camera.far = 4.6;
+        flPt.shadow.bias = -0.003;
         flPt.userData.isFloorLampLight = true;
-        flPt.userData.baseIntensity = 0.42;
+        flPt.userData.baseIntensity = 0.90;
         grp.add(flPt);
 
-        // Hög varmvit rispapperskropp med horisontella ribbor runt ljuskällorna
-        const paperMesh = makeBox(w, h - 0.04, d, paperMat, 0, 0.04, 0, true, false);
+        // Hög varmvit rispapperskropp med horisontella ribbor runt ljuskällorna (utan egen skuggblockering)
+        const paperMesh = makeBox(w, h - 0.04, d, paperMat, 0, 0.04, 0, false, false);
         paperMesh.renderOrder = 2;
         grp.add(paperMesh);
         for (let ry = 0.16; ry < h - 0.08; ry += 0.14) {
@@ -4503,6 +4518,7 @@
       updateChargerCable();
       refreshChargerUI();
       syncPersonLabels();
+      updateEnvironmentBrightness(lastDayFactor);
     }
 
     function rebuildFurnitureItem(id) {
@@ -4516,6 +4532,7 @@
       updateSelectionRing();
       if (CAR_TYPES.includes(item.type)) updateChargerCable();
       if (PERSON_TYPES.includes(item.type)) syncPersonLabels();
+      updateEnvironmentBrightness(lastDayFactor);
     }
 
     function updateSelectionRing() {
@@ -6386,15 +6403,15 @@
         moonMesh.visible = dayFactor < 0.75;
       }
 
-      // Naturlig färgtemperatur & balanserad exponering
+      // Naturlig färgtemperatur & balanserad exponering (högre kontrast dagtid, realistiskt mörker på natten)
       const lowSunColor = new THREE.Color(0xff9e48);
       const midSunColor = new THREE.Color(0xfff1d6);
-      const moonLightColor = new THREE.Color(0x88a8dc);
+      const moonLightColor = new THREE.Color(0x6d8ec4);
       sunLight.color
         .copy(lowSunColor)
         .lerp(midSunColor, Math.pow(elevNorm, 0.65))
         .lerp(moonLightColor, 1.0 - dayFactor);
-      sunLight.intensity = THREE.MathUtils.lerp(0.24, 0.72 + elevNorm * 1.15, dayFactor);
+      sunLight.intensity = THREE.MathUtils.lerp(0.12, 0.85 + elevNorm * 1.25, dayFactor);
 
       const nightTop = new THREE.Color(0x03050a);
       const nightHor = new THREE.Color(0x0d1526);
@@ -6441,30 +6458,45 @@
       }
 
       hemiLight.color.copy(topCol);
-      hemiLight.groundColor.setHex(0x2a3826).multiplyScalar(0.42 + 0.58 * dayFactor);
-      hemiLight.intensity = THREE.MathUtils.lerp(0.10, 0.14 + elevNorm * 0.16, dayFactor);
+      hemiLight.groundColor.setHex(0x1f2b1c).multiplyScalar(0.20 + 0.80 * dayFactor);
+      hemiLight.intensity = THREE.MathUtils.lerp(0.025, 0.14 + elevNorm * 0.16, dayFactor);
 
       lastDayFactor = dayFactor;
+      updateEnvironmentBrightness(dayFactor);
       updateIndoorLights();
+    }
+
+    function updateEnvironmentBrightness(dayFactor) {
+      if (!scene) return;
+      const envInten = THREE.MathUtils.lerp(0.03, 0.85, dayFactor);
+      scene.traverse(obj => {
+        if (!obj.isMesh || !obj.material) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(mat => {
+          if (mat && mat.isMeshStandardMaterial) {
+            mat.envMapIntensity = envInten;
+          }
+        });
+      });
     }
 
     function updateIndoorLights() {
       const eveningBoost = 1.0 - lastDayFactor * 0.55;
-      const warmColor = new THREE.Color(0xffc982).lerp(new THREE.Color(0xffe4be), lastDayFactor * 0.55);
+      const warmColor = new THREE.Color(0xffb566).lerp(new THREE.Color(0xffd194), lastDayFactor * 0.45);
 
       if (indoorLightsGroup) {
         indoorLightsGroup.children.forEach(child => {
           const lid = child.userData && child.userData.lightId;
           const isOn = !lid || state.roomLights[lid] !== false;
           if (child.isPointLight) {
-            const base = child.userData.baseIntensity || 0.36;
+            const base = child.userData.baseIntensity || 0.85;
             child.color.copy(warmColor);
-            child.intensity = isOn ? base * (0.65 + eveningBoost * 0.95) : 0;
+            child.intensity = isOn ? base * (0.55 + eveningBoost * 0.85) : 0;
           } else if (child.userData && child.userData.isLightOrb) {
             child.visible = child.userData.inFixture ? true : !state.roofVisible;
             const core = child.children[0];
             const halo = child.children[1];
-            if (core && core.material) core.material.color.setHex(isOn ? 0xffe0b2 : 0x7c8085);
+            if (core && core.material) core.material.color.setHex(isOn ? 0xffcf88 : 0x5d6166);
             if (halo) {
               halo.visible = isOn;
               halo.scale.setScalar(0.85 + eveningBoost * 0.55);
@@ -6482,7 +6514,7 @@
           mesh.traverse(obj => {
             if (obj.isPointLight && obj.userData.isFloorLampLight) {
               obj.color.copy(warmColor);
-              obj.intensity = isOn ? (obj.userData.baseIntensity || 0.42) * (0.65 + eveningBoost * 0.95) : 0;
+              obj.intensity = isOn ? (obj.userData.baseIntensity || 0.90) * (0.55 + eveningBoost * 0.85) : 0;
             }
           });
         });
@@ -6509,7 +6541,7 @@
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.90;
+      renderer.toneMappingExposure = 0.86;
       wrap.appendChild(renderer.domElement);
 
       // Procedurell HDRI-miljö för äkta reflektioner på billack, fönster, krom & rostfritt stål

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.16.1" />
+  <meta name="app-version" content="v1.17.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -370,7 +370,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.16.1</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.17.0</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -678,7 +678,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.16.1</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.17.0</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -715,12 +715,12 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.16.1
+       Version: v1.17.0
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.16.1';
+    const APP_VERSION = 'v1.17.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
@@ -786,6 +786,11 @@
       { type: 'patioset',    name: 'Utemöbelgrupp',        w: 180, d: 100, h: 75,  color: '#b89f82', icon: '☀️' },
       { type: 'ecoride',     name: 'Ecoride Elcykel',      w: 185, d: 65,  h: 112, color: '#1b1d20', icon: '🚲', shed: true },
       { type: 'ausom',       name: 'Ausom K20 Pro',        w: 117, d: 72,  h: 133, color: '#272a2e', icon: '🛴', shed: true },
+      { type: 'monstera',    name: 'Monstera Deliciosa',   w: 115, d: 105, h: 135, color: '#2f6a39', icon: '🪴' },
+      { type: 'pilea',       name: 'Elefantöra (Pilea)',   w: 40,  d: 38,  h: 34,  color: '#5a9443', icon: '🌿' },
+      { type: 'terracottaplant', name: 'Krukväxt terrakotta', w: 42, d: 42, h: 55, color: '#3b7338', icon: '🪴' },
+      { type: 'bushyplant',  name: 'Grön golvväxt (vit)',  w: 62,  d: 62,  h: 92,  color: '#346936', icon: '🪴' },
+      { type: 'tallplant',   name: 'Hög grön växt (mörk)', w: 50,  d: 50,  h: 120, color: '#3b6b3a', icon: '🌿' },
       { type: 'cherrytree',  name: 'Körsbärsträd',         w: 260, d: 260, h: 340, color: '#f3b7c8', icon: '🌸', outdoor: true }
     ];
 
@@ -827,7 +832,13 @@
       // Uteförråd (4,9 m²): Hejne hylla, Ecoride elcykel & Ausom K20 Pro elskoter
       { id: 'def-hejne',  type: 'hejne',       name: 'Hejne hylla 78',       x: 12.60, z: -2.70,y: 0,    rot: 0,   w: 78,  d: 50,  h: 172, color: '#dfc59a', shed: true },
       { id: 'def-ecoride',type: 'ecoride',     name: 'Ecoride Elcykel',      x: 11.85, z: -1.15,y: 0,    rot: 0,   w: 185, d: 65,  h: 112, color: '#1b1d20', shed: true },
-      { id: 'def-ausom',  type: 'ausom',       name: 'Ausom K20 Pro',        x: 11.65, z: -2.15,y: 0,    rot: 15,  w: 117, d: 72,  h: 133, color: '#272a2e', shed: true }
+      { id: 'def-ausom',  type: 'ausom',       name: 'Ausom K20 Pro',        x: 11.65, z: -2.15,y: 0,    rot: 15,  w: 117, d: 72,  h: 133, color: '#272a2e', shed: true },
+      // Krukväxter: Monstera till höger om pianot + övriga krukväxter utplacerade i huset
+      { id: 'def-monstera',   type: 'monstera',        name: 'Monstera Deliciosa',   x: 6.32, z: 8.28,  y: 0,    rot: 15,  w: 115, d: 105, h: 135, color: '#2f6a39' },
+      { id: 'def-pilea',      type: 'pilea',           name: 'Elefantöra (Pilea)',   x: 0.58, z: 2.22,  y: 0.96, rot: 90,  w: 40,  d: 38,  h: 34,  color: '#5a9443' },
+      { id: 'def-terraplant', type: 'terracottaplant', name: 'Krukväxt terrakotta',  x: 1.42, z: 4.12,  y: 0.76, rot: 0,   w: 42,  d: 42,  h: 55,  color: '#3b7338' },
+      { id: 'def-bushyplant', type: 'bushyplant',      name: 'Grön golvväxt (vit)',  x: 3.78, z: 4.62,  y: 0,    rot: 0,   w: 62,  d: 62,  h: 92,  color: '#346936' },
+      { id: 'def-tallplant',  type: 'tallplant',       name: 'Hög grön växt (mörk)', x: 9.18, z: 11.88, y: 0,    rot: 20,  w: 50,  d: 50,  h: 120, color: '#3b6b3a' }
     ];
 
     const state = {
@@ -837,6 +848,7 @@
       showNeighbors: true,
       snapEnabled: true,
       mowerActive: true,
+      plantsV17Added: true,
       sunHour: 14.0,
       activeView: 'ext',
       selectedId: null,
@@ -1009,15 +1021,15 @@
         }
       }, 512, 0.55, 0.55, true);
 
-      // Stora vita kakelplattor för våtutrymmen (WC/Dusch & Lilla WC)
+      // Kvadratiska vita 30x30 cm kakelplattor för våtutrymmen (WC/Dusch & Lilla WC)
       const wetTileTex = createTexture((ctx, s) => {
         ctx.fillStyle = '#d4d8dc'; // Tunn ljusgrå kakelfog
         ctx.fillRect(0, 0, s, s);
-        const cols = 2, rows = 4;
+        const cols = 2, rows = 2; // 2x2 plattor per 60x60 cm -> exakt 30x30 cm
         const cw = s / cols, rh = s / rows;
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
-            ctx.fillStyle = (r + c) % 2 === 0 ? '#fafaf8' : '#f5f6f4';
+            ctx.fillStyle = (r + c) % 2 === 0 ? '#fafaf8' : '#f6f7f5';
             ctx.fillRect(c * cw + 2, r * rh + 2, cw - 4, rh - 4);
           }
         }
@@ -1623,13 +1635,13 @@
       // Mellanvägg mellan 1/2-Rum 1 och 1/2-Rum 2 (Z = 10.05, X 9.65..12.19)
       buildWallWithOpenings(houseGroup, 9.65, 10.05, 12.50 - wt, 10.05, iw, wh, fy, MATS.intWall, []);
 
-      // 4b) STORA VITA KAKELPLATTOR I VÅTUTRYMMEN (WC/Dusch & Lilla WC)
+      // 4b) KVADRATISKA VITA 30x30 CM KAKELPLATTOR I VÅTUTRYMMEN (WC/Dusch & Lilla WC)
       const addTilePlane = (w, h, x, y, z, rotY) => {
         const geo = new THREE.PlaneGeometry(w, h);
         const uv = geo.attributes.uv;
-        // Exakt kakelskala (stora 60x30 cm plattor) oberoende av väggbredd
+        // Exakt kakelskala (30x30 cm kvadratiska plattor: 2x2 per 0,60 m) oberoende av väggbredd
         for (let i = 0; i < uv.count; i++) {
-          uv.setXY(i, uv.getX(i) * (w / 1.20), uv.getY(i) * (h / 1.20));
+          uv.setXY(i, uv.getX(i) * (w / 0.60), uv.getY(i) * (h / 0.60));
         }
         const m = new THREE.Mesh(geo, MATS.wetTile);
         m.position.set(x, y + h / 2, z);
@@ -3082,6 +3094,181 @@
         grp.add(makeBox(w - 0.06, h - 0.06, 0.01, new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.1, metalness: 0.4 }), 0, 0.03, Math.max(0.04, d) / 2 + 0.002));
       } else if (item.type === 'rug') {
         grp.add(makeBox(w, Math.max(0.015, h), d, mainMat, 0, 0, 0, false, true));
+      } else if (item.type === 'monstera') {
+        // Stor Monstera Deliciosa i grå golvkruka med kokos-/mosspåle & flikiga gröna blad (~115x105x135 cm)
+        const potMat = new THREE.MeshStandardMaterial({ color: 0x6f7572, roughness: 0.78 });
+        const soilMat = new THREE.MeshStandardMaterial({ color: 0x3a2b20, roughness: 0.95 });
+        const mossMat = new THREE.MeshStandardMaterial({ color: 0x8b623c, roughness: 0.95 });
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0x3b6e38, roughness: 0.7 });
+        const leafMat1 = new THREE.MeshStandardMaterial({ color: item.color || '#2f6a39', roughness: 0.42, metalness: 0.04, side: THREE.DoubleSide });
+        const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x3b7d42, roughness: 0.44, metalness: 0.04, side: THREE.DoubleSide });
+
+        // Grå kruka + jord + brun mosspåle
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.14, 0.28, 18), potMat);
+        pot.position.y = 0.14; pot.castShadow = true; pot.receiveShadow = true;
+        grp.add(pot);
+        const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.02, 16), soilMat);
+        soil.position.y = 0.27;
+        grp.add(soil);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, h * 0.62, 10), mossMat);
+        pole.position.set(0.02, 0.25 + h * 0.30, -0.02);
+        pole.rotation.z = -0.08;
+        pole.castShadow = true;
+        grp.add(pole);
+
+        // Skapa ett flikigt Monstera-blad med tydliga fenestrationer
+        const leafShape = new THREE.Shape();
+        leafShape.moveTo(0, 0);
+        leafShape.quadraticCurveTo(0.11, 0.02, 0.16, 0.10);
+        leafShape.lineTo(0.08, 0.12); leafShape.lineTo(0.18, 0.16);
+        leafShape.lineTo(0.09, 0.20); leafShape.lineTo(0.17, 0.26);
+        leafShape.lineTo(0.07, 0.28); leafShape.quadraticCurveTo(0.11, 0.36, 0, 0.40);
+        leafShape.quadraticCurveTo(-0.11, 0.36, -0.07, 0.28);
+        leafShape.lineTo(-0.17, 0.26); leafShape.lineTo(-0.09, 0.20);
+        leafShape.lineTo(-0.18, 0.16); leafShape.lineTo(-0.08, 0.12);
+        leafShape.lineTo(-0.16, 0.10); leafShape.quadraticCurveTo(-0.11, 0.02, 0, 0);
+        const leafGeo = new THREE.ShapeGeometry(leafShape, 6);
+
+        // 13 stjälkar med blad i flera nivåer (nedre, mellersta & höga utsträckta blad)
+        const stems = [
+          [0.2,  0.34, 0.26, 0.72, 0.85], [1.1,  0.38, 0.32, 0.62, 0.90], [2.1,  0.32, 0.28, 0.78, 0.80],
+          [3.1,  0.36, 0.30, 0.68, 0.85], [4.2,  0.35, 0.32, 0.70, 0.85], [5.3,  0.34, 0.28, 0.65, 0.80],
+          [0.5,  0.64, 0.38, 0.48, 1.05], [1.7,  0.72, 0.42, 0.44, 1.12], [2.8,  0.66, 0.36, 0.50, 1.00],
+          [4.0,  0.70, 0.40, 0.46, 1.08], [5.1,  0.62, 0.38, 0.52, 0.98],
+          [0.9,  0.96, 0.34, 0.34, 1.15], [3.4,  0.90, 0.32, 0.36, 1.08]
+        ];
+        stems.forEach(([ang, yFrac, reach, tilt, sc], idx) => {
+          const tipX = Math.cos(ang) * reach * (w / 1.15);
+          const tipZ = Math.sin(ang) * reach * (d / 1.05);
+          const tipY = 0.26 + yFrac * (h - 0.34);
+          const len = Math.hypot(tipX, tipY - 0.26, tipZ);
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.011, len, 6), stemMat);
+          st.position.set(tipX * 0.5, 0.26 + (tipY - 0.26) * 0.5, tipZ * 0.5);
+          st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(tipX, tipY - 0.26, tipZ).normalize());
+          grp.add(st);
+
+          const lf = new THREE.Mesh(leafGeo, idx % 2 === 0 ? leafMat1 : leafMat2);
+          lf.scale.setScalar(sc * (w / 1.15));
+          lf.position.set(tipX, tipY, tipZ);
+          lf.rotation.order = 'YXZ';
+          lf.rotation.y = -ang + Math.PI / 2;
+          lf.rotation.x = tilt + 0.55;
+          lf.castShadow = true;
+          grp.add(lf);
+        });
+      } else if (item.type === 'pilea') {
+        // Elefantöra (Pilea peperomioides) i terrakottakruka med vitt fat, 2 tunna träpinnar & runda ljusgröna blad
+        const terraMat = new THREE.MeshStandardMaterial({ color: 0xb8643e, roughness: 0.85 });
+        const saucerMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.35 });
+        const stickMat = new THREE.MeshStandardMaterial({ color: 0x6b4528, roughness: 0.85 });
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0x5c8540, roughness: 0.7 });
+        const leafA = new THREE.MeshStandardMaterial({ color: item.color || '#5a9443', roughness: 0.38 });
+        const leafB = new THREE.MeshStandardMaterial({ color: 0x73ad4c, roughness: 0.38 });
+
+        // Vitt underfat + terrakottakruka
+        const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.068, 0.022, 18), saucerMat);
+        saucer.position.y = 0.011; saucer.castShadow = true;
+        grp.add(saucer);
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.058, 0.135, 18), terraMat);
+        pot.position.y = 0.022 + 0.0675; pot.castShadow = true; pot.receiveShadow = true;
+        grp.add(pot);
+        // Två tunna blompinnar i mitten
+        [[-0.015, 0.05], [0.018, -0.10]].forEach(([sx, rz]) => {
+          const stk = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.003, h * 0.72, 6), stickMat);
+          stk.position.set(sx, 0.14 + h * 0.30, 0);
+          stk.rotation.z = rz;
+          grp.add(stk);
+        });
+        // 20 runda, myntformade Pilea-blad som strålar ut och hänger lätt över krukans kant
+        for (let i = 0; i < 20; i++) {
+          const ang = (i / 20) * Math.PI * 2 + (i % 3) * 0.25;
+          const tier = i % 3;
+          const reach = (0.09 + tier * 0.052) * (w / 0.40);
+          const ly = (0.17 + (2 - tier) * 0.045) * (h / 0.34);
+          const tx = Math.cos(ang) * reach;
+          const tz = Math.sin(ang) * reach;
+          const len = Math.hypot(tx, ly - 0.15, tz);
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0035, len, 5), stemMat);
+          st.position.set(tx * 0.5, 0.15 + (ly - 0.15) * 0.5, tz * 0.5);
+          st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(tx, ly - 0.15, tz).normalize());
+          grp.add(st);
+          const r = (0.026 + (i % 4) * 0.006) * (w / 0.40);
+          const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.004, 14), i % 2 === 0 ? leafA : leafB);
+          disc.position.set(tx, ly, tz);
+          disc.rotation.set(Math.sin(ang) * 0.65, 0, -Math.cos(ang) * 0.65);
+          disc.castShadow = true;
+          grp.add(disc);
+        }
+      } else if (item.type === 'terracottaplant') {
+        // Buskig trädliknande krukväxt i terrakottakruka (som på BESTÅ-byrån på bilderna)
+        const terraMat = new THREE.MeshStandardMaterial({ color: 0xb5623d, roughness: 0.85 });
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x624632, roughness: 0.9 });
+        const leaf1 = new THREE.MeshStandardMaterial({ color: item.color || '#3b7338', roughness: 0.55 });
+        const leaf2 = new THREE.MeshStandardMaterial({ color: 0x4e8a45, roughness: 0.55 });
+
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.064, 0.145, 16), terraMat);
+        pot.position.y = 0.0725; pot.castShadow = true;
+        grp.add(pot);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, h * 0.45, 8), trunkMat);
+        trunk.position.y = 0.13 + h * 0.20; trunk.castShadow = true;
+        grp.add(trunk);
+        [
+          [0, h * 0.72, 0, 0.11], [-0.10, h * 0.58, 0.05, 0.095], [0.11, h * 0.62, -0.04, 0.095],
+          [-0.06, h * 0.82, -0.06, 0.085], [0.07, h * 0.80, 0.08, 0.085], [0.02, h * 0.50, 0.09, 0.08],
+          [-0.09, h * 0.46, -0.06, 0.075]
+        ].forEach(([bx, by, bz, br], i) => {
+          const cl = new THREE.Mesh(new THREE.IcosahedronGeometry(br * (w / 0.42), 1), i % 2 === 0 ? leaf1 : leaf2);
+          cl.position.set(bx * (w / 0.42), by, bz * (d / 0.42));
+          cl.castShadow = true;
+          grp.add(cl);
+        });
+      } else if (item.type === 'bushyplant') {
+        // Fyllig, medelstor grön golvväxt i vit/ljusgrå kruka (som vid fönstret/altandörren på bilderna)
+        const potMat = new THREE.MeshStandardMaterial({ color: 0xebeae4, roughness: 0.55 });
+        const leaf1 = new THREE.MeshStandardMaterial({ color: item.color || '#346936', roughness: 0.55 });
+        const leaf2 = new THREE.MeshStandardMaterial({ color: 0x478244, roughness: 0.55 });
+
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.115, 0.24, 18), potMat);
+        pot.position.y = 0.12; pot.castShadow = true; pot.receiveShadow = true;
+        grp.add(pot);
+        for (let i = 0; i < 14; i++) {
+          const ang = (i / 14) * Math.PI * 2 + (i % 2) * 0.3;
+          const rOff = (i < 6 ? 0.14 : (i < 11 ? 0.09 : 0.03)) * (w / 0.62);
+          const cy = (i < 6 ? 0.42 : (i < 11 ? 0.64 : 0.80)) * (h / 0.92);
+          const rad = (i < 6 ? 0.125 : 0.115) * (w / 0.62);
+          const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(rad, 1), i % 2 === 0 ? leaf1 : leaf2);
+          puff.position.set(Math.cos(ang) * rOff, cy, Math.sin(ang) * rOff);
+          puff.scale.set(1.1, 0.88, 1.1);
+          puff.castShadow = true;
+          grp.add(puff);
+        }
+      } else if (item.type === 'tallplant') {
+        // Hög, slank grön golvväxt i mörkgrå kruka (som till höger om altandörren på bild 2)
+        const potMat = new THREE.MeshStandardMaterial({ color: 0x35393e, roughness: 0.68 });
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0x4f4434, roughness: 0.85 });
+        const leaf1 = new THREE.MeshStandardMaterial({ color: item.color || '#3b6b3a', roughness: 0.52 });
+        const leaf2 = new THREE.MeshStandardMaterial({ color: 0x4f8449, roughness: 0.52 });
+
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.11, 0.25, 16), potMat);
+        pot.position.y = 0.125; pot.castShadow = true; pot.receiveShadow = true;
+        grp.add(pot);
+        // 3 höga slanka grenar med luftiga små bladklasar
+        [[-0.08, 0.06, 0.95], [0.09, -0.05, 0.88], [0.01, -0.09, 0.78]].forEach(([tx, tz, hf], bi) => {
+          const topY = 0.22 + hf * (h - 0.26);
+          const len = Math.hypot(tx, topY - 0.22, tz);
+          const br = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.012, len, 6), stemMat);
+          br.position.set(tx * 0.5, 0.22 + (topY - 0.22) * 0.5, tz * 0.5);
+          br.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(tx, topY - 0.22, tz).normalize());
+          grp.add(br);
+          for (let k = 0; k < 4; k++) {
+            const f = 0.52 + k * 0.16;
+            const ang = bi * 2.1 + k * 1.4;
+            const lf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.072 * (w / 0.50), 1), (bi + k) % 2 === 0 ? leaf1 : leaf2);
+            lf.position.set(tx * f + Math.cos(ang) * 0.07, 0.22 + (topY - 0.22) * f, tz * f + Math.sin(ang) * 0.07);
+            lf.castShadow = true;
+            grp.add(lf);
+          }
+        });
       } else if (item.type === 'cherrytree') {
         // Organiskt blommande körsbärsträd med förgrenad stam & fylliga blomklasar
         const barkMat = new THREE.MeshStandardMaterial({ color: 0x5c402e, roughness: 0.94 });
@@ -3386,6 +3573,15 @@
             const wpDef = DEFAULT_FURNITURE.find(f => f.id === 'def-walkpad');
             if (wpDef) state.furniture.push(JSON.parse(JSON.stringify(wpDef)));
           }
+          // Lägg automatiskt till dina 5 krukväxter (en gång) utan att påverka befintliga sparade möbler
+          if (!data.settings || !data.settings.plantsV17Added) {
+            ['def-monstera', 'def-pilea', 'def-terraplant', 'def-bushyplant', 'def-tallplant'].forEach(pid => {
+              if (!state.furniture.some(f => f.id === pid)) {
+                const pDef = DEFAULT_FURNITURE.find(f => f.id === pid);
+                if (pDef) state.furniture.push(JSON.parse(JSON.stringify(pDef)));
+              }
+            });
+          }
         } else {
           state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
         }
@@ -3396,6 +3592,7 @@
           state.showNeighbors = data.settings.showNeighbors ?? true;
           state.snapEnabled = data.settings.snapEnabled ?? true;
           state.mowerActive = data.settings.mowerActive ?? true;
+          state.plantsV17Added = true;
           if (typeof data.settings.sunHour === 'number') state.sunHour = data.settings.sunHour;
         }
         // Synka sparat versionsnummer lokalt utan att ändra några möbelpositioner
@@ -3418,6 +3615,7 @@
             showNeighbors: state.showNeighbors,
             snapEnabled: state.snapEnabled,
             mowerActive: state.mowerActive,
+            plantsV17Added: true,
             sunHour: state.sunHour
           },
           furniture: state.furniture,

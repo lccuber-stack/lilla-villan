@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.23.1" />
+  <meta name="app-version" content="v1.24.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -369,7 +369,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.23.1</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.24.0</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -725,7 +725,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.23.1</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.24.0</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -762,12 +762,12 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.23.1
+       Version: v1.24.0
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.23.1';
+    const APP_VERSION = 'v1.24.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
@@ -2469,6 +2469,19 @@
         [-1.90, 18.20]
       ], 0.012, MATS.paving, 0.035));
 
+      // Tydlig grå kantsten längs parkeringsfickan och de båda sneda anslutningarna mot markstenen
+      const curbMat = new THREE.MeshStandardMaterial({ color: 0x8f949a, roughness: 0.85 });
+      scene.add(makeBox(10.06, 0.065, 0.11, curbMat, 6.60, 0.01, 15.55, false, true));
+      [
+        [[-1.90, 18.20], [1.60, 15.55]],
+        [[11.60, 15.55], [15.20, 18.20]]
+      ].forEach(([[x1, z1], [x2, z2]]) => {
+        const len = Math.hypot(x2 - x1, z2 - z1);
+        const curb = makeBox(len, 0.065, 0.11, curbMat, (x1 + x2) / 2, 0.01, (z1 + z2) / 2, false, true);
+        curb.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+        scene.add(curb);
+      });
+
       // Vit Tesla Model Y Performance 2026 parkerad på 1P #2 (närmast det vita staketet, fronten mot staketet +X)
       buildTeslaModelY(scene, 9.10, 0.035, 16.88, 0);
 
@@ -2490,9 +2503,38 @@
       // --- KVARTERET: GATOR & GRANNAR (Exakt enligt Situationsplan 1_2.pdf) ---
       neighborsGroup = new THREE.Group();
 
-      // Gotö Allé (löper längs X-axeln mellan 178/177 och 176/175) & Gotö Långgata (längs Z-axeln)
-      neighborsGroup.add(makeBox(46, 0.48, 6.2, MATS.asphalt, 11, -0.47, 21.3, false, true));
-      neighborsGroup.add(makeBox(7.2, 0.48, 110, MATS.asphalt, 35.6, -0.47, 30, false, true));
+      // Gotö Allé & Gotö Långgata med mjuk kurva och rundade korsningsradier enligt situationsplanen
+      const roadShape = new THREE.Shape();
+      // OBS: efter rotateX(-PI/2) motsvarar shape-Y -> -Z i världen
+      roadShape.moveTo(-14.0, -18.2);
+      roadShape.lineTo(28.0, -18.2);
+      roadShape.quadraticCurveTo(32.0, -18.2, 32.0, -14.2);
+      roadShape.lineTo(32.0, 25.0);
+      roadShape.lineTo(39.2, 25.0);
+      roadShape.lineTo(39.2, -85.0);
+      roadShape.lineTo(32.0, -85.0);
+      roadShape.lineTo(32.0, -28.4);
+      roadShape.quadraticCurveTo(32.0, -24.4, 28.0, -24.4);
+      roadShape.lineTo(-14.0, -24.4);
+      roadShape.quadraticCurveTo(-22.0, -24.4, -27.5, -21.0);
+      roadShape.lineTo(-27.5, -14.8);
+      roadShape.quadraticCurveTo(-22.0, -18.2, -14.0, -18.2);
+      roadShape.closePath();
+      const roadGeo = new THREE.ExtrudeGeometry(roadShape, { depth: 0.48, bevelEnabled: false });
+      roadGeo.rotateX(-Math.PI / 2);
+      const roadMesh = new THREE.Mesh(roadGeo, MATS.asphalt);
+      roadMesh.position.y = -0.47;
+      roadMesh.receiveShadow = true;
+      neighborsGroup.add(roadMesh);
+
+      // Diskreta vita mittlinjer längs Gotö Allé & Gotö Långgata
+      for (let rx = -10; rx <= 26; rx += 4.2) {
+        neighborsGroup.add(makeBox(1.8, 0.012, 0.12, lineMat, rx, 0.015, 21.3, false, false));
+      }
+      for (let rz = -18; rz <= 76; rz += 4.5) {
+        if (rz > 17 && rz < 26) continue;
+        neighborsGroup.add(makeBox(0.12, 0.012, 2.0, lineMat, 35.6, 0.015, rz, false, false));
+      }
 
       // Grannhus 177 (535 kvm, direkt till höger om 178 bakom det vita staketet, FG +7.50)
       const lawn177 = new THREE.Mesh(new THREE.PlaneGeometry(16.6, 31.2), MATS.grass);

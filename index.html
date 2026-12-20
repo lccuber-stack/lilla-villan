@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.27.0" />
+  <meta name="app-version" content="v1.27.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -430,7 +430,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.27.0</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.27.1</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -849,7 +849,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.27.0</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.27.1</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -891,7 +891,7 @@
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.27.0';
+    const APP_VERSION = 'v1.27.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
@@ -1098,13 +1098,20 @@
     // Three.js-objekt
     let scene, camera, renderer, raycaster;
     let sunLight, hemiLight;
-    let skyGroup, sunMesh, moonMesh, cloudsGroup, starsPoints;
+    let skyGroup, sunMesh, moonMesh, cloudsGroup, cloudSharedMat, starsPoints;
     let houseGroup, roofGroup, shadowRoofGroup, indoorLightsGroup, shedRoofGroup, doorsGroup, neighborsGroup, furnitureGroup, chargerCableGroup, selectionRing;
     let floorPlane;
     let camCtrl;
     let mowerObj = null;
     let lastDayFactor = 1.0;
     let deferredInstallPrompt = null;
+    let cachedEnvMaterials = [];
+    let cachedFloorLampLights = [];
+    let frameCounter = 0;
+    let lastLabelStateKey = '';
+    const WARM_LIGHT_LOW = new THREE.Color(0xffb566);
+    const WARM_LIGHT_HIGH = new THREE.Color(0xffd194);
+    const tmpWarmLightColor = new THREE.Color();
     const mowerState = { x: 4.5, z: -6.2, angle: 0.4, speed: 0.85 };
     const fpState = {
       pos: new THREE.Vector3(6.6, H.FLOOR_Y, 9.6),
@@ -1144,29 +1151,29 @@
       const pmrem = new THREE.PMREMGenerator(renderer);
       pmrem.compileEquirectangularShader();
       const envCanvas = document.createElement('canvas');
-      envCanvas.width = 512; envCanvas.height = 256;
+      envCanvas.width = 256; envCanvas.height = 128;
       const ctx = envCanvas.getContext('2d');
 
-      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      const grad = ctx.createLinearGradient(0, 0, 0, 128);
       grad.addColorStop(0.00, '#4f79a8'); // Djup nordisk himmel i zenit
       grad.addColorStop(0.38, '#9dc0de'); // Ljus himmel
       grad.addColorStop(0.49, '#e7eef4'); // Horisontdis
       grad.addColorStop(0.51, '#6d7c5e'); // Grön markreflektion
       grad.addColorStop(1.00, '#3a4635'); // Djup markskugga
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 512, 256);
+      ctx.fillRect(0, 0, 256, 128);
 
       // Mjuka moln & solglans för skarpa reflektioner i billack & fönsterglas
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      [[110, 75, 70, 14], [290, 62, 95, 16], [420, 82, 65, 12]].forEach(([x, y, rx, ry]) => {
+      [[55, 37.5, 35, 7], [145, 31, 47.5, 8], [210, 41, 32.5, 6]].forEach(([x, y, rx, ry]) => {
         ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
       });
-      const sunG = ctx.createRadialGradient(340, 72, 2, 340, 72, 42);
+      const sunG = ctx.createRadialGradient(170, 36, 1, 170, 36, 21);
       sunG.addColorStop(0, 'rgba(255,252,240,1)');
       sunG.addColorStop(0.35, 'rgba(255,245,220,0.65)');
       sunG.addColorStop(1, 'rgba(255,245,220,0)');
       ctx.fillStyle = sunG;
-      ctx.fillRect(290, 22, 100, 100);
+      ctx.fillRect(145, 11, 50, 50);
 
       const envTex = new THREE.CanvasTexture(envCanvas);
       envTex.encoding = THREE.sRGBEncoding;
@@ -1438,8 +1445,8 @@
           ctx.fillRect(xJoint, y, 2.2, rh);
         }
       }, 512, 1, 1, true);
-      MATS.ceiling     = new THREE.MeshStandardMaterial({ map: ceilingTex, color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.88, envMapIntensity: 0.0 });
-      MATS.ceilingBath = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.88, envMapIntensity: 0.0 });
+      MATS.ceiling     = new THREE.MeshStandardMaterial({ map: ceilingTex, color: 0xf6f6f3, roughness: 0.86 });
+      MATS.ceilingBath = new THREE.MeshStandardMaterial({ color: 0xf5f5f2, roughness: 0.88 });
       MATS.wetTile     = new THREE.MeshStandardMaterial({ map: wetTileTex, roughness: 0.26, metalness: 0.04 });
       MATS.kitchenTile = new THREE.MeshStandardMaterial({ map: kitchenTileTex, roughness: 0.58, metalness: 0.02 });
       MATS.roof        = new THREE.MeshStandardMaterial({ map: roofTex, bumpMap: roofBump, bumpScale: 0.045, roughness: 0.62, metalness: 0.14 });
@@ -1640,61 +1647,17 @@
           if (op.type === 'patio') {
             grp.add(makeBox(0.065, op.h, thickness * 0.72, MATS.frameOut, cx, op.sill, 0, false, true));
           }
-          // Spröjs (mörkgrå utvändigt, vit invändigt) – kors i fönster, rutindelning i altandörrar & sidoljus
-          const innerW = op.w - fw * 1.8;
-          const innerH = op.h - fw * 1.8;
-          const barOutZ = outSign * 0.022;
-          const barInZ = -outSign * 0.022;
-          if (op.type === 'patio') {
-            // 2 horisontella + 1 vertikal spröjs per dörrblad
-            [0.33, 0.67].forEach(f => {
-              const sy = op.sill + fw * 0.9 + innerH * f;
-              grp.add(makeBox(innerW, 0.026, 0.022, MATS.frameOut, cx, sy - 0.013, barOutZ, false, false));
-              grp.add(makeBox(innerW, 0.026, 0.022, MATS.frameIn, cx, sy - 0.013, barInZ, false, false));
-            });
-            [-innerW * 0.25, innerW * 0.25].forEach(dx => {
-              grp.add(makeBox(0.026, innerH, 0.022, MATS.frameOut, cx + dx, op.sill + fw * 0.9, barOutZ, false, false));
-              grp.add(makeBox(0.026, innerH, 0.022, MATS.frameIn, cx + dx, op.sill + fw * 0.9, barInZ, false, false));
-            });
-          } else if (op.type === 'sidelight') {
-            [0.33, 0.67].forEach(f => {
-              const sy = op.sill + fw * 0.9 + innerH * f;
-              grp.add(makeBox(innerW, 0.024, 0.020, MATS.frameOut, cx, sy - 0.012, barOutZ, false, false));
-              grp.add(makeBox(innerW, 0.024, 0.020, MATS.frameIn, cx, sy - 0.012, barInZ, false, false));
-            });
-          } else if (op.w >= 0.65 && op.h >= 0.90) {
-            // Klassiskt spröjskors i vanliga fönster
-            grp.add(makeBox(innerW, 0.026, 0.022, MATS.frameOut, cx, op.sill + op.h / 2 - 0.013, barOutZ, false, false));
-            grp.add(makeBox(innerW, 0.026, 0.022, MATS.frameIn, cx, op.sill + op.h / 2 - 0.013, barInZ, false, false));
-            grp.add(makeBox(0.026, innerH, 0.022, MATS.frameOut, cx, op.sill + fw * 0.9, barOutZ, false, false));
-            grp.add(makeBox(0.026, innerH, 0.022, MATS.frameIn, cx, op.sill + fw * 0.9, barInZ, false, false));
-          }
           // Glasruta
           grp.add(makeBox(op.w - fw * 1.8, op.h - fw * 1.8, 0.028, MATS.glass, cx, op.sill + fw * 0.9, 0, false, false));
         } else if (op.type === 'extdoor') {
-          // Ytterdörr Noret V78-G (mörkgrå NCS S 6000-N, 4-rutors vertikalt klarglas, dekorfräsningar & handtag Stockholm F1)
+          // Hel mörkgrå ytterdörr utan glas + karm + handtag på vänster sida sett utifrån
           const fw = 0.06;
           grp.add(makeBox(op.w, fw, thickness * 0.82, MATS.frameOut, cx, topY - fw, 0, false, true));
           grp.add(makeBox(fw, op.h, thickness * 0.82, MATS.frameOut, opStart + fw / 2, op.sill, 0, false, true));
           grp.add(makeBox(fw, op.h, thickness * 0.82, MATS.frameOut, opEnd - fw / 2, op.sill, 0, false, true));
-          const leafW = op.w - fw * 1.6;
-          const leafH = op.h - fw;
-          grp.add(makeBox(leafW, leafH, 0.07, MATS.doorDark, cx, op.sill, 0, true, true));
-          // Centrerat vertikalt 4-rutors klarglasfönster + spröjs
-          const winW = 0.22, winH = 0.78, winY = op.sill + 1.06;
-          grp.add(makeBox(winW + 0.05, winH + 0.05, 0.082, MATS.frameOut, cx, winY - 0.025, 0, false, false));
-          grp.add(makeBox(winW, winH, 0.086, MATS.glass, cx, winY, 0, false, false));
-          [0.25, 0.50, 0.75].forEach(f => {
-            grp.add(makeBox(winW + 0.01, 0.022, 0.090, MATS.frameOut, cx, winY + winH * f - 0.011, 0, false, false));
-          });
-          // Subtil dekorlist under fönstret
-          grp.add(makeBox(0.018, 0.96, 0.078, MATS.frameOut, cx, op.sill + 0.08, 0, false, false));
-          // Handtag Stockholm F1 + låscylinder på vänster sida (sett utifrån)
-          grp.add(makeBox(0.12, 0.022, 0.14, MATS.chrome, cx - 0.32, op.sill + 1.00, 0, false, false));
-          const lockCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.095, 12), MATS.chrome);
-          lockCyl.rotation.x = Math.PI / 2;
-          lockCyl.position.set(cx - 0.35, op.sill + 1.11, 0);
-          grp.add(lockCyl);
+          grp.add(makeBox(op.w - fw * 1.6, op.h - fw, 0.07, MATS.doorDark, cx, op.sill, 0, true, true));
+          // Handtag på vänster sida (sett utifrån på södra entréväggen)
+          grp.add(makeBox(0.12, 0.025, 0.14, MATS.chrome, cx - 0.34, op.sill + 1.00, 0, false, false));
         }
         cursor = opEnd;
       }
@@ -1945,15 +1908,15 @@
       houseGroup.add(makeBox(wt + 0.004, wh, 0.006, MATS.intWall, 4.50 - wt / 2, fy, 7.50 + wt + 0.003, false, true));
       houseGroup.add(makeBox(wt + 0.004, wh, 0.006, MATS.intWall, 4.50 - wt / 2, fy, 12.60 - wt - 0.003, false, true));
 
-      // Entrétrappa i betong + skärmtak över ytterdörren + 2 infällda downlights + Tesla Wall Connector på södra fasaden
+      // Mörkbrun horisontell skarv-/dropplist vid överkant yttervägg (enligt fasadbild) på gavlarna vid Sovrum 1, 1/2-Rummen & entrén
+      const trimY = fy + wh - 0.04;
+      houseGroup.add(makeBox(4.56, 0.065, 0.055, MATS.fasciaBrown, 2.25, trimY, -0.02));   // Gavel Sovrum 1 (Norr)
+      houseGroup.add(makeBox(0.055, 0.065, 5.16, MATS.fasciaBrown, 12.52, trimY, 10.05));  // Gavel 1/2-Rum 1 & 2 (Öst)
+      houseGroup.add(makeBox(4.56, 0.065, 0.055, MATS.fasciaBrown, 2.25, trimY, 13.02));   // Framsida vid ytterdörr (Syd)
+
+      // Entrétrappa i betong + skärmtak över ytterdörren + Tesla Wall Connector på södra fasaden
       houseGroup.add(makeBox(1.85, 0.14, 1.15, MATS.foundation, 3.35, 0.01, 13.58));
       houseGroup.add(makeBox(1.96, 0.13, 1.05, MATS.trimDark, 3.35, fy + 2.22, 13.52));
-      const porchSpotMat = new THREE.MeshBasicMaterial({ color: 0xfff3d1 });
-      [2.85, 3.85].forEach(px => {
-        const spot = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.015, 12), porchSpotMat);
-        spot.position.set(px, fy + 2.215, 13.52);
-        houseGroup.add(spot);
-      });
       buildTeslaWallConnector(houseGroup, 7.60, fy + 1.15, 12.60);
 
       // 4) INNERVÄGGAR (100 mm tjocka, vitmålade S 0500-N, exakt enligt 23127-1)
@@ -2433,6 +2396,15 @@
       };
       indoorLightsGroup.userData.lightNames = ROOM_LIGHT_NAMES;
 
+      const sharedOrbSphereGeo = new THREE.SphereGeometry(1, 14, 12);
+      const sharedOrbHitGeo = new THREE.SphereGeometry(1, 10, 8);
+      const sharedOrbHitMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false
+      });
+
       const addSphericalOrb = (lightId, x, y, z, coreR, haloR, hitR, inFixture = false) => {
         const orbGrp = new THREE.Group();
         orbGrp.position.set(x, y, z);
@@ -2448,16 +2420,14 @@
           depthWrite: false,
           fog: false
         });
-        const hitMat = new THREE.MeshBasicMaterial({
-          color: 0xffffff,
-          transparent: true,
-          opacity: 0.0,
-          depthWrite: false
-        });
 
-        const core = new THREE.Mesh(new THREE.SphereGeometry(coreR, 16, 14), coreMat);
-        const halo = new THREE.Mesh(new THREE.SphereGeometry(haloR, 16, 14), haloMat);
-        const hit = new THREE.Mesh(new THREE.SphereGeometry(hitR, 12, 10), hitMat);
+        const core = new THREE.Mesh(sharedOrbSphereGeo, coreMat);
+        core.scale.setScalar(coreR);
+        const halo = new THREE.Mesh(sharedOrbSphereGeo, haloMat);
+        halo.scale.setScalar(haloR);
+        halo.userData.baseRadius = haloR;
+        const hit = new THREE.Mesh(sharedOrbHitGeo, sharedOrbHitMat);
+        hit.scale.setScalar(hitR);
         core.userData.lightId = lightId;
         halo.userData.lightId = lightId;
         hit.userData.lightId = lightId;
@@ -2475,8 +2445,8 @@
         pt.userData.lightId = lightId;
         if (castShadow) {
           pt.castShadow = true;
-          pt.shadow.mapSize.width = 256;
-          pt.shadow.mapSize.height = 256;
+          pt.shadow.mapSize.width = 128;
+          pt.shadow.mapSize.height = 128;
           pt.shadow.camera.near = 0.2;
           pt.shadow.camera.far = dist;
           pt.shadow.bias = -0.003;
@@ -3098,12 +3068,18 @@
       neighborsGroup.add(roadMesh);
 
       // Diskreta vita mittlinjer längs Gotö Allé & Gotö Långgata
+      const dashGeoX = new THREE.BoxGeometry(1.8, 0.012, 0.12);
       for (let rx = -10; rx <= 26; rx += 4.2) {
-        neighborsGroup.add(makeBox(1.8, 0.012, 0.12, lineMat, rx, 0.015, 21.3, false, false));
+        const dash = new THREE.Mesh(dashGeoX, lineMat);
+        dash.position.set(rx, 0.021, 21.3);
+        neighborsGroup.add(dash);
       }
+      const dashGeoZ = new THREE.BoxGeometry(0.12, 0.012, 2.0);
       for (let rz = -18; rz <= 76; rz += 4.5) {
         if (rz > 17 && rz < 26) continue;
-        neighborsGroup.add(makeBox(0.12, 0.012, 2.0, lineMat, 35.6, 0.015, rz, false, false));
+        const dash = new THREE.Mesh(dashGeoZ, lineMat);
+        dash.position.set(35.6, 0.021, rz);
+        neighborsGroup.add(dash);
       }
 
       // Grannhus 177 (535 kvm, direkt till höger om 178 bakom det vita staketet, FG +7.50)
@@ -3146,12 +3122,18 @@
       const grp = new THREE.Group();
       const len = zEnd - zStart;
       // Två horisontella reglar
-      grp.add(makeBox(0.05, 0.06, len, MATS.whiteFence, x, 0.35, (zStart + zEnd) / 2));
-      grp.add(makeBox(0.05, 0.06, len, MATS.whiteFence, x, 0.85, (zStart + zEnd) / 2));
-      // Stolpar var 2:a meter + spjälor
+      grp.add(makeBox(0.05, 0.06, len, MATS.whiteFence, x, 0.35, (zStart + zEnd) / 2, false, true));
+      grp.add(makeBox(0.05, 0.06, len, MATS.whiteFence, x, 0.85, (zStart + zEnd) / 2, false, true));
+      // Stolpar var 2:a meter + spjälor (återanvända geometrier för minimal GPU-belastning)
+      const postGeo = new THREE.BoxGeometry(0.09, 1.15, 0.09);
+      const picketGeo = new THREE.BoxGeometry(0.03, 1.05, 0.08);
       for (let z = zStart; z <= zEnd; z += 0.24) {
         const isPost = Math.abs((z - zStart) % 2.16) < 0.12;
-        grp.add(makeBox(isPost ? 0.09 : 0.03, isPost ? 1.15 : 1.05, isPost ? 0.09 : 0.08, MATS.whiteFence, x, 0, z, true, false));
+        const m = new THREE.Mesh(isPost ? postGeo : picketGeo, MATS.whiteFence);
+        m.position.set(x, isPost ? 0.575 : 0.525, z);
+        m.castShadow = isPost;
+        m.receiveShadow = false;
+        grp.add(m);
       }
       parent.add(grp);
     }
@@ -3969,12 +3951,13 @@
         const flPt = new THREE.PointLight(0xffb260, isOn ? 0.90 * (0.55 + eveningBoost * 0.85) : 0, 4.6, 2.0);
         flPt.position.set(0, 0.04 + (h - 0.04) * 0.52, 0);
         flPt.castShadow = true;
-        flPt.shadow.mapSize.width = 256;
-        flPt.shadow.mapSize.height = 256;
+        flPt.shadow.mapSize.width = 128;
+        flPt.shadow.mapSize.height = 128;
         flPt.shadow.camera.near = 0.22;
         flPt.shadow.camera.far = 4.6;
         flPt.shadow.bias = -0.003;
         flPt.userData.isFloorLampLight = true;
+        flPt.userData.furnitureId = item.id;
         flPt.userData.baseIntensity = 0.90;
         grp.add(flPt);
 
@@ -4420,7 +4403,7 @@
           lf.rotation.order = 'YXZ';
           lf.rotation.y = -ang + Math.PI / 2;
           lf.rotation.x = tilt + 0.55;
-          lf.castShadow = true;
+          lf.castShadow = false;
           grp.add(lf);
         });
       } else if (item.type === 'pilea') {
@@ -4449,6 +4432,7 @@
           grp.add(stk);
         });
         // 20 runda, myntformade Pilea-blad som strålar ut och hänger lätt över krukans kant
+        const pileaDiscGeo = new THREE.CylinderGeometry(1, 1, 0.004, 12);
         for (let i = 0; i < 20; i++) {
           const ang = (i / 20) * Math.PI * 2 + (i % 3) * 0.25;
           const tier = i % 3;
@@ -4462,10 +4446,11 @@
           st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(tx, ly - 0.15, tz).normalize());
           grp.add(st);
           const r = (0.026 + (i % 4) * 0.006) * (w / 0.40);
-          const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.004, 14), i % 2 === 0 ? leafA : leafB);
+          const disc = new THREE.Mesh(pileaDiscGeo, i % 2 === 0 ? leafA : leafB);
+          disc.scale.set(r, 1, r);
           disc.position.set(tx, ly, tz);
           disc.rotation.set(Math.sin(ang) * 0.65, 0, -Math.cos(ang) * 0.65);
-          disc.castShadow = true;
+          disc.castShadow = false;
           grp.add(disc);
         }
       } else if (item.type === 'terracottaplant') {
@@ -4483,14 +4468,16 @@
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, h * 0.45, 8), trunkMat);
         trunk.position.y = 0.13 + h * 0.20; trunk.castShadow = true;
         grp.add(trunk);
+        const terraLeafGeo = new THREE.IcosahedronGeometry(1, 1);
         [
           [0, h * 0.72, 0, 0.11], [-0.10, h * 0.58, 0.05, 0.095], [0.11, h * 0.62, -0.04, 0.095],
           [-0.06, h * 0.82, -0.06, 0.085], [0.07, h * 0.80, 0.08, 0.085], [0.02, h * 0.50, 0.09, 0.08],
           [-0.09, h * 0.46, -0.06, 0.075]
         ].forEach(([bx, by, bz, br], i) => {
-          const cl = new THREE.Mesh(new THREE.IcosahedronGeometry(br * (w / 0.42), 1), i % 2 === 0 ? leaf1 : leaf2);
+          const cl = new THREE.Mesh(terraLeafGeo, i % 2 === 0 ? leaf1 : leaf2);
+          cl.scale.setScalar(br * (w / 0.42));
           cl.position.set(bx * (w / 0.42), by, bz * (d / 0.42));
-          cl.castShadow = true;
+          cl.castShadow = false;
           grp.add(cl);
         });
       } else if (item.type === 'bushyplant') {
@@ -4504,15 +4491,16 @@
         const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.115, 0.24, 18), potMat);
         pot.position.y = 0.12; pot.castShadow = true; pot.receiveShadow = true;
         grp.add(pot);
+        const bushyPuffGeo = new THREE.IcosahedronGeometry(1, 1);
         for (let i = 0; i < 14; i++) {
           const ang = (i / 14) * Math.PI * 2 + (i % 2) * 0.3;
           const rOff = (i < 6 ? 0.14 : (i < 11 ? 0.09 : 0.03)) * (w / 0.62);
           const cy = (i < 6 ? 0.42 : (i < 11 ? 0.64 : 0.80)) * (h / 0.92);
           const rad = (i < 6 ? 0.125 : 0.115) * (w / 0.62);
-          const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(rad, 1), i % 2 === 0 ? leaf1 : leaf2);
+          const puff = new THREE.Mesh(bushyPuffGeo, i % 2 === 0 ? leaf1 : leaf2);
           puff.position.set(Math.cos(ang) * rOff, cy, Math.sin(ang) * rOff);
-          puff.scale.set(1.1, 0.88, 1.1);
-          puff.castShadow = true;
+          puff.scale.set(rad * 1.1, rad * 0.88, rad * 1.1);
+          puff.castShadow = false;
           grp.add(puff);
         }
       } else if (item.type === 'tallplant') {
@@ -4528,6 +4516,7 @@
         pot.position.y = 0.125; pot.castShadow = true; pot.receiveShadow = true;
         grp.add(pot);
         // 3 höga slanka grenar med luftiga små bladklasar
+        const tallLeafGeo = new THREE.IcosahedronGeometry(0.072 * (w / 0.50), 1);
         [[-0.08, 0.06, 0.95], [0.09, -0.05, 0.88], [0.01, -0.09, 0.78]].forEach(([tx, tz, hf], bi) => {
           const topY = 0.22 + hf * (h - 0.26);
           const len = Math.hypot(tx, topY - 0.22, tz);
@@ -4538,9 +4527,9 @@
           for (let k = 0; k < 4; k++) {
             const f = 0.52 + k * 0.16;
             const ang = bi * 2.1 + k * 1.4;
-            const lf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.072 * (w / 0.50), 1), (bi + k) % 2 === 0 ? leaf1 : leaf2);
+            const lf = new THREE.Mesh(tallLeafGeo, (bi + k) % 2 === 0 ? leaf1 : leaf2);
             lf.position.set(tx * f + Math.cos(ang) * 0.07, 0.22 + (topY - 0.22) * f, tz * f + Math.sin(ang) * 0.07);
-            lf.castShadow = true;
+            lf.castShadow = false;
             grp.add(lf);
           }
         });
@@ -4852,6 +4841,7 @@
       updateChargerCable();
       refreshChargerUI();
       syncPersonLabels();
+      rebuildSceneCaches();
       updateEnvironmentBrightness(lastDayFactor);
     }
 
@@ -4866,6 +4856,7 @@
       updateSelectionRing();
       if (CAR_TYPES.includes(item.type)) updateChargerCable();
       if (PERSON_TYPES.includes(item.type)) syncPersonLabels();
+      rebuildSceneCaches();
       updateEnvironmentBrightness(lastDayFactor);
     }
 
@@ -6755,6 +6746,7 @@
           personLabelElements.delete(id);
         }
       });
+      lastLabelStateKey = '';
     }
 
     function updatePersonLabels() {
@@ -6798,7 +6790,7 @@
           el.style.opacity = '0';
           return;
         }
-        tmpVec.set(r.cx, 0.35, r.cz).project(camera);
+        tmpVec.set(r.cx, H.FLOOR_Y + 0.15, r.cz).project(camera);
         if (tmpVec.z > 1) {
           el.style.opacity = '0';
           return;
@@ -6809,14 +6801,21 @@
       });
     }
 
+    function getOptimalPixelRatio() {
+      const dpr = window.devicePixelRatio || 1;
+      const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints > 0);
+      return Math.min(dpr, isTouch ? 1.5 : 2);
+    }
+
     function onResize() {
       const wrap = document.getElementById('canvas-wrap');
       const w = Math.max(1, (wrap && wrap.clientWidth) || window.innerWidth, document.documentElement.clientWidth || 0);
       const h = Math.max(1, (wrap && wrap.clientHeight) || window.innerHeight, document.documentElement.clientHeight || 0);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(getOptimalPixelRatio());
       renderer.setSize(w, h, false);
+      lastLabelStateKey = '';
     }
 
     function animate() {
@@ -6839,8 +6838,15 @@
       } else {
         camCtrl.update(0.14);
       }
-      updateRoomLabels();
-      updatePersonLabels();
+      frameCounter++;
+      if ((frameCounter & 1) === 0) {
+        const key = `${camera.position.x.toFixed(3)},${camera.position.y.toFixed(3)},${camera.position.z.toFixed(3)},${camera.quaternion.x.toFixed(3)},${camera.quaternion.y.toFixed(3)},${camera.quaternion.z.toFixed(3)},${state.roofVisible ? 1 : 0},${state.showLabels ? 1 : 0},${state.firstPerson ? 1 : 0},${personLabelElements.size}`;
+        if (key !== lastLabelStateKey) {
+          lastLabelStateKey = key;
+          updateRoomLabels();
+          updatePersonLabels();
+        }
+      }
       renderer.render(scene, camera);
     }
 
@@ -6919,6 +6925,17 @@
       skyGroup.add(moonMesh);
       // Mjuka 3D-moln i lager (högre upp så de aldrig skär grannhus eller tak)
       cloudsGroup = new THREE.Group();
+      cloudSharedMat = new THREE.MeshStandardMaterial({
+        color: 0xf7f9fc,
+        emissive: 0x1b2333,
+        emissiveIntensity: 0.10,
+        roughness: 0.96,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false
+      });
+      const sharedCloudGeo = new THREE.IcosahedronGeometry(1, 2);
       const cloudDefs = [
         [-56, 62, -72, 1.35], [-18, 68, -88, 1.55], [24, 64, -82, 1.25],
         [64, 70, -66, 1.40], [-82, 58, -28, 1.20], [82, 62, -18, 1.30],
@@ -6932,19 +6949,9 @@
           [-2.4, 2.0, -0.4, 3.3], [2.8, 1.8, 0.5, 3.5]
         ];
         puffs.forEach(([px, py, pz, pr]) => {
-          const mat = new THREE.MeshStandardMaterial({
-            color: 0xf7f9fc,
-            emissive: 0x1b2333,
-            emissiveIntensity: 0.10,
-            roughness: 0.96,
-            metalness: 0.0,
-            transparent: true,
-            opacity: 0.78,
-            depthWrite: false
-          });
-          const m = new THREE.Mesh(new THREE.IcosahedronGeometry(pr * sc, 2), mat);
+          const m = new THREE.Mesh(sharedCloudGeo, cloudSharedMat);
           m.position.set(px * sc, py * sc, pz * sc);
-          m.scale.set(1.32, 0.55, 1.05);
+          m.scale.set(pr * sc * 1.32, pr * sc * 0.55, pr * sc * 1.05);
           cGrp.add(m);
         });
         cloudsGroup.add(cGrp);
@@ -7095,17 +7102,10 @@
         }
       }
 
-      // Molnens färg anpassas efter dag, skymning och natt
-      if (cloudsGroup) {
-        const cloudCol = new THREE.Color(0x1e2b45).lerp(new THREE.Color(0xf7f9fc), dayFactor).lerp(new THREE.Color(0xe8a87c), twilightFactor * 0.35);
-        cloudsGroup.children.forEach(cGrp => {
-          cGrp.children.forEach(puff => {
-            if (puff.material) {
-              puff.material.color.copy(cloudCol);
-              puff.material.opacity = THREE.MathUtils.lerp(0.18, 0.80, dayFactor);
-            }
-          });
-        });
+      // Molnens färg anpassas efter dag, skymning och natt (ett delat material för alla moln)
+      if (cloudSharedMat) {
+        cloudSharedMat.color.setHex(0x1e2b45).lerp(new THREE.Color(0xf7f9fc), dayFactor).lerp(new THREE.Color(0xe8a87c), twilightFactor * 0.35);
+        cloudSharedMat.opacity = THREE.MathUtils.lerp(0.18, 0.80, dayFactor);
       }
 
       // Stjärnor visas på natten
@@ -7122,37 +7122,47 @@
       updateIndoorLights();
     }
 
-    function updateEnvironmentBrightness(dayFactor) {
+    function rebuildSceneCaches() {
       if (!scene) return;
-      const envInten = THREE.MathUtils.lerp(0.03, 0.85, dayFactor);
+      const matSet = new Set();
+      const flLights = [];
       scene.traverse(obj => {
+        if (obj.isPointLight && obj.userData && obj.userData.isFloorLampLight) {
+          flLights.push(obj);
+        }
         if (!obj.isMesh || !obj.material) return;
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach(mat => {
-          if (mat && mat.isMeshStandardMaterial) {
-            // Håll innertaket helt fritt från gul markreflektion & balansera den vita lystern efter dagsljuset
-            if (mat === MATS.ceiling || mat === MATS.ceilingBath) {
-              mat.envMapIntensity = 0.0;
-              mat.emissiveIntensity = THREE.MathUtils.lerp(0.0, 0.24, dayFactor);
-            } else {
-              mat.envMapIntensity = envInten;
-            }
-          }
-        });
+        for (let i = 0; i < mats.length; i++) {
+          const mat = mats[i];
+          if (mat && mat.isMeshStandardMaterial) matSet.add(mat);
+        }
       });
+      cachedEnvMaterials = Array.from(matSet);
+      cachedFloorLampLights = flLights;
+    }
+
+    function updateEnvironmentBrightness(dayFactor) {
+      if (!scene) return;
+      if (cachedEnvMaterials.length === 0) rebuildSceneCaches();
+      const envInten = THREE.MathUtils.lerp(0.03, 0.85, dayFactor);
+      for (let i = 0; i < cachedEnvMaterials.length; i++) {
+        cachedEnvMaterials[i].envMapIntensity = envInten;
+      }
     }
 
     function updateIndoorLights() {
       const eveningBoost = 1.0 - lastDayFactor * 0.55;
-      const warmColor = new THREE.Color(0xffb566).lerp(new THREE.Color(0xffd194), lastDayFactor * 0.45);
+      tmpWarmLightColor.copy(WARM_LIGHT_LOW).lerp(WARM_LIGHT_HIGH, lastDayFactor * 0.45);
 
       if (indoorLightsGroup) {
-        indoorLightsGroup.children.forEach(child => {
+        const children = indoorLightsGroup.children;
+        for (let i = 0; i < children.length; i++) {
+          const child = children[i];
           const lid = child.userData && child.userData.lightId;
           const isOn = !lid || state.roomLights[lid] !== false;
           if (child.isPointLight) {
             const base = child.userData.baseIntensity || 0.85;
-            child.color.copy(warmColor);
+            child.color.copy(tmpWarmLightColor);
             child.intensity = isOn ? base * (0.55 + eveningBoost * 0.85) : 0;
           } else if (child.userData && child.userData.isLightOrb) {
             child.visible = child.userData.inFixture ? true : !state.roofVisible;
@@ -7161,25 +7171,19 @@
             if (core && core.material) core.material.color.setHex(isOn ? 0xffcf88 : 0x5d6166);
             if (halo) {
               halo.visible = isOn;
-              halo.scale.setScalar(0.85 + eveningBoost * 0.55);
+              halo.scale.setScalar((halo.userData.baseRadius || 0.22) * (0.85 + eveningBoost * 0.55));
             }
           }
-        });
+        }
       }
 
-      if (furnitureGroup) {
-        state.furniture.forEach(item => {
-          if (item.type !== 'floorlamp') return;
-          const mesh = furnitureMeshes.get(item.id);
-          if (!mesh) return;
-          const isOn = item.lightOn !== false;
-          mesh.traverse(obj => {
-            if (obj.isPointLight && obj.userData.isFloorLampLight) {
-              obj.color.copy(warmColor);
-              obj.intensity = isOn ? (obj.userData.baseIntensity || 0.90) * (0.55 + eveningBoost * 0.85) : 0;
-            }
-          });
-        });
+      for (let i = 0; i < cachedFloorLampLights.length; i++) {
+        const pt = cachedFloorLampLights[i];
+        const fid = pt.userData.furnitureId;
+        const item = fid ? state.furniture.find(f => f.id === fid) : null;
+        const isOn = !item || item.lightOn !== false;
+        pt.color.copy(tmpWarmLightColor);
+        pt.intensity = isOn ? (pt.userData.baseIntensity || 0.90) * (0.55 + eveningBoost * 0.85) : 0;
       }
     }
 
@@ -7197,7 +7201,7 @@
       const initH = Math.max(1, wrap.clientHeight || window.innerHeight);
       camera = new THREE.PerspectiveCamera(44, initW / initH, 0.1, 260);
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(getOptimalPixelRatio());
       renderer.setSize(initW, initH, false);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;

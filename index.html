@@ -1424,6 +1424,22 @@
 
       MATS.extWall     = new THREE.MeshStandardMaterial({ map: panelTex, bumpMap: panelBump, bumpScale: 0.028, roughness: 0.84 });
       MATS.intWall     = new THREE.MeshStandardMaterial({ color: 0xf0efeb, roughness: 0.90 });
+      // Elittak – skivor (Klarvit NCS S 0500-N, 60x120 cm i halvförband) + slätt gipstak för badrum
+      const ceilingTex = createTexture((ctx, s) => {
+        ctx.fillStyle = '#f4f4f1';
+        ctx.fillRect(0, 0, s, s);
+        const rows = 2; // 2 skivbredder per 120 cm = 60x120 cm skivor
+        const rh = s / rows;
+        ctx.fillStyle = 'rgba(130,136,142,0.34)';
+        for (let r = 0; r < rows; r++) {
+          const y = r * rh;
+          ctx.fillRect(0, y, s, 2.2);
+          const xJoint = r % 2 === 0 ? 0 : s * 0.5;
+          ctx.fillRect(xJoint, y, 2.2, rh);
+        }
+      }, 512, 1, 1, true);
+      MATS.ceiling     = new THREE.MeshStandardMaterial({ map: ceilingTex, color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.88, envMapIntensity: 0.0 });
+      MATS.ceilingBath = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.88, envMapIntensity: 0.0 });
       MATS.wetTile     = new THREE.MeshStandardMaterial({ map: wetTileTex, roughness: 0.26, metalness: 0.04 });
       MATS.kitchenTile = new THREE.MeshStandardMaterial({ map: kitchenTileTex, roughness: 0.58, metalness: 0.02 });
       MATS.roof        = new THREE.MeshStandardMaterial({ map: roofTex, bumpMap: roofBump, bumpScale: 0.045, roughness: 0.62, metalness: 0.14 });
@@ -1624,17 +1640,61 @@
           if (op.type === 'patio') {
             grp.add(makeBox(0.065, op.h, thickness * 0.72, MATS.frameOut, cx, op.sill, 0, false, true));
           }
+          // Spröjs (mörkgrå utvändigt, vit invändigt) – kors i fönster, rutindelning i altandörrar & sidoljus
+          const innerW = op.w - fw * 1.8;
+          const innerH = op.h - fw * 1.8;
+          const barOutZ = outSign * 0.022;
+          const barInZ = -outSign * 0.022;
+          if (op.type === 'patio') {
+            // 2 horisontella + 1 vertikal spröjs per dörrblad
+            [0.33, 0.67].forEach(f => {
+              const sy = op.sill + fw * 0.9 + innerH * f;
+              grp.add(makeBox(innerW, 0.026, 0.022, MATS.frameOut, cx, sy - 0.013, barOutZ, false, false));
+              grp.add(makeBox(innerW, 0.026, 0.022, MATS.frameIn, cx, sy - 0.013, barInZ, false, false));
+            });
+            [-innerW * 0.25, innerW * 0.25].forEach(dx => {
+              grp.add(makeBox(0.026, innerH, 0.022, MATS.frameOut, cx + dx, op.sill + fw * 0.9, barOutZ, false, false));
+              grp.add(makeBox(0.026, innerH, 0.022, MATS.frameIn, cx + dx, op.sill + fw * 0.9, barInZ, false, false));
+            });
+          } else if (op.type === 'sidelight') {
+            [0.33, 0.67].forEach(f => {
+              const sy = op.sill + fw * 0.9 + innerH * f;
+              grp.add(makeBox(innerW, 0.024, 0.020, MATS.frameOut, cx, sy - 0.012, barOutZ, false, false));
+              grp.add(makeBox(innerW, 0.024, 0.020, MATS.frameIn, cx, sy - 0.012, barInZ, false, false));
+            });
+          } else if (op.w >= 0.65 && op.h >= 0.90) {
+            // Klassiskt spröjskors i vanliga fönster
+            grp.add(makeBox(innerW, 0.026, 0.022, MATS.frameOut, cx, op.sill + op.h / 2 - 0.013, barOutZ, false, false));
+            grp.add(makeBox(innerW, 0.026, 0.022, MATS.frameIn, cx, op.sill + op.h / 2 - 0.013, barInZ, false, false));
+            grp.add(makeBox(0.026, innerH, 0.022, MATS.frameOut, cx, op.sill + fw * 0.9, barOutZ, false, false));
+            grp.add(makeBox(0.026, innerH, 0.022, MATS.frameIn, cx, op.sill + fw * 0.9, barInZ, false, false));
+          }
           // Glasruta
           grp.add(makeBox(op.w - fw * 1.8, op.h - fw * 1.8, 0.028, MATS.glass, cx, op.sill + fw * 0.9, 0, false, false));
         } else if (op.type === 'extdoor') {
-          // Hel mörkgrå ytterdörr utan glas + karm + handtag på vänster sida sett utifrån
+          // Ytterdörr Noret V78-G (mörkgrå NCS S 6000-N, 4-rutors vertikalt klarglas, dekorfräsningar & handtag Stockholm F1)
           const fw = 0.06;
           grp.add(makeBox(op.w, fw, thickness * 0.82, MATS.frameOut, cx, topY - fw, 0, false, true));
           grp.add(makeBox(fw, op.h, thickness * 0.82, MATS.frameOut, opStart + fw / 2, op.sill, 0, false, true));
           grp.add(makeBox(fw, op.h, thickness * 0.82, MATS.frameOut, opEnd - fw / 2, op.sill, 0, false, true));
-          grp.add(makeBox(op.w - fw * 1.6, op.h - fw, 0.07, MATS.doorDark, cx, op.sill, 0, true, true));
-          // Handtag på vänster sida (sett utifrån på södra entréväggen)
-          grp.add(makeBox(0.12, 0.025, 0.14, MATS.chrome, cx - 0.34, op.sill + 1.00, 0, false, false));
+          const leafW = op.w - fw * 1.6;
+          const leafH = op.h - fw;
+          grp.add(makeBox(leafW, leafH, 0.07, MATS.doorDark, cx, op.sill, 0, true, true));
+          // Centrerat vertikalt 4-rutors klarglasfönster + spröjs
+          const winW = 0.22, winH = 0.78, winY = op.sill + 1.06;
+          grp.add(makeBox(winW + 0.05, winH + 0.05, 0.082, MATS.frameOut, cx, winY - 0.025, 0, false, false));
+          grp.add(makeBox(winW, winH, 0.086, MATS.glass, cx, winY, 0, false, false));
+          [0.25, 0.50, 0.75].forEach(f => {
+            grp.add(makeBox(winW + 0.01, 0.022, 0.090, MATS.frameOut, cx, winY + winH * f - 0.011, 0, false, false));
+          });
+          // Subtil dekorlist under fönstret
+          grp.add(makeBox(0.018, 0.96, 0.078, MATS.frameOut, cx, op.sill + 0.08, 0, false, false));
+          // Handtag Stockholm F1 + låscylinder på vänster sida (sett utifrån)
+          grp.add(makeBox(0.12, 0.022, 0.14, MATS.chrome, cx - 0.32, op.sill + 1.00, 0, false, false));
+          const lockCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.095, 12), MATS.chrome);
+          lockCyl.rotation.x = Math.PI / 2;
+          lockCyl.position.set(cx - 0.35, op.sill + 1.11, 0);
+          grp.add(lockCyl);
         }
         cursor = opEnd;
       }
@@ -1885,15 +1945,15 @@
       houseGroup.add(makeBox(wt + 0.004, wh, 0.006, MATS.intWall, 4.50 - wt / 2, fy, 7.50 + wt + 0.003, false, true));
       houseGroup.add(makeBox(wt + 0.004, wh, 0.006, MATS.intWall, 4.50 - wt / 2, fy, 12.60 - wt - 0.003, false, true));
 
-      // Mörkbrun horisontell skarv-/dropplist vid överkant yttervägg (enligt fasadbild) på gavlarna vid Sovrum 1, 1/2-Rummen & entrén
-      const trimY = fy + wh - 0.04;
-      houseGroup.add(makeBox(4.56, 0.065, 0.055, MATS.fasciaBrown, 2.25, trimY, -0.02));   // Gavel Sovrum 1 (Norr)
-      houseGroup.add(makeBox(0.055, 0.065, 5.16, MATS.fasciaBrown, 12.52, trimY, 10.05));  // Gavel 1/2-Rum 1 & 2 (Öst)
-      houseGroup.add(makeBox(4.56, 0.065, 0.055, MATS.fasciaBrown, 2.25, trimY, 13.02));   // Framsida vid ytterdörr (Syd)
-
-      // Entrétrappa i betong + skärmtak över ytterdörren + Tesla Wall Connector på södra fasaden
+      // Entrétrappa i betong + skärmtak över ytterdörren + 2 infällda downlights + Tesla Wall Connector på södra fasaden
       houseGroup.add(makeBox(1.85, 0.14, 1.15, MATS.foundation, 3.35, 0.01, 13.58));
       houseGroup.add(makeBox(1.96, 0.13, 1.05, MATS.trimDark, 3.35, fy + 2.22, 13.52));
+      const porchSpotMat = new THREE.MeshBasicMaterial({ color: 0xfff3d1 });
+      [2.85, 3.85].forEach(px => {
+        const spot = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.015, 12), porchSpotMat);
+        spot.position.set(px, fy + 2.215, 13.52);
+        houseGroup.add(spot);
+      });
       buildTeslaWallConnector(houseGroup, 7.60, fy + 1.15, 12.60);
 
       // 4) INNERVÄGGAR (100 mm tjocka, vitmålade S 0500-N, exakt enligt 23127-1)
@@ -2162,16 +2222,76 @@
       houseGroup.add(makeBox(0.82, 0.05, 0.47, MATS.ceramic, 1.85, fy + 0.84, 10.46));  // Tvättställ
       houseGroup.add(makeBox(0.03, 0.14, 0.08, MATS.chrome, 1.85, fy + 0.89, 10.58, false, false)); // Blandare
       houseGroup.add(makeBox(0.76, 0.72, 0.12, MATS.cabWhite, 1.85, fy + 1.18, 10.63)); // Spegelskåp
-      // Glasduschhörna i NV (X: 0.32..1.30, Z: 8.60..9.55) + kromad takdusch
-      houseGroup.add(makeBox(0.014, 2.00, 0.90, MATS.showerGlass, 1.30, fy, 9.05, false, false));
-      houseGroup.add(makeBox(0.92, 2.00, 0.014, MATS.showerGlass, 0.84, fy, 9.52, false, false));
-      houseGroup.add(makeBox(0.025, 2.00, 0.025, MATS.chrome, 1.30, fy, 9.51, false, false));
-      const showerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.15, 10), MATS.chrome);
-      showerPole.position.set(0.82, fy + 1.65, 8.66);
+      // Glasduschhörna i NV (X: 0.32..1.24, Z: 8.60..9.52) med vikbara klarglasdörrar, kromprofiler, dubbla handtag & takduschset
+      const shCornerX = 1.24, shCornerZ = 9.52, shH = 1.98;
+      // Kromade väggprofiler + vertikal möteslist i hörnet
+      houseGroup.add(makeBox(0.036, shH, 0.036, MATS.chrome, shCornerX, fy, 8.62));
+      houseGroup.add(makeBox(0.036, shH, 0.036, MATS.chrome, 0.33, fy, shCornerZ));
+      houseGroup.add(makeBox(0.022, shH, 0.022, MATS.chrome, shCornerX, fy, shCornerZ, false, false));
+      // Två klarglasdörrar + tunna kromade underlister
+      houseGroup.add(makeBox(0.012, shH - 0.02, 0.87, MATS.showerGlass, shCornerX, fy + 0.01, 9.075, false, false));
+      houseGroup.add(makeBox(0.88, shH - 0.02, 0.012, MATS.showerGlass, 0.785, fy + 0.01, shCornerZ, false, false));
+      houseGroup.add(makeBox(0.018, 0.014, 0.88, MATS.chrome, shCornerX, fy + 0.002, 9.075, false, false));
+      houseGroup.add(makeBox(0.89, 0.014, 0.018, MATS.chrome, 0.785, fy + 0.002, shCornerZ, false, false));
+      // Dubbla vertikala kromhandtag vid duschhörnet
+      [
+        [shCornerX + 0.035, 9.40, shCornerX + 0.016, 9.40],
+        [1.12, shCornerZ + 0.035, 1.12, shCornerZ + 0.016]
+      ].forEach(([hx, hz, bx, bz]) => {
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.28, 10), MATS.chrome);
+        bar.position.set(hx, fy + 1.04, hz);
+        houseGroup.add(bar);
+        [0.93, 1.15].forEach(hy => {
+          houseGroup.add(makeBox(Math.abs(hx - bx) + 0.014, 0.016, Math.abs(hz - bz) + 0.014, MATS.chrome, (hx + bx) / 2, fy + hy, (hz + bz) / 2, false, false));
+        });
+      });
+      // Fyrkantig rostfri golvbrunn i duschen
+      houseGroup.add(makeBox(0.15, 0.005, 0.15, MATS.steel, 0.76, fy + 0.010, 9.04, false, true));
+      // Kromad takdusch på norra väggen: termostatblandare, stång, duscharm, rund taksil, handdusch & slang
+      const shX = 0.82, shWallZ = 8.65;
+      const mixerBody = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.24, 14), MATS.chrome);
+      mixerBody.rotation.z = Math.PI / 2;
+      mixerBody.position.set(shX, fy + 1.06, shWallZ + 0.045);
+      houseGroup.add(mixerBody);
+      [-0.08, 0.08].forEach(dx => {
+        const ros = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.035, 12), MATS.chrome);
+        ros.rotation.x = Math.PI / 2;
+        ros.position.set(shX + dx, fy + 1.06, shWallZ);
+        houseGroup.add(ros);
+      });
+      const showerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1.18, 10), MATS.chrome);
+      showerPole.position.set(shX, fy + 1.65, shWallZ + 0.035);
       houseGroup.add(showerPole);
-      const showerHead = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.018, 16), MATS.chrome);
-      showerHead.position.set(0.82, fy + 2.18, 8.92);
+      // Övre väggfäste & duscharm ut till taksilen
+      const topBrack = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.04, 10), MATS.chrome);
+      topBrack.rotation.x = Math.PI / 2;
+      topBrack.position.set(shX, fy + 2.22, shWallZ);
+      houseGroup.add(topBrack);
+      const showerArm = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.30, 10), MATS.chrome);
+      showerArm.rotation.x = Math.PI / 2;
+      showerArm.position.set(shX, fy + 2.22, shWallZ + 0.16);
+      houseGroup.add(showerArm);
+      const showerHead = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.016, 20), MATS.chrome);
+      showerHead.position.set(shX, fy + 2.19, shWallZ + 0.30);
       houseGroup.add(showerHead);
+      // Handdusch på glidstång + böjd kromad duschslang
+      houseGroup.add(makeBox(0.042, 0.028, 0.055, MATS.chrome, shX, fy + 1.66, shWallZ + 0.055, false, false));
+      const handHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.15, 10), MATS.chrome);
+      handHandle.position.set(shX, fy + 1.71, shWallZ + 0.085);
+      handHandle.rotation.x = 0.36;
+      houseGroup.add(handHandle);
+      const handHead = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 0.016, 14), MATS.chrome);
+      handHead.position.set(shX, fy + 1.79, shWallZ + 0.115);
+      handHead.rotation.x = 0.72;
+      houseGroup.add(handHead);
+      const hoseCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(shX, fy + 1.04, shWallZ + 0.05),
+        new THREE.Vector3(shX - 0.04, fy + 0.82, shWallZ + 0.06),
+        new THREE.Vector3(shX + 0.04, fy + 0.68, shWallZ + 0.075),
+        new THREE.Vector3(shX + 0.08, fy + 1.05, shWallZ + 0.08),
+        new THREE.Vector3(shX + 0.02, fy + 1.62, shWallZ + 0.07)
+      ]);
+      houseGroup.add(new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 22, 0.007, 8, false), MATS.chrome));
 
       // Lilla WC (X: 3.60..4.80, Z: 9.50..10.80): Ifö Spira WC-stol (cistern mot östra väggen) & litet handfat med spegel
       addToilet(4.52, fy, 10.15, Math.PI);
@@ -2260,6 +2380,29 @@
 
       // 7) Sadeltak + osynligt skuggtak (när taket är dolt, så solen aldrig överexponerar insidan) + mjuka osynliga taklampor i alla rum
       buildRoof(roofGroup);
+
+      // Innertak (Elittak – skivor, Klarvit NCS S 0500-N) i alla lägen när taket är på (döljs automatiskt vid Tak: Av)
+      const addCeilingPlane = (w, d, x, z, mat, tileSize = 1.20) => {
+        const geo = new THREE.PlaneGeometry(w, d);
+        if (tileSize > 0) {
+          const uv = geo.attributes.uv;
+          for (let i = 0; i < uv.count; i++) {
+            uv.setXY(i, uv.getX(i) * (w / tileSize), uv.getY(i) * (d / tileSize));
+          }
+        }
+        const m = new THREE.Mesh(geo, mat);
+        m.rotation.x = Math.PI / 2; // Vänd nedåt in i rummen
+        m.position.set(x, fy + wh - 0.004, z);
+        m.receiveShadow = true;
+        roofGroup.add(m);
+      };
+      addCeilingPlane(3.92, 12.42, 2.25, 6.50, MATS.ceiling, 1.20);      // Långa flygeln
+      addCeilingPlane(8.02, 4.52, 8.20, 10.05, MATS.ceiling, 1.20);      // Korta flygeln
+      const bathCeil = new THREE.Mesh(new THREE.PlaneGeometry(2.44, 2.20), MATS.ceilingBath);
+      bathCeil.rotation.x = Math.PI / 2;
+      bathCeil.position.set(1.53, fy + wh - 0.007, 9.65);                // Slätt vitt gipstak i badrummet
+      bathCeil.receiveShadow = true;
+      roofGroup.add(bathCeil);
 
       shadowRoofGroup = new THREE.Group();
       const shadowOnlyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
@@ -6987,7 +7130,13 @@
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         mats.forEach(mat => {
           if (mat && mat.isMeshStandardMaterial) {
-            mat.envMapIntensity = envInten;
+            // Håll innertaket helt fritt från gul markreflektion & balansera den vita lystern efter dagsljuset
+            if (mat === MATS.ceiling || mat === MATS.ceilingBath) {
+              mat.envMapIntensity = 0.0;
+              mat.emissiveIntensity = THREE.MathUtils.lerp(0.0, 0.24, dayFactor);
+            } else {
+              mat.envMapIntensity = envInten;
+            }
           }
         });
       });

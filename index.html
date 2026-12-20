@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.21.0" />
+  <meta name="app-version" content="v1.22.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -369,7 +369,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.21.0</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.22.1</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -556,6 +556,38 @@
       <div id="insp-bedding-swatches" class="flex items-center gap-2"></div>
     </div>
 
+    <!-- Utdragbara lådor i cm (visas på sängar med förvaring, byråer, TV-bänk & Alex skrivbord) -->
+    <div id="insp-drawer-controls" class="hidden mb-3 pt-2 border-t border-black/10">
+      <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-0.5">
+        <span>Utdragna lådor</span>
+        <span id="insp-drawer-val" class="font-semibold text-[#1c2421]">0 cm</span>
+      </div>
+      <input id="insp-drawer" type="range" min="0" max="55" step="1" value="0" class="w-full h-1.5 rounded-lg cursor-pointer" />
+    </div>
+
+    <!-- Utfällt sängläge för bäddsoffa (Grunnarp) & dagbädd (HEMNES) -->
+    <div id="insp-sofabed-controls" class="hidden mb-3 pt-2 border-t border-black/10">
+      <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1.5">
+        <span>Bäddläge</span>
+        <span id="insp-sofabed-state" class="font-semibold text-[#1c2421]">Soffläge</span>
+      </div>
+      <button id="btn-toggle-sofabed" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
+        Fäll ut till sängläge
+      </button>
+    </div>
+
+    <!-- Inskjutbar liten del för satsbordet -->
+    <div id="insp-nest-controls" class="hidden mb-3 pt-2 border-t border-black/10">
+      <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
+        <span>Lilla satsbordet</span>
+        <span id="insp-nest-val" class="font-semibold text-[#1c2421]">Utdraget</span>
+      </div>
+      <input id="insp-nest" type="range" min="0" max="100" step="5" value="0" class="w-full h-1.5 rounded-lg cursor-pointer mb-2" />
+      <button id="btn-toggle-nest" class="w-full py-1.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
+        Skjut in under stora bordet
+      </button>
+    </div>
+
     <!-- Åtgärder -->
     <div class="flex gap-1.5">
       <button id="btn-dup-item" class="flex-1 py-2 rounded-xl bg-black/5 hover:bg-black/10 text-xs font-medium text-[#1c2421] pill-btn">Duplicera</button>
@@ -693,7 +725,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.21.0</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.22.1</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -730,12 +762,12 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.21.0
+       Version: v1.22.1
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.21.0';
+    const APP_VERSION = 'v1.22.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
@@ -812,6 +844,14 @@
     const CUSTOM_COLORS = ['#dcd7ce', '#7b8781', '#3b4240', '#b89167', '#586e62', '#8f5d47', '#26292e'];
 
     const BED_TYPES = ['brimnesbed', 'storklintabed', 'hemnesbed', 'doublebed', 'bed140', 'singlebed'];
+    const DRAWER_MAX_CM = {
+      brimnesbed: 55,
+      storklintabed: 55,
+      hemnesbed: 55,
+      hemneschest: 35,
+      tvbench: 35,
+      alexdesk: 35
+    };
     const BEDDING_COLORS = [
       { id: 'angslilja', name: 'Ängslilja (grågrön)', hex: '#b7c4b5' },
       { id: 'vit',       name: 'Vitt',                hex: '#f3f2ee' },
@@ -1950,7 +1990,16 @@
       houseGroup.add(makeBox(0.44, 0.62, 0.02, MATS.glass, 4.02, fy + 1.12, 10.78));
 
       // Tvätt (3,9 m²) – exakt enligt Planritning 23127-1:
-      // NV hörn: FTX / TP-enhet (60x60x195 cm) + bänk med tvättho & blandare längs västra väggen
+      // NV hörn: FTX / TP-enhet (60x60x195 cm) + vit tvättbänk med rostfri tvättho & blandare längs västra väggen
+      houseGroup.add(makeBox(0.60, 1.95, 0.60, new THREE.MeshStandardMaterial({ color: 0xe6eaee, roughness: 0.42 }), 0.62, fy, 11.10));
+      // Tvättbänk (Ballingslöv Harmoni vit, 60 x 122 x 90 cm) med rostfri diskbänk/tvättho & Mora-blandare
+      houseGroup.add(makeBox(0.58, 0.88, 1.22, MATS.cabWhite, 0.61, fy, 12.02));
+      houseGroup.add(makeBox(0.60, 0.025, 1.24, MATS.steel, 0.62, fy + 0.88, 12.02));
+      houseGroup.add(makeBox(0.38, 0.015, 0.44, MATS.trimDark, 0.62, fy + 0.896, 11.78)); // Tvättho
+      const washFaucet = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.016, 0.26, 12), MATS.chrome);
+      washFaucet.position.set(0.42, fy + 1.03, 11.78);
+      houseGroup.add(washFaucet);
+      houseGroup.add(makeBox(0.14, 0.020, 0.020, MATS.chrome, 0.49, fy + 1.15, 11.78));
       // Norra väggen: Tvättmaskin (VM) + Torktumlare/Tvättmaskin #2 bredvid med väggskåp (V. SKÅP) & ELC/MEDIA ovanför
       [1.26, 1.88].forEach((mx, idx) => {
         houseGroup.add(makeBox(0.60, 0.85, 0.60, MATS.cabWhite, mx, fy, 11.10));
@@ -2798,9 +2847,11 @@
           });
         }
       } else if (item.type === 'grunnarp') {
-        // IKEA GRUNNARP 3-sits bäddsoffa, Gunnared beige med mjukt vinklade kuddar & runda träben (232 x 89 x 87 cm)
+        // IKEA GRUNNARP 3-sits bäddsoffa, Gunnared beige med mjukt vinklade kuddar & runda träben (232 x 89 x 87 cm) + utfällt sängläge
         const fabric = new THREE.MeshStandardMaterial({ color: item.color || '#d2cabd', roughness: 0.92 });
         const birch = new THREE.MeshStandardMaterial({ color: 0xc5a276, roughness: 0.55 });
+        const duvetMat = new THREE.MeshStandardMaterial({ color: 0xebe9e3, roughness: 0.92 });
+        const pillowMat = new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 0.88 });
         // Runda björkben (15 cm) + nedre träram
         [[-w / 2 + 0.14, -d / 2 + 0.12], [w / 2 - 0.14, -d / 2 + 0.12], [-w / 2 + 0.14, d / 2 - 0.12], [w / 2 - 0.14, d / 2 - 0.12]].forEach(([lx, lz]) => {
           const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.020, 0.15, 12), birch);
@@ -2808,54 +2859,110 @@
           grp.add(leg);
         });
         grp.add(makeBox(w - 0.16, 0.05, d - 0.12, birch, 0, 0.15, 0));
-        // Sitsdyna med mjuk framkant + rundade armstöd
-        grp.add(makeBox(w - 0.28, 0.25, d - 0.08, fabric, 0, 0.20, 0.02));
+        // Rundade armstöd
         grp.add(makeBox(0.14, 0.43, d - 0.06, fabric, -w / 2 + 0.07, 0.20, 0));
         grp.add(makeBox(0.14, 0.43, d - 0.06, fabric, w / 2 - 0.07, 0.20, 0));
-        grp.add(makeBox(w - 0.16, 0.40, 0.14, fabric, 0, 0.44, -d / 2 + 0.09));
-        // 3 lätt lutade ryggkuddar
-        const kw = (w - 0.34) / 3;
-        [-1, 0, 1].forEach(i => {
-          const cush = makeBox(kw - 0.025, 0.42, 0.16, fabric, i * kw, 0.45, -d / 2 + 0.23);
-          cush.rotation.x = -0.14;
-          grp.add(cush);
-        });
+
+        if (item.bedMode) {
+          // UTFÄLLT SÄNGLÄGE (142 x 204 cm bäddyta): nedfällt ryggstöd + utdragen framdel på stödben + täcke & kuddar
+          const extD = 0.62;
+          grp.add(makeBox(w - 0.28, 0.24, d + extD - 0.06, fabric, 0, 0.20, extD / 2));
+          // Främre utdragna stödben
+          [-w / 2 + 0.24, w / 2 - 0.24].forEach(lx => {
+            grp.add(makeBox(0.04, 0.20, 0.04, darkMat, lx, 0, d / 2 + extD - 0.10));
+          });
+          // Täcke & 2 kuddar på bäddytan
+          grp.add(makeBox(w - 0.36, 0.07, (d + extD) * 0.68, duvetMat, 0, 0.44, extD / 2 + 0.14));
+          [-0.48, 0.48].forEach(px => {
+            const pil = makeBox(0.58, 0.12, 0.36, pillowMat, px, 0.44, -d / 2 + 0.28);
+            pil.rotation.x = 0.12;
+            grp.add(pil);
+          });
+        } else {
+          // SOFFLÄGE: Sitsdyna, bakstycke & 3 lätt lutade ryggkuddar
+          grp.add(makeBox(w - 0.28, 0.25, d - 0.08, fabric, 0, 0.20, 0.02));
+          grp.add(makeBox(w - 0.16, 0.40, 0.14, fabric, 0, 0.44, -d / 2 + 0.09));
+          const kw = (w - 0.34) / 3;
+          [-1, 0, 1].forEach(i => {
+            const cush = makeBox(kw - 0.025, 0.42, 0.16, fabric, i * kw, 0.45, -d / 2 + 0.23);
+            cush.rotation.x = -0.14;
+            grp.add(cush);
+          });
+        }
       } else if (item.type === 'hemnesbed') {
-        // IKEA HEMNES dagbädd med 3 lådor, vit (209 x 89 x 83 cm) + valbar sängklädesfärg
+        // IKEA HEMNES dagbädd med 3 utdragbara lådor, vit (209 x 89 x 83 cm) + utfällbart dubbelsängsläge (168 cm) & valbar sängklädesfärg
         const hWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f5f5f2', roughness: 0.55 });
+        const drawerIn = new THREE.MeshStandardMaterial({ color: 0xe6e5df, roughness: 0.75 });
         const bedCol = new THREE.Color(item.beddingColor || '#f3f2ee');
         const matt = new THREE.MeshStandardMaterial({ color: bedCol, roughness: 0.9 });
         const pillowMat = new THREE.MeshStandardMaterial({ color: bedCol.clone().lerp(new THREE.Color(0xffffff), 0.18), roughness: 0.88 });
+        const bedExt = item.bedMode ? 0.79 : 0; // Utdragen dubbelsäng (+79 cm framåt -> 168 cm bred bädd)
+        const pull = (item.drawerPull || 0) / 100;
+
         // Bakstycke & gavlar (83 cm höga)
         grp.add(makeBox(w, h, 0.06, hWhite, 0, 0, -d / 2 + 0.03));
         grp.add(makeBox(0.06, h, d, hWhite, -w / 2 + 0.03, 0, 0));
         grp.add(makeBox(0.06, h, d, hWhite, w / 2 - 0.03, 0, 0));
-        // Lådstomme + 3 fronter med mörka knoppar
+
+        // Fast sängstomme + ev. utdragen ribbottenram i dubbelsängsläge
         grp.add(makeBox(w - 0.12, 0.34, d - 0.08, hWhite, 0, 0.02, 0.01));
+        if (bedExt > 0) {
+          grp.add(makeBox(w - 0.12, 0.32, bedExt, hWhite, 0, 0.02, d / 2 + bedExt / 2 - 0.02));
+        }
+
+        // 3 utdragbara frontlådor med faktiska lådsidor, botten & mörka knoppar
         const dw = (w - 0.18) / 3;
+        const boxD = 0.54;
+        const frontBaseZ = d / 2 + bedExt - 0.02 + pull;
         [-1, 0, 1].forEach(i => {
-          grp.add(makeBox(dw - 0.02, 0.26, 0.025, hWhite, i * dw, 0.05, d / 2 - 0.02));
-          grp.add(makeBox(0.03, 0.03, 0.03, darkMat, i * dw, 0.18, d / 2 + 0.005));
+          const cx = i * dw;
+          grp.add(makeBox(dw - 0.02, 0.26, 0.025, hWhite, cx, 0.05, frontBaseZ));
+          grp.add(makeBox(0.03, 0.03, 0.03, darkMat, cx, 0.18, frontBaseZ + 0.022));
+          if (pull > 0.005) {
+            grp.add(makeBox(dw - 0.05, 0.018, boxD, drawerIn, cx, 0.06, frontBaseZ - boxD / 2 - 0.01));
+            grp.add(makeBox(0.018, 0.21, boxD, drawerIn, cx - (dw - 0.05) / 2 + 0.01, 0.07, frontBaseZ - boxD / 2 - 0.01));
+            grp.add(makeBox(0.018, 0.21, boxD, drawerIn, cx + (dw - 0.05) / 2 - 0.01, 0.07, frontBaseZ - boxD / 2 - 0.01));
+          }
         });
-        // Madrass & ryggkuddar i vald sängklädesfärg
-        grp.add(makeBox(w - 0.14, 0.18, d - 0.10, matt, 0, 0.36, 0.02));
-        [-0.55, 0, 0.55].forEach(px => {
-          const pil = makeBox(0.46, 0.24, 0.16, pillowMat, px, 0.53, -d / 2 + 0.16);
-          pil.rotation.x = -0.15;
-          grp.add(pil);
-        });
+
+        // Madrass & ryggkuddar i vald sängklädesfärg (1 madrass i dagbäddsläge, 2 madrasser bredvid varandra i utfällt dubbelsängsläge)
+        if (bedExt > 0) {
+          grp.add(makeBox(w - 0.14, 0.15, d - 0.10, matt, 0, 0.36, 0.02));
+          grp.add(makeBox(w - 0.14, 0.15, bedExt - 0.02, matt, 0, 0.36, d / 2 + bedExt / 2 - 0.02));
+          [-0.45, 0.45].forEach(px => {
+            const pil = makeBox(0.54, 0.13, 0.38, pillowMat, px, 0.51, -d / 2 + 0.28);
+            pil.rotation.x = 0.12;
+            grp.add(pil);
+          });
+        } else {
+          grp.add(makeBox(w - 0.14, 0.18, d - 0.10, matt, 0, 0.36, 0.02));
+          [-0.55, 0, 0.55].forEach(px => {
+            const pil = makeBox(0.46, 0.24, 0.16, pillowMat, px, 0.53, -d / 2 + 0.16);
+            pil.rotation.x = -0.15;
+            grp.add(pil);
+          });
+        }
       } else if (item.type === 'hemneschest') {
-        // IKEA HEMNES byrå med 3 lådor, vitbets (108 x 50 x 96 cm)
+        // IKEA HEMNES byrå med 3 utdragbara lådor, vitbets (108 x 50 x 96 cm)
         const hWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f4f4f0', roughness: 0.55 });
+        const drawerIn = new THREE.MeshStandardMaterial({ color: 0xe6e5df, roughness: 0.75 });
+        const pull = (item.drawerPull || 0) / 100;
+        const boxD = Math.min(d - 0.08, 0.40);
         [[-w / 2 + 0.05, -d / 2 + 0.05], [w / 2 - 0.05, -d / 2 + 0.05], [-w / 2 + 0.05, d / 2 - 0.05], [w / 2 - 0.05, d / 2 - 0.05]].forEach(([lx, lz]) => {
           grp.add(makeBox(0.05, 0.11, 0.05, hWhite, lx, 0, lz));
         });
         grp.add(makeBox(w - 0.06, h - 0.14, d - 0.04, hWhite, 0, 0.11, 0));
         grp.add(makeBox(w, 0.03, d, hWhite, 0, h - 0.03, 0));
         [0.14, 0.40, 0.66].forEach(ly => {
-          grp.add(makeBox(w - 0.14, 0.22, 0.025, hWhite, 0, ly, d / 2 - 0.01));
-          grp.add(makeBox(0.03, 0.03, 0.03, darkMat, -0.24, ly + 0.11, d / 2 + 0.01));
-          grp.add(makeBox(0.03, 0.03, 0.03, darkMat, 0.24, ly + 0.11, d / 2 + 0.01));
+          const fz = d / 2 - 0.01 + pull;
+          grp.add(makeBox(w - 0.14, 0.22, 0.025, hWhite, 0, ly, fz));
+          grp.add(makeBox(0.03, 0.03, 0.03, darkMat, -0.24, ly + 0.11, fz + 0.02));
+          grp.add(makeBox(0.03, 0.03, 0.03, darkMat, 0.24, ly + 0.11, fz + 0.02));
+          if (pull > 0.005) {
+            grp.add(makeBox(w - 0.18, 0.016, boxD, drawerIn, 0, ly + 0.01, fz - boxD / 2 - 0.01));
+            grp.add(makeBox(0.016, 0.18, boxD, drawerIn, -(w - 0.18) / 2 + 0.008, ly + 0.02, fz - boxD / 2 - 0.01));
+            grp.add(makeBox(0.016, 0.18, boxD, drawerIn,  (w - 0.18) / 2 - 0.008, ly + 0.02, fz - boxD / 2 - 0.01));
+          }
         });
       } else if (item.type === 'besta') {
         // IKEA BESTÅ förvaring med 3 dörrar, vit/Lappviken/Stubbarp vit + mörkare ekfanér-toppskiva (180 x 42 x 76 cm)
@@ -2902,15 +3009,24 @@
         // Skrivbord 185x64 cm i mörk ekfanér med två vita IKEA ALEX hurtsar (36x58x70 cm), skärm, tangentbord & mus
         const darkOak = new THREE.MeshStandardMaterial({ color: item.color || '#563e2a', roughness: 0.46, metalness: 0.04 });
         const alexWhite = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.42 });
+        const drawerIn = new THREE.MeshStandardMaterial({ color: 0xe6e5df, roughness: 0.72 });
         const slotMat = new THREE.MeshStandardMaterial({ color: 0x30343a, roughness: 0.6 });
         const screenGlass = new THREE.MeshPhysicalMaterial({ color: 0x11161d, roughness: 0.08, metalness: 0.25, clearcoat: 1.0 });
         const maxOff = Math.max(0.10, w / 2 - 0.19);
         const lx = THREE.MathUtils.clamp((item.alexLeftX !== undefined ? item.alexLeftX / 100 : -w / 2 + 0.20), -maxOff, maxOff);
         const rx = THREE.MathUtils.clamp((item.alexRightX !== undefined ? item.alexRightX / 100 : w / 2 - 0.20), -maxOff, maxOff);
+        const pull = (item.drawerPull || 0) / 100;
         [lx, rx].forEach(ax => {
           grp.add(makeBox(0.36, 0.70, 0.58, alexWhite, ax, 0, -0.01));
           [0.09, 0.23, 0.37, 0.50, 0.62].forEach(ly => {
-            grp.add(makeBox(0.11, 0.02, 0.015, slotMat, ax, ly, 0.282));
+            const fz = 0.282 + pull;
+            if (pull > 0.005) {
+              grp.add(makeBox(0.32, 0.105, 0.018, alexWhite, ax, ly - 0.04, fz));
+              grp.add(makeBox(0.30, 0.014, 0.42, drawerIn, ax, ly - 0.04, fz - 0.21));
+              grp.add(makeBox(0.014, 0.085, 0.42, drawerIn, ax - 0.143, ly - 0.03, fz - 0.21));
+              grp.add(makeBox(0.014, 0.085, 0.42, drawerIn, ax + 0.143, ly - 0.03, fz - 0.21));
+            }
+            grp.add(makeBox(0.11, 0.02, 0.015, slotMat, ax, ly, fz + (pull > 0.005 ? 0.006 : 0)));
           });
         });
         grp.add(makeBox(w, 0.034, d, darkOak, 0, 0.70, 0));
@@ -3119,22 +3235,26 @@
         // Spegelpaneler på gavelns framsida
         [-w * 0.24, w * 0.24].forEach(px => {
           grp.add(makeBox(w * 0.40, 0.34, 0.012, seamMat, px, 0.68, -d / 2 + headD + 0.002, false, false));
-          grp.add(makeBox(w * 0.36, 0.30, 0.014, bWhite, px, 0.70, -d / 2 + headD + 0.004, false, false));
         });
 
-        // Sängstomme (47 cm hög) med 4 stora förvaringslådor (2 per sida) & spegelpaneler på fotgaveln
+        // Vit sängstomme med 4 inbyggda förvaringslådor (2 per långsida)
         grp.add(makeBox(w, frameH, bodyLen, bWhite, 0, 0, bodyZ));
-        // Fotgavelns 2 infällda spegelpaneler
-        [-w * 0.24, w * 0.24].forEach(px => {
-          grp.add(makeBox(w * 0.39, 0.28, 0.012, seamMat, px, 0.10, d / 2 + 0.001, false, false));
-          grp.add(makeBox(w * 0.35, 0.24, 0.014, bWhite, px, 0.12, d / 2 + 0.003, false, false));
-        });
-        // 2 lådfronter per sida med urfrästa handtagsspår
+        // 2 lådfronter per sida med urfrästa handtagsspår & steglöst utdrag (cm)
+        const pull = (item.drawerPull || 0) / 100;
+        const drawerIn = new THREE.MeshStandardMaterial({ color: 0xe6e5df, roughness: 0.75 });
+        const boxW = 0.56;
         [-1, 1].forEach(side => {
           [-0.48, 0.48].forEach(dz => {
-            grp.add(makeBox(0.012, 0.36, 0.92, seamMat, side * (w / 2 + 0.001), 0.05, bodyZ + dz, false, false));
-            grp.add(makeBox(0.016, 0.34, 0.90, bWhite, side * (w / 2 + 0.003), 0.06, bodyZ + dz, false, false));
-            grp.add(makeBox(0.018, 0.028, 0.22, seamMat, side * (w / 2 + 0.006), 0.35, bodyZ + dz, false, false));
+            const fx = side * (w / 2 + 0.003 + pull);
+            grp.add(makeBox(0.012, 0.36, 0.92, seamMat, side * (w / 2 + 0.001 + pull), 0.05, bodyZ + dz, false, false));
+            grp.add(makeBox(0.018, 0.34, 0.90, bWhite, fx, 0.06, bodyZ + dz, false, false));
+            grp.add(makeBox(0.018, 0.028, 0.22, seamMat, side * (w / 2 + 0.008 + pull), 0.35, bodyZ + dz, false, false));
+            if (pull > 0.005) {
+              const bx = fx - side * (boxW / 2 + 0.01);
+              grp.add(makeBox(boxW, 0.018, 0.84, drawerIn, bx, 0.06, bodyZ + dz));
+              grp.add(makeBox(boxW, 0.24, 0.018, drawerIn, bx, 0.07, bodyZ + dz - 0.41));
+              grp.add(makeBox(boxW, 0.24, 0.018, drawerIn, bx, 0.07, bodyZ + dz + 0.41));
+            }
           });
         });
 
@@ -3154,20 +3274,29 @@
         const mattMat = new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 0.88 });
         const duvetMat = new THREE.MeshStandardMaterial({ color: bedCol, roughness: 0.92 });
         const pillowMat = new THREE.MeshStandardMaterial({ color: bedCol.clone().lerp(new THREE.Color(0xffffff), 0.14), roughness: 0.90 });
-        const headT = 0.06;
-        const footH = 0.39; // 39 cm fotgavel enligt IKEA mått
+        const headT = 0.055;
+        const footH = 0.37;
         const bodyLen = Math.max(1.2, d - headT);
         const bodyZ = headT / 2;
 
-        // Slät, modern vit huvudgavel (101 cm hög)
+        // Slät, hög huvudgavel (101 cm) & vit sängstomme
         grp.add(makeBox(w, h, headT, sWhite, 0, 0, -d / 2 + headT / 2));
-        // Sängram & fotgavel (39 cm hög)
         grp.add(makeBox(w, footH, bodyLen, sWhite, 0, 0, bodyZ));
-        // 2 utdragbara sänglådor (98 cm breda) markerade på långsidorna
+        // 2 utdragbara sänglådor (98 cm breda) på långsidorna med steglöst utdrag (cm)
+        const pull = (item.drawerPull || 0) / 100;
+        const drawerIn = new THREE.MeshStandardMaterial({ color: 0xe6e5df, roughness: 0.75 });
+        const boxW = 0.56;
         [-1, 1].forEach(side => {
           [-0.49, 0.49].forEach(dz => {
-            grp.add(makeBox(0.010, 0.23, 0.96, seamMat, side * (w / 2 + 0.001), 0.03, bodyZ + dz, false, false));
-            grp.add(makeBox(0.014, 0.21, 0.94, sWhite, side * (w / 2 + 0.003), 0.04, bodyZ + dz, false, false));
+            const fx = side * (w / 2 + 0.003 + pull);
+            grp.add(makeBox(0.010, 0.23, 0.96, seamMat, side * (w / 2 + 0.001 + pull), 0.03, bodyZ + dz, false, false));
+            grp.add(makeBox(0.016, 0.21, 0.94, sWhite, fx, 0.04, bodyZ + dz, false, false));
+            if (pull > 0.005) {
+              const bx = fx - side * (boxW / 2 + 0.01);
+              grp.add(makeBox(boxW, 0.016, 0.88, drawerIn, bx, 0.04, bodyZ + dz));
+              grp.add(makeBox(boxW, 0.17, 0.016, drawerIn, bx, 0.05, bodyZ + dz - 0.43));
+              grp.add(makeBox(boxW, 0.17, 0.016, drawerIn, bx, 0.05, bodyZ + dz + 0.43));
+            }
           });
         });
 
@@ -3209,19 +3338,21 @@
           });
         }
       } else if (item.type === 'coffeetable') {
-        // Satsbord: två svarta kvadratiska träsoffbord med tjockare träben
+        // Satsbord: två svarta kvadratiska träsoffbord där den mindre delen kan skjutas in under den större
         const blkWood = new THREE.MeshStandardMaterial({ color: item.color || '#222427', roughness: 0.65 });
+        const nestRatio = THREE.MathUtils.clamp((item.nestRatio || 0) / 100, 0, 1);
         const s1 = 0.55, h1 = h;
-        const x1 = -0.22, z1 = -0.02;
+        const x1 = -0.22 * (1 - nestRatio * 0.55), z1 = -0.02 * (1 - nestRatio);
         grp.add(makeBox(s1, 0.035, s1, blkWood, x1, h1 - 0.035, z1));
         [[-s1 / 2 + 0.035, -s1 / 2 + 0.035], [s1 / 2 - 0.035, -s1 / 2 + 0.035], [-s1 / 2 + 0.035, s1 / 2 - 0.035], [s1 / 2 - 0.035, s1 / 2 - 0.035]].forEach(([lx, lz]) => {
           grp.add(makeBox(0.045, h1 - 0.035, 0.045, blkWood, x1 + lx, 0, z1 + lz));
         });
-        const s2 = 0.46, h2 = Math.max(0.30, h - 0.07);
-        const x2 = 0.24, z2 = 0.05;
+        const s2 = 0.44, h2 = Math.max(0.30, h - 0.07);
+        const x2 = THREE.MathUtils.lerp(0.24, x1, nestRatio);
+        const z2 = THREE.MathUtils.lerp(0.05, z1, nestRatio);
         grp.add(makeBox(s2, 0.035, s2, blkWood, x2, h2 - 0.035, z2));
-        [[-s2 / 2 + 0.032, -s2 / 2 + 0.032], [s2 / 2 - 0.032, -s2 / 2 + 0.032], [-s2 / 2 + 0.032, s2 / 2 - 0.032], [s2 / 2 - 0.032, s2 / 2 - 0.032]].forEach(([lx, lz]) => {
-          grp.add(makeBox(0.042, h2 - 0.035, 0.042, blkWood, x2 + lx, 0, z2 + lz));
+        [[-s2 / 2 + 0.030, -s2 / 2 + 0.030], [s2 / 2 - 0.030, -s2 / 2 + 0.030], [-s2 / 2 + 0.030, s2 / 2 - 0.030], [s2 / 2 - 0.030, s2 / 2 - 0.030]].forEach(([lx, lz]) => {
+          grp.add(makeBox(0.040, h2 - 0.035, 0.040, blkWood, x2 + lx, 0, z2 + lz));
         });
       } else if (item.type === 'tvbench') {
         // IKEA HEMNES TV-bänk i svartbrun bets (183 x 47 x 57 cm) med 3 öppna fack upptill & 3 lådor med knoppar nedtill
@@ -3244,24 +3375,35 @@
         // Sidopaneler, bakstycke & bottenplatta
         grp.add(makeBox(0.026, bodyH, innerD - 0.04, hDark, -innerW / 2 + 0.028, legH, 0));
         grp.add(makeBox(0.026, bodyH, innerD - 0.04, hDark,  innerW / 2 - 0.028, legH, 0));
-        grp.add(makeBox(innerW - 0.06, bodyH, 0.02, hInner, 0, legH, -innerD / 2 + 0.025));
-        grp.add(makeBox(innerW - 0.04, 0.028, innerD - 0.02, hDark, 0, legH, 0));
-        // Hyllplan som skiljer de 3 öppna mediafacken från de 3 lådorna
-        const shelfY = legH + bodyH * 0.57;
-        grp.add(makeBox(innerW - 0.06, 0.024, innerD - 0.04, hDark, 0, shelfY, -0.005));
-        // 2 vertikala avdelare mellan de 3 öppna facken upptill
-        const colW = (innerW - 0.11) / 3;
-        [-colW / 2, colW / 2].forEach(dx => {
-          grp.add(makeBox(0.024, h - 0.032 - shelfY, innerD - 0.05, hDark, dx, shelfY, -0.005));
+        grp.add(makeBox(innerW - 0.04, bodyH, 0.02, hInner, 0, legH, -innerD / 2 + 0.025));
+        grp.add(makeBox(innerW - 0.04, 0.026, innerD - 0.04, hDark, 0, legH, 0));
+
+        // Horisontellt hyllplan mellan 3 öppna mediafack (upptill) och 3 lådor (nedtill)
+        const shelfY = legH + bodyH * 0.56;
+        grp.add(makeBox(innerW - 0.05, 0.024, innerD - 0.04, hDark, 0, shelfY, 0));
+        const colW = (innerW - 0.08) / 3;
+        [-colW / 2, colW / 2].forEach(vx => {
+          grp.add(makeBox(0.024, bodyH, innerD - 0.05, hDark, vx, legH, 0));
         });
-        // 3 stora lådor nedtill med skuggspalt & centrerade mörka metallknoppar
+
+        // 3 stora utdragbara lådor nedtill med skuggspalt, lådsidor & centrerade mörka metallknoppar
         const drawH = shelfY - legH - 0.036;
+        const pull = (item.drawerPull || 0) / 100;
+        const boxD = innerD - 0.08;
         [-1, 0, 1].forEach(i => {
           const cx = i * colW;
-          grp.add(makeBox(colW - 0.008, drawH + 0.006, 0.010, hSeam, cx, legH + 0.024, innerD / 2 - 0.022, false, false));
-          grp.add(makeBox(colW - 0.018, drawH - 0.006, innerD - 0.06, hDark, cx, legH + 0.030, -0.004));
+          const fz = innerD / 2 - 0.022 + pull;
+          grp.add(makeBox(colW - 0.008, drawH + 0.006, 0.010, hSeam, cx, legH + 0.024, fz, false, false));
+          grp.add(makeBox(colW - 0.018, drawH - 0.006, 0.022, hDark, cx, legH + 0.030, fz + 0.004));
+          if (pull > 0.005) {
+            grp.add(makeBox(colW - 0.045, 0.016, boxD, hInner, cx, legH + 0.035, fz - boxD / 2 - 0.005));
+            grp.add(makeBox(0.016, drawH - 0.03, boxD, hInner, cx - (colW - 0.045) / 2 + 0.008, legH + 0.042, fz - boxD / 2 - 0.005));
+            grp.add(makeBox(0.016, drawH - 0.03, boxD, hInner, cx + (colW - 0.045) / 2 - 0.008, legH + 0.042, fz - boxD / 2 - 0.005));
+          } else {
+            grp.add(makeBox(colW - 0.018, drawH - 0.006, innerD - 0.06, hDark, cx, legH + 0.030, -0.004));
+          }
           const knob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 10), knobMat);
-          knob.position.set(cx, legH + 0.030 + drawH / 2, innerD / 2 - 0.012);
+          knob.position.set(cx, legH + 0.030 + drawH / 2, fz + 0.016);
           grp.add(knob);
         });
       } else if (item.type === 'tv') {
@@ -4132,6 +4274,45 @@
         bedBox.classList.add('hidden');
       }
 
+      // Visa lådutdragsreglage (cm) för sängar med förvaring, byråer, HEMNES TV-bänk & Alex skrivbord
+      const drawerBox = document.getElementById('insp-drawer-controls');
+      const maxDrawer = DRAWER_MAX_CM[item.type];
+      if (maxDrawer) {
+        const pullCm = THREE.MathUtils.clamp(Math.round(item.drawerPull || 0), 0, maxDrawer);
+        const inp = document.getElementById('insp-drawer');
+        inp.max = maxDrawer;
+        inp.value = pullCm;
+        document.getElementById('insp-drawer-val').textContent = `${pullCm} cm`;
+        drawerBox.classList.remove('hidden');
+      } else {
+        drawerBox.classList.add('hidden');
+      }
+
+      // Visa sänglägesknapp för Grunnarp bäddsoffa & HEMNES dagbädd
+      const sbBox = document.getElementById('insp-sofabed-controls');
+      if (item.type === 'grunnarp' || item.type === 'hemnesbed') {
+        const isBed = !!item.bedMode;
+        document.getElementById('insp-sofabed-state').textContent = isBed
+          ? (item.type === 'hemnesbed' ? 'Dubbelsäng (168 cm)' : 'Utfällt sängläge')
+          : (item.type === 'hemnesbed' ? 'Dagbädd (89 cm)' : 'Soffläge');
+        document.getElementById('btn-toggle-sofabed').textContent = isBed ? 'Fäll ihop' : 'Fäll ut till sängläge';
+        sbBox.classList.remove('hidden');
+      } else {
+        sbBox.classList.add('hidden');
+      }
+
+      // Visa inskjutningsreglage & knapp för satsbordet
+      const nestBox = document.getElementById('insp-nest-controls');
+      if (item.type === 'coffeetable') {
+        const nr = Math.round(item.nestRatio || 0);
+        document.getElementById('insp-nest').value = nr;
+        document.getElementById('insp-nest-val').textContent = nr >= 95 ? 'Inskjutet' : (nr <= 5 ? 'Utdraget' : `${nr}% inskjutet`);
+        document.getElementById('btn-toggle-nest').textContent = nr >= 50 ? 'Dra ut lilla bordet' : 'Skjut in under stora bordet';
+        nestBox.classList.remove('hidden');
+      } else {
+        nestBox.classList.add('hidden');
+      }
+
       updateInspectorReadout();
       panel.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-3');
     }
@@ -4360,6 +4541,53 @@
         rebuildFurnitureItem(item.id);
         saveState();
         showToast(item.folded ? 'WalkingPad Elite stående mot sovrumsväggen' : 'WalkingPad Elite utfällt');
+      };
+
+      // Steglöst lådutdrag (cm) på sängar & lådmöbler
+      document.getElementById('insp-drawer').oninput = (e) => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item || !DRAWER_MAX_CM[item.type]) return;
+        const cm = parseInt(e.target.value, 10) || 0;
+        item.drawerPull = cm;
+        document.getElementById('insp-drawer-val').textContent = `${cm} cm`;
+        rebuildFurnitureItem(item.id);
+        saveState();
+      };
+
+      // Växla mellan soffläge / dagbädd och utfällt sängläge (Grunnarp & HEMNES dagbädd)
+      document.getElementById('btn-toggle-sofabed').onclick = () => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item || (item.type !== 'grunnarp' && item.type !== 'hemnesbed')) return;
+        pushUndo();
+        item.bedMode = !item.bedMode;
+        document.getElementById('insp-sofabed-state').textContent = item.bedMode
+          ? (item.type === 'hemnesbed' ? 'Dubbelsäng (168 cm)' : 'Utfällt sängläge')
+          : (item.type === 'hemnesbed' ? 'Dagbädd (89 cm)' : 'Soffläge');
+        document.getElementById('btn-toggle-sofabed').textContent = item.bedMode ? 'Fäll ihop' : 'Fäll ut till sängläge';
+        rebuildFurnitureItem(item.id);
+        saveState();
+        showToast(item.bedMode ? `${item.name}: utfällt sängläge` : `${item.name}: ihopfällt läge`);
+      };
+
+      // Skjut in / dra ut lilla delen av satsbordet (steglöst reglage + snabbknapp)
+      const applyNestRatio = (val) => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item || item.type !== 'coffeetable') return;
+        item.nestRatio = THREE.MathUtils.clamp(val, 0, 100);
+        document.getElementById('insp-nest').value = item.nestRatio;
+        document.getElementById('insp-nest-val').textContent = item.nestRatio >= 95 ? 'Inskjutet' : (item.nestRatio <= 5 ? 'Utdraget' : `${item.nestRatio}% inskjutet`);
+        document.getElementById('btn-toggle-nest').textContent = item.nestRatio >= 50 ? 'Dra ut lilla bordet' : 'Skjut in under stora bordet';
+        rebuildFurnitureItem(item.id);
+        saveState();
+      };
+      document.getElementById('insp-nest').oninput = (e) => applyNestRatio(parseInt(e.target.value, 10) || 0);
+      document.getElementById('btn-toggle-nest').onclick = () => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item || item.type !== 'coffeetable') return;
+        pushUndo();
+        const nextVal = (item.nestRatio || 0) >= 50 ? 0 : 100;
+        applyNestRatio(nextVal);
+        showToast(nextVal === 100 ? 'Lilla satsbordet inskjutet' : 'Satsbordet utdraget');
       };
 
       document.getElementById('btn-dup-item').onclick = () => {

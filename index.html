@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.17.0" />
+  <meta name="app-version" content="v1.17.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -370,7 +370,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.17.0</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.17.1</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -663,6 +663,13 @@
           <span class="text-sm text-[#1c2421]">Robotgräsklippare aktiv</span>
           <input id="chk-mower" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
         </label>
+        <div class="pt-1.5">
+          <div class="flex items-center justify-between text-xs text-[#1c2421] mb-1">
+            <span>Kakelstorlek WC & badrum</span>
+            <span id="wet-tile-val" class="font-semibold text-[#2f3e36]">20×20 cm</span>
+          </div>
+          <input id="rng-wet-tile" type="range" min="20" max="30" step="1" value="20" class="w-full h-1.5 rounded-lg cursor-pointer" />
+        </div>
       </div>
 
       <!-- Installera som app (Chrome / Docka / Hemskärm) -->
@@ -678,7 +685,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.17.0</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.17.1</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -715,12 +722,12 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.17.0
+       Version: v1.17.1
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.17.0';
+    const APP_VERSION = 'v1.17.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
@@ -848,6 +855,7 @@
       showNeighbors: true,
       snapEnabled: true,
       mowerActive: true,
+      wetTileCm: 20,
       plantsV17Added: true,
       sunHour: 14.0,
       activeView: 'ext',
@@ -1635,13 +1643,13 @@
       // Mellanvägg mellan 1/2-Rum 1 och 1/2-Rum 2 (Z = 10.05, X 9.65..12.19)
       buildWallWithOpenings(houseGroup, 9.65, 10.05, 12.50 - wt, 10.05, iw, wh, fy, MATS.intWall, []);
 
-      // 4b) KVADRATISKA VITA 30x30 CM KAKELPLATTOR I VÅTUTRYMMEN (WC/Dusch & Lilla WC)
+      // 4b) KVADRATISKA VITA KAKELPLATTOR I VÅTUTRYMMEN (WC/Dusch & Lilla WC – justerbart 20x20 till 30x30 cm)
       const addTilePlane = (w, h, x, y, z, rotY) => {
         const geo = new THREE.PlaneGeometry(w, h);
         const uv = geo.attributes.uv;
-        // Exakt kakelskala (30x30 cm kvadratiska plattor: 2x2 per 0,60 m) oberoende av väggbredd
+        // Världsskalade UV i meter så MATS.wetTile.map.repeat kan justera exakt plattstorlek i realtid
         for (let i = 0; i < uv.count; i++) {
-          uv.setXY(i, uv.getX(i) * (w / 0.60), uv.getY(i) * (h / 0.60));
+          uv.setXY(i, uv.getX(i) * w, uv.getY(i) * h);
         }
         const m = new THREE.Mesh(geo, MATS.wetTile);
         m.position.set(x, y + h / 2, z);
@@ -3592,6 +3600,9 @@
           state.showNeighbors = data.settings.showNeighbors ?? true;
           state.snapEnabled = data.settings.snapEnabled ?? true;
           state.mowerActive = data.settings.mowerActive ?? true;
+          if (typeof data.settings.wetTileCm === 'number') {
+            state.wetTileCm = THREE.MathUtils.clamp(Math.round(data.settings.wetTileCm), 20, 30);
+          }
           state.plantsV17Added = true;
           if (typeof data.settings.sunHour === 'number') state.sunHour = data.settings.sunHour;
         }
@@ -3615,6 +3626,7 @@
             showNeighbors: state.showNeighbors,
             snapEnabled: state.snapEnabled,
             mowerActive: state.mowerActive,
+            wetTileCm: state.wetTileCm,
             plantsV17Added: true,
             sunHour: state.sunHour
           },
@@ -3840,6 +3852,20 @@
       document.getElementById('roof-label').textContent = visible ? 'Tak: På' : 'Tak: Av';
       const dot = document.getElementById('roof-dot');
       dot.className = visible ? 'w-2 h-2 rounded-full bg-emerald-600' : 'w-2 h-2 rounded-full bg-amber-500';
+    }
+
+    function updateWetTileSize(cm) {
+      const clamped = THREE.MathUtils.clamp(Math.round(cm || 20), 20, 30);
+      state.wetTileCm = clamped;
+      if (MATS.wetTile && MATS.wetTile.map) {
+        const rep = 50 / clamped; // 2x2 plattor per textur -> exakt clamped × clamped cm
+        MATS.wetTile.map.repeat.set(rep, rep);
+        MATS.wetTile.map.needsUpdate = true;
+      }
+      const valEl = document.getElementById('wet-tile-val');
+      if (valEl) valEl.textContent = `${clamped}×${clamped} cm`;
+      const rngEl = document.getElementById('rng-wet-tile');
+      if (rngEl) rngEl.value = clamped;
     }
 
     function setActiveViewBtn(id) {
@@ -4139,6 +4165,7 @@
       document.getElementById('chk-doors').checked = state.showDoors;
       document.getElementById('chk-neighbors').checked = state.showNeighbors;
       document.getElementById('chk-mower').checked = state.mowerActive;
+      updateWetTileSize(state.wetTileCm);
       syncSnapUI();
 
       document.getElementById('chk-labels').onchange = (e) => { state.showLabels = e.target.checked; saveState(); };
@@ -4154,25 +4181,9 @@
       };
       document.getElementById('chk-snap').onchange = (e) => { state.snapEnabled = e.target.checked; syncSnapUI(); saveState(); };
       document.getElementById('chk-mower').onchange = (e) => { state.mowerActive = e.target.checked; saveState(); };
-
-      // Installera som app i Chrome / Docka / Aktivitetsfält / Hemskärm
-      document.getElementById('btn-install-app').onclick = async () => {
-        if (deferredInstallPrompt) {
-          deferredInstallPrompt.prompt();
-          const res = await deferredInstallPrompt.userChoice;
-          if (res.outcome === 'accepted') showToast('Lilla Villan installeras!');
-          deferredInstallPrompt = null;
-          return;
-        }
-        const ua = navigator.userAgent;
-        let tip = 'Chrome: Klicka på meny (⋮) → Spara och dela → Installera sida som app.';
-        if (/iPhone|iPad/i.test(ua)) {
-          tip = 'iPhone/iPad: Tryck på Dela-knappen längst ned/upp → "Lägg till på hemskärmen".';
-        } else if (/Macintosh/i.test(ua) && /Safari/i.test(ua) && !/Chrome/i.test(ua)) {
-          tip = 'Safari på Mac: Gå till Arkiv-menyn → "Lägg till i Dock".';
-        }
-        document.getElementById('install-hint').textContent = tip;
-        showToast(tip, 4500);
+      document.getElementById('rng-wet-tile').oninput = (e) => {
+        updateWetTileSize(parseInt(e.target.value, 10));
+        saveState();
       };
 
       document.getElementById('btn-check-update').onclick = () => checkForUpdates(true);

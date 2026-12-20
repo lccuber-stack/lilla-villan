@@ -973,6 +973,7 @@
     // Three.js-objekt
     let scene, camera, renderer, raycaster;
     let sunLight, hemiLight;
+    let skyGroup, sunMesh, moonMesh, cloudsGroup, starsPoints;
     let houseGroup, roofGroup, shadowRoofGroup, indoorLightsGroup, shedRoofGroup, doorsGroup, neighborsGroup, furnitureGroup, chargerCableGroup, selectionRing;
     let floorPlane;
     let camCtrl;
@@ -2141,16 +2142,16 @@
 
       indoorLightsGroup = new THREE.Group();
       const roomLights = [
-        [2.25, 2.00, 0.52, 7.2], // Sovrum 1
-        [2.25, 6.10, 0.62, 8.6], // Kök & Matplats
-        [7.45, 10.05, 0.68, 9.2],// Vardagsrum
-        [11.00, 8.90, 0.44, 6.2],// 1/2-Rum 1
-        [11.00, 11.20, 0.44, 6.2],// 1/2-Rum 2
-        [1.55, 9.65, 0.42, 5.4], // WC / Dusch
-        [3.65, 11.65, 0.48, 6.0] // Entré / Lilla WC / Tvätt
+        [2.25, 2.00, 0.42, 8.8], // Sovrum 1
+        [2.25, 6.10, 0.50, 10.6], // Kök & Matplats
+        [7.45, 10.05, 0.54, 11.4],// Vardagsrum
+        [11.00, 8.90, 0.35, 7.8],// 1/2-Rum 1
+        [11.00, 11.20, 0.35, 7.8],// 1/2-Rum 2
+        [1.55, 9.65, 0.34, 6.8], // WC / Dusch
+        [3.65, 11.65, 0.38, 7.6] // Entré / Lilla WC / Tvätt
       ];
       roomLights.forEach(([lx, lz, inten, dist]) => {
-        const pt = new THREE.PointLight(0xffebd0, inten, dist, 1.45);
+        const pt = new THREE.PointLight(0xfff0d8, inten, dist, 1.05);
         pt.position.set(lx, fy + wh - 0.24, lz);
         indoorLightsGroup.add(pt);
       });
@@ -2964,8 +2965,37 @@
       g.position.set(x, y, z);
       g.rotation.y = rotY;
       if (mirrored) g.scale.x = -1;
-      g.add(makeBox(4.50, 2.70, 13.00, MATS.extWall, 2.25, 0, 6.50));
-      g.add(makeBox(8.00, 2.70, 5.10, MATS.extWall, 8.50, 0, 10.05));
+
+      const addPanelBox = (bw, bh, bd, px, py, pz) => {
+        const geo = new THREE.BoxGeometry(bw, bh, bd);
+        // Matcha Hus 178:s världsskalade UV (16 brädor per 2,40 m) så grannhusens panel inte ser inzoomad ut
+        applyWorldPanelUV(geo, 2.40, 2.50);
+        const m = new THREE.Mesh(geo, MATS.extWall);
+        m.position.set(px, py + bh / 2, pz);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        g.add(m);
+      };
+
+      // Grund/sockel så grannhusen sitter stadigt mot marken
+      g.add(makeBox(4.50, 0.16, 13.00, MATS.foundation, 2.25, -0.14, 6.50, false, true));
+      g.add(makeBox(8.00, 0.16, 5.10, MATS.foundation, 8.50, -0.14, 10.05, false, true));
+
+      addPanelBox(4.50, 2.70, 13.00, 2.25, 0, 6.50);
+      addPanelBox(8.00, 2.70, 5.10, 8.50, 0, 10.05);
+
+      // Enkla fönster & dörrdetaljer för bättre skala och kontrast mot fasaden
+      const winGlass = new THREE.MeshPhysicalMaterial({ color: 0x243442, roughness: 0.12, metalness: 0.2, clearcoat: 0.8 });
+      [1.8, 5.4, 9.2].forEach(wz => {
+        g.add(makeBox(0.06, 1.25, 1.05, MATS.frameOut, -0.02, 0.90, wz, false, false));
+        g.add(makeBox(0.04, 1.13, 0.93, winGlass, -0.01, 0.96, wz, false, false));
+      });
+      [6.4, 10.6].forEach(wx => {
+        g.add(makeBox(1.05, 1.25, 0.06, MATS.frameOut, wx, 0.90, 12.62, false, false));
+        g.add(makeBox(0.93, 1.13, 0.04, winGlass, wx, 0.96, 12.61, false, false));
+      });
+      g.add(makeBox(0.96, 2.05, 0.07, MATS.doorDark, 3.65, 0.02, 13.02, false, false));
+
       // Tydlig träaltan i husvinkeln på alla grannhus
       g.add(makeBox(4.60, 0.16, 3.70, MATS.deck, 6.80, 0.01, 5.60, false, true));
       const rGrp = new THREE.Group();
@@ -5685,9 +5715,153 @@
       const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
       lastFrameTime = now;
       updateRoboticMower(dt);
+      if (cloudsGroup) {
+        cloudsGroup.children.forEach((cloud, idx) => {
+          const speed = 0.22 + (idx % 3) * 0.08;
+          cloud.position.x += speed * dt;
+          if (cloud.position.x > 115) cloud.position.x = -105;
+        });
+      }
+      if (sunMesh && camera) sunMesh.lookAt(camera.position);
+      if (moonMesh && camera) moonMesh.lookAt(camera.position);
       camCtrl.update(0.14);
       updateRoomLabels();
       renderer.render(scene, camera);
+    }
+
+    // Skapa himmelkupol, rörlig sol, måne, moln och stjärnhimmel
+    function buildSkyDome() {
+      if (!scene || skyGroup) return;
+      skyGroup = new THREE.Group();
+
+      // Stor himmelkupol med mjuk gradient (dag -> skymning -> natt)
+      const skyGeo = new THREE.SphereGeometry(185, 32, 24);
+      const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+          uTopColor: { value: new THREE.Color(0x5d8fc4) },
+          uHorizonColor: { value: new THREE.Color(0xd7e7f5) },
+          uBottomColor: { value: new THREE.Color(0x4f684e) }
+        },
+        vertexShader: `
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uTopColor;
+          uniform vec3 uHorizonColor;
+          uniform vec3 uBottomColor;
+          varying vec3 vWorldPos;
+          void main() {
+            vec3 dir = normalize(vWorldPos);
+            float h = dir.y;
+            vec3 col = h >= 0.0
+              ? mix(uHorizonColor, uTopColor, pow(clamp(h, 0.0, 1.0), 0.62))
+              : mix(uHorizonColor, uBottomColor, pow(clamp(-h * 2.2, 0.0, 1.0), 0.75));
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      const skyDome = new THREE.Mesh(skyGeo, skyMat);
+      skyDome.userData.skyMat = skyMat;
+      skyGroup.add(skyDome);
+
+      // Synlig sol med mjuk aura
+      const sunGrp = new THREE.Group();
+      const sunCore = new THREE.Mesh(
+        new THREE.SphereGeometry(5.6, 24, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfff4c2, fog: false })
+      );
+      const sunHalo = new THREE.Mesh(
+        new THREE.SphereGeometry(9.6, 24, 24),
+        new THREE.MeshBasicMaterial({ color: 0xffd27d, transparent: true, opacity: 0.28, depthWrite: false, fog: false })
+      );
+      sunGrp.add(sunCore);
+      sunGrp.add(sunHalo);
+      sunMesh = sunGrp;
+      skyGroup.add(sunMesh);
+
+      // Synlig måne med mjuk glöd
+      const moonGrp = new THREE.Group();
+      const moonCore = new THREE.Mesh(
+        new THREE.SphereGeometry(4.2, 24, 24),
+        new THREE.MeshBasicMaterial({ color: 0xf4f7ff, fog: false })
+      );
+      const moonHalo = new THREE.Mesh(
+        new THREE.SphereGeometry(7.2, 24, 24),
+        new THREE.MeshBasicMaterial({ color: 0x9bb8e8, transparent: true, opacity: 0.22, depthWrite: false, fog: false })
+      );
+      moonGrp.add(moonCore);
+      moonGrp.add(moonHalo);
+      moonMesh = moonGrp;
+      // Mjuka 3D-moln i lager (högre upp så de aldrig skär grannhus eller tak)
+      cloudsGroup = new THREE.Group();
+      const cloudDefs = [
+        [-56, 62, -72, 1.35], [-18, 68, -88, 1.55], [24, 64, -82, 1.25],
+        [64, 70, -66, 1.40], [-82, 58, -28, 1.20], [82, 62, -18, 1.30],
+        [-36, 72, 48, 1.35],  [42, 66, 58, 1.30],  [0, 76, -42, 1.60]
+      ];
+      cloudDefs.forEach(([cx, cy, cz, sc]) => {
+        const cGrp = new THREE.Group();
+        cGrp.position.set(cx, cy, cz);
+        const puffs = [
+          [0, 0, 0, 5.4], [-5.2, -0.7, 0.8, 3.7], [5.4, -0.5, -0.6, 4.0],
+          [-2.4, 2.0, -0.4, 3.3], [2.8, 1.8, 0.5, 3.5]
+        ];
+        puffs.forEach(([px, py, pz, pr]) => {
+          const mat = new THREE.MeshStandardMaterial({
+            color: 0xf7f9fc,
+            emissive: 0x1b2333,
+            emissiveIntensity: 0.10,
+            roughness: 0.96,
+            metalness: 0.0,
+            transparent: true,
+            opacity: 0.78,
+            depthWrite: false
+          });
+          const m = new THREE.Mesh(new THREE.IcosahedronGeometry(pr * sc, 2), mat);
+          m.position.set(px * sc, py * sc, pz * sc);
+          m.scale.set(1.32, 0.55, 1.05);
+          cGrp.add(m);
+        });
+        cloudsGroup.add(cGrp);
+      });
+      skyGroup.add(cloudsGroup);
+
+      // Jämn, naturlig stjärnhimmel (Fibonacci-sfär utan rader eller streck)
+      const starCount = 1400;
+      const starPositions = new Float32Array(starCount * 3);
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+      for (let i = 0; i < starCount; i++) {
+        const t = (i + 0.5) / starCount;
+        const yNorm = 0.08 + t * 0.90; // Håll stjärnorna ovanför horisonten
+        const radiusAtY = Math.sqrt(Math.max(0, 1 - yNorm * yNorm));
+        const jitterR = 0.94 + ((i * 37) % 13) * 0.01;
+        const jitterTheta = goldenAngle * i + Math.sin(i * 12.9898) * 0.45;
+        const r = 176;
+        starPositions[i * 3] = 6.5 + r * radiusAtY * jitterR * Math.cos(jitterTheta);
+        starPositions[i * 3 + 1] = r * yNorm * (0.96 + ((i * 19) % 9) * 0.01);
+        starPositions[i * 3 + 2] = 7.5 + r * radiusAtY * jitterR * Math.sin(jitterTheta);
+      }
+      const starGeo = new THREE.BufferGeometry();
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+      const starMat = new THREE.PointsMaterial({
+        color: 0xf4f7ff,
+        size: 1.25,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+        fog: false
+      });
+      starsPoints = new THREE.Points(starGeo, starMat);
+      skyGroup.add(starsPoints);
+
+      scene.add(skyGroup);
     }
 
     // Beräkna realistiskt solljus för Barkarö, Västerås (59,6°N, kvarterets exakta 30°-vridning)
@@ -5702,25 +5876,25 @@
       if (valEl) valEl.textContent = timeStr;
       if (phaseEl) {
         let phase = 'Mitt på dagen';
-        if (hour < 7.5) phase = 'Tidig morgon';
+        if (hour < 6.5) phase = 'Natt / Gryning';
         else if (hour < 11) phase = 'Förmiddag';
         else if (hour < 14.5) phase = 'Mitt på dagen';
         else if (hour < 18) phase = 'Eftermiddag';
         else if (hour < 20.5) phase = 'Kvällssol';
-        else phase = 'Skymning';
+        else phase = 'Natt';
         phaseEl.textContent = `${phase} • Gotö, Västerås`;
       }
 
       if (!sunLight || !hemiLight || !scene) return;
 
-      // Solens höjd (sommarhalvåret i Västerås: max ~52° kl 13:00, gryning ~04:30, skymning ~22:15)
+      // Solens höjd (sommarhalvåret i Västerås: dag kl 06:30–20:30, natt utanför)
       const solarNoon = 13.0;
       const haDeg = (hour - solarNoon) * 15; // Timvinkel i grader
       const haRad = THREE.MathUtils.degToRad(haDeg);
       const latRad = THREE.MathUtils.degToRad(59.6);
-      const decRad = THREE.MathUtils.degToRad(20.0); // Sommarsol
+      const decRad = THREE.MathUtils.degToRad(20.0);
       const sinAlt = Math.sin(latRad) * Math.sin(decRad) + Math.cos(latRad) * Math.cos(decRad) * Math.cos(haRad);
-      const alt = Math.asin(THREE.MathUtils.clamp(sinAlt, 0.04, 0.95));
+      const alt = Math.asin(THREE.MathUtils.clamp(sinAlt, -0.35, 0.95));
 
       // Solens azimut (0 = Norr, 90 = Öst, 180 = Söder, 270 = Väst)
       const cosAz = (Math.sin(decRad) - Math.sin(alt) * Math.sin(latRad)) / (Math.cos(alt) * Math.cos(latRad));
@@ -5729,35 +5903,110 @@
 
       // Kvarterets orientering enligt Situationsplan 1_2.pdf (+Z pekar mot ~210° SSV)
       const worldAng = az - THREE.MathUtils.degToRad(30);
-      const dist = 46;
-      const horiz = dist * Math.cos(alt);
-      const sx = 6.5 + horiz * Math.sin(worldAng);
-      const sy = Math.max(4, dist * Math.sin(alt));
-      const sz = 7.5 - horiz * Math.cos(worldAng);
+      const lightDist = 46;
+      const lightHoriz = lightDist * Math.cos(Math.max(0.06, alt));
+      const sx = 6.5 + lightHoriz * Math.sin(worldAng);
+      const sy = Math.max(4, lightDist * Math.sin(Math.max(0.06, alt)));
+      const sz = 7.5 - lightHoriz * Math.cos(worldAng);
       sunLight.position.set(sx, sy, sz);
 
-      // Naturlig färgtemperatur & balanserad exponering (skarp kontrast utan överexponering)
-      const elevNorm = THREE.MathUtils.clamp((alt - 0.08) / 0.78, 0, 1);
+      // Dag/natt-faktor (0 = natt, 1 = full dag)
+      const dayFactor = THREE.MathUtils.smoothstep(hour, 5.2, 7.8) * (1.0 - THREE.MathUtils.smoothstep(hour, 19.6, 21.8));
+      const elevNorm = THREE.MathUtils.clamp((alt - 0.05) / 0.78, 0, 1);
+
+      // Visuell sol i himmelkupolen (rör sig över himlen)
+      const skyDist = 142;
+      const sunVisualAlt = THREE.MathUtils.clamp(alt, -0.25, 0.92);
+      const sunVisualHoriz = skyDist * Math.cos(sunVisualAlt);
+      if (sunMesh) {
+        sunMesh.position.set(
+          6.5 + sunVisualHoriz * Math.sin(worldAng),
+          skyDist * Math.sin(sunVisualAlt),
+          7.5 - sunVisualHoriz * Math.cos(worldAng)
+        );
+        sunMesh.visible = hour >= 5.0 && hour <= 21.8;
+        const sunCoreMat = sunMesh.children[0] && sunMesh.children[0].material;
+        if (sunCoreMat) {
+          sunCoreMat.color.copy(new THREE.Color(0xff8a3d).lerp(new THREE.Color(0xfff4c2), elevNorm));
+        }
+      }
+
+      // Synlig måne på motsatt sida av himlen (tydligast på natten)
+      const moonAng = worldAng + Math.PI;
+      const moonAlt = THREE.MathUtils.clamp(0.42 + Math.sin((hour / 24) * Math.PI * 2) * 0.25, 0.14, 0.78);
+      const moonHoriz = skyDist * Math.cos(moonAlt);
+      if (moonMesh) {
+        moonMesh.position.set(
+          6.5 + moonHoriz * Math.sin(moonAng),
+          skyDist * Math.sin(moonAlt),
+          7.5 - moonHoriz * Math.cos(moonAng)
+        );
+        moonMesh.visible = dayFactor < 0.75;
+      }
+
+      // Naturlig färgtemperatur & balanserad exponering
       const lowSunColor = new THREE.Color(0xff9e48);
       const midSunColor = new THREE.Color(0xfff1d6);
-      sunLight.color.copy(lowSunColor).lerp(midSunColor, Math.pow(elevNorm, 0.65));
-      sunLight.intensity = 0.72 + elevNorm * 1.15;
+      const moonLightColor = new THREE.Color(0x88a8dc);
+      sunLight.color
+        .copy(lowSunColor)
+        .lerp(midSunColor, Math.pow(elevNorm, 0.65))
+        .lerp(moonLightColor, 1.0 - dayFactor);
+      sunLight.intensity = THREE.MathUtils.lerp(0.24, 0.72 + elevNorm * 1.15, dayFactor);
 
-      const duskSky = new THREE.Color(0x4b6382);
-      const daySky = new THREE.Color(0x8db4d8);
-      const skyCol = duskSky.clone().lerp(daySky, elevNorm);
-      scene.background.copy(skyCol);
-      if (scene.fog) scene.fog.color.copy(skyCol);
+      const nightTop = new THREE.Color(0x03050a);
+      const nightHor = new THREE.Color(0x0d1526);
+      const duskTop = new THREE.Color(0x2d3f63);
+      const duskHor = new THREE.Color(0xd98a5b);
+      const dayTop = new THREE.Color(0x5b8fc7);
+      const dayHor = new THREE.Color(0xd6e6f5);
 
-      hemiLight.color.copy(skyCol);
-      hemiLight.groundColor.setHex(0x2a3826);
-      hemiLight.intensity = 0.14 + elevNorm * 0.16;
+      const sunsetMix = Math.sin(THREE.MathUtils.clamp((hour - 5.5) / 15.5, 0, 1) * Math.PI);
+      const twilightFactor = THREE.MathUtils.clamp(1.0 - Math.abs(dayFactor - 0.5) * 2.0, 0, 1);
 
-      // Varmare och jämnare innerbelysning i skymning/kväll, diskret dagtid
+      const topCol = nightTop.clone().lerp(dayTop, dayFactor).lerp(duskTop, twilightFactor * 0.45 * sunsetMix);
+      const horCol = nightHor.clone().lerp(dayHor, dayFactor).lerp(duskHor, twilightFactor * 0.55 * sunsetMix);
+      const botCol = new THREE.Color(0x141d17).lerp(new THREE.Color(0x4a6349), dayFactor);
+
+      scene.background.copy(horCol);
+      if (scene.fog) scene.fog.color.copy(horCol);
+
+      if (skyGroup) {
+        const skyDome = skyGroup.children[0];
+        if (skyDome && skyDome.userData.skyMat) {
+          skyDome.userData.skyMat.uniforms.uTopColor.value.copy(topCol);
+          skyDome.userData.skyMat.uniforms.uHorizonColor.value.copy(horCol);
+          skyDome.userData.skyMat.uniforms.uBottomColor.value.copy(botCol);
+        }
+      }
+
+      // Molnens färg anpassas efter dag, skymning och natt
+      if (cloudsGroup) {
+        const cloudCol = new THREE.Color(0x1e2b45).lerp(new THREE.Color(0xf7f9fc), dayFactor).lerp(new THREE.Color(0xe8a87c), twilightFactor * 0.35);
+        cloudsGroup.children.forEach(cGrp => {
+          cGrp.children.forEach(puff => {
+            if (puff.material) {
+              puff.material.color.copy(cloudCol);
+              puff.material.opacity = THREE.MathUtils.lerp(0.18, 0.80, dayFactor);
+            }
+          });
+        });
+      }
+
+      // Stjärnor visas på natten
+      if (starsPoints && starsPoints.material) {
+        starsPoints.material.opacity = THREE.MathUtils.clamp((1.0 - dayFactor) * 0.82, 0, 0.82);
+      }
+
+      hemiLight.color.copy(topCol);
+      hemiLight.groundColor.setHex(0x2a3826).multiplyScalar(0.42 + 0.58 * dayFactor);
+      hemiLight.intensity = THREE.MathUtils.lerp(0.10, 0.14 + elevNorm * 0.16, dayFactor);
+
+      // Varmare och jämnare innerbelysning i skymning/kväll/natt, diskret dagtid
       if (indoorLightsGroup) {
-        const eveningBoost = 1.0 - elevNorm * 0.55;
+        const eveningBoost = 1.0 - dayFactor * 0.55;
         indoorLightsGroup.children.forEach((pt, idx) => {
-          const base = [0.52, 0.62, 0.68, 0.44, 0.44, 0.42, 0.48][idx] || 0.5;
+          const base = [0.42, 0.50, 0.54, 0.35, 0.35, 0.34, 0.38][idx] || 0.4;
           pt.intensity = base * (0.65 + eveningBoost * 0.95);
         });
       }
@@ -5788,6 +6037,9 @@
 
       // Procedurell HDRI-miljö för äkta reflektioner på billack, fönster, krom & rostfritt stål
       createStudioEnvironment();
+
+      // Himmelkupol, rörlig sol, måne, moln & stjärnhimmel
+      buildSkyDome();
 
       // Skarpare skandinavisk sol- och himmelsbelysning med djupare skuggkontrast
       hemiLight = new THREE.HemisphereLight(0xa9c9e6, 0x3b4936, 0.36);

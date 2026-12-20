@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.25.2" />
+  <meta name="app-version" content="v1.25.3" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -218,6 +218,31 @@
 
     input[type="range"] { accent-color: #2f3e36; }
 
+    /* Platt, modern rullgardinsmeny utan operativsystemets 3D-skuggor */
+    select.flat-select {
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      background-color: rgba(255, 255, 255, 0.92);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%232f3e36' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 14px 14px;
+      box-shadow: none;
+      border: 1px solid rgba(28, 36, 33, 0.14);
+      border-radius: 12px;
+      padding: 8px 34px 8px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #1c2421;
+      outline: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    select.flat-select:focus {
+      border-color: #2f3e36;
+      background-color: #ffffff;
+    }
+
     /* Anpassade safe areas */
     .top-bar-pos {
       top: calc(12px + var(--safe-top));
@@ -369,7 +394,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.25.2</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.25.3</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -732,7 +757,7 @@
         </div>
         <label id="charger-car-wrap" class="block pt-0.5">
           <span class="text-[11px] text-[#5c6b64] block mb-1">Bil som laddas</span>
-          <select id="sel-charging-car" class="w-full px-2.5 py-2 rounded-xl bg-white border border-black/10 text-xs font-medium text-[#1c2421]"></select>
+          <select id="sel-charging-car" class="flat-select w-full"></select>
         </label>
       </div>
 
@@ -749,7 +774,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.25.2</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.25.3</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -791,7 +816,7 @@
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.25.2';
+    const APP_VERSION = 'v1.25.3';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)

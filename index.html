@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.5" />
+  <meta name="app-version" content="v1.29.6" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -425,7 +425,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.5</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.6</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -579,7 +579,7 @@
         <span>Höjd över golv</span>
         <span id="insp-y-val" class="font-semibold">0 cm</span>
       </div>
-      <input id="insp-y" type="range" min="0" max="180" step="5" value="0" class="w-full h-1.5 rounded-lg cursor-pointer" />
+      <input id="insp-y" type="range" min="0" max="180" step="1" value="0" class="w-full h-1.5 rounded-lg cursor-pointer" />
     </div>
 
     <!-- Alex-hurtsar i sidledes (visas endast när Alex skrivbord är markerat) -->
@@ -965,7 +965,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.5</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.6</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -986,7 +986,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.5';
+    const APP_VERSION = 'v1.29.6';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6242,14 +6242,69 @@
       [9.60, 9.80, 9.70, 10.30, 0, 2.6],        // 1/2-Rum 1/2 mittpelare
       [9.60, 11.20, 9.70, 12.288, 0, 2.6],      // 1/2-Rum 2 vägg S
       [9.65, 10.00, 12.188, 10.10, 0, 2.6],     // Skiljevägg 1/2-Rum 1 & 2
-      // Fast inredning: Kök, garderober & våtrum
-      [0.312, 3.90, 0.92, 8.50, 0, 2.5],        // Västra köksraden
-      [0.92, 7.88, 2.52, 8.50, 0, 2.5],         // L-hörn + Kyl & Frys
+      // Fast inredning: Kök (öppet ovanför bänkskivan vid 0.90 m), garderober & våtrum
+      [0.312, 3.90, 0.92, 4.50, 0, 2.5],        // Högskåp Ugn/Mikro
+      [0.312, 4.50, 0.92, 8.50, 0, 0.90],       // Västra köksbänkskåpen (under bänkskivan)
+      [0.92, 7.88, 1.312, 8.50, 0, 0.90],       // L-hörn bänkskåp (under bänkskivan)
+      [1.312, 7.88, 2.52, 8.50, 0, 2.5],        // Kyl & Frys (fullhöjd)
       [0.35, 3.21, 2.75, 3.80, 0, 2.3],         // 4 garderober i Sovrum 1
       [9.75, 7.85, 10.35, 8.45, 0, 2.3],        // Garderob i 1/2-Rum 1
       [9.75, 11.65, 10.35, 12.25, 0, 2.3],      // Garderob i 1/2-Rum 2
       [4.18, 10.90, 4.78, 11.50, 0, 2.3]        // Städskåp (ST) i Entré
     ];
+
+    // Bords- & bänkobjekt som automatiskt snappar upp på bänkskivor, skrivbord, byråer och bord
+    const SURFACE_OBJECT_TYPES = [
+      'ricecooker', 'airfryer', 'toaster', 'knifeblock',
+      'mbp16', 'imac27', 'homepod', 'ps5', 'ps5dock',
+      'speedcube', 'bambulab', 'pilea', 'terracottaplant', 'airpurifier'
+    ];
+    const SURFACE_CARRIER_TYPES = [
+      'besta', 'tvbench', 'alexdesk', 'alexdesk_clean',
+      'hemneschest', 'alhult', 'dining', 'coffeetable', 'patioset'
+    ];
+    // Fasta bänkytor i huset [x1, z1, x2, z2, topY]
+    const STATIC_SURFACES = [
+      [0.312, 4.50, 0.935, 8.50, 0.902],        // Västra köksbänkskivan (Fusion Grey)
+      [0.912, 7.88, 1.315, 8.50, 0.902],        // L-hörn köksbänkskiva
+      [0.312, 11.46, 0.94, 12.56, 0.89],        // Tvättbänk (Tvätt)
+      [1.18, 10.83, 2.40, 11.41, 0.85],         // Tvättmaskin & torktumlare (Tvätt)
+      [1.44, 10.22, 2.26, 10.69, 0.89]          // Badrumskommod (WC/Dusch)
+    ];
+
+    function isPointInFootprint(px, pz, item, pad = 0.02) {
+      const dx = px - item.x;
+      const dz = pz - item.z;
+      const rad = THREE.MathUtils.degToRad(item.rot || 0);
+      const c = Math.cos(rad), s = Math.sin(rad);
+      const localX = dx * c - dz * s;
+      const localZ = dx * s + dz * c;
+      const hw = (item.w || 50) / 200 + pad;
+      const hd = (item.d || 50) / 200 + pad;
+      return Math.abs(localX) <= hw && Math.abs(localZ) <= hd;
+    }
+
+    function getSupportSurfaceY(item, nx, nz) {
+      if (!item || item.outdoor || item.shed) return 0;
+      let bestY = 0;
+      // 1) Fasta bänkskivor i huset (kök, tvätt, badrum)
+      for (let i = 0; i < STATIC_SURFACES.length; i++) {
+        const s = STATIC_SURFACES[i];
+        if (nx >= s[0] - 0.03 && nx <= s[2] + 0.03 && nz >= s[1] - 0.03 && nz <= s[3] + 0.03) {
+          if (s[4] > bestY) bestY = s[4];
+        }
+      }
+      // 2) Möbler med tydlig toppyta (skrivbord, BESTÅ, TV-bänk, byrå, bord)
+      for (let i = 0; i < state.furniture.length; i++) {
+        const other = state.furniture[i];
+        if (other.id === item.id || !SURFACE_CARRIER_TYPES.includes(other.type)) continue;
+        if (isPointInFootprint(nx, nz, other, 0.02)) {
+          const topY = (other.y || 0) + (other.h || 75) / 100;
+          if (topY > bestY) bestY = topY;
+        }
+      }
+      return bestY;
+    }
 
     function getItemFootprint(item, cx, cz, rotDeg) {
       const hw = Math.max(0.05, (item.w || 50) / 200 - 0.015);
@@ -6654,6 +6709,14 @@
             nx = THREE.MathUtils.clamp(nx, -2.0, 14.8);
             nz = THREE.MathUtils.clamp(nz, -12.5, 17.8);
 
+            // Smart yt-snappning: små bords- & bänkobjekt fastnar automatiskt på köksbänk, skrivbord, byrå eller bord
+            const isSurfaceObj = SURFACE_OBJECT_TYPES.includes(item.type);
+            const prevY = item.y || 0;
+            if (isSurfaceObj) {
+              const surfY = getSupportSurfaceY(item, nx, nz);
+              item.y = Math.round(surfY * 100) / 100;
+            }
+
             // Smart kollisionskontroll: mjuk glidning mot väggar/möbler, men dra > 55 cm förbi ett hinder för att passera igenom till nästa rum!
             let blocked = false;
             const collidesAtTarget = checkFurnitureCollision(item, nx, nz, item.rot);
@@ -6676,7 +6739,17 @@
               item.z = nz;
               blocked = true;
             } else {
+              if (isSurfaceObj) item.y = prevY;
               blocked = true;
+            }
+            if (isSurfaceObj) {
+              const snappedY = Math.round(getSupportSurfaceY(item, item.x, item.z) * 100) / 100;
+              item.y = snappedY;
+              const yCm = Math.round(snappedY * 100);
+              const ySlider = document.getElementById('insp-y');
+              const yVal = document.getElementById('insp-y-val');
+              if (ySlider) ySlider.value = yCm;
+              if (yVal) yVal.textContent = `${yCm} cm`;
             }
             if (selectionRing) {
               selectionRing.material.color.setHex(isPassingThrough ? 0xf59e0b : (blocked ? 0xdc2626 : 0x10b981));
@@ -6686,6 +6759,9 @@
             if (mesh) {
               mesh.position.x = item.x;
               mesh.position.z = item.z;
+              if (isSurfaceObj) {
+                mesh.position.y = item.outdoor ? 0.02 : (item.shed ? 0.145 : H.FLOOR_Y + (item.y || 0));
+              }
             }
             if (CAR_TYPES.includes(item.type) && state.chargingCarId === item.id) {
               updateChargerCable();
@@ -7907,6 +7983,7 @@
           const baseY = item.outdoor ? 0.02 : (item.shed ? 0.145 : H.FLOOR_Y + item.y);
           mesh.position.y = baseY;
         }
+        updateSelectionRing();
         requestShadowUpdate();
         saveState();
       };
@@ -8441,14 +8518,64 @@
       const isOutdoor = !!def.outdoor;
       const isShed = !!def.shed;
       const focus = getCameraFocusPosition(isCar, isOutdoor, isShed);
+      let px = focus.x;
+      let pz = focus.z;
+      let py = (def.defaultY || 0) / 100;
+      let prot = isShed ? 90 : 0;
+      let placedHint = '';
+
+      // Smart placering av köksapparater på ledig plats längs köksbänken (90 cm)
+      if (['ricecooker', 'airfryer', 'toaster', 'knifeblock'].includes(def.type)) {
+        const spots = [
+          { x: 0.62, z: 4.82, rot: 90 },
+          { x: 0.62, z: 6.22, rot: 90 },
+          { x: 0.62, z: 6.58, rot: 90 },
+          { x: 0.62, z: 7.62, rot: 90 },
+          { x: 1.08, z: 8.18, rot: 180 }
+        ];
+        const freeSpot = spots.find(sp => !state.furniture.some(f => Math.hypot(f.x - sp.x, f.z - sp.z) < 0.28)) || spots[0];
+        px = freeSpot.x;
+        pz = freeSpot.z;
+        py = 0.902;
+        prot = freeSpot.rot;
+        placedHint = ' på köksbänken';
+      } else if (['mbp16', 'imac27', 'speedcube'].includes(def.type)) {
+        // Placera dator/kub smart på skrivbordet (om det finns utplacerat)
+        const desk = state.furniture.find(f => f.type === 'alexdesk' || f.type === 'alexdesk_clean');
+        if (desk) {
+          px = desk.x;
+          pz = desk.z;
+          py = (desk.y || 0) + (desk.h || 73) / 100;
+          prot = desk.rot || 0;
+          placedHint = ' på skrivbordet';
+        }
+      } else if (['ps5', 'ps5dock'].includes(def.type)) {
+        // Placera spelkonsol smart på TV-bänken (om den finns utplacerad)
+        const tvb = state.furniture.find(f => f.type === 'tvbench');
+        if (tvb) {
+          px = tvb.x;
+          pz = tvb.z + (def.type === 'ps5dock' ? 0.35 : -0.25);
+          py = (tvb.y || 0) + (tvb.h || 57) / 100;
+          prot = tvb.rot || 0;
+          placedHint = ' på TV-bänken';
+        }
+      } else if (SURFACE_OBJECT_TYPES.includes(def.type) && !isOutdoor && !isShed) {
+        // Övriga bords-/bänkobjekt: snappa automatiskt upp om kamerafokus ligger över en bänk eller möbel
+        const surfY = getSupportSurfaceY({ id: '__new__', outdoor: false, shed: false }, px, pz);
+        if (surfY > 0) {
+          py = Math.round(surfY * 100) / 100;
+          placedHint = ` (${Math.round(py * 100)} cm höjd)`;
+        }
+      }
+
       const item = {
         id: 'f-' + Date.now() + '-' + Math.floor(Math.random() * 999),
         type: def.type,
         name: def.name,
-        x: focus.x,
-        z: focus.z,
-        y: (def.defaultY || 0) / 100,
-        rot: isShed ? 90 : 0,
+        x: px,
+        z: pz,
+        y: py,
+        rot: prot,
         w: def.w,
         d: def.d,
         h: def.h,
@@ -8466,7 +8593,7 @@
       selectFurniture(item.id);
       closeAllDrawers();
       saveState();
-      showToast(`La till ${item.name} – dra för att placera`);
+      showToast(`La till ${item.name}${placedHint} – dra för att placera`);
     }
 
     function renderScenesList() {

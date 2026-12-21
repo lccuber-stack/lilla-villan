@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.28.3" />
+  <meta name="app-version" content="v1.28.4" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -408,6 +408,7 @@
   <!-- 3D-Canvas & 2D-rumsetiketter -->
   <div id="canvas-wrap"></div>
   <div id="labels-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 glass rounded-xl px-3.5 py-2 text-xs font-medium text-[#1c2421] pointer-events-none transition-all duration-200 opacity-0 -translate-y-2 whitespace-nowrap"></div>
 
   <!-- Toppbar: Titel, version & verktygsknappar -->
   <header class="fixed top-bar-pos z-30 flex items-center justify-between gap-1.5 sm:gap-2 pointer-events-none">
@@ -435,7 +436,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.28.3</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.28.4</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -869,58 +870,31 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.28.3</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.28.4</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
-        <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
-          <span>Sök & hämta uppdatering från GitHub</span>
-        </button>
+        <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
       </div>
 
-      <!-- Lokal lagring & Säkerhetskopia -->
+      <!-- Säkerhetskopia (JSON) -->
       <div class="space-y-2">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Säkerhetskopia & Synk</div>
-        <p class="text-[11px] text-[#5c6b64]">Alla möbler och inställningar sparas lokalt och bevaras vid uppdateringar.</p>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Säkerhetskopia</div>
+        <div class="grid grid-cols-2 gap-1.5">
           <button id="btn-export-json" class="py-2 rounded-xl bg-black/5 hover:bg-black/10 text-xs font-medium text-[#1c2421] pill-btn">Exportera JSON</button>
           <label class="py-2 rounded-xl bg-black/5 hover:bg-black/10 text-xs font-medium text-[#1c2421] pill-btn text-center cursor-pointer">
             Importera JSON
-            <input id="input-import-json" type="file" accept="application/json" class="hidden" />
+            <input id="input-import-json" type="file" accept="application/json,.json" class="hidden" />
           </label>
         </div>
-      </div>
-
-      <!-- Husfakta -->
-      <div class="text-[11px] text-[#5c6b64] bg-black/[0.03] rounded-2xl p-3 space-y-1">
-        <div class="font-semibold text-[#1c2421]">Hus 178 • Gotö Allé 12 (23127-1)</div>
-        <div>Boarea: 83,8 m² • Byggnadsarea: 99,3 m² • Tomt: 498 m²</div>
-        <div>Planlösning: 4 rum & kök • Takhöjd: 2,50 m • Nock: 4,50 m</div>
-        <div>Tillval: Shade Ek Cream White, Ballingslöv Aroma Vit, Fusion Grey, Rostfria Siemens, 38,9 m² Marksten Stil Grå.</div>
       </div>
     </div>
   </aside>
 
-  <!-- Toast-meddelande (ersätter alert/confirm) -->
-  <div id="toast" class="fixed left-1/2 -translate-x-1/2 top-20 z-50 px-4 py-2.5 rounded-2xl bg-[#1c2421] text-white text-xs font-medium shadow-lg transition-all duration-200 opacity-0 pointer-events-none -translate-y-2"></div>
-
   <script>
-    /* =========================================================================
-       LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.28.3
-       All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
-       Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
-       ========================================================================= */
-
-    const APP_VERSION = 'v1.28.3';
+    const APP_VERSION = 'v1.28.4';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
-
-    // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
-    const HOUSE_COG = { x: 4.82, y: 1.25, z: 7.96 };
-
-    // Exakta husmått i meter (Ritning 23127-1)
+    const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
-      TOTAL_W: 12.50,
-      TOTAL_L: 13.00,
       LONG_W: 4.50,
       SHORT_W: 8.00,
       SHORT_D: 5.10,
@@ -2590,22 +2564,17 @@
       const regnskurTex = createTexture((ctx, s) => {
         ctx.fillStyle = '#faf9f6';
         ctx.fillRect(0, 0, s, s);
-        const panels = 8;
+        const panels = 12;
         const pw = s / panels;
         for (let i = 0; i < panels; i++) {
           const g = ctx.createLinearGradient(i * pw, 0, (i + 1) * pw, 0);
-          g.addColorStop(0.00, '#c8ccd0');
-          g.addColorStop(0.05, '#f2f3f4');
+          g.addColorStop(0.00, '#d8dde2');
+          g.addColorStop(0.08, '#f5f6f7');
           g.addColorStop(0.50, '#ffffff');
-          g.addColorStop(0.95, '#f2f3f4');
-          g.addColorStop(1.00, '#c8ccd0');
+          g.addColorStop(0.92, '#f5f6f7');
+          g.addColorStop(1.00, '#d8dde2');
           ctx.fillStyle = g;
           ctx.fillRect(i * pw, 0, pw, s);
-        }
-        // Tunn, mjuk vertikal söm mellan de 8 buktande tygpanelerna
-        ctx.fillStyle = 'rgba(130,136,142,0.55)';
-        for (let i = 0; i < panels; i++) {
-          ctx.fillRect(i * pw, 0, 2, s);
         }
       }, 256, 1, 1, true);
       regnskurFabricMat = new THREE.MeshStandardMaterial({
@@ -2615,7 +2584,7 @@
         emissiveIntensity: 0.42,
         roughness: 0.92,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.74,
         depthWrite: false
       });
       regnskurFabricMat.userData.maxEnvIntensity = 0.04;
@@ -2626,22 +2595,47 @@
       const sr1Cord = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.28, 8), sunnebyWhite);
       sr1Cord.position.set(sr1X, ceilY - 0.20, sr1Z);
       houseGroup.add(sr1Cord);
-      // 8 mjukt buktande, halvtransparenta tygpaneler (en enda lätt geometri) så glödlampan i mitten skimrar igenom
+      // 12 mjukt buktande, halvtransparenta tygpaneler + 12 vertikala metallringar som ram (alltid synliga utanpå tyget)
       const regnskurGrp = new THREE.Group();
       regnskurGrp.position.set(sr1X, sr1ShadeY, sr1Z);
-      const shadeGeo = new THREE.SphereGeometry(0.25, 32, 16);
+      const shadeGeo = new THREE.SphereGeometry(0.25, 36, 18);
       const sPos = shadeGeo.attributes.position;
       for (let i = 0; i < sPos.count; i++) {
         const vx = sPos.getX(i), vy = sPos.getY(i), vz = sPos.getZ(i);
         const ang = Math.atan2(vx, vz);
         const poleWeight = Math.max(0, 1 - Math.pow(vy / 0.25, 2));
-        const lobe = 1.0 + 0.048 * Math.abs(Math.sin(4 * ang)) * poleWeight;
+        const lobe = 1.0 + 0.042 * Math.abs(Math.sin(6 * ang)) * poleWeight;
         sPos.setXYZ(i, vx * lobe, vy * 0.90, vz * lobe);
       }
       shadeGeo.computeVertexNormals();
       const shadeGlobe = new THREE.Mesh(shadeGeo, regnskurFabricMat);
       shadeGlobe.renderOrder = 2;
       regnskurGrp.add(shadeGlobe);
+
+      const ribMetalMat = new THREE.MeshStandardMaterial({
+        color: 0xb4bcc4,
+        metalness: 0.72,
+        roughness: 0.30,
+        depthWrite: true
+      });
+      ribMetalMat.userData.maxEnvIntensity = 0.45;
+      const ribPts = [];
+      const ribSegs = 22;
+      for (let k = 0; k <= ribSegs; k++) {
+        const t = (k / ribSegs) * Math.PI;
+        const ry = Math.cos(t) * 0.225;
+        const rr = Math.sin(t) * 0.263;
+        ribPts.push(new THREE.Vector3(rr, ry, 0));
+      }
+      const ribCurve = new THREE.CatmullRomCurve3(ribPts);
+      const ribGeo = new THREE.TubeGeometry(ribCurve, 22, 0.0022, 6, false);
+      for (let r = 0; r < 12; r++) {
+        const rib = new THREE.Mesh(ribGeo, ribMetalMat);
+        rib.rotation.y = (r / 12) * Math.PI * 2;
+        rib.renderOrder = 4;
+        regnskurGrp.add(rib);
+      }
+
       [0.222, -0.222].forEach(ry => {
         const capRing = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.010, 14), sunnebyWhite);
         capRing.position.y = ry;
@@ -6144,6 +6138,7 @@
     let toastTimer = null;
     function showToast(msg, duration = 2600) {
       const el = document.getElementById('toast');
+      if (!el) return;
       el.textContent = msg;
       el.classList.remove('opacity-0', '-translate-y-2');
       clearTimeout(toastTimer);

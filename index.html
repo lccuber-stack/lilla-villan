@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.27.5" />
+  <meta name="app-version" content="v1.27.6" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -432,7 +432,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.27.5</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.27.6</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -866,7 +866,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.27.5</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.27.6</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -908,7 +908,7 @@
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.27.5';
+    const APP_VERSION = 'v1.27.6';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
@@ -1130,8 +1130,8 @@
     let cachedFloorLampLights = [];
     let frameCounter = 0;
     let lastLabelStateKey = '';
-    const WARM_LIGHT_LOW = new THREE.Color(0xffb566);
-    const WARM_LIGHT_HIGH = new THREE.Color(0xffd194);
+    const WARM_LIGHT_LOW = new THREE.Color(0xfff1de);
+    const WARM_LIGHT_HIGH = new THREE.Color(0xfffaf2);
     const tmpWarmLightColor = new THREE.Color();
     const mowerState = { x: 4.5, z: -6.2, angle: 0.4, speed: 0.85 };
     const fpState = {
@@ -1451,15 +1451,15 @@
       }, 512, 1, 1, true);
 
       MATS.extWall     = new THREE.MeshStandardMaterial({ map: panelTex, bumpMap: panelBump, bumpScale: 0.028, roughness: 0.84 });
-      MATS.intWall     = new THREE.MeshStandardMaterial({ color: 0xf7f7f4, emissive: 0xffffff, emissiveIntensity: 0.08, roughness: 0.88 });
-      MATS.intWall.userData.maxEnvIntensity = 0.22;
+      MATS.intWall     = new THREE.MeshStandardMaterial({ color: 0xfafaf8, emissive: 0xffffff, emissiveIntensity: 0.10, roughness: 0.86 });
+      MATS.intWall.userData.maxEnvIntensity = 0.25;
       // Elittak – skivor (Klarvit NCS S 0500-N, 60x120 cm i halvförband) + slätt gipstak för badrum
       const ceilingTex = createTexture((ctx, s) => {
-        ctx.fillStyle = '#f4f4f1';
+        ctx.fillStyle = '#fafaf8';
         ctx.fillRect(0, 0, s, s);
         const rows = 2; // 2 skivbredder per 120 cm = 60x120 cm skivor
         const rh = s / rows;
-        ctx.fillStyle = 'rgba(130,136,142,0.34)';
+        ctx.fillStyle = 'rgba(148,154,160,0.28)';
         for (let r = 0; r < rows; r++) {
           const y = r * rh;
           ctx.fillRect(0, y, s, 2.2);
@@ -1467,9 +1467,9 @@
           ctx.fillRect(xJoint, y, 2.2, rh);
         }
       }, 512, 1, 1, true);
-      MATS.ceiling     = new THREE.MeshStandardMaterial({ map: ceilingTex, color: 0xf6f6f3, emissive: 0xffffff, emissiveIntensity: 0.15, roughness: 0.86 });
+      MATS.ceiling     = new THREE.MeshStandardMaterial({ map: ceilingTex, color: 0xfafaf8, emissive: 0xffffff, emissiveIntensity: 0.16, roughness: 0.85 });
       MATS.ceiling.userData.maxEnvIntensity = 0.0;
-      MATS.ceilingBath = new THREE.MeshStandardMaterial({ color: 0xf5f5f2, emissive: 0xffffff, emissiveIntensity: 0.15, roughness: 0.88 });
+      MATS.ceilingBath = new THREE.MeshStandardMaterial({ color: 0xfafaf8, emissive: 0xffffff, emissiveIntensity: 0.16, roughness: 0.86 });
       MATS.ceilingBath.userData.maxEnvIntensity = 0.0;
       MATS.wetTile     = new THREE.MeshStandardMaterial({ map: wetTileTex, roughness: 0.26, metalness: 0.04 });
       MATS.kitchenTile = new THREE.MeshStandardMaterial({ map: kitchenTileTex, roughness: 0.58, metalness: 0.02 });
@@ -1491,13 +1491,14 @@
       MATS.hedge       = new THREE.MeshStandardMaterial({ map: grassTex, color: 0x3d6135, roughness: 0.92 });
       MATS.whiteFence  = new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: 0.62 });
       MATS.foundation  = new THREE.MeshStandardMaterial({ color: 0x676b6f, roughness: 0.90 });
-      MATS.cabWhite    = new THREE.MeshStandardMaterial({ color: 0xefefe9, roughness: 0.36, metalness: 0.03 });
-      MATS.cabWhite.userData.maxEnvIntensity = 0.20;
-      MATS.cabRecess   = new THREE.MeshStandardMaterial({ color: 0xe3e3dc, roughness: 0.44, metalness: 0.02 });
-      MATS.cabRecess.userData.maxEnvIntensity = 0.20;
-      MATS.cabSeam     = new THREE.MeshStandardMaterial({ color: 0xbec2be, roughness: 0.72 });
+      MATS.cabWhite    = new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.36, metalness: 0.03 });
+      MATS.cabWhite.userData.maxEnvIntensity = 0.24;
+      MATS.cabRecess   = new THREE.MeshStandardMaterial({ color: 0xefefec, roughness: 0.44, metalness: 0.02 });
+      MATS.cabRecess.userData.maxEnvIntensity = 0.22;
+      MATS.cabSeam     = new THREE.MeshStandardMaterial({ color: 0xc4c8c6, roughness: 0.72 });
       MATS.fusionGrey  = new THREE.MeshStandardMaterial({ map: fusionGreyTex, roughness: 0.24, metalness: 0.08 });
-      MATS.steel       = new THREE.MeshStandardMaterial({ color: 0xbec4ca, roughness: 0.22, metalness: 0.85 });
+      MATS.steel       = new THREE.MeshStandardMaterial({ color: 0xd0d6dc, roughness: 0.30, metalness: 0.52 });
+      MATS.steel.userData.maxEnvIntensity = 0.42;
       MATS.chrome      = new THREE.MeshStandardMaterial({ color: 0xe2e7ec, roughness: 0.10, metalness: 0.95 });
       MATS.ceramic     = new THREE.MeshPhysicalMaterial({ color: 0xf2f2ee, roughness: 0.15, clearcoat: 0.85, clearcoatRoughness: 0.1 });
       MATS.doorArc     = new THREE.MeshBasicMaterial({ color: 0x2f3e36, transparent: true, opacity: 0.24, side: THREE.DoubleSide });

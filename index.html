@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.28.7" />
+  <meta name="app-version" content="v1.28.8" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -436,7 +436,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.28.7</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.28.8</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -713,6 +713,41 @@
         </div>
         <input id="insp-person-height-range" type="range" min="60" max="215" step="1" value="175" class="w-full h-1.5 rounded-lg cursor-pointer" />
       </div>
+      <!-- Pose: Stå / Sitta / Ligga ner -->
+      <div>
+        <span class="text-[11px] text-[#3b4742] block mb-1">Pose</span>
+        <div class="grid grid-cols-3 gap-1">
+          <button data-pose="stand" class="person-pose-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Stå</button>
+          <button data-pose="sit" class="person-pose-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Sitta</button>
+          <button data-pose="lie" class="person-pose-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Ligga ner</button>
+        </div>
+      </div>
+      <!-- Glasögon (på/av) -->
+      <label class="flex items-center justify-between py-0.5 cursor-pointer">
+        <span class="text-[11px] text-[#3b4742]">Glasögon</span>
+        <input id="insp-person-glasses" type="checkbox" class="w-4 h-4 accent-[#2f3e36] rounded" />
+      </label>
+      <!-- Klädstil -->
+      <label class="block">
+        <span class="text-[11px] text-[#3b4742] block mb-1">Klädstil</span>
+        <select id="insp-person-outfit" class="flat-select w-full">
+          <option value="sweater">Tröja / T-shirt</option>
+          <option value="cardigan">Kofta med knappar</option>
+          <option value="hoodie">Hoodie</option>
+          <option value="dress">Klänning / Kjol</option>
+        </select>
+      </label>
+      <!-- Färg på överdel & underdel -->
+      <div class="grid grid-cols-2 gap-2">
+        <label class="block">
+          <span class="text-[10px] text-[#5c6b64] block mb-1">Färg överdel</span>
+          <input id="insp-person-top-color" type="color" value="#3b5266" class="w-full h-8 rounded-lg border border-black/10 bg-white cursor-pointer p-0.5" />
+        </label>
+        <label class="block">
+          <span class="text-[10px] text-[#5c6b64] block mb-1">Färg byxor/kjol</span>
+          <input id="insp-person-pants-color" type="color" value="#262c35" class="w-full h-8 rounded-lg border border-black/10 bg-white cursor-pointer p-0.5" />
+        </label>
+      </div>
     </div>
 
     <!-- Smart objektbyte (visar passande alternativ i samma kategori, t.ex. andra träd) -->
@@ -882,7 +917,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.28.7</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.28.8</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -903,7 +938,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.28.7';
+    const APP_VERSION = 'v1.28.8';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1502,10 +1537,10 @@
       MATS.hedge       = new THREE.MeshStandardMaterial({ map: grassTex, color: 0x3d6135, roughness: 0.92 });
       MATS.whiteFence  = new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: 0.62 });
       MATS.foundation  = new THREE.MeshStandardMaterial({ color: 0x676b6f, roughness: 0.90 });
-      MATS.cabWhite    = new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.36, metalness: 0.02 });
-      MATS.cabWhite.userData.maxEnvIntensity = 0.08;
-      MATS.cabRecess   = new THREE.MeshStandardMaterial({ color: 0xefefec, roughness: 0.44, metalness: 0.02 });
-      MATS.cabRecess.userData.maxEnvIntensity = 0.08;
+      MATS.cabWhite    = new THREE.MeshStandardMaterial({ color: 0xf8f8f6, roughness: 0.48, metalness: 0.01 });
+      MATS.cabWhite.userData.maxEnvIntensity = 0.12;
+      MATS.cabRecess   = new THREE.MeshStandardMaterial({ color: 0xf2f2ef, roughness: 0.52, metalness: 0.01 });
+      MATS.cabRecess.userData.maxEnvIntensity = 0.12;
       MATS.cabSeam     = new THREE.MeshStandardMaterial({ color: 0xc4c8c6, roughness: 0.72 });
       MATS.fusionGrey  = new THREE.MeshStandardMaterial({ map: fusionGreyTex, roughness: 0.24, metalness: 0.06 });
       MATS.fusionGrey.userData.maxEnvIntensity = 0.28;
@@ -1699,6 +1734,7 @@
       const grp = new THREE.Group();
       grp.position.set(x1, baseY, z1);
       grp.rotation.y = -angle;
+      grp.updateMatrix();
 
       const sorted = [...openings].sort((a, b) => a.pos - b.pos);
       let cursor = 0;
@@ -1768,9 +1804,26 @@
           const spThick = 0.024;
           const spDepthOut = 0.020;
           const spDepthIn = 0.018;
+          const muntinBucket = parent.userData && parent.userData.muntins;
+          const mQuat = new THREE.Quaternion();
           const addMuntin = (mw, mh, mx, my) => {
-            grp.add(makeBox(mw, mh, spDepthOut, MATS.frameOut, mx, my, outZ * 0.55, false, false));
-            grp.add(makeBox(mw, mh, spDepthIn, MATS.frameIn, mx, my, inZ * 0.55, false, false));
+            if (muntinBucket) {
+              const mOut = new THREE.Matrix4().compose(
+                new THREE.Vector3(mx, my + mh / 2, outZ * 0.55),
+                mQuat,
+                new THREE.Vector3(mw, mh, spDepthOut)
+              ).premultiply(grp.matrix);
+              const mIn = new THREE.Matrix4().compose(
+                new THREE.Vector3(mx, my + mh / 2, inZ * 0.55),
+                mQuat,
+                new THREE.Vector3(mw, mh, spDepthIn)
+              ).premultiply(grp.matrix);
+              muntinBucket.out.push(mOut);
+              muntinBucket.in.push(mIn);
+            } else {
+              grp.add(makeBox(mw, mh, spDepthOut, MATS.frameOut, mx, my, outZ * 0.55, false, false));
+              grp.add(makeBox(mw, mh, spDepthIn, MATS.frameIn, mx, my, inZ * 0.55, false, false));
+            }
           };
           if (op.type === 'patio') {
             // Dubbel altandörr: 1 vertikal + 3 horisontella spröjs per dörrblad
@@ -1831,18 +1884,22 @@
           grp.add(makeBox(0.12, 0.024, 0.14, MATS.chrome, cx - 0.34, op.sill + 1.00, 0, false, false));
           grp.add(makeBox(0.036, 0.036, 0.09, MATS.chrome, cx - 0.34, op.sill + 1.08, 0, false, false));
         } else if (op.type === 'door') {
-          // Vit innerdörr med karm & standardhandtag i krom (öppen/på glänt så insynen bibehålls)
+          // Vit innerdörr med karm & standardhandtag i krom (gångjärn & öppningsriktning enligt planritning 23127-1)
           const fw = 0.042;
           const leafW = op.w - fw * 2;
           const leafH = op.h - fw;
           grp.add(makeBox(op.w, fw, thickness + 0.018, MATS.frameIn, cx, topY - fw, 0, false, true));
           grp.add(makeBox(fw, op.h, thickness + 0.018, MATS.frameIn, opStart + fw / 2, op.sill, 0, false, true));
           grp.add(makeBox(fw, op.h, thickness + 0.018, MATS.frameIn, opEnd - fw / 2, op.sill, 0, false, true));
+          const hingeEnd = op.hinge === 'end';
+          const swingSign = (typeof op.swing === 'number') ? op.swing : 1;
           const leafPivot = new THREE.Group();
-          leafPivot.position.set(opStart + fw, op.sill, 0);
-          leafPivot.rotation.y = 0.48; // På glänt (~28°) för naturlig rumsupplevelse & fri insyn
-          leafPivot.add(makeBox(leafW, leafH, 0.040, MATS.cabWhite, leafW / 2, 0, 0, false, true));
-          leafPivot.add(makeBox(0.10, 0.020, 0.095, MATS.chrome, leafW - 0.09, 1.00, 0, false, false));
+          leafPivot.position.set(hingeEnd ? (opEnd - fw) : (opStart + fw), op.sill, 0);
+          leafPivot.rotation.y = swingSign * 0.52; // På glänt (~30°) enligt ritningens svängriktning
+          const leafLocalX = hingeEnd ? (-leafW / 2) : (leafW / 2);
+          const handleLocalX = hingeEnd ? (-leafW + 0.09) : (leafW - 0.09);
+          leafPivot.add(makeBox(leafW, leafH, 0.040, MATS.cabWhite, leafLocalX, 0, 0, false, true));
+          leafPivot.add(makeBox(0.10, 0.020, 0.095, MATS.chrome, handleLocalX, 1.00, 0, false, false));
           grp.add(leafPivot);
         }
         cursor = opEnd;
@@ -2020,6 +2077,7 @@
 
     function buildHouse178() {
       houseGroup = new THREE.Group();
+      houseGroup.userData.muntins = { out: [], in: [] };
       roofGroup = new THREE.Group();
       doorsGroup = new THREE.Group();
 
@@ -2101,6 +2159,25 @@
 
       // Vitmålad innerväggsfinish på invändiga hörnkanter vid entrén (Z = 12.288)
       houseGroup.add(makeBox(wt, wh, 0.008, MATS.intWall, 4.50 - wt / 2, fy, 12.60 - wt - 0.004, false, true));
+
+      // Slå ihop alla fönsterspröjs till 2 snabba InstancedMesh (2 draw calls istället för ~90)
+      if (houseGroup.userData.muntins) {
+        const unitBox = new THREE.BoxGeometry(1, 1, 1);
+        const { out: outMats, in: inMats } = houseGroup.userData.muntins;
+        if (outMats.length > 0) {
+          const imOut = new THREE.InstancedMesh(unitBox, MATS.frameOut, outMats.length);
+          for (let i = 0; i < outMats.length; i++) imOut.setMatrixAt(i, outMats[i]);
+          imOut.instanceMatrix.needsUpdate = true;
+          houseGroup.add(imOut);
+        }
+        if (inMats.length > 0) {
+          const imIn = new THREE.InstancedMesh(unitBox, MATS.frameIn, inMats.length);
+          for (let i = 0; i < inMats.length; i++) imIn.setMatrixAt(i, inMats[i]);
+          imIn.instanceMatrix.needsUpdate = true;
+          houseGroup.add(imIn);
+        }
+        delete houseGroup.userData.muntins;
+      }
       // Entrétrappa i betong + skärmtak över ytterdörren + 2 infällda downlights + Tesla Wall Connector på södra fasaden
       houseGroup.add(makeBox(1.85, 0.14, 1.15, MATS.foundation, 3.35, 0.01, 13.58));
       houseGroup.add(makeBox(1.96, 0.13, 1.05, MATS.trimDark, 3.35, fy + 2.22, 13.52));
@@ -2117,29 +2194,29 @@
       // 4) INNERVÄGGAR (100 mm tjocka, vitmålade S 0500-N, exakt enligt 23127-1 – 2 cm överlapp mot ytterväggar för 100% täta hörn)
       const iwt = H.IWT;
       const seal = 0.02;
-      // Sovrum 1 södra vägg (Z = 3.85, dörröppning vid X = 3.18..4.08)
+      // Sovrum 1 södra vägg (Z = 3.85, dörröppning vid X = 3.18..4.08, 9x21V inåt)
       buildWallWithOpenings(houseGroup, wt - seal, 3.85, 4.50 - wt + seal, 3.85, iwt, wh, fy, MATS.intWall, [
-        { type: 'door', pos: 3.63 - (wt - seal), w: 0.90, h: 2.10, sill: 0 }
+        { type: 'door', pos: 3.63 - (wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1 }
       ]);
       // WC / Dusch norra vägg (Z = 8.55) & skiljevägg mot Tvätt (Z = 10.75)
       buildWallWithOpenings(houseGroup, wt - seal, 8.55, 2.75 + iwt / 2, 8.55, iwt, wh, fy, MATS.intWall, []);
       buildWallWithOpenings(houseGroup, wt - seal, 10.75, 2.75 + seal, 10.75, iwt, wh, fy, MATS.intWall, []);
-      // Östra väggen längs WC / Dusch & Tvätt (X = 2.75, dörrar till WC/Dusch & Tvätt)
+      // Östra väggen längs WC / Dusch & Tvätt (X = 2.75, båda 9x21V utåt i hallen)
       buildWallWithOpenings(houseGroup, 2.75, 8.55 - seal, 2.75, 13.00 - wt + seal, iwt, wh, fy, MATS.intWall, [
-        { type: 'door', pos: 9.70 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0 },
-        { type: 'door', pos: 11.70 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0 }
+        { type: 'door', pos: 9.70 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1 },
+        { type: 'door', pos: 11.70 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1 }
       ]);
       // Lilla WC (X: 3.55..4.85, Z: 9.45..10.85) + TV-vägg/entrévägg (X = 4.85 ned till Z = 12.288)
       buildWallWithOpenings(houseGroup, 3.55 - iwt / 2, 9.45, 4.85 + iwt / 2, 9.45, iwt, wh, fy, MATS.intWall, []);
       buildWallWithOpenings(houseGroup, 3.55 - iwt / 2, 10.85, 4.85 + iwt / 2, 10.85, iwt, wh, fy, MATS.intWall, []);
       buildWallWithOpenings(houseGroup, 4.85, 9.45 - seal, 4.85, 12.60 - wt + seal, iwt, wh, fy, MATS.intWall, []);
       buildWallWithOpenings(houseGroup, 3.55, 9.45 - seal, 3.55, 10.85 + seal, iwt, wh, fy, MATS.intWall, [
-        { type: 'door', pos: 10.15 - (9.45 - seal), w: 0.80, h: 2.10, sill: 0 }
+        { type: 'door', pos: 10.15 - (9.45 - seal), w: 0.80, h: 2.10, sill: 0, hinge: 'start', swing: -1 }
       ]);
-      // 1/2-Rum 1 & 1/2-Rum 2 (västra väggen X = 9.65 med 2 dörrar + skiljevägg Z = 10.05)
+      // 1/2-Rum 1 (9x21V inåt) & 1/2-Rum 2 (9x21H inåt)
       buildWallWithOpenings(houseGroup, 9.65, 7.50 + wt - seal, 9.65, 12.60 - wt + seal, iwt, wh, fy, MATS.intWall, [
-        { type: 'door', pos: 9.35 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0 },
-        { type: 'door', pos: 10.75 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0 }
+        { type: 'door', pos: 9.35 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: 1 },
+        { type: 'door', pos: 10.75 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'start', swing: -1 }
       ]);
       buildWallWithOpenings(houseGroup, 9.65 - seal, 10.05, 12.50 - wt + seal, 10.05, iwt, wh, fy, MATS.intWall, []);
 
@@ -2852,23 +2929,23 @@
       };
 
       // 1) Taklampa över matbordet: 3 sfäriska ljuskällor inuti skärmarna (rumsbegränsad räckvidd så ljuset ej läcker in i Sovrum 1)
-      addRoomPointLight('kok_matbord', 2.65, ceilY - 0.80, 6.10, 1.05, 2.35, false);
+      // 1) Taklampa över matbordet: 3 sfäriska ljuskällor inuti skärmarna (når ned till bänkskåpen utan att läcka in i Sovrum 1)
+      addRoomPointLight('kok_matbord', 2.65, ceilY - 0.80, 6.10, 1.38, 3.45, false);
       [-0.30, 0, 0.30].forEach(dz => {
         addSphericalOrb('kok_matbord', 2.65, ceilY - 0.76, 6.10 + dz, 0.052, 0.13, 0.22, true);
       });
 
       // 2) 3 runda taklampor (plafonder) längs köksgången – sfärisk ljuskälla centrerad i varje lampa
       [
-        ['kok_plafond_1', 1.38, 5.15, 0.82, 1.65],
-        ['kok_plafond_2', 1.38, 6.95, 0.72, 2.35],
-        ['kok_plafond_3', 3.15, 8.55, 0.68, 2.50]
+        ['kok_plafond_1', 1.38, 5.15, 1.05, 2.85],
+        ['kok_plafond_2', 1.38, 6.95, 1.05, 3.30],
+        ['kok_plafond_3', 3.15, 8.55, 0.82, 3.10]
       ].forEach(([lid, lx, lz, inten, dist]) => {
         addRoomPointLight(lid, lx, ceilY - 0.14, lz, inten, dist, false);
         addSphericalOrb(lid, lx, ceilY - 0.072, lz, 0.048, 0.13, 0.26, true);
       });
 
-      // 2b) Tänd- och släckbar LED-ljusslinga under köksskåpen (lyser upp bänkskiva & ugnshörn utan att läcka in i Sovrum 1)
-      addRoomPointLight('kok_led', 0.84, fy + 1.36, 5.65, 0.68, 2.20, false);
+      // 2b) Tänd- och släckbar LED-ljusslinga under köksskåpen (klickzoner utan extra GPU-tung PointLight)
       [
         [0.58, fy + 1.44, 7.04, 0.32, 0.16, 2.16],
         [0.58, fy + 1.44, 4.775, 0.32, 0.16, 0.56]
@@ -5139,6 +5216,10 @@
         const isElder = item.type === 'person_elder_woman';
         const isChild = item.type === 'person_boy' || item.type === 'person_girl';
         const isFemale = item.type === 'person_woman' || isElder || item.type === 'person_girl';
+        const pose = item.pose || 'stand';
+        const outfit = item.outfit || (isElder ? 'cardigan' : (item.type === 'person_girl' ? 'dress' : 'sweater'));
+        const hasGlasses = item.glasses !== undefined ? !!item.glasses : isElder;
+        const defaultPantsHex = item.type === 'person_man' ? '#262c35' : (isElder ? '#353940' : (item.type === 'person_woman' ? '#3b4048' : (item.type === 'person_boy' ? '#2f3b4c' : '#4b3f52')));
         const targetH = Math.max(0.55, h);
         // Äldre kvinna har alltid vuxna proportioner även vid 150–155 cm; barn & unga övergår mjukt efter längd
         const grow = isElder ? 1.0 : THREE.MathUtils.clamp((targetH - 0.85) / 0.78, 0, 1);
@@ -5160,7 +5241,7 @@
         const blouseMat = new THREE.MeshStandardMaterial({ color: 0xf4f0e8, roughness: 0.75 });
         blouseMat.userData.maxEnvIntensity = 0.16;
         const pantsMat = new THREE.MeshStandardMaterial({
-          color: item.type === 'person_man' ? 0x262c35 : (isElder ? 0x353940 : (item.type === 'person_woman' ? 0x3b4048 : (item.type === 'person_boy' ? 0x2f3b4c : 0x4b3f52))),
+          color: item.pantsColor || defaultPantsHex,
           roughness: 0.84
         });
         pantsMat.userData.maxEnvIntensity = 0.16;
@@ -5183,21 +5264,38 @@
         const legR      = THREE.MathUtils.lerp(0.043, isFemale ? 0.058 : 0.066, grow);
         const shoeLen   = THREE.MathUtils.lerp(0.155, isFemale ? 0.220 : 0.255, grow);
 
-        // Skor & ben
-        [-legX, legX].forEach(lx => {
-          fig.add(makeRoundedBox(legR * 2.0, shoeH, shoeLen, shoeMat, lx, 0, shoeLen * 0.18, 0.014));
-          const leg = new THREE.Mesh(new THREE.CylinderGeometry(legR * 1.06, legR * 0.84, legH, 14), pantsMat);
-          leg.position.set(lx, shoeH + legH / 2, 0);
-          leg.castShadow = true;
-          leg.receiveShadow = true;
-          fig.add(leg);
-        });
+        // Skor & ben (anpassade för Stå / Sitta / Ligga ner)
+        if (pose === 'sit') {
+          const thighLen = legH * 0.52;
+          const shinLen = legH * 0.50;
+          [-legX, legX].forEach(lx => {
+            const thigh = new THREE.Mesh(new THREE.CylinderGeometry(legR * 1.06, legR * 0.94, thighLen, 14), pantsMat);
+            thigh.rotation.x = Math.PI / 2;
+            thigh.position.set(lx, hipY - legR * 0.4, thighLen / 2);
+            thigh.castShadow = true;
+            fig.add(thigh);
+            const shin = new THREE.Mesh(new THREE.CylinderGeometry(legR * 0.92, legR * 0.80, shinLen, 14), pantsMat);
+            shin.position.set(lx, hipY - legR * 0.4 - shinLen / 2, thighLen - legR * 0.2);
+            shin.castShadow = true;
+            fig.add(shin);
+            fig.add(makeRoundedBox(legR * 2.0, shoeH, shoeLen, shoeMat, lx, hipY - legR * 0.4 - shinLen - shoeH * 0.5, thighLen + shoeLen * 0.14, 0.014));
+          });
+        } else {
+          [-legX, legX].forEach(lx => {
+            fig.add(makeRoundedBox(legR * 2.0, shoeH, shoeLen, shoeMat, lx, 0, shoeLen * 0.18, 0.014));
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(legR * 1.06, legR * 0.84, legH, 14), pantsMat);
+            leg.position.set(lx, shoeH + legH / 2, 0);
+            leg.castShadow = true;
+            leg.receiveShadow = true;
+            fig.add(leg);
+          });
+        }
 
-        // Höft / kjol (tjej) eller byxlinning
-        if (item.type === 'person_girl') {
+        // Höft / kjol eller byxlinning utifrån vald klädstil
+        if (outfit === 'dress') {
           const flare = THREE.MathUtils.lerp(1.56, 1.32, grow);
           const skirtH = THREE.MathUtils.lerp(torsoH * 0.56, torsoH * 0.62, grow);
-          const skirt = new THREE.Mesh(new THREE.CylinderGeometry(hipW * 0.56, hipW * 0.56 * flare, skirtH, 18), topMat);
+          const skirt = new THREE.Mesh(new THREE.CylinderGeometry(hipW * 0.56, hipW * 0.56 * flare, skirtH, 18), pantsMat);
           skirt.position.set(0, hipY - skirtH * 0.15, 0);
           skirt.castShadow = true;
           fig.add(skirt);
@@ -5220,8 +5318,8 @@
         shoulderBridge.castShadow = true;
         fig.add(shoulderBridge);
 
-        // Äldre kvinna 78 år: elegant krämvit blus & pärlknappar mitt fram på koftan
-        if (isElder) {
+        // Kläddetaljer för vald klädstil (kofta / hoodie)
+        if (outfit === 'cardigan') {
           const vPanel = makeRoundedBox(shoulderW * 0.26, torsoH * 0.72, 0.014, blouseMat, 0, hipY + torsoH * 0.26, shoulderW * 0.275, 0.005, false, false);
           fig.add(vPanel);
           const pearlMat = new THREE.MeshStandardMaterial({ color: 0xfafaf5, roughness: 0.25, metalness: 0.15 });
@@ -5230,6 +5328,12 @@
             btn.position.set(shoulderW * 0.145, hipY + torsoH * frac, shoulderW * 0.285);
             fig.add(btn);
           });
+        } else if (outfit === 'hoodie') {
+          const hood = new THREE.Mesh(new THREE.TorusGeometry(headR * 0.56, headR * 0.16, 8, 16), topMat);
+          hood.rotation.x = Math.PI / 2 - 0.32;
+          hood.position.set(0, shoulderY + 0.012, -headR * 0.22);
+          fig.add(hood);
+          fig.add(makeRoundedBox(shoulderW * 0.46, torsoH * 0.22, 0.022, topMat, 0, hipY + torsoH * 0.12, shoulderW * 0.275, 0.008, false, false));
         }
 
         // Mjukt integrerade axlar, armar & händer
@@ -5297,8 +5401,8 @@
         smile.rotation.set(0.14, 0, Math.PI * 1.12);
         fig.add(smile);
 
-        // Tunna, eleganta glasögon för äldre kvinna 78 år
-        if (isElder) {
+        // Tunna, eleganta glasögon (på/av per person)
+        if (hasGlasses) {
           const glassFrameMat = new THREE.MeshStandardMaterial({ color: 0x8a6d4b, roughness: 0.35, metalness: 0.65 });
           [-1, 1].forEach(side => {
             const rim = new THREE.Mesh(new THREE.TorusGeometry(headR * 0.20, headR * 0.017, 6, 16), glassFrameMat);
@@ -5355,12 +5459,17 @@
           });
         } else {
           // Kort nackhår för man & kille
-          const backShort = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.96, 14, 12), hairMat);
-          backShort.scale.set(0.92, 0.85, 0.55);
-          backShort.position.set(0, headY - headR * 0.08, -headR * 0.44);
-          fig.add(backShort);
+          const backHair = new THREE.Mesh(new THREE.SphereGeometry(headR * 1.02, 14, 12), hairMat);
+          backHair.scale.set(0.96, 0.85, 0.72);
+          backHair.position.set(0, headY + headR * 0.04, -headR * 0.28);
+          fig.add(backHair);
         }
-
+        if (pose === 'sit') {
+          fig.position.y = -(hipY - legR * 0.4 - legH * 0.50 - shoeH * 0.5);
+        } else if (pose === 'lie') {
+          fig.rotation.x = -Math.PI / 2;
+          fig.position.set(0, legR * 1.15, targetH * 0.42);
+        }
         grp.add(fig);
       } else {
         // Generisk / egen möbel med exakta yttermått
@@ -6421,24 +6530,38 @@
         pianoBox.classList.add('hidden');
       }
 
-      // Visa laddknapp i inspektören när en elbil (Tesla / Volvo EX40) är markerad
+      // Visa laddningskontroll när en elbil är markerad
       const carBox = document.getElementById('insp-car-controls');
       if (CAR_TYPES.includes(item.type)) {
-        const isChargingThis = state.chargerMode === 'charging' && state.chargingCarId === item.id;
-        document.getElementById('insp-car-charge-state').textContent = isChargingThis ? 'Laddar (inkopplad)' : 'Ej inkopplad';
-        document.getElementById('btn-toggle-car-charge').textContent = isChargingThis ? 'Koppla ur (häng upp kabel)' : 'Koppla in laddkabel här';
+        const isThis = state.chargerMode === 'charging' && state.chargingCarId === item.id;
+        document.getElementById('insp-car-charge-state').textContent = isThis ? 'Laddar (inkopplad)' : 'Ej inkopplad';
+        document.getElementById('btn-toggle-car-charge').textContent = isThis ? 'Koppla ur (häng upp kabel)' : 'Koppla in laddkabel här';
         carBox.classList.remove('hidden');
       } else {
         carBox.classList.add('hidden');
       }
 
-      // Visa personreglage (namn-tag & exakt längd i cm) när en 3D-person är markerad
+      // Visa personreglage (namn-tag, exakt längd, pose, glasögon, klädstil & färger) när en 3D-person är markerad
       const personBox = document.getElementById('insp-person-controls');
       if (PERSON_TYPES.includes(item.type)) {
+        const isElder = item.type === 'person_elder_woman';
+        const isFemale = item.type === 'person_woman' || isElder || item.type === 'person_girl';
         document.getElementById('insp-person-name').value = item.personTag !== undefined ? item.personTag : item.name;
         const hCm = THREE.MathUtils.clamp(Math.round(item.h || 170), 60, 215);
         document.getElementById('insp-person-height').value = hCm;
         document.getElementById('insp-person-height-range').value = hCm;
+        const curPose = item.pose || 'stand';
+        document.querySelectorAll('.person-pose-btn').forEach(btn => {
+          const act = btn.dataset.pose === curPose;
+          btn.className = act
+            ? 'person-pose-btn pill-btn py-1.5 rounded-lg bg-[#2f3e36] text-[11px] font-medium text-white'
+            : 'person-pose-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]';
+        });
+        document.getElementById('insp-person-glasses').checked = item.glasses !== undefined ? !!item.glasses : isElder;
+        document.getElementById('insp-person-outfit').value = item.outfit || (isElder ? 'cardigan' : (item.type === 'person_girl' ? 'dress' : 'sweater'));
+        document.getElementById('insp-person-top-color').value = item.color || (isElder ? '#8f6374' : (isFemale ? '#c48b71' : '#3b5266'));
+        const defPants = item.type === 'person_man' ? '#262c35' : (isElder ? '#353940' : (item.type === 'person_woman' ? '#3b4048' : (item.type === 'person_boy' ? '#2f3b4c' : '#4b3f52')));
+        document.getElementById('insp-person-pants-color').value = item.pantsColor || defPants;
         personBox.classList.remove('hidden');
       } else {
         personBox.classList.add('hidden');
@@ -7075,6 +7198,47 @@
       };
       document.getElementById('insp-person-height').onchange = (e) => setPersonHeight(e.target.value);
       document.getElementById('insp-person-height-range').oninput = (e) => setPersonHeight(e.target.value);
+      document.querySelectorAll('.person-pose-btn').forEach(btn => {
+        btn.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId);
+          if (!item || !PERSON_TYPES.includes(item.type)) return;
+          pushUndo();
+          item.pose = btn.dataset.pose;
+          rebuildFurnitureItem(item.id);
+          selectFurniture(item.id);
+          saveState();
+        };
+      });
+      document.getElementById('insp-person-glasses').onchange = (e) => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item || !PERSON_TYPES.includes(item.type)) return;
+        pushUndo();
+        item.glasses = e.target.checked;
+        rebuildFurnitureItem(item.id);
+        saveState();
+      };
+      document.getElementById('insp-person-outfit').onchange = (e) => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item || !PERSON_TYPES.includes(item.type)) return;
+        pushUndo();
+        item.outfit = e.target.value;
+        rebuildFurnitureItem(item.id);
+        saveState();
+      };
+      document.getElementById('insp-person-top-color').oninput = (e) => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item || !PERSON_TYPES.includes(item.type)) return;
+        item.color = e.target.value;
+        rebuildFurnitureItem(item.id);
+        saveState();
+      };
+      document.getElementById('insp-person-pants-color').oninput = (e) => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item || !PERSON_TYPES.includes(item.type)) return;
+        item.pantsColor = e.target.value;
+        rebuildFurnitureItem(item.id);
+        saveState();
+      };
 
       // Duplicera & ta bort möbel
       document.getElementById('btn-dup-item').onclick = () => {
@@ -7856,7 +8020,10 @@
 
       // Entrébelysning under skärmtaket tänds mjukt vid skymning & natt
       const nightAmt = THREE.MathUtils.clamp(1.0 - dayFactor, 0, 1);
-      if (entryLight) entryLight.intensity = nightAmt * 1.15;
+      if (entryLight) {
+        entryLight.intensity = nightAmt * 1.15;
+        entryLight.visible = nightAmt > 0.02;
+      }
       if (entryDownlightMat) {
         entryDownlightMat.color.setHex(nightAmt > 0.15 ? 0xffe4b0 : 0x5c6066);
       }
@@ -7903,6 +8070,7 @@
     function updateIndoorLights() {
       const eveningBoost = 1.0 - lastDayFactor * 0.65;
       const indoorScale = 0.36 + eveningBoost * 0.78;
+      const ledOn = state.roomLights['kok_led'] !== false;
       tmpWarmLightColor.copy(WARM_LIGHT_LOW).lerp(WARM_LIGHT_HIGH, lastDayFactor * 0.45);
 
       if (indoorLightsGroup) {
@@ -7912,9 +8080,12 @@
           const lid = child.userData && child.userData.lightId;
           const isOn = !lid || state.roomLights[lid] !== false;
           if (child.isPointLight) {
-            const base = child.userData.baseIntensity || 0.85;
+            let base = child.userData.baseIntensity || 0.85;
+            if (ledOn && (lid === 'kok_plafond_1' || lid === 'kok_plafond_2')) base += 0.22;
+            const active = isOn && (lid !== 'forrad' || !state.roofVisible || state.firstPerson);
+            child.visible = active;
             child.color.copy(tmpWarmLightColor);
-            child.intensity = isOn ? base * indoorScale : 0;
+            child.intensity = active ? base * indoorScale : 0;
           } else if (child.userData && child.userData.isLightOrb) {
             child.visible = child.userData.inFixture ? true : (!state.roofVisible || state.firstPerson);
             const core = child.children[0];
@@ -7932,7 +8103,6 @@
       }
 
       if (kitchenLedMat) {
-        const ledOn = state.roomLights['kok_led'] !== false;
         kitchenLedMat.color.setHex(ledOn ? 0xfff1d0 : 0x55595e);
       }
 
@@ -7941,6 +8111,7 @@
         const fid = pt.userData.furnitureId;
         const item = fid ? state.furniture.find(f => f.id === fid) : null;
         const isOn = !item || item.lightOn !== false;
+        pt.visible = isOn;
         pt.color.copy(tmpWarmLightColor);
         pt.intensity = isOn ? (pt.userData.baseIntensity || 0.90) * indoorScale : 0;
       }

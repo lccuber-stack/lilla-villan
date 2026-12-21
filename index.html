@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.27.6" />
+  <meta name="app-version" content="v1.28.3" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -177,16 +177,19 @@
       height: 100%;
       outline: none;
       touch-action: none;
-      filter: contrast(1.16);
     }
 
-    /* Platt, modern glasmorfism */
+    /* Platt, modern glasmorfism (utan onödig GPU-blur på dolda paneler) */
     .glass {
-      background: rgba(255, 255, 255, 0.86);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.72);
       box-shadow: 0 8px 28px rgba(24, 34, 29, 0.08);
+    }
+    .glass.opacity-0 {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
     }
 
     .pill-btn {
@@ -432,7 +435,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.27.6</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.28.3</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -866,7 +869,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.27.6</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.28.3</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn flex items-center justify-center gap-2">
@@ -903,12 +906,12 @@
   <script>
     /* =========================================================================
        LILLA VILLAN – HUS 178, GOTÖ ALLÉ 12, BARKARÖ (VÄSTERÅS)
-       Version: v1.25.1
+       Version: v1.28.3
        All geometri baserad på Planritning 23127-1 (icke-spegelvänd),
        Situationsplan 1_2.pdf, Tillval marksten 3_178.pdf & Tillvalslista 178.pdf.
        ========================================================================= */
 
-    const APP_VERSION = 'v1.27.6';
+    const APP_VERSION = 'v1.28.3';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
 
     // Beräknad tyngdpunkt (X, Y, Z) för Hus 178 (viktad efter långa flygeln 58,5 m² & korta flygeln 40,8 m²)
@@ -969,6 +972,8 @@
       { type: 'coffeetable', name: 'Satsbord svart trä',   w: 105, d: 60,  h: 45,  color: '#222427', icon: '🪵' },
       { type: 'tvbench',     name: 'HEMNES TV-bänk 183',   w: 183, d: 47,  h: 57,  color: '#2b2420', icon: '📺' },
       { type: 'tv',          name: 'TV 77"',               w: 172, d: 8,   h: 99,  color: '#17191c', icon: '🖥️', defaultY: 78 },
+      { type: 'tv65',        name: 'TV 65"',               w: 145, d: 6,   h: 83,  color: '#17191c', icon: '🖥️', defaultY: 120 },
+      { type: 'tv55',        name: 'TV 55"',               w: 123, d: 6,   h: 71,  color: '#17191c', icon: '🖥️', defaultY: 120 },
       { type: 'sonossub',    name: 'Sonos Subwoofer',      w: 40,  d: 16,  h: 39,  color: '#15171b', icon: '🔊' },
       { type: 'homepod',     name: 'HomePod (gen 2)',      w: 14,  d: 14,  h: 17,  color: '#1c1e22', icon: '🔈' },
       { type: 'imac27',      name: 'iMac 27" (2015)',      w: 65,  d: 20,  h: 52,  color: '#d4d8dd', icon: '🖥️' },
@@ -994,13 +999,14 @@
       { type: 'sprucetree',  name: 'Gran',                 w: 210, d: 210, h: 430, color: '#2b5434', icon: '🌲', outdoor: true },
       { type: 'teslay',      name: 'Tesla Model Y (2026)', w: 480, d: 192, h: 161, color: '#f4f6f9', icon: '🚗', outdoor: true },
       { type: 'volvoex40',   name: 'Volvo EX40 (2026)',    w: 444, d: 186, h: 163, color: '#f5f6f8', icon: '🚙', outdoor: true },
-      { type: 'person_man',   name: 'Vuxen man (asiat)',    w: 46,  d: 28,  h: 175, color: '#3b5266', icon: '🧑🏻' },
-      { type: 'person_woman', name: 'Vuxen kvinna (asiat)', w: 42,  d: 26,  h: 163, color: '#c48b71', icon: '👩🏻' },
-      { type: 'person_boy',   name: 'Barn kille (asiat)',   w: 34,  d: 22,  h: 125, color: '#4c7c59', icon: '👦🏻' },
-      { type: 'person_girl',  name: 'Barn tjej (asiat)',    w: 32,  d: 22,  h: 120, color: '#d47c8e', icon: '👧🏻' }
+      { type: 'person_man',         name: 'Vuxen man (asiat)',          w: 46, d: 28, h: 175, color: '#3b5266', icon: '🧑🏻' },
+      { type: 'person_woman',       name: 'Vuxen kvinna (asiat)',       w: 42, d: 26, h: 163, color: '#c48b71', icon: '👩🏻' },
+      { type: 'person_elder_woman', name: 'Äldre kvinna 78 år (asiat)', w: 41, d: 26, h: 155, color: '#8f6374', icon: '👵🏻' },
+      { type: 'person_boy',         name: 'Barn kille (asiat)',         w: 34, d: 22, h: 125, color: '#4c7c59', icon: '👦🏻' },
+      { type: 'person_girl',        name: 'Barn tjej (asiat)',          w: 32, d: 22, h: 120, color: '#d47c8e', icon: '👧🏻' }
     ];
 
-    const PERSON_TYPES = ['person_man', 'person_woman', 'person_boy', 'person_girl'];
+    const PERSON_TYPES = ['person_man', 'person_woman', 'person_elder_woman', 'person_boy', 'person_girl'];
     const TREE_TYPES = ['cherrytree', 'appletree', 'birchtree', 'mapletree', 'sprucetree'];
     const SWAP_GROUPS = [
       { label: 'Träd', types: TREE_TYPES },
@@ -1012,7 +1018,7 @@
       { label: 'Bord & matgrupp', types: ['alhult', 'dining', 'coffeetable', 'patioset'] },
       { label: 'Elbilar', types: ['teslay', 'volvoex40'] },
       { label: 'Fordon', types: ['ecoride', 'ausom'] },
-      { label: 'Teknik', types: ['tv', 'imac27', 'sonossub', 'homepod', 'bambulab'] },
+      { label: 'Teknik', types: ['tv', 'tv65', 'tv55', 'imac27', 'sonossub', 'homepod', 'bambulab'] },
       { label: 'Personer', types: PERSON_TYPES }
     ];
     const CAR_TYPES = ['teslay', 'volvoex40'];
@@ -1046,9 +1052,9 @@
       // Kök / Matplats: BESTÅ-byrå (180x42x76 cm) längs köksväggen mot Sovrum 1 + IKEA ÅLHULT matgrupp (Beige/Brun, 170/220 cm)
       { id: 'def-besta',  type: 'besta',       name: 'Bestå byrå 180',          x: 2.04,  z: 4.12, y: 0,    rot: 0,   w: 180, d: 42,  h: 76,  color: '#f5f5f2' },
       { id: 'def-dining', type: 'alhult',      name: 'ÅLHULT matgrupp 170/220', x: 2.65,  z: 6.10, y: 0,    rot: 90,  w: 170, d: 80,  h: 75,  color: '#6b4c32', extended: false },
-      // Vardagsrum: 77" TV & mörkbrun HEMNES TV-bänk (183x47x57), Grunnarp parallell med TV, satsbord emellan, Yamaha CSP-170, WalkingPad Elite 20 cm närmare altanfönstren
+      // Vardagsrum: 77" TV & mörkbrun HEMNES TV-bänk (183x47x57), Grunnarp parallell med TV, satsbord centrerat emellan, Yamaha CSP-170, WalkingPad Elite
       { id: 'def-sofa',   type: 'grunnarp',    name: 'Grunnarp bäddsoffa',   x: 8.15,  z: 10.87,y: 0,    rot: 270, w: 232, d: 89,  h: 87,  color: '#d8d1c5' },
-      { id: 'def-ctable', type: 'coffeetable', name: 'Satsbord svart trä',   x: 6.65,  z: 10.87,y: 0,    rot: 270, w: 105, d: 60,  h: 45,  color: '#222427' },
+      { id: 'def-ctable', type: 'coffeetable', name: 'Satsbord svart trä',   x: 6.54,  z: 10.87,y: 0,    rot: 270, w: 105, d: 60,  h: 45,  color: '#222427' },
       { id: 'def-tvb',    type: 'tvbench',     name: 'HEMNES TV-bänk 183',   x: 5.14,  z: 10.87,y: 0,    rot: 90,  w: 183, d: 47,  h: 57,  color: '#2b2420', hemnesTvV16: true },
       { id: 'def-tv',     type: 'tv',          name: 'TV 77"',               x: 4.95,  z: 10.87,y: 1.30, rot: 90,  w: 172, d: 8,   h: 99,  color: '#17191c' },
       { id: 'def-piano',  type: 'piano',       name: 'Yamaha CSP-170 (Vit)', x: 5.22,  z: 8.07, y: 0,    rot: 0,   w: 141, d: 47,  h: 104, color: '#f4f4f1' },
@@ -1075,7 +1081,8 @@
       // Elektronik & belysning: 2x HomePod gen 2 i Sovrum 1, 27" iMac på BESTÅ i köket, Sonos Subwoofer & Golvlampa i vardagsrummet
       { id: 'def-homepod1',   type: 'homepod',         name: 'HomePod (gen 2)',      x: 0.58, z: 1.84,  y: 0.96, rot: 90,  w: 14,  d: 14,  h: 17,  color: '#1c1e22' },
       { id: 'def-homepod2',   type: 'homepod',         name: 'HomePod (gen 2)',      x: 0.58, z: 2.60,  y: 0.96, rot: 90,  w: 14,  d: 14,  h: 17,  color: '#1c1e22' },
-      { id: 'def-tv-bed1',    type: 'tv',              name: 'TV Sovrum 1',          x: 0.37, z: 2.22,  y: 1.30, rot: 90,  w: 108, d: 6,   h: 62,  color: '#17191c' },
+      { id: 'def-tv-bed1',    type: 'tv65',            name: 'TV 65"',               x: 0.37, z: 2.22,  y: 1.20, rot: 90,  w: 145, d: 6,   h: 83,  color: '#17191c' },
+      { id: 'def-tv-rum1',    type: 'tv55',            name: 'TV 55"',               x: 10.85, z: 9.95, y: 1.20, rot: 180, w: 123, d: 6,   h: 71,  color: '#17191c' },
       { id: 'def-imac',       type: 'imac27',          name: 'iMac 27" (2015)',      x: 2.04, z: 4.12,  y: 0.76, rot: 0,   w: 65,  d: 20,  h: 52,  color: '#d4d8dd' },
       { id: 'def-sonossub',   type: 'sonossub',        name: 'Sonos Subwoofer',      x: 5.14, z: 9.70,  y: 0,    rot: 90,  w: 40,  d: 16,  h: 39,  color: '#15171b' },
       { id: 'def-floorlamp',  type: 'floorlamp',       name: 'Golvlampa vardagsrum', x: 9.28, z: 11.90, y: 0,    rot: 0,   w: 30,  d: 30,  h: 142, color: '#f3ebd8' },
@@ -1101,6 +1108,8 @@
       carsV25Added: true,
       layoutV26Synced: false,
       layoutV252Synced: false,
+      tvsV278Synced: false,
+      ctableCenteredV282: false,
       chargerMode: 'charging',
       chargingCarId: 'def-tesla',
       sunHour: 14.0,
@@ -1119,6 +1128,7 @@
     let scene, camera, renderer, raycaster;
     let sunLight, hemiLight, entryLight;
     let entryDownlightMat = null;
+    let regnskurFabricMat = null;
     let skyGroup, sunMesh, moonMesh, cloudsGroup, cloudSharedMat, starsPoints;
     let houseGroup, roofGroup, shadowRoofGroup, indoorLightsGroup, shedRoofGroup, doorsGroup, neighborsGroup, furnitureGroup, chargerCableGroup, selectionRing;
     let floorPlane;
@@ -1130,7 +1140,7 @@
     let cachedFloorLampLights = [];
     let frameCounter = 0;
     let lastLabelStateKey = '';
-    const WARM_LIGHT_LOW = new THREE.Color(0xfff1de);
+    const WARM_LIGHT_LOW = new THREE.Color(0xffe9ce);
     const WARM_LIGHT_HIGH = new THREE.Color(0xfffaf2);
     const tmpWarmLightColor = new THREE.Color();
     const mowerState = { x: 4.5, z: -6.2, angle: 0.4, speed: 0.85 };
@@ -1162,7 +1172,7 @@
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.repeat.set(repeatX, repeatY);
-      tex.anisotropy = 8;
+      tex.anisotropy = 4;
       if (isColor) tex.encoding = THREE.sRGBEncoding;
       return tex;
     }
@@ -1197,43 +1207,52 @@
       ctx.fillRect(145, 11, 50, 50);
 
       const envTex = new THREE.CanvasTexture(envCanvas);
-      envTex.encoding = THREE.sRGBEncoding;
       envTex.mapping = THREE.EquirectangularReflectionMapping;
-      const envRT = pmrem.fromEquirectangular(envTex);
-      scene.environment = envRT.texture;
+      envTex.encoding = THREE.sRGBEncoding;
+      scene.environment = pmrem.fromEquirectangular(envTex).texture;
       envTex.dispose();
       pmrem.dispose();
     }
 
     const MATS = {};
-    function initMaterials() {
-      // Stående träpanel – Varmgrå NCS S 2502-Y20R med riktig djupstruktur (världsskalas per vägg -> 100% glitchfri)
-      const panelTex = createTexture((ctx, s) => {
-        ctx.fillStyle = '#978f83';
-        ctx.fillRect(0, 0, s, s);
-        const planks = 16;
-        const pw = s / planks;
-        for (let i = 0; i < planks; i++) {
-          const v = (i * 19) % 10 - 5;
-          ctx.fillStyle = `rgb(${151 + v}, ${143 + v}, ${131 + v})`;
-          ctx.fillRect(i * pw, 0, pw, s);
-          // Lockläkt-skugga
-          ctx.fillStyle = 'rgba(32,27,22,0.34)';
-          ctx.fillRect(i * pw, 0, 2.5, s);
-          ctx.fillStyle = 'rgba(255,252,245,0.16)';
-          ctx.fillRect(i * pw + 2.5, 0, 1.5, s);
-        }
-      }, 256, 1, 1, true);
-      const panelBump = createTexture((ctx, s) => {
-        ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, s, s);
-        const pw = s / 16;
-        for (let i = 0; i < 16; i++) {
-          ctx.fillStyle = '#202020'; ctx.fillRect(i * pw, 0, 3, s);
-          ctx.fillStyle = '#d8d8d8'; ctx.fillRect(i * pw + 3, 0, pw * 0.45, s);
-        }
-      }, 256, 1, 1, false);
 
-      // 2-kupig betongpanna Benders Mörkgrå med relief
+    function initMaterials() {
+      // Stående träpanel i varm greige (16 brädor per 2,40 m = 15 cm brädbredd, världsskalas med applyWorldPanelUV)
+      const panelTex = createTexture((ctx, s) => {
+        ctx.fillStyle = '#aba292';
+        ctx.fillRect(0, 0, s, s);
+        const boards = 16;
+        const bw = s / boards;
+        const shades = ['#b4ab9a', '#aca393', '#b8af9e', '#a69d8c', '#b1a897', '#aaa191'];
+        for (let i = 0; i < boards; i++) {
+          const x = i * bw;
+          ctx.fillStyle = shades[i % shades.length];
+          ctx.fillRect(x, 0, bw - 3, s);
+          ctx.fillStyle = 'rgba(255,250,240,0.08)';
+          ctx.fillRect(x + 2, 0, 2, s);
+          ctx.fillStyle = 'rgba(85,76,62,0.12)';
+          ctx.fillRect(x + bw * 0.45, 0, 1.5, s);
+          ctx.fillStyle = 'rgba(42,38,32,0.48)';
+          ctx.fillRect(x + bw - 3, 0, 3, s);
+        }
+      }, 512, 1, 1, true);
+      const panelBump = createTexture((ctx, s) => {
+        ctx.fillStyle = '#d8d8d8';
+        ctx.fillRect(0, 0, s, s);
+        const boards = 16;
+        const bw = s / boards;
+        for (let i = 0; i < boards; i++) {
+          const x = i * bw;
+          ctx.fillStyle = '#e6e6e6';
+          ctx.fillRect(x + 1, 0, bw - 5, s);
+          ctx.fillStyle = '#b8b8b8';
+          ctx.fillRect(x + bw * 0.48, 0, 2, s);
+          ctx.fillStyle = '#242424';
+          ctx.fillRect(x + bw - 3, 0, 3, s);
+        }
+      }, 512, 1, 1, false);
+
+      // 2-kupig betongpanna Benders Mörkgrå med relief (repeat 1x1 – världsskalas per takfall med applyRoofUV)
       const roofTex = createTexture((ctx, s) => {
         ctx.fillStyle = '#2e3237';
         ctx.fillRect(0, 0, s, s);
@@ -1251,7 +1270,7 @@
             ctx.fillRect(c * cw, (r + 1) * rh - 2.5, cw, 2.5);
           }
         }
-      }, 256, 5, 4, true);
+      }, 256, 1, 1, true);
       const roofBump = createTexture((ctx, s) => {
         ctx.fillStyle = '#808080';
         ctx.fillRect(0, 0, s, s);
@@ -1269,7 +1288,7 @@
             ctx.fillRect(c * cw, (r + 1) * rh - 2.5, cw, 2.5);
           }
         }
-      }, 256, 5, 4, false);
+      }, 256, 1, 1, false);
 
       // Enhetlig vitlaserad 3-stavs Ekparkett i jämn, sammanhängande färgton (sömlös utan tvåfärgat mönster)
       const parkettTex = createTexture((ctx, s) => {
@@ -1452,14 +1471,14 @@
 
       MATS.extWall     = new THREE.MeshStandardMaterial({ map: panelTex, bumpMap: panelBump, bumpScale: 0.028, roughness: 0.84 });
       MATS.intWall     = new THREE.MeshStandardMaterial({ color: 0xfafaf8, emissive: 0xffffff, emissiveIntensity: 0.10, roughness: 0.86 });
-      MATS.intWall.userData.maxEnvIntensity = 0.25;
+      MATS.intWall.userData.maxEnvIntensity = 0.04;
       // Elittak – skivor (Klarvit NCS S 0500-N, 60x120 cm i halvförband) + slätt gipstak för badrum
       const ceilingTex = createTexture((ctx, s) => {
-        ctx.fillStyle = '#fafaf8';
+        ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, s, s);
         const rows = 2; // 2 skivbredder per 120 cm = 60x120 cm skivor
         const rh = s / rows;
-        ctx.fillStyle = 'rgba(148,154,160,0.28)';
+        ctx.fillStyle = 'rgba(155,160,166,0.24)';
         for (let r = 0; r < rows; r++) {
           const y = r * rh;
           ctx.fillRect(0, y, s, 2.2);
@@ -1467,23 +1486,27 @@
           ctx.fillRect(xJoint, y, 2.2, rh);
         }
       }, 512, 1, 1, true);
-      MATS.ceiling     = new THREE.MeshStandardMaterial({ map: ceilingTex, color: 0xfafaf8, emissive: 0xffffff, emissiveIntensity: 0.16, roughness: 0.85 });
+      MATS.ceiling     = new THREE.MeshStandardMaterial({ map: ceilingTex, color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.26, roughness: 0.85 });
       MATS.ceiling.userData.maxEnvIntensity = 0.0;
-      MATS.ceilingBath = new THREE.MeshStandardMaterial({ color: 0xfafaf8, emissive: 0xffffff, emissiveIntensity: 0.16, roughness: 0.86 });
+      MATS.ceilingBath = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.26, roughness: 0.86 });
       MATS.ceilingBath.userData.maxEnvIntensity = 0.0;
-      MATS.wetTile     = new THREE.MeshStandardMaterial({ map: wetTileTex, roughness: 0.26, metalness: 0.04 });
+      MATS.wetTile     = new THREE.MeshStandardMaterial({ map: wetTileTex, roughness: 0.40, metalness: 0.02 });
+      MATS.wetTile.userData.maxEnvIntensity = 0.16;
       MATS.kitchenTile = new THREE.MeshStandardMaterial({ map: kitchenTileTex, roughness: 0.58, metalness: 0.02 });
+      MATS.kitchenTile.userData.maxEnvIntensity = 0.14;
       MATS.roof        = new THREE.MeshStandardMaterial({ map: roofTex, bumpMap: roofBump, bumpScale: 0.045, roughness: 0.62, metalness: 0.14 });
       MATS.trimDark    = new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.42, metalness: 0.35 });
       MATS.fasciaBrown = new THREE.MeshStandardMaterial({ color: 0x3b2f2a, roughness: 0.46, metalness: 0.24 });
       MATS.frameOut    = new THREE.MeshStandardMaterial({ color: 0x35393e, roughness: 0.42, metalness: 0.28 });
       MATS.frameIn     = new THREE.MeshStandardMaterial({ color: 0xeae9e3, roughness: 0.58 });
-      MATS.frameIn.userData.maxEnvIntensity = 0.20;
+      MATS.frameIn.userData.maxEnvIntensity = 0.06;
       MATS.doorDark    = new THREE.MeshStandardMaterial({ color: 0x33373c, roughness: 0.48, metalness: 0.15 });
       MATS.glass       = new THREE.MeshPhysicalMaterial({ color: 0xa6cbe0, transparent: true, opacity: 0.42, roughness: 0.06, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.05 });
       MATS.showerGlass = new THREE.MeshPhysicalMaterial({ color: 0xcce8f4, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.08, clearcoat: 1.0 });
-      MATS.parkett     = new THREE.MeshStandardMaterial({ map: parkettTex, color: 0xd8c6ad, roughness: 0.46, metalness: 0.05 });
+      MATS.parkett     = new THREE.MeshStandardMaterial({ map: parkettTex, color: 0xd8c6ad, roughness: 0.46, metalness: 0.04 });
+      MATS.parkett.userData.maxEnvIntensity = 0.16;
       MATS.clay        = new THREE.MeshStandardMaterial({ map: clayTex, color: 0xd2c2aa, roughness: 0.72 });
+      MATS.clay.userData.maxEnvIntensity = 0.12;
       MATS.paving      = new THREE.MeshStandardMaterial({ map: pavingTex, bumpMap: pavingBump, bumpScale: 0.025, roughness: 0.86 });
       MATS.deck        = new THREE.MeshStandardMaterial({ map: deckTex, color: 0xd9c2a3, roughness: 0.74 });
       MATS.asphalt     = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.92 });
@@ -1491,22 +1514,63 @@
       MATS.hedge       = new THREE.MeshStandardMaterial({ map: grassTex, color: 0x3d6135, roughness: 0.92 });
       MATS.whiteFence  = new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: 0.62 });
       MATS.foundation  = new THREE.MeshStandardMaterial({ color: 0x676b6f, roughness: 0.90 });
-      MATS.cabWhite    = new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.36, metalness: 0.03 });
-      MATS.cabWhite.userData.maxEnvIntensity = 0.24;
+      MATS.cabWhite    = new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.36, metalness: 0.02 });
+      MATS.cabWhite.userData.maxEnvIntensity = 0.08;
       MATS.cabRecess   = new THREE.MeshStandardMaterial({ color: 0xefefec, roughness: 0.44, metalness: 0.02 });
-      MATS.cabRecess.userData.maxEnvIntensity = 0.22;
+      MATS.cabRecess.userData.maxEnvIntensity = 0.08;
       MATS.cabSeam     = new THREE.MeshStandardMaterial({ color: 0xc4c8c6, roughness: 0.72 });
-      MATS.fusionGrey  = new THREE.MeshStandardMaterial({ map: fusionGreyTex, roughness: 0.24, metalness: 0.08 });
-      MATS.steel       = new THREE.MeshStandardMaterial({ color: 0xd0d6dc, roughness: 0.30, metalness: 0.52 });
-      MATS.steel.userData.maxEnvIntensity = 0.42;
-      MATS.chrome      = new THREE.MeshStandardMaterial({ color: 0xe2e7ec, roughness: 0.10, metalness: 0.95 });
-      MATS.ceramic     = new THREE.MeshPhysicalMaterial({ color: 0xf2f2ee, roughness: 0.15, clearcoat: 0.85, clearcoatRoughness: 0.1 });
+      MATS.fusionGrey  = new THREE.MeshStandardMaterial({ map: fusionGreyTex, roughness: 0.24, metalness: 0.06 });
+      MATS.fusionGrey.userData.maxEnvIntensity = 0.28;
+      MATS.steel       = new THREE.MeshStandardMaterial({ color: 0xd8dde2, roughness: 0.28, metalness: 0.44 });
+      MATS.steel.userData.maxEnvIntensity = 0.30;
+      MATS.chrome      = new THREE.MeshStandardMaterial({ color: 0xe2e7ec, roughness: 0.14, metalness: 0.90 });
+      MATS.chrome.userData.maxEnvIntensity = 0.50;
+      MATS.mirror      = new THREE.MeshStandardMaterial({ color: 0xe8eff4, emissive: 0xd8e2ea, emissiveIntensity: 0.14, roughness: 0.12, metalness: 0.32 });
+      MATS.mirror.userData.maxEnvIntensity = 0.42;
+      MATS.ceramic     = new THREE.MeshStandardMaterial({ color: 0xf7f7f4, roughness: 0.24, metalness: 0.04 });
+      MATS.ceramic.userData.maxEnvIntensity = 0.20;
       MATS.doorArc     = new THREE.MeshBasicMaterial({ color: 0x2f3e36, transparent: true, opacity: 0.24, side: THREE.DoubleSide });
     }
 
     // Hjälpfunktion för att skapa en enkel box placerad med botten vid y
     function makeBox(w, h, d, mat, x, y, z, cast = true, receive = true) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y + h / 2, z);
+      m.castShadow = cast;
+      m.receiveShadow = receive;
+      return m;
+    }
+
+    // Lättviktig rundad box (placerad med botten vid y) med geometri-cache för jämn FPS
+    const roundedBoxGeoCache = new Map();
+    function makeRoundedBox(w, h, d, mat, x, y, z, r = 0.02, cast = true, receive = true, seg = 1) {
+      const rr = Math.min(r, w * 0.42, h * 0.42, d * 0.42);
+      if (rr < 0.002) return makeBox(w, h, d, mat, x, y, z, cast, receive);
+      const iw = Math.max(0.001, w - rr * 2);
+      const ih = Math.max(0.001, h - rr * 2);
+      const id = Math.max(0.001, d - rr * 2);
+      const key = `${iw.toFixed(3)}_${ih.toFixed(3)}_${id.toFixed(3)}_${rr.toFixed(3)}_${seg}`;
+      let geo = roundedBoxGeoCache.get(key);
+      if (!geo) {
+        const sh = new THREE.Shape();
+        const hw = iw / 2, hh = ih / 2;
+        sh.moveTo(-hw, -hh);
+        sh.lineTo(hw, -hh);
+        sh.lineTo(hw, hh);
+        sh.lineTo(-hw, hh);
+        sh.closePath();
+        geo = new THREE.ExtrudeGeometry(sh, {
+          depth: id,
+          bevelEnabled: true,
+          bevelThickness: rr,
+          bevelSize: rr,
+          bevelSegments: seg,
+          curveSegments: 1
+        });
+        geo.center();
+        roundedBoxGeoCache.set(key, geo);
+      }
+      const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y + h / 2, z);
       m.castShadow = cast;
       m.receiveShadow = receive;
@@ -1525,6 +1589,37 @@
         if (ny > 0.5) uv.setXY(i, px / tileW, pz / tileW);
         else if (nx > 0.5) uv.setXY(i, pz / tileW, py / tileH);
         else uv.setXY(i, px / tileW, py / tileH);
+      }
+      uv.needsUpdate = true;
+    }
+
+    // Världsskalade UV-koordinater för 2-kupig betongpanna så alla takfall får exakt samma mönster & riktning
+    // mode: 'box-x' (nock längs Z, fall längs X), 'box-z' (nock längs X, fall längs Z),
+    //       'ext-x' (ExtrudeGeometry: y = nock, x = fall), 'ext-y' (ExtrudeGeometry: x = nock, y = fall)
+    function applyRoofUV(geo, mode, flipSlope = false) {
+      const pos = geo.attributes.position;
+      const norm = geo.attributes.normal;
+      const uv = geo.attributes.uv;
+      if (!pos || !norm || !uv) return;
+      const tileU = 1.98; // 12 kupor × 16,5 cm (Benders 2-kupig)
+      const tileV = 2.80; // 8 pannrader × 35 cm läktavstånd
+      const s = flipSlope ? -1 : 1;
+      for (let i = 0; i < pos.count; i++) {
+        const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
+        const ny = Math.abs(norm.getY(i)), nz = Math.abs(norm.getZ(i));
+        if (mode === 'box-x') {
+          if (ny > 0.5) uv.setXY(i, pz / tileU, (s * px) / tileV);
+          else uv.setXY(i, pz / tileU, py / tileV);
+        } else if (mode === 'box-z') {
+          if (ny > 0.5) uv.setXY(i, px / tileU, (s * pz) / tileV);
+          else uv.setXY(i, px / tileU, py / tileV);
+        } else if (mode === 'ext-x') {
+          if (nz > 0.5) uv.setXY(i, py / tileU, (s * px) / tileV);
+          else uv.setXY(i, px / tileU, pz / tileV);
+        } else if (mode === 'ext-y') {
+          if (nz > 0.5) uv.setXY(i, px / tileU, (s * py) / tileV);
+          else uv.setXY(i, px / tileU, pz / tileV);
+        }
       }
       uv.needsUpdate = true;
     }
@@ -1735,19 +1830,22 @@
       const xValleyB = 2.25 + (halfB * Math.tan(angB)) / Math.tan(angA);  // ~4.942 m
 
       // Vänster takfall på långa flygeln (helt obruten från Z = -0.50 till 13.50)
-      const leftA = new THREE.Mesh(new THREE.BoxGeometry(slopeLenA, thick, lenA), MATS.roof);
+      const leftAGeo = new THREE.BoxGeometry(slopeLenA, thick, lenA);
+      applyRoofUV(leftAGeo, 'box-x', false);
+      const leftA = new THREE.Mesh(leftAGeo, MATS.roof);
       leftA.position.set(2.25 - halfA / 2, (ridgeYA + eaveYA) / 2, 6.50);
       leftA.rotation.z = angA;
       leftA.castShadow = true; leftA.receiveShadow = true;
       parent.add(leftA);
 
-      // Hjälpare för exakt ränndal med centrerad taktjocklek (-thick/2..+thick/2) så alla takfall sluter lika tätt som leftA
-      const buildSlopedPoly = (pts2D, originX, originY, originZ, rotAxis, ang, isNeg) => {
+      // Hjälpare för exakt ränndal med centrerad taktjocklek (-thick/2..+thick/2) & enhetlig världsskalad taktextur
+      const buildSlopedPoly = (pts2D, originX, originY, originZ, rotAxis, ang, isNeg, uvMode, flipSlope) => {
         const sh = new THREE.Shape();
         sh.moveTo(pts2D[0][0], pts2D[0][1]);
         for (let i = 1; i < pts2D.length; i++) sh.lineTo(pts2D[i][0], pts2D[i][1]);
         sh.closePath();
         const geo = new THREE.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: false });
+        applyRoofUV(geo, uvMode, flipSlope);
         const g = new THREE.Group();
         const m = new THREE.Mesh(geo, MATS.roof);
         m.castShadow = true; m.receiveShadow = true;
@@ -1771,7 +1869,7 @@
         [slopeLenA, -zValleyS],
         [slopeLenA, -zMaxA],
         [0, -zMaxA]
-      ], 2.25, ridgeYA, 0, 'z', angA, true);
+      ], 2.25, ridgeYA, 0, 'z', angA, true, 'ext-x', true);
       parent.add(rA);
       // Gavelfyllnader på långa flygeln (Z = 0 och Z = 13.00) – parallella med 30°-takfallet, 100% tätt utan Z-fighting
       const gableA = new THREE.Shape();
@@ -1796,7 +1894,7 @@
         [xEndB, 0],
         [xEndB, slopeLenB],
         [xValleyB, slopeLenB]
-      ], 0, ridgeYB, 10.05, 'x', angB, true);
+      ], 0, ridgeYB, 10.05, 'x', angB, true, 'ext-y', true);
       parent.add(northB);
 
       // Södra takfallet korta flygeln (sluttar mot +Z, möter ränndalen exakt vid xValleyB)
@@ -1805,7 +1903,7 @@
         [xValleyB, -slopeLenB],
         [xEndB, -slopeLenB],
         [xEndB, 0]
-      ], 0, ridgeYB, 10.05, 'x', angB, false);
+      ], 0, ridgeYB, 10.05, 'x', angB, false, 'ext-y', false);
       parent.add(southB);
       // Gavelfyllnad på korta flygeln (X = 12.50) – parallell med 27°-takfallet, 100% tätt utan Z-fighting
       const gableB = new THREE.Shape();
@@ -1953,34 +2051,34 @@
       entryLight.position.set(3.35, fy + 2.12, 13.52);
       houseGroup.add(entryLight);
       buildTeslaWallConnector(houseGroup, 7.60, fy + 1.15, 12.60);
-
-      // 4) INNERVÄGGAR (100 mm tjocka, vitmålade S 0500-N, exakt enligt 23127-1)
+      // 4) INNERVÄGGAR (100 mm tjocka, vitmålade S 0500-N, exakt enligt 23127-1 – 2 cm överlapp mot ytterväggar för 100% täta hörn)
       const iwt = H.IWT;
+      const seal = 0.02;
       // Sovrum 1 södra vägg (Z = 3.85, dörröppning vid X = 3.18..4.08)
-      buildWallWithOpenings(houseGroup, wt, 3.85, 4.50 - wt, 3.85, iwt, wh, fy, MATS.intWall, [
-        { type: 'door', pos: 3.63 - wt, w: 0.90, h: 2.10, sill: 0 }
+      buildWallWithOpenings(houseGroup, wt - seal, 3.85, 4.50 - wt + seal, 3.85, iwt, wh, fy, MATS.intWall, [
+        { type: 'door', pos: 3.63 - (wt - seal), w: 0.90, h: 2.10, sill: 0 }
       ]);
       // WC / Dusch norra vägg (Z = 8.55) & skiljevägg mot Tvätt (Z = 10.75)
-      buildWallWithOpenings(houseGroup, wt, 8.55, 2.75 + iwt / 2, 8.55, iwt, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, wt, 10.75, 2.75, 10.75, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, wt - seal, 8.55, 2.75 + iwt / 2, 8.55, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, wt - seal, 10.75, 2.75 + seal, 10.75, iwt, wh, fy, MATS.intWall, []);
       // Östra väggen längs WC / Dusch & Tvätt (X = 2.75, dörrar till WC/Dusch & Tvätt)
-      buildWallWithOpenings(houseGroup, 2.75, 8.55, 2.75, 13.00 - wt, iwt, wh, fy, MATS.intWall, [
-        { type: 'door', pos: 9.70 - 8.55, w: 0.90, h: 2.10, sill: 0 },
-        { type: 'door', pos: 11.70 - 8.55, w: 0.90, h: 2.10, sill: 0 }
+      buildWallWithOpenings(houseGroup, 2.75, 8.55 - seal, 2.75, 13.00 - wt + seal, iwt, wh, fy, MATS.intWall, [
+        { type: 'door', pos: 9.70 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0 },
+        { type: 'door', pos: 11.70 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0 }
       ]);
       // Lilla WC (X: 3.55..4.85, Z: 9.45..10.85) + TV-vägg/entrévägg (X = 4.85 ned till Z = 12.288)
       buildWallWithOpenings(houseGroup, 3.55 - iwt / 2, 9.45, 4.85 + iwt / 2, 9.45, iwt, wh, fy, MATS.intWall, []);
       buildWallWithOpenings(houseGroup, 3.55 - iwt / 2, 10.85, 4.85 + iwt / 2, 10.85, iwt, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, 4.85, 9.45, 4.85, 12.60 - wt, iwt, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, 3.55, 9.45, 3.55, 10.85, iwt, wh, fy, MATS.intWall, [
-        { type: 'door', pos: 10.15 - 9.45, w: 0.80, h: 2.10, sill: 0 }
+      buildWallWithOpenings(houseGroup, 4.85, 9.45 - seal, 4.85, 12.60 - wt + seal, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, 3.55, 9.45 - seal, 3.55, 10.85 + seal, iwt, wh, fy, MATS.intWall, [
+        { type: 'door', pos: 10.15 - (9.45 - seal), w: 0.80, h: 2.10, sill: 0 }
       ]);
       // 1/2-Rum 1 & 1/2-Rum 2 (västra väggen X = 9.65 med 2 dörrar + skiljevägg Z = 10.05)
-      buildWallWithOpenings(houseGroup, 9.65, 7.50 + wt, 9.65, 12.60 - wt, iwt, wh, fy, MATS.intWall, [
-        { type: 'door', pos: 9.35 - (7.50 + wt), w: 0.90, h: 2.10, sill: 0 },
-        { type: 'door', pos: 10.75 - (7.50 + wt), w: 0.90, h: 2.10, sill: 0 }
+      buildWallWithOpenings(houseGroup, 9.65, 7.50 + wt - seal, 9.65, 12.60 - wt + seal, iwt, wh, fy, MATS.intWall, [
+        { type: 'door', pos: 9.35 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0 },
+        { type: 'door', pos: 10.75 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0 }
       ]);
-      buildWallWithOpenings(houseGroup, 9.65, 10.05, 12.50 - wt, 10.05, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, 9.65 - seal, 10.05, 12.50 - wt + seal, 10.05, iwt, wh, fy, MATS.intWall, []);
 
       // 4b) KVADRATISKA VITA KAKELPLATTOR I BADRUMMET (WC/Dusch – justerbart 20x20 till 30x30 cm; Lilla WC har helvita målade väggar)
       const addTilePlane = (w, h, x, y, z, rotY) => {
@@ -2037,7 +2135,7 @@
       });
 
       // Kök: Helvita Ballingslöv ramluckor + Fusion Grey kompositbänkskiva + Rostfria Siemens-vitvaror (exakt enligt referensbild & planritning)
-      const ovenGlass = new THREE.MeshPhysicalMaterial({ color: 0x101318, roughness: 0.08, metalness: 0.25, clearcoat: 1.0 });
+      const ovenGlass = new THREE.MeshStandardMaterial({ color: 0x101318, roughness: 0.14, metalness: 0.35 });
       const ledWarm = new THREE.MeshBasicMaterial({ color: 0xfff1d0 });
 
       // Världsskalad Fusion Grey-bänkskiva så mönstret aldrig blir utdraget
@@ -2134,43 +2232,73 @@
         ring.position.set(0.62 + hx, fy + 0.916, 5.50 + hz);
         houseGroup.add(ring);
       });
-      houseGroup.add(makeBox(0.48, 0.065, 0.60, MATS.steel, 0.58, fy + 1.56, 5.50));
-      houseGroup.add(makeBox(0.28, 0.88, 0.30, MATS.steel, 0.48, fy + 1.62, 5.50));
+      // Rundad fläktkåpa & skorsten + diskret kontrollpanel & fettfilter undertill
+      houseGroup.add(makeRoundedBox(0.49, 0.068, 0.62, MATS.steel, 0.58, fy + 1.56, 5.50, 0.012));
+      houseGroup.add(makeRoundedBox(0.28, 0.88, 0.30, MATS.steel, 0.48, fy + 1.62, 5.50, 0.014));
+      houseGroup.add(makeBox(0.008, 0.024, 0.24, ovenGlass, 0.822, fy + 1.582, 5.50, false, false));
+      houseGroup.add(makeBox(0.32, 0.006, 0.44, MATS.cabSeam, 0.58, fy + 1.556, 5.50, false, false));
 
-      // Underlimmad vask SQ 50 + Mora Lynx böjd blandare (Z = 7.05)
-      houseGroup.add(makeBox(0.42, 0.015, 0.52, MATS.steel, 0.62, fy + 0.90, 7.05));
-      houseGroup.add(makeBox(0.36, 0.010, 0.46, MATS.trimDark, 0.62, fy + 0.908, 7.05));
-      const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.017, 0.27, 12), MATS.chrome);
-      faucet.position.set(0.40, fy + 1.035, 7.05);
-      houseGroup.add(faucet);
-      houseGroup.add(makeBox(0.15, 0.022, 0.022, MATS.chrome, 0.47, fy + 1.16, 7.05));
+      // Gemensam hjälpare för böjd kromblandare (lokal +X pekar ut över hon)
+      const addCurvedFaucet = (parent, bx, by, bz, rotY, sc = 1.0) => {
+        const fg = new THREE.Group();
+        fg.position.set(bx, by, bz);
+        fg.rotation.y = rotY;
+        fg.scale.setScalar(sc);
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.014, 12), MATS.chrome);
+        collar.position.y = 0.007;
+        fg.add(collar);
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.012, 0),
+          new THREE.Vector3(0, 0.165, 0),
+          new THREE.Vector3(0.022, 0.235, 0),
+          new THREE.Vector3(0.088, 0.248, 0),
+          new THREE.Vector3(0.132, 0.212, 0),
+          new THREE.Vector3(0.138, 0.172, 0)
+        ]);
+        const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.010, 7, false), MATS.chrome);
+        fg.add(tube);
+        const aerator = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.011, 0.016, 10), MATS.chrome);
+        aerator.position.set(0.138, 0.168, 0);
+        fg.add(aerator);
+        const lever = makeBox(0.068, 0.009, 0.014, MATS.chrome, 0.024, 0.070, 0.036, false, false);
+        lever.rotation.z = 0.14;
+        fg.add(lever);
+        parent.add(fg);
+      };
 
-      // 3) Saknat överskåp mellan U/M och fläkten (Z: 4.50..5.05) + takanslutning
+      // Underlimmad diskho SQ 50 + försänkt balja + Mora Lynx böjd blandare (Z = 7.05)
+      const sinkInnerMat = new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.34, metalness: 0.56 });
+      sinkInnerMat.userData.maxEnvIntensity = 0.22;
+      houseGroup.add(makeBox(0.42, 0.006, 0.50, sinkInnerMat, 0.62, fy + 0.903, 7.05, false, true));
+      houseGroup.add(makeRoundedBox(0.44, 0.013, 0.028, MATS.steel, 0.62, fy + 0.902, 6.79, 0.004, false, true));
+      houseGroup.add(makeRoundedBox(0.44, 0.013, 0.028, MATS.steel, 0.62, fy + 0.902, 7.31, 0.004, false, true));
+      houseGroup.add(makeRoundedBox(0.028, 0.013, 0.50, MATS.steel, 0.41, fy + 0.902, 7.05, 0.004, false, true));
+      houseGroup.add(makeRoundedBox(0.028, 0.013, 0.50, MATS.steel, 0.83, fy + 0.902, 7.05, 0.004, false, true));
+      const kDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.004, 12), MATS.chrome);
+      kDrain.position.set(0.62, fy + 0.910, 7.05);
+      houseGroup.add(kDrain);
+      addCurvedFaucet(houseGroup, 0.38, fy + 0.902, 7.05, 0, 1.05);
+
+      // 3) Överskåp & takanslutning längs västra väggen & L-hörnet (höjd 1.48..2.50 m, 36 cm djupa)
       houseGroup.add(makeBox(0.36, 1.02, 0.55, MATS.cabWhite, 0.492, fy + 1.48, 4.775));
-      addShakerFront(0.54, 0.78, 0.673, fy + 1.49, 4.775, '+x', 'vert-br');
-      houseGroup.add(makeBox(0.04, 0.012, 0.50, ledWarm, 0.52, fy + 1.468, 4.775, false, false));
-
-      // 4) Södra överskåpsraden (Z: 6.00..8.50) + 4 helvita ramluckor med handtag + takanslutning + LED-list
-      houseGroup.add(makeBox(0.36, 1.02, 2.50, MATS.cabWhite, 0.492, fy + 1.48, 7.25));
-      addShakerFront(0.61, 0.78, 0.673, fy + 1.49, 6.31, '+x', 'vert-bl');
-      addShakerFront(0.61, 0.78, 0.673, fy + 1.49, 6.93, '+x', 'vert-br');
-      addShakerFront(0.44, 0.78, 0.673, fy + 1.49, 7.465, '+x', 'vert-bl');
-      addShakerFront(0.44, 0.78, 0.673, fy + 1.49, 7.915, '+x', 'vert-bl');
-      houseGroup.add(makeBox(0.04, 0.012, 2.38, ledWarm, 0.52, fy + 1.468, 7.25, false, false));
-
-      // 5) L-format bänkskåp & överskåp i linje med hörnet och Kyl/Frys (X: 0.912..1.312, Z: 7.90..8.50)
-      houseGroup.add(makeBox(0.40, 0.12, 0.54, MATS.cabWhite, 1.112, fy, 8.23));
-      houseGroup.add(makeBox(0.40, 0.75, 0.60, MATS.cabWhite, 1.112, fy + 0.12, 8.20));
-      addShakerFront(0.39, 0.36, 1.112, fy + 0.50, 7.899, '-z', 'horiz-top');
-      addShakerFront(0.39, 0.36, 1.112, fy + 0.13, 7.899, '-z', 'horiz-top');
-      houseGroup.add(makeFusionCounter(0.38, 0.032, 0.62, 1.122, fy + 0.87, 8.19));
-      // Överskåp i L-hörnet helt i linje (X: 0.672..1.312, Z: 8.14..8.50)
+      addShakerFront(0.54, 0.72, 0.673, fy + 1.50, 4.775, '+x', 'vert-bl');
+      // Överskåpsrad söder om fläkten (Z: 5.95..8.50) + 4 ramluckor + diskret LED-list undertill
+      houseGroup.add(makeBox(0.36, 1.02, 2.55, MATS.cabWhite, 0.492, fy + 1.48, 7.225));
+      [
+        [6.225, 'vert-br'],
+        [6.775, 'vert-bl'],
+        [7.325, 'vert-br'],
+        [7.870, 'vert-bl']
+      ].forEach(([cz, hOpt]) => {
+        addShakerFront(0.54, 0.72, 0.673, fy + 1.50, cz, '+x', hOpt);
+      });
+      // Hörnöverskåp längs södra köksväggen (X: 0.672..1.312, Z: 8.14..8.50)
       houseGroup.add(makeBox(0.64, 1.02, 0.36, MATS.cabWhite, 0.992, fy + 1.48, 8.32));
-      addShakerFront(0.62, 0.78, 0.992, fy + 1.49, 8.139, '-z', 'vert-br');
-      houseGroup.add(makeBox(0.58, 0.012, 0.04, ledWarm, 0.992, fy + 1.468, 8.28, false, false));
+      addShakerFront(0.62, 0.72, 0.992, fy + 1.50, 8.139, '-z', 'vert-bl');
+      houseGroup.add(makeBox(0.025, 0.012, 2.12, ledWarm, 0.56, fy + 1.474, 7.04, false, false));
 
-      // Stänkskydd i köket: Matt vitt 10x30-kakel i halvförband (längs västra & södra L-väggen + bakom fläkten)
-      const addKitchenTile = (w, h, x, y, z, rotY) => {
+      // 4) Stänkskydd: Matt vitt 10x30 cm kakel i halvförband mellan bänkskiva & överskåp samt bakom fläkten
+      const addKitchenTiles = (w, h, x, y, z, rotY) => {
         const geo = new THREE.PlaneGeometry(w, h);
         const uv = geo.attributes.uv;
         for (let i = 0; i < uv.count; i++) {
@@ -2182,44 +2310,91 @@
         m.receiveShadow = true;
         houseGroup.add(m);
       };
-      addKitchenTile(4.00, 0.58, 0.318, fy + 0.90, 6.50, Math.PI / 2);     // Västra köksraden
-      addKitchenTile(0.95, 1.02, 0.318, fy + 1.48, 5.525, Math.PI / 2);    // Bakom fläktkåpan upp till tak
-      addKitchenTile(1.00, 0.58, 0.812, fy + 0.90, 8.494, Math.PI);        // Södra L-väggen mot WC/Dusch
+      addKitchenTiles(4.00, 0.585, 0.318, fy + 0.90, 6.50, Math.PI / 2);  // Västra väggen under överskåp
+      addKitchenTiles(0.90, 1.02, 0.318, fy + 1.48, 5.50, Math.PI / 2);   // Västra väggen bakom fläkten
+      addKitchenTiles(1.00, 0.585, 0.812, fy + 0.90, 8.494, Math.PI);     // Södra väggen vid L-hörnet
 
-      // 6) Rostfri Kyl & Frys (Siemens, X: 1.312..2.512, Z: 7.90..8.50) med överskåp & takanslutning
+      // 5) L-hörn bänkskåp & Fusion Grey-bänkskiva mellan västra raden och Kyl/Frys (X: 0.912..1.312, Z: 7.90..8.50)
+      houseGroup.add(makeBox(0.40, 0.12, 0.54, MATS.cabWhite, 1.112, fy, 8.23));
+      houseGroup.add(makeBox(0.40, 0.75, 0.60, MATS.cabWhite, 1.112, fy + 0.12, 8.20));
+      houseGroup.add(makeFusionCounter(0.40, 0.032, 0.62, 1.112, fy + 0.87, 8.19));
+      addShakerFront(0.39, 0.36, 1.112, fy + 0.50, 7.899, '-z', 'horiz-top');
+      addShakerFront(0.39, 0.36, 1.112, fy + 0.13, 7.899, '-z', 'horiz-top');
+
+      // 6) Rostfri Kyl & Frys (Siemens, X: 1.312..2.512, Z: 7.90..8.50) med rundade kanter, överskåp & takanslutning
       [1.612, 2.212].forEach((kx, idx) => {
-        houseGroup.add(makeBox(0.585, 1.86, 0.60, MATS.steel, kx, fy, 8.20));
-        houseGroup.add(makeBox(0.022, 0.62, 0.032, MATS.chrome, kx + (idx === 0 ? 0.23 : -0.23), fy + 0.88, 7.885, false, false));
+        houseGroup.add(makeRoundedBox(0.585, 1.86, 0.59, MATS.steel, kx, fy, 8.20, 0.018));
+        const hx = kx + (idx === 0 ? 0.23 : -0.23);
+        const hBar = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.62, 10), MATS.chrome);
+        hBar.position.set(hx, fy + 1.19, 7.868);
+        houseGroup.add(hBar);
+        [0.94, 1.44].forEach(hy => {
+          houseGroup.add(makeBox(0.016, 0.018, 0.038, MATS.chrome, hx, fy + hy, 7.888, false, false));
+        });
+        if (idx === 1) {
+          houseGroup.add(makeBox(0.14, 0.045, 0.008, ovenGlass, kx, fy + 1.56, 7.904, false, false));
+          houseGroup.add(makeBox(0.06, 0.008, 0.004, new THREE.MeshBasicMaterial({ color: 0xbae6fd }), kx, fy + 1.58, 7.899, false, false));
+        }
         houseGroup.add(makeBox(0.59, 0.64, 0.60, MATS.cabWhite, kx, fy + 1.86, 8.20));
         addShakerFront(0.58, 0.42, kx, fy + 1.87, 7.899, '-z', idx === 0 ? 'vert-bl' : 'vert-br');
       });
 
-      // WC / Dusch (X: 0.312..2.70, Z: 8.60..10.70): Ifö Spira WC, kommod + handfat + spegel, vikbar glasduschvägg & takdusch
+      // WC / Dusch (X: 0.312..2.70, Z: 8.60..10.70): Rundad Ifö Spira WC, kommod med lådor + försänkt handfat + ljus spegel
+      const bathBasinMat = new THREE.MeshStandardMaterial({ color: 0xe6ecf0, roughness: 0.22, metalness: 0.04 });
+      bathBasinMat.userData.maxEnvIntensity = 0.18;
       const addToilet = (x, y, z, rotY) => {
         const tg = new THREE.Group();
         tg.position.set(x, y, z);
         tg.rotation.y = rotY;
-        // Cistern mot väggen (-X lokalt)
-        tg.add(makeBox(0.18, 0.44, 0.38, MATS.ceramic, -0.14, 0.36, 0));
-        const lid = makeBox(0.20, 0.035, 0.40, MATS.ceramic, -0.14, 0.80, 0);
-        tg.add(lid);
-        // Rundad skål + sits
-        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.38, 18), MATS.ceramic);
-        bowl.scale.set(1.22, 1, 0.96);
-        bowl.position.set(0.08, 0.19, 0);
+        // Mjukt rundad cistern, lock & kromad spolknapp
+        tg.add(makeRoundedBox(0.18, 0.44, 0.37, MATS.ceramic, -0.145, 0.36, 0, 0.028));
+        tg.add(makeRoundedBox(0.20, 0.036, 0.39, MATS.ceramic, -0.145, 0.79, 0, 0.012));
+        const flushBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.012, 14), MATS.chrome);
+        flushBtn.position.set(-0.145, 0.830, 0);
+        tg.add(flushBtn);
+        // Rundad fot, skål & mjukt fasad sitsring
+        const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.125, 0.24, 18), MATS.ceramic);
+        foot.scale.set(1.22, 1, 0.94);
+        foot.position.set(0.04, 0.12, 0);
+        foot.castShadow = true; foot.receiveShadow = true;
+        tg.add(foot);
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.182, 0.145, 0.16, 20), MATS.ceramic);
+        bowl.scale.set(1.25, 1, 0.96);
+        bowl.position.set(0.075, 0.31, 0);
         bowl.castShadow = true; bowl.receiveShadow = true;
         tg.add(bowl);
-        const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.04, 18), MATS.ceramic);
-        seat.scale.set(1.25, 1, 0.98);
-        seat.position.set(0.08, 0.39, 0);
-        tg.add(seat);
+        const seatRing = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.026, 10, 22), MATS.ceramic);
+        seatRing.rotation.x = Math.PI / 2;
+        seatRing.scale.set(1.20, 0.94, 0.82);
+        seatRing.position.set(0.08, 0.395, 0);
+        tg.add(seatRing);
+        const seatLid = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.178, 0.022, 20), MATS.ceramic);
+        seatLid.scale.set(1.22, 1, 0.95);
+        seatLid.position.set(0.075, 0.415, 0);
+        tg.add(seatLid);
         houseGroup.add(tg);
       };
       addToilet(0.62, fy, 10.18, 0);                 // WC / Dusch (cistern mot västra väggen)
-      houseGroup.add(makeBox(0.80, 0.56, 0.45, MATS.cabWhite, 1.85, fy + 0.28, 10.46)); // Kommod
-      houseGroup.add(makeBox(0.82, 0.05, 0.47, MATS.ceramic, 1.85, fy + 0.84, 10.46));  // Tvättställ
-      houseGroup.add(makeBox(0.03, 0.14, 0.08, MATS.chrome, 1.85, fy + 0.89, 10.58, false, false)); // Blandare
-      houseGroup.add(makeBox(0.76, 0.72, 0.12, MATS.cabWhite, 1.85, fy + 1.18, 10.63)); // Spegelskåp
+      // Rundad kommod med 2 lådfronter & kromhandtag + försänkt porslinshandfat & böjd blandare
+      houseGroup.add(makeRoundedBox(0.80, 0.56, 0.45, MATS.cabWhite, 1.85, fy + 0.28, 10.46, 0.012));
+      [0.31, 0.57].forEach(ly => {
+        houseGroup.add(makeRoundedBox(0.76, 0.24, 0.018, MATS.cabWhite, 1.85, fy + ly, 10.232, 0.006, false, true));
+        houseGroup.add(makeBox(0.18, 0.014, 0.024, MATS.chrome, 1.85, fy + ly + 0.17, 10.214, false, false));
+      });
+      // Försänkt tvättställ (4 rundade porslinskanter + försänkt balja + bottenventil)
+      houseGroup.add(makeBox(0.56, 0.012, 0.30, bathBasinMat, 1.85, fy + 0.858, 10.44, false, true));
+      houseGroup.add(makeRoundedBox(0.82, 0.052, 0.09, MATS.ceramic, 1.85, fy + 0.84, 10.645, 0.010));
+      houseGroup.add(makeRoundedBox(0.82, 0.052, 0.07, MATS.ceramic, 1.85, fy + 0.84, 10.265, 0.010));
+      houseGroup.add(makeRoundedBox(0.13, 0.052, 0.34, MATS.ceramic, 1.505, fy + 0.84, 10.455, 0.010));
+      houseGroup.add(makeRoundedBox(0.13, 0.052, 0.34, MATS.ceramic, 2.195, fy + 0.84, 10.455, 0.010));
+      const bDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.005, 14), MATS.chrome);
+      bDrain.position.set(1.85, fy + 0.872, 10.44);
+      houseGroup.add(bDrain);
+      addCurvedFaucet(houseGroup, 1.85, fy + 0.89, 10.62, Math.PI / 2, 0.72);
+      // Rundat spegelskåp med ljus spegelyta (MATS.mirror) & infälld överljuslist
+      houseGroup.add(makeRoundedBox(0.78, 0.74, 0.13, MATS.cabWhite, 1.85, fy + 1.18, 10.63, 0.010));
+      houseGroup.add(makeBox(0.73, 0.69, 0.008, MATS.mirror, 1.85, fy + 1.205, 10.562, false, false));
+      houseGroup.add(makeBox(0.54, 0.016, 0.022, ledWarm, 1.85, fy + 1.922, 10.56, false, false));
       // Glasduschhörna i NV (X: 0.32..1.24, Z: 8.60..9.52) med vikbara klarglasdörrar, kromprofiler, dubbla handtag & takduschset
       const shCornerX = 1.24, shCornerZ = 9.52, shH = 1.98;
       // Kromade väggprofiler + vertikal möteslist i hörnet
@@ -2260,63 +2435,103 @@
       const showerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1.18, 10), MATS.chrome);
       showerPole.position.set(shX, fy + 1.65, shWallZ + 0.035);
       houseGroup.add(showerPole);
-      // Övre väggfäste & duscharm ut till taksilen
-      const topBrack = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.04, 10), MATS.chrome);
-      topBrack.rotation.x = Math.PI / 2;
-      topBrack.position.set(shX, fy + 2.22, shWallZ);
-      houseGroup.add(topBrack);
-      const showerArm = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.30, 10), MATS.chrome);
+      // Övre väggfäste, utåtgående duscharm & rund platt taksil (regndusch)
+      const topBracket = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.055, 10), MATS.chrome);
+      topBracket.rotation.x = Math.PI / 2;
+      topBracket.position.set(shX, fy + 2.21, shWallZ + 0.012);
+      houseGroup.add(topBracket);
+      const showerArm = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.34, 10), MATS.chrome);
       showerArm.rotation.x = Math.PI / 2;
-      showerArm.position.set(shX, fy + 2.22, shWallZ + 0.16);
+      showerArm.position.set(shX, fy + 2.22, shWallZ + 0.195);
       houseGroup.add(showerArm);
-      const showerHead = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.016, 20), MATS.chrome);
-      showerHead.position.set(shX, fy + 2.19, shWallZ + 0.30);
-      houseGroup.add(showerHead);
-      // Handdusch på glidstång + böjd kromad duschslang
-      houseGroup.add(makeBox(0.042, 0.028, 0.055, MATS.chrome, shX, fy + 1.66, shWallZ + 0.055, false, false));
-      const handHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.15, 10), MATS.chrome);
-      handHandle.position.set(shX, fy + 1.71, shWallZ + 0.085);
-      handHandle.rotation.x = 0.36;
-      houseGroup.add(handHandle);
-      const handHead = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 0.016, 14), MATS.chrome);
-      handHead.position.set(shX, fy + 1.79, shWallZ + 0.115);
-      handHead.rotation.x = 0.72;
-      houseGroup.add(handHead);
+      const headNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.045, 10), MATS.chrome);
+      headNeck.position.set(shX, fy + 2.20, shWallZ + 0.355);
+      houseGroup.add(headNeck);
+      const rainHead = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.016, 18), MATS.chrome);
+      rainHead.position.set(shX, fy + 2.172, shWallZ + 0.355);
+      houseGroup.add(rainHead);
+      const rainFace = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.102, 0.004, 16), MATS.steel);
+      rainFace.position.set(shX, fy + 2.163, shWallZ + 0.355);
+      houseGroup.add(rainFace);
+      // Skjutbar hållare, vinklad handdusch & kromad duschslang
+      houseGroup.add(makeBox(0.046, 0.036, 0.044, MATS.chrome, shX, fy + 1.54, shWallZ + 0.044, false, false));
+      const handGroup = new THREE.Group();
+      handGroup.position.set(shX - 0.018, fy + 1.60, shWallZ + 0.072);
+      handGroup.rotation.set(0.32, 0, 0.18);
+      const handHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.013, 0.14, 10), MATS.chrome);
+      handGroup.add(handHandle);
+      const handHead = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.038, 0.018, 14), MATS.chrome);
+      handHead.rotation.x = Math.PI / 2 + 0.35;
+      handHead.position.set(0, 0.088, 0.012);
+      handGroup.add(handHead);
+      houseGroup.add(handGroup);
       const hoseCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(shX, fy + 1.04, shWallZ + 0.05),
-        new THREE.Vector3(shX - 0.04, fy + 0.82, shWallZ + 0.06),
-        new THREE.Vector3(shX + 0.04, fy + 0.68, shWallZ + 0.075),
-        new THREE.Vector3(shX + 0.08, fy + 1.05, shWallZ + 0.08),
-        new THREE.Vector3(shX + 0.02, fy + 1.62, shWallZ + 0.07)
+        new THREE.Vector3(shX, fy + 1.04, shWallZ + 0.045),
+        new THREE.Vector3(shX + 0.06, fy + 0.82, shWallZ + 0.075),
+        new THREE.Vector3(shX + 0.09, fy + 0.68, shWallZ + 0.082),
+        new THREE.Vector3(shX + 0.03, fy + 0.86, shWallZ + 0.072),
+        new THREE.Vector3(shX - 0.01, fy + 1.24, shWallZ + 0.068),
+        new THREE.Vector3(shX - 0.025, fy + 1.53, shWallZ + 0.064)
       ]);
-      houseGroup.add(new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 22, 0.007, 8, false), MATS.chrome));
-
-      // Lilla WC (X: 3.60..4.80, Z: 9.50..10.80): Ifö Spira WC-stol (cistern mot östra väggen) & litet handfat med spegel
+      const showerHose = new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 14, 0.007, 6, false), MATS.chrome);
+      houseGroup.add(showerHose);
+      // Lilla WC (X: 3.60..4.80, Z: 9.50..10.80): Rundad Ifö Spira WC-stol, försänkt handfat med böjd kromblandare & ljus spegel
       addToilet(4.52, fy, 10.15, Math.PI);
-      houseGroup.add(makeBox(0.42, 0.14, 0.30, MATS.ceramic, 3.92, fy + 0.76, 10.62));
-      houseGroup.add(makeBox(0.40, 0.62, 0.025, MATS.chrome, 3.92, fy + 1.12, 10.77, false, false));
+      houseGroup.add(makeRoundedBox(0.44, 0.11, 0.31, MATS.ceramic, 3.92, fy + 0.74, 10.62, 0.018));
+      houseGroup.add(makeBox(0.32, 0.010, 0.19, bathBasinMat, 3.92, fy + 0.846, 10.60, false, true));
+      houseGroup.add(makeRoundedBox(0.44, 0.028, 0.06, MATS.ceramic, 3.92, fy + 0.842, 10.745, 0.008));
+      houseGroup.add(makeRoundedBox(0.44, 0.028, 0.05, MATS.ceramic, 3.92, fy + 0.842, 10.49, 0.008));
+      houseGroup.add(makeRoundedBox(0.06, 0.028, 0.22, MATS.ceramic, 3.73, fy + 0.842, 10.615, 0.008));
+      houseGroup.add(makeRoundedBox(0.06, 0.028, 0.22, MATS.ceramic, 4.11, fy + 0.842, 10.615, 0.008));
+      const lDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.005, 12), MATS.chrome);
+      lDrain.position.set(3.92, fy + 0.858, 10.60);
+      houseGroup.add(lDrain);
+      addCurvedFaucet(houseGroup, 3.92, fy + 0.87, 10.72, Math.PI / 2, 0.62);
+      // Ljus väggspegel med tunn vit ram & varm ovansideslist (ersätter den mörka spegeln)
+      houseGroup.add(makeRoundedBox(0.44, 0.66, 0.022, MATS.cabWhite, 3.92, fy + 1.12, 10.785, 0.008, false, true));
+      houseGroup.add(makeBox(0.40, 0.62, 0.008, MATS.mirror, 3.92, fy + 1.14, 10.770, false, false));
+      houseGroup.add(makeBox(0.32, 0.014, 0.020, ledWarm, 3.92, fy + 1.785, 10.768, false, false));
 
-      // Tvätt (X: 0.312..2.70, Z: 10.80..12.688): FTX/TP, tvättbänk med ho, 2x Siemens tvätt/tork + väggskåp, ELC/MEDIA & VVX
-      houseGroup.add(makeBox(0.60, 2.10, 0.60, MATS.cabWhite, 0.62, fy, 11.12)); // FTX/TP i NV hörnet
-      // Vit Ballingslöv tvättbänk (Z: 11.46..12.56) + rostfri diskbänk/tvättho & blandare
-      houseGroup.add(makeBox(0.60, 0.86, 1.10, MATS.cabWhite, 0.62, fy, 12.01));
-      houseGroup.add(makeBox(0.62, 0.03, 1.12, MATS.steel, 0.63, fy + 0.86, 12.01));
-      houseGroup.add(makeBox(0.42, 0.012, 0.48, MATS.trimDark, 0.62, fy + 0.89, 11.86));
-      const tvFaucet = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.24, 10), MATS.chrome);
-      tvFaucet.position.set(0.38, fy + 1.01, 11.86);
-      houseGroup.add(tvFaucet);
-      houseGroup.add(makeBox(0.14, 0.02, 0.02, MATS.chrome, 0.44, fy + 1.12, 11.86));
-      // 2 st Siemens tvättmaskin & torktumlare bredvid varandra längs norra väggen (X = 1.48 & 2.10, Z = 11.12)
-      [1.48, 2.10].forEach(mx => {
-        houseGroup.add(makeBox(0.59, 0.85, 0.58, MATS.cabWhite, mx, fy, 11.12));
-        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 18), MATS.trimDark);
-        drum.rotation.x = Math.PI / 2;
-        drum.position.set(mx, fy + 0.44, 11.41);
-        houseGroup.add(drum);
-        const drumIn = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.035, 16), ovenGlass);
-        drumIn.rotation.x = Math.PI / 2;
-        drumIn.position.set(mx, fy + 0.44, 11.412);
-        houseGroup.add(drumIn);
+      // Tvätt (X: 0.312..2.70, Z: 10.80..12.688): FTX/TP, rundad tvättbänk med försänkt ho, 2x Siemens tvätt/tork + väggskåp
+      houseGroup.add(makeRoundedBox(0.60, 2.10, 0.60, MATS.cabWhite, 0.62, fy, 11.12, 0.012)); // FTX/TP i NV hörnet
+      // Vit Ballingslöv tvättbänk (Z: 11.46..12.56) + 2 skåpluckor + försänkt tvättho & böjd blandare
+      houseGroup.add(makeRoundedBox(0.60, 0.86, 1.10, MATS.cabWhite, 0.62, fy, 12.01, 0.010));
+      addShakerFront(0.53, 0.72, 0.922, fy + 0.12, 11.74, '+x', 'vert-tr');
+      addShakerFront(0.53, 0.72, 0.922, fy + 0.12, 12.28, '+x', 'vert-tl');
+      houseGroup.add(makeRoundedBox(0.62, 0.030, 1.12, MATS.steel, 0.63, fy + 0.86, 12.01, 0.006));
+      houseGroup.add(makeBox(0.40, 0.008, 0.46, sinkInnerMat, 0.62, fy + 0.888, 11.86, false, true));
+      houseGroup.add(makeRoundedBox(0.42, 0.014, 0.024, MATS.steel, 0.62, fy + 0.886, 11.62, 0.004, false, true));
+      houseGroup.add(makeRoundedBox(0.42, 0.014, 0.024, MATS.steel, 0.62, fy + 0.886, 12.10, 0.004, false, true));
+      houseGroup.add(makeRoundedBox(0.024, 0.014, 0.46, MATS.steel, 0.42, fy + 0.886, 11.86, 0.004, false, true));
+      houseGroup.add(makeRoundedBox(0.024, 0.014, 0.46, MATS.steel, 0.82, fy + 0.886, 11.86, 0.004, false, true));
+      const tvDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.005, 12), MATS.chrome);
+      tvDrain.position.set(0.62, fy + 0.897, 11.86);
+      houseGroup.add(tvDrain);
+      addCurvedFaucet(houseGroup, 0.38, fy + 0.89, 11.86, 0, 0.92);
+      // 2 st rundade Siemens tvättmaskin & torktumlare bredvid varandra (X = 1.48 & 2.10, Z = 11.12)
+      [1.48, 2.10].forEach((mx, idx) => {
+        houseGroup.add(makeRoundedBox(0.59, 0.85, 0.58, MATS.cabWhite, mx, fy, 11.12, 0.018));
+        houseGroup.add(makeRoundedBox(0.56, 0.13, 0.016, MATS.cabRecess, mx, fy + 0.70, 11.408, 0.005, false, true));
+        houseGroup.add(makeBox(0.18, 0.09, 0.014, MATS.cabWhite, mx - 0.17, fy + 0.72, 11.414, false, true));
+        houseGroup.add(makeBox(0.18, 0.055, 0.012, ovenGlass, mx + 0.16, fy + 0.74, 11.416, false, false));
+        houseGroup.add(makeBox(0.06, 0.010, 0.004, new THREE.MeshBasicMaterial({ color: idx === 0 ? 0x38bdf8 : 0xfbbf24 }), mx + 0.16, fy + 0.764, 11.423, false, false));
+        const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.022, 16), MATS.chrome);
+        dial.rotation.x = Math.PI / 2;
+        dial.position.set(mx, fy + 0.765, 11.422);
+        houseGroup.add(dial);
+        // Rundad luckring i borstad krom + tonat trumglas + djup trumma
+        const drumRing = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.022, 10, 24), MATS.chrome);
+        drumRing.position.set(mx, fy + 0.42, 11.416);
+        houseGroup.add(drumRing);
+        const drumRim = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.020, 20), MATS.trimDark);
+        drumRim.rotation.x = Math.PI / 2;
+        drumRim.position.set(mx, fy + 0.42, 11.406);
+        houseGroup.add(drumRim);
+        const drumGlass = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), ovenGlass);
+        drumGlass.rotation.x = Math.PI / 2;
+        drumGlass.scale.set(1, 0.22, 1);
+        drumGlass.position.set(mx, fy + 0.42, 11.404);
+        houseGroup.add(drumGlass);
       });
       houseGroup.add(makeBox(0.60, 0.70, 0.34, MATS.cabWhite, 1.48, fy + 1.45, 10.98)); // V. SKÅP
       houseGroup.add(makeBox(0.52, 0.62, 0.14, MATS.cabWhite, 2.14, fy + 1.48, 10.88)); // GVF / ELC / MEDIA
@@ -2355,54 +2570,83 @@
       const lrCord = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.34, 6), lampCordMat);
       lrCord.position.set(lrX, ceilY - 0.21, lrZ);
       houseGroup.add(lrCord);
+      lampWood.side = THREE.DoubleSide;
+      lampWoodWarm.side = THREE.DoubleSide;
       [
-        [0.13, 0.06, 0.00, lampWoodWarm],
-        [0.20, 0.075, -0.06, lampWood],
-        [0.25, 0.085, -0.13, lampWoodWarm],
-        [0.20, 0.075, -0.20, lampWood],
-        [0.13, 0.06, -0.26, lampWoodWarm]
-      ].forEach(([rad, th, dy, mat]) => {
-        const tier = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.86, rad, th, 20), mat);
-        tier.position.set(lrX, ceilY - 0.40 + dy, lrZ);
+        [0.14, 0.21, 0.065, ceilY - 0.41, lampWood],
+        [0.20, 0.28, 0.070, ceilY - 0.47, lampWoodWarm],
+        [0.25, 0.32, 0.072, ceilY - 0.54, lampWood],
+        [0.18, 0.24, 0.062, ceilY - 0.61, lampWoodWarm]
+      ].forEach(([rt, rb, sh, sy, sm]) => {
+        const tier = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, sh, 18, 1, true), sm);
+        tier.position.set(lrX, sy, lrZ);
         houseGroup.add(tier);
       });
-
-      // IKEA REGNSKUR / SUNNEBY taklampa i Sovrum 1 (Ø 50 cm, höjd 46 cm, vit takkopp, vit sladd & veckad textilskärm)
+      // IKEA REGNSKUR / SUNNEBY taklampa i Sovrum 1 (Ø 50 cm, höjd 46 cm, vit takkopp, vit sladd & mjukt veckad textilskärm)
       const sr1X = 2.25, sr1Z = 2.00;
       const sr1ShadeY = ceilY - 0.56; // Center på lampskärmen (botten vid ~1.83 m så man går fritt under i 1st Person)
       const sunnebyWhite = new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.45 });
-      const regnskurFabric = new THREE.MeshStandardMaterial({
-        color: 0xfbfaf6,
-        roughness: 0.90,
+      sunnebyWhite.userData.maxEnvIntensity = 0.08;
+      const regnskurTex = createTexture((ctx, s) => {
+        ctx.fillStyle = '#faf9f6';
+        ctx.fillRect(0, 0, s, s);
+        const panels = 8;
+        const pw = s / panels;
+        for (let i = 0; i < panels; i++) {
+          const g = ctx.createLinearGradient(i * pw, 0, (i + 1) * pw, 0);
+          g.addColorStop(0.00, '#c8ccd0');
+          g.addColorStop(0.05, '#f2f3f4');
+          g.addColorStop(0.50, '#ffffff');
+          g.addColorStop(0.95, '#f2f3f4');
+          g.addColorStop(1.00, '#c8ccd0');
+          ctx.fillStyle = g;
+          ctx.fillRect(i * pw, 0, pw, s);
+        }
+        // Tunn, mjuk vertikal söm mellan de 8 buktande tygpanelerna
+        ctx.fillStyle = 'rgba(130,136,142,0.55)';
+        for (let i = 0; i < panels; i++) {
+          ctx.fillRect(i * pw, 0, 2, s);
+        }
+      }, 256, 1, 1, true);
+      regnskurFabricMat = new THREE.MeshStandardMaterial({
+        map: regnskurTex,
+        color: 0xffffff,
+        emissive: 0xfff3de,
+        emissiveIntensity: 0.42,
+        roughness: 0.92,
         transparent: true,
-        opacity: 0.82,
-        side: THREE.DoubleSide,
+        opacity: 0.78,
         depthWrite: false
       });
-      regnskurFabric.userData.maxEnvIntensity = 0.15;
-      const regnskurRibMat = new THREE.MeshStandardMaterial({ color: 0xe6e6e1, roughness: 0.85 });
-      regnskurRibMat.userData.maxEnvIntensity = 0.12;
+      regnskurFabricMat.userData.maxEnvIntensity = 0.04;
       // Vit rundad SUNNEBY-takkopp & sladd
-      const sr1Canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.036, 0.07, 18), sunnebyWhite);
+      const sr1Canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.036, 0.07, 16), sunnebyWhite);
       sr1Canopy.position.set(sr1X, ceilY - 0.035, sr1Z);
       houseGroup.add(sr1Canopy);
       const sr1Cord = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.28, 8), sunnebyWhite);
       sr1Cord.position.set(sr1X, ceilY - 0.20, sr1Z);
       houseGroup.add(sr1Cord);
-      // Rundad REGNSKUR-glob (Ø 50 cm, höjd 46 cm) med mjuka vertikala tygveck
+      // 8 mjukt buktande, halvtransparenta tygpaneler (en enda lätt geometri) så glödlampan i mitten skimrar igenom
       const regnskurGrp = new THREE.Group();
       regnskurGrp.position.set(sr1X, sr1ShadeY, sr1Z);
-      const shadeGlobe = new THREE.Mesh(new THREE.SphereGeometry(0.25, 24, 18), regnskurFabric);
-      shadeGlobe.scale.set(1.0, 0.92, 1.0); // 50 cm bred × 46 cm hög
+      const shadeGeo = new THREE.SphereGeometry(0.25, 32, 16);
+      const sPos = shadeGeo.attributes.position;
+      for (let i = 0; i < sPos.count; i++) {
+        const vx = sPos.getX(i), vy = sPos.getY(i), vz = sPos.getZ(i);
+        const ang = Math.atan2(vx, vz);
+        const poleWeight = Math.max(0, 1 - Math.pow(vy / 0.25, 2));
+        const lobe = 1.0 + 0.048 * Math.abs(Math.sin(4 * ang)) * poleWeight;
+        sPos.setXYZ(i, vx * lobe, vy * 0.90, vz * lobe);
+      }
+      shadeGeo.computeVertexNormals();
+      const shadeGlobe = new THREE.Mesh(shadeGeo, regnskurFabricMat);
       shadeGlobe.renderOrder = 2;
       regnskurGrp.add(shadeGlobe);
-      const ribGeo = new THREE.TorusGeometry(0.251, 0.003, 6, 24);
-      for (let i = 0; i < 8; i++) {
-        const rib = new THREE.Mesh(ribGeo, regnskurRibMat);
-        rib.rotation.y = (i / 8) * Math.PI;
-        rib.scale.set(1.0, 0.92, 1.0);
-        regnskurGrp.add(rib);
-      }
+      [0.222, -0.222].forEach(ry => {
+        const capRing = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.010, 14), sunnebyWhite);
+        capRing.position.y = ry;
+        regnskurGrp.add(capRing);
+      });
       houseGroup.add(regnskurGrp);
 
       // 6) Dörröppningszoner (visas när taket är dolt – exakt svängriktning enligt planritning 23127-1)
@@ -2512,47 +2756,47 @@
       };
 
       const addRoomPointLight = (lightId, x, y, z, inten, dist, castShadow = false) => {
-        const pt = new THREE.PointLight(0xffb566, inten, dist, 2.0);
+        const pt = new THREE.PointLight(0xfff1de, inten, dist, 1.25);
         pt.position.set(x, y, z);
         pt.userData.baseIntensity = inten;
         pt.userData.lightId = lightId;
         indoorLightsGroup.add(pt);
       };
 
-      // 1) Taklampa över matbordet: 3 sfäriska ljuskällor inuti skärmarna (1 gemensam styrning, skuggkastande mot väggar)
-      addRoomPointLight('kok_matbord', 2.65, ceilY - 0.80, 6.10, 0.95, 5.8, true);
+      // 1) Taklampa över matbordet: 3 sfäriska ljuskällor inuti skärmarna (rumsbegränsad räckvidd så ljuset ej läcker in i Sovrum 1)
+      addRoomPointLight('kok_matbord', 2.65, ceilY - 0.80, 6.10, 1.15, 2.85, false);
       [-0.30, 0, 0.30].forEach(dz => {
         addSphericalOrb('kok_matbord', 2.65, ceilY - 0.76, 6.10 + dz, 0.052, 0.13, 0.22, true);
       });
 
-      // 2) 3 runda taklampor (plafonder) längs köksgången – sfärisk ljuskälla i varje lampa (sticker ej upp genom ovansidan)
+      // 2) 3 runda taklampor (plafonder) längs köksgången – sfärisk ljuskälla i varje lampa (rumsbegränsad räckvidd)
       [
-        ['kok_plafond_1', 1.38, 5.15],
-        ['kok_plafond_2', 1.38, 6.95],
-        ['kok_plafond_3', 3.15, 8.55]
-      ].forEach(([lid, lx, lz]) => {
-        addRoomPointLight(lid, lx, ceilY - 0.14, lz, 0.55, 3.6, false);
+        ['kok_plafond_1', 1.38, 5.15, 0.78, 2.25],
+        ['kok_plafond_2', 1.38, 6.95, 0.70, 2.45],
+        ['kok_plafond_3', 3.15, 8.55, 0.70, 2.60]
+      ].forEach(([lid, lx, lz, inten, dist]) => {
+        addRoomPointLight(lid, lx, ceilY - 0.14, lz, inten, dist, false);
         addSphericalOrb(lid, lx, ceilY - 0.072, lz, 0.048, 0.13, 0.26, true);
       });
 
-      // 3) Vardagsrum: sfärisk ljuskälla inuti den skiktade träpendeln (skuggkastande så ljuset inte läcker in i släckta sovrum)
-      addRoomPointLight('vardagsrum', lrX, ceilY - 0.56, lrZ, 1.25, 7.0, true);
+      // 3) Vardagsrum: sfärisk ljuskälla inuti den skiktade träpendeln (rumsbegränsad räckvidd)
+      addRoomPointLight('vardagsrum', lrX, ceilY - 0.56, lrZ, 1.25, 4.8, false);
       addSphericalOrb('vardagsrum', lrX, ceilY - 0.55, lrZ, 0.088, 0.16, 0.34, true);
 
-      // 3b) Sovrum 1: sfärisk ljuskälla centrerad inuti REGNSKUR / SUNNEBY-lampan
-      addRoomPointLight('sovrum1', sr1X, sr1ShadeY, sr1Z, 1.00, 4.8, false);
-      addSphericalOrb('sovrum1', sr1X, sr1ShadeY, sr1Z, 0.082, 0.16, 0.30, true);
+      // 3b) Sovrum 1: synlig varmvit glödlampa centrerad inuti den halvtransparenta REGNSKUR / SUNNEBY-lampan
+      addRoomPointLight('sovrum1', sr1X, sr1ShadeY, sr1Z, 1.15, 3.8, false);
+      addSphericalOrb('sovrum1', sr1X, sr1ShadeY, sr1Z, 0.048, 0.12, 0.30, true);
 
       // 4) Övriga rum utan takarmatur: egen sfärisk ljuskälla med rumsbegränsad räckvidd
       [
-        ['rum1',    11.00, 8.90, 0.82, 3.4],
-        ['rum2',    11.00, 11.20, 0.82, 3.4],
-        ['bad',     1.55, 9.65, 0.78, 3.4],
-        ['wc',      4.18, 10.15, 0.58, 2.4],
-        ['tvatt',   1.55, 11.75, 0.78, 3.3],
-        ['entre',   3.65, 11.65, 0.85, 4.2]
+        ['rum1',    11.00, 8.90, 0.92, 3.6],
+        ['rum2',    11.00, 11.20, 0.92, 3.6],
+        ['bad',     1.65, 9.85, 1.12, 4.0],
+        ['wc',      4.18, 10.15, 0.78, 2.6],
+        ['tvatt',   1.55, 11.75, 0.98, 3.6],
+        ['entre',   3.65, 11.65, 0.95, 4.2]
       ].forEach(([lid, lx, lz, inten, dist]) => {
-        const lightY = fy + wh - 0.28;
+        const lightY = lid === 'bad' ? fy + 2.20 : fy + wh - 0.28;
         addRoomPointLight(lid, lx, lightY, lz, inten, dist, false);
         addSphericalOrb(lid, lx, lightY, lz, lid === 'wc' ? 0.08 : 0.10, lid === 'wc' ? 0.19 : 0.24, 0.30, false);
       });
@@ -3192,16 +3436,39 @@
       // Två horisontella reglar
       grp.add(makeBox(0.05, 0.06, len, MATS.whiteFence, x, 0.35, (zStart + zEnd) / 2, false, true));
       grp.add(makeBox(0.05, 0.06, len, MATS.whiteFence, x, 0.85, (zStart + zEnd) / 2, false, true));
-      // Stolpar var 2:a meter + spjälor (återanvända geometrier för minimal GPU-belastning)
+      // Stolpar var 2:a meter + spjälor sammanslagna med InstancedMesh (2 draw calls istället för ~127)
       const postGeo = new THREE.BoxGeometry(0.09, 1.15, 0.09);
       const picketGeo = new THREE.BoxGeometry(0.03, 1.05, 0.08);
+      const postZs = [];
+      const picketZs = [];
       for (let z = zStart; z <= zEnd; z += 0.24) {
-        const isPost = Math.abs((z - zStart) % 2.16) < 0.12;
-        const m = new THREE.Mesh(isPost ? postGeo : picketGeo, MATS.whiteFence);
-        m.position.set(x, isPost ? 0.575 : 0.525, z);
-        m.castShadow = isPost;
-        m.receiveShadow = false;
-        grp.add(m);
+        if (Math.abs((z - zStart) % 2.16) < 0.12) postZs.push(z);
+        else picketZs.push(z);
+      }
+      const dummy = new THREE.Object3D();
+      if (postZs.length > 0) {
+        const postsMesh = new THREE.InstancedMesh(postGeo, MATS.whiteFence, postZs.length);
+        postsMesh.castShadow = true;
+        postsMesh.receiveShadow = false;
+        for (let i = 0; i < postZs.length; i++) {
+          dummy.position.set(x, 0.575, postZs[i]);
+          dummy.updateMatrix();
+          postsMesh.setMatrixAt(i, dummy.matrix);
+        }
+        postsMesh.instanceMatrix.needsUpdate = true;
+        grp.add(postsMesh);
+      }
+      if (picketZs.length > 0) {
+        const picketsMesh = new THREE.InstancedMesh(picketGeo, MATS.whiteFence, picketZs.length);
+        picketsMesh.castShadow = false;
+        picketsMesh.receiveShadow = false;
+        for (let i = 0; i < picketZs.length; i++) {
+          dummy.position.set(x, 0.525, picketZs[i]);
+          dummy.updateMatrix();
+          picketsMesh.setMatrixAt(i, dummy.matrix);
+        }
+        picketsMesh.instanceMatrix.needsUpdate = true;
+        grp.add(picketsMesh);
       }
       parent.add(grp);
     }
@@ -3209,6 +3476,7 @@
     // Korrekt sluttande pulpettak (14°) för förråd utan väggklippning
     function createShedRoofMesh(w = 3.65, d = 2.85, baseY = 2.54) {
       const roof = makeBox(w, 0.14, d, MATS.roof, 0, baseY, 0);
+      applyRoofUV(roof.geometry, 'box-z', true);
       roof.rotation.x = 0.244; // 14° lutning nedåt mot +Z (framsidan)
       return roof;
     }
@@ -3325,8 +3593,16 @@
       const accentMat = new THREE.MeshStandardMaterial({ color: 0xe66a1f, roughness: 0.35 });
       const wheelMat = new THREE.MeshStandardMaterial({ color: 0x16181b, roughness: 0.85 });
 
-      m.add(makeBox(0.42, 0.14, 0.56, bodyMat, 0, 0.05, 0));
-      m.add(makeBox(0.36, 0.06, 0.42, bodyMat, 0, 0.18, -0.02));
+      const mowerShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.52, 0.66),
+        new THREE.MeshBasicMaterial({ color: 0x0b0e12, transparent: true, opacity: 0.30, depthWrite: false })
+      );
+      mowerShadow.rotation.x = -Math.PI / 2;
+      mowerShadow.position.y = 0.004;
+      m.add(mowerShadow);
+
+      m.add(makeBox(0.42, 0.14, 0.56, bodyMat, 0, 0.05, 0, false, true));
+      m.add(makeBox(0.36, 0.06, 0.42, bodyMat, 0, 0.18, -0.02, false, true));
       m.add(makeBox(0.38, 0.02, 0.04, accentMat, 0, 0.21, 0.16, false, false));
       m.add(makeBox(0.04, 0.015, 0.04, new THREE.MeshBasicMaterial({ color: 0x34d399 }), 0, 0.242, 0.06, false, false));
       [-0.22, 0.22].forEach(wx => {
@@ -3574,38 +3850,38 @@
           grp.add(makeBox(0.04, 0.055, 0.20, frameGrey, postX - 0.03, 0.08 + postH, 0));
         }
       } else if (item.type === 'alhult') {
-        // IKEA ÅLHULT utdragbart matbord (170 cm standard / 220 cm utfällt, djup 80 cm, höjd 75 cm) med samma bruna skiva som BESTÅ-byrån
+        // IKEA ÅLHULT utdragbart matbord (170 cm standard / 220 cm utfällt, djup 80 cm, höjd 75 cm) med mjukt rundade kanter
         const topBrown = new THREE.MeshStandardMaterial({ color: 0x6b4c32, roughness: 0.48, metalness: 0.04 });
         const legBrown = new THREE.MeshStandardMaterial({ color: 0x8b6e52, roughness: 0.55 });
         const chairSeat = new THREE.MeshStandardMaterial({ color: 0xd8cec0, roughness: 0.88 });
         const seamLine = new THREE.MeshStandardMaterial({ color: 0x523924, roughness: 0.7 });
 
-        // Bordsskiva & sarg
-        grp.add(makeBox(w, 0.036, d, topBrown, 0, h - 0.036, 0));
-        grp.add(makeBox(w - 0.14, 0.055, d - 0.14, legBrown, 0, h - 0.091, 0));
+        // Rundad bordsskiva & sarg
+        grp.add(makeRoundedBox(w, 0.038, d, topBrown, 0, h - 0.038, 0, 0.010));
+        grp.add(makeBox(w - 0.14, 0.055, d - 0.14, legBrown, 0, h - 0.093, 0));
         // Visa mittskarv / iläggsskiva när bordet är utfällt (> 185 cm)
         if (w > 1.85) {
-          [-0.25, 0.25].forEach(sx => grp.add(makeBox(0.008, 0.038, d + 0.002, seamLine, sx, h - 0.036, 0, false, false)));
+          [-0.25, 0.25].forEach(sx => grp.add(makeBox(0.008, 0.038, d - 0.012, seamLine, sx, h - 0.037, 0, false, false)));
         } else {
-          grp.add(makeBox(0.006, 0.038, d + 0.002, seamLine, 0, h - 0.036, 0, false, false));
+          grp.add(makeBox(0.006, 0.038, d - 0.012, seamLine, 0, h - 0.037, 0, false, false));
         }
 
         // 4 slanka, lätt avsmalnande bruna träben
         [[-w / 2 + 0.07, -d / 2 + 0.07], [w / 2 - 0.07, -d / 2 + 0.07], [-w / 2 + 0.07, d / 2 - 0.07], [w / 2 - 0.07, d / 2 - 0.07]].forEach(([lx, lz]) => {
-          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.020, h - 0.036, 12), legBrown);
-          leg.position.set(lx, (h - 0.036) / 2, lz);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.020, h - 0.038, 12), legBrown);
+          leg.position.set(lx, (h - 0.038) / 2, lz);
           leg.castShadow = true;
           grp.add(leg);
         });
 
-        // 6 stolar (3 per långsida, sprids ut snyggt när bordet fälls ut till 220 cm)
+        // 6 stolar (3 per långsida, mjukt rundade sitsar & ryggstöd)
         const spacing = w > 1.85 ? w * 0.30 : w * 0.29;
         for (let i = -1; i <= 1; i++) {
           [-d / 2 - 0.25, d / 2 + 0.25].forEach(cz => {
             const cx = i * spacing;
             const sign = cz > 0 ? 1 : -1;
-            grp.add(makeBox(0.43, 0.045, 0.42, chairSeat, cx, 0.44, cz));
-            const back = makeBox(0.43, 0.36, 0.038, legBrown, cx, 0.48, cz + sign * 0.19);
+            grp.add(makeRoundedBox(0.43, 0.048, 0.42, chairSeat, cx, 0.44, cz, 0.014));
+            const back = makeRoundedBox(0.43, 0.36, 0.040, legBrown, cx, 0.48, cz + sign * 0.19, 0.012);
             back.rotation.x = sign * 0.08;
             grp.add(back);
             [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]].forEach(([clx, clz]) => {
@@ -3617,8 +3893,9 @@
           });
         }
       } else if (item.type === 'grunnarp') {
-        // IKEA GRUNNARP 3-sits bäddsoffa, Gunnared beige med mjukt vinklade kuddar & runda träben (232 x 89 x 87 cm) + utfällt sängläge
+        // IKEA GRUNNARP 3-sits bäddsoffa, Gunnared beige med mjukt rundade kuddar & armstöd (232 x 89 x 87 cm) + utfällt sängläge
         const fabric = new THREE.MeshStandardMaterial({ color: item.color || '#d2cabd', roughness: 0.92 });
+        fabric.userData.maxEnvIntensity = 0.18;
         const birch = new THREE.MeshStandardMaterial({ color: 0xc5a276, roughness: 0.55 });
         const duvetMat = new THREE.MeshStandardMaterial({ color: 0xebe9e3, roughness: 0.92 });
         const pillowMat = new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 0.88 });
@@ -3630,37 +3907,35 @@
         });
         grp.add(makeBox(w - 0.16, 0.05, d - 0.12, birch, 0, 0.15, 0));
         // Rundade armstöd
-        grp.add(makeBox(0.14, 0.43, d - 0.06, fabric, -w / 2 + 0.07, 0.20, 0));
-        grp.add(makeBox(0.14, 0.43, d - 0.06, fabric, w / 2 - 0.07, 0.20, 0));
+        grp.add(makeRoundedBox(0.145, 0.43, d - 0.06, fabric, -w / 2 + 0.072, 0.20, 0, 0.032));
+        grp.add(makeRoundedBox(0.145, 0.43, d - 0.06, fabric, w / 2 - 0.072, 0.20, 0, 0.032));
 
         if (item.bedMode) {
-          // UTFÄLLT SÄNGLÄGE (142 x 204 cm bäddyta): nedfällt ryggstöd + utdragen framdel på stödben + täcke & kuddar
+          // UTFÄLLT SÄNGLÄGE (142 x 204 cm bäddyta): nedfällt ryggstöd + utdragen framdel på stödben + rundat täcke & kuddar
           const extD = 0.62;
-          grp.add(makeBox(w - 0.28, 0.24, d + extD - 0.06, fabric, 0, 0.20, extD / 2));
-          // Främre utdragna stödben
+          grp.add(makeRoundedBox(w - 0.28, 0.24, d + extD - 0.06, fabric, 0, 0.20, extD / 2, 0.030));
           [-w / 2 + 0.24, w / 2 - 0.24].forEach(lx => {
             grp.add(makeBox(0.04, 0.20, 0.04, darkMat, lx, 0, d / 2 + extD - 0.10));
           });
-          // Täcke & 2 kuddar på bäddytan
-          grp.add(makeBox(w - 0.36, 0.07, (d + extD) * 0.68, duvetMat, 0, 0.44, extD / 2 + 0.14));
+          grp.add(makeRoundedBox(w - 0.36, 0.075, (d + extD) * 0.68, duvetMat, 0, 0.44, extD / 2 + 0.14, 0.028));
           [-0.48, 0.48].forEach(px => {
-            const pil = makeBox(0.58, 0.12, 0.36, pillowMat, px, 0.44, -d / 2 + 0.28);
+            const pil = makeRoundedBox(0.58, 0.13, 0.36, pillowMat, px, 0.44, -d / 2 + 0.28, 0.042);
             pil.rotation.x = 0.12;
             grp.add(pil);
           });
         } else {
-          // SOFFLÄGE: Sitsdyna, bakstycke & 3 lätt lutade ryggkuddar
-          grp.add(makeBox(w - 0.28, 0.25, d - 0.08, fabric, 0, 0.20, 0.02));
-          grp.add(makeBox(w - 0.16, 0.40, 0.14, fabric, 0, 0.44, -d / 2 + 0.09));
+          // SOFFLÄGE: Mjukt rundad sitsdyna, bakstycke & 3 lutade ryggkuddar
+          grp.add(makeRoundedBox(w - 0.28, 0.25, d - 0.08, fabric, 0, 0.20, 0.02, 0.034));
+          grp.add(makeRoundedBox(w - 0.16, 0.40, 0.14, fabric, 0, 0.44, -d / 2 + 0.09, 0.026));
           const kw = (w - 0.34) / 3;
           [-1, 0, 1].forEach(i => {
-            const cush = makeBox(kw - 0.025, 0.42, 0.16, fabric, i * kw, 0.45, -d / 2 + 0.23);
+            const cush = makeRoundedBox(kw - 0.02, 0.42, 0.165, fabric, i * kw, 0.45, -d / 2 + 0.23, 0.042);
             cush.rotation.x = -0.14;
             grp.add(cush);
           });
         }
       } else if (item.type === 'hemnesbed') {
-        // IKEA HEMNES dagbädd med 3 utdragbara lådor, vit (209 x 89 x 83 cm) + utfällbart dubbelsängsläge (168 cm) & valbar sängklädesfärg
+        // IKEA HEMNES dagbädd med 3 utdragbara lådor, vit (209 x 89 x 83 cm) + utfällbart dubbelsängsläge (168 cm) & mjukt rundade dynor
         const hWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f5f5f2', roughness: 0.55 });
         const drawerIn = new THREE.MeshStandardMaterial({ color: 0xe6e5df, roughness: 0.75 });
         const bedCol = new THREE.Color(item.beddingColor || '#f3f2ee');
@@ -3670,9 +3945,9 @@
         const pull = (item.drawerPull || 0) / 100;
 
         // Bakstycke & gavlar (83 cm höga)
-        grp.add(makeBox(w, h, 0.06, hWhite, 0, 0, -d / 2 + 0.03));
-        grp.add(makeBox(0.06, h, d, hWhite, -w / 2 + 0.03, 0, 0));
-        grp.add(makeBox(0.06, h, d, hWhite, w / 2 - 0.03, 0, 0));
+        grp.add(makeRoundedBox(w, h, 0.06, hWhite, 0, 0, -d / 2 + 0.03, 0.010));
+        grp.add(makeRoundedBox(0.06, h, d, hWhite, -w / 2 + 0.03, 0, 0, 0.010));
+        grp.add(makeRoundedBox(0.06, h, d, hWhite, w / 2 - 0.03, 0, 0, 0.010));
 
         // Fast sängstomme + ev. utdragen ribbottenram i dubbelsängsläge
         grp.add(makeBox(w - 0.12, 0.34, d - 0.08, hWhite, 0, 0.02, 0.01));
@@ -3695,25 +3970,25 @@
           }
         });
 
-        // Madrass & ryggkuddar i vald sängklädesfärg (1 madrass i dagbäddsläge, 2 madrasser bredvid varandra i utfällt dubbelsängsläge)
+        // Mjukt rundad madrass & kuddar i vald sängklädesfärg
         if (bedExt > 0) {
-          grp.add(makeBox(w - 0.14, 0.15, d - 0.10, matt, 0, 0.36, 0.02));
-          grp.add(makeBox(w - 0.14, 0.15, bedExt - 0.02, matt, 0, 0.36, d / 2 + bedExt / 2 - 0.02));
+          grp.add(makeRoundedBox(w - 0.14, 0.155, d - 0.10, matt, 0, 0.36, 0.02, 0.032));
+          grp.add(makeRoundedBox(w - 0.14, 0.155, bedExt - 0.02, matt, 0, 0.36, d / 2 + bedExt / 2 - 0.02, 0.032));
           [-0.45, 0.45].forEach(px => {
-            const pil = makeBox(0.54, 0.13, 0.38, pillowMat, px, 0.51, -d / 2 + 0.28);
+            const pil = makeRoundedBox(0.54, 0.135, 0.38, pillowMat, px, 0.51, -d / 2 + 0.28, 0.044);
             pil.rotation.x = 0.12;
             grp.add(pil);
           });
         } else {
-          grp.add(makeBox(w - 0.14, 0.18, d - 0.10, matt, 0, 0.36, 0.02));
+          grp.add(makeRoundedBox(w - 0.14, 0.185, d - 0.10, matt, 0, 0.36, 0.02, 0.034));
           [-0.55, 0, 0.55].forEach(px => {
-            const pil = makeBox(0.46, 0.24, 0.16, pillowMat, px, 0.53, -d / 2 + 0.16);
+            const pil = makeRoundedBox(0.46, 0.24, 0.165, pillowMat, px, 0.53, -d / 2 + 0.16, 0.042);
             pil.rotation.x = -0.15;
             grp.add(pil);
           });
         }
       } else if (item.type === 'hemneschest') {
-        // IKEA HEMNES byrå med 3 utdragbara lådor, vitbets (108 x 50 x 96 cm)
+        // IKEA HEMNES byrå med 3 utdragbara lådor, vitbets (108 x 50 x 96 cm) & rundad toppskiva
         const hWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f4f4f0', roughness: 0.55 });
         const drawerIn = new THREE.MeshStandardMaterial({ color: 0xe6e5df, roughness: 0.75 });
         const pull = (item.drawerPull || 0) / 100;
@@ -3722,7 +3997,7 @@
           grp.add(makeBox(0.05, 0.11, 0.05, hWhite, lx, 0, lz));
         });
         grp.add(makeBox(w - 0.06, h - 0.14, d - 0.04, hWhite, 0, 0.11, 0));
-        grp.add(makeBox(w, 0.03, d, hWhite, 0, h - 0.03, 0));
+        grp.add(makeRoundedBox(w, 0.032, d, hWhite, 0, h - 0.032, 0, 0.008));
         [0.14, 0.40, 0.66].forEach(ly => {
           const fz = d / 2 - 0.01 + pull;
           grp.add(makeBox(w - 0.14, 0.22, 0.025, hWhite, 0, ly, fz));
@@ -3735,7 +4010,7 @@
           }
         });
       } else if (item.type === 'besta') {
-        // IKEA BESTÅ förvaring med 3 dörrar, vit/Lappviken/Stubbarp vit + mörkare ekfanér-toppskiva (180 x 42 x 76 cm)
+        // IKEA BESTÅ förvaring med 3 dörrar, vit/Lappviken/Stubbarp vit + mjukt rundad ekfanér-toppskiva (180 x 42 x 76 cm)
         const bWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f5f5f2', roughness: 0.45 });
         const oakTop = new THREE.MeshStandardMaterial({ color: 0x6b4c32, roughness: 0.48, metalness: 0.04 });
         const seamMat = new THREE.MeshStandardMaterial({ color: 0xd5d5d0, roughness: 0.8 });
@@ -3752,8 +4027,8 @@
           grp.add(makeBox(dw - 0.008, bodyH - 0.008, 0.02, bWhite, i * dw, 0.104, d / 2 - 0.01));
         });
         [-w / 6, w / 6].forEach(sx => grp.add(makeBox(0.006, bodyH, 0.022, seamMat, sx, 0.10, d / 2 - 0.008, false, false)));
-        // Ljus ektoppskiva (2 cm tjock)
-        grp.add(makeBox(w + 0.006, 0.022, d + 0.004, oakTop, 0, h - 0.022, 0));
+        // Rundad mörk ektoppskiva
+        grp.add(makeRoundedBox(w + 0.006, 0.024, d + 0.004, oakTop, 0, h - 0.024, 0, 0.007));
       } else if (item.type === 'hejne') {
         // IKEA HEJNE förvaringshylla i barrträ (78 x 50 x 172 cm) med 4 hyllplan & kryssstag
         const pineMat = new THREE.MeshStandardMaterial({ color: item.color || '#dfc59a', roughness: 0.82 });
@@ -4176,7 +4451,7 @@
         grp.add(makeBox(0.09, 0.05, 0.11, darkMat, 0.27, h - 0.02, 0));
         grp.add(makeBox(0.05, 0.05, 0.06, new THREE.MeshBasicMaterial({ color: 0xfef9c3 }), 0.36, h - 0.14, 0, false, false));
       } else if (item.type === 'hattefjall') {
-        // IKEA HATTEFJÄLL kontorsstol, Gunnared mellangrå/vit (68 x 68 x 105 cm)
+        // IKEA HATTEFJÄLL kontorsstol, Gunnared mellangrå/vit med mjukt rundad sits & rygg (68 x 68 x 105 cm)
         const greyFab = new THREE.MeshStandardMaterial({ color: item.color || '#8f9396', roughness: 0.9 });
         const whiteBase = new THREE.MeshStandardMaterial({ color: 0xf3f3f0, roughness: 0.5 });
         for (let i = 0; i < 5; i++) {
@@ -4186,24 +4461,26 @@
           grp.add(leg);
         }
         grp.add(makeBox(0.06, 0.42, 0.06, whiteBase, 0, 0.06, 0));
-        grp.add(makeBox(0.50, 0.08, 0.44, greyFab, 0, 0.47, 0.02));
-        grp.add(makeBox(0.48, 0.52, 0.08, greyFab, 0, 0.54, -0.18));
+        grp.add(makeRoundedBox(0.50, 0.085, 0.44, greyFab, 0, 0.47, 0.02, 0.026));
+        const back = makeRoundedBox(0.48, 0.52, 0.085, greyFab, 0, 0.54, -0.18, 0.028);
+        back.rotation.x = -0.07;
+        grp.add(back);
         [-0.27, 0.27].forEach(ax => {
-          grp.add(makeBox(0.04, 0.18, 0.04, whiteBase, ax, 0.48, 0));
-          grp.add(makeBox(0.07, 0.03, 0.24, whiteBase, ax, 0.66, 0));
+          grp.add(makeBox(0.036, 0.18, 0.036, whiteBase, ax, 0.48, 0));
+          grp.add(makeRoundedBox(0.072, 0.032, 0.24, whiteBase, ax, 0.66, 0, 0.010));
         });
       } else if (item.type === 'lsofa') {
-        grp.add(makeBox(w, h * 0.46, d * 0.48, mainMat, 0, 0, -d * 0.26));
-        grp.add(makeBox(w, h * 0.95, 0.20, mainMat, 0, 0, -d / 2 + 0.10));
-        grp.add(makeBox(w * 0.36, h * 0.46, d, mainMat, w / 2 - w * 0.18, 0, 0));
-        grp.add(makeBox(0.16, h * 0.65, d * 0.48, mainMat, -w / 2 + 0.08, 0, -d * 0.26));
+        grp.add(makeRoundedBox(w, h * 0.46, d * 0.48, mainMat, 0, 0, -d * 0.26, 0.032));
+        grp.add(makeRoundedBox(w, h * 0.95, 0.20, mainMat, 0, 0, -d / 2 + 0.10, 0.032));
+        grp.add(makeRoundedBox(w * 0.36, h * 0.46, d, mainMat, w / 2 - w * 0.18, 0, 0, 0.032));
+        grp.add(makeRoundedBox(0.16, h * 0.65, d * 0.48, mainMat, -w / 2 + 0.08, 0, -d * 0.26, 0.028));
       } else if (item.type === 'armchair') {
-        grp.add(makeBox(w, h * 0.42, d, mainMat, 0, 0.06, 0));
-        grp.add(makeBox(w, h * 0.55, 0.16, mainMat, 0, h * 0.42, -d / 2 + 0.08));
-        grp.add(makeBox(0.12, h * 0.35, d, mainMat, -w / 2 + 0.06, h * 0.36, 0));
-        grp.add(makeBox(0.12, h * 0.35, d, mainMat, w / 2 - 0.06, h * 0.36, 0));
+        grp.add(makeRoundedBox(w, h * 0.42, d, mainMat, 0, 0.06, 0, 0.030));
+        grp.add(makeRoundedBox(w, h * 0.55, 0.16, mainMat, 0, h * 0.42, -d / 2 + 0.08, 0.030));
+        grp.add(makeRoundedBox(0.12, h * 0.35, d, mainMat, -w / 2 + 0.06, h * 0.36, 0, 0.024));
+        grp.add(makeRoundedBox(0.12, h * 0.35, d, mainMat, w / 2 - 0.06, h * 0.36, 0, 0.024));
       } else if (item.type === 'brimnesbed') {
-        // IKEA BRIMNES sängstomme med förvaring och gavel, vit, 160x200 (166 x 234 x 111 cm) + valbar sängklädesfärg
+        // IKEA BRIMNES sängstomme med förvaring och gavel, vit, 160x200 (166 x 234 x 111 cm) + mjuka rundade sängkläder
         const bWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f5f5f2', roughness: 0.46 });
         const seamMat = new THREE.MeshStandardMaterial({ color: 0xd6d6d2, roughness: 0.75 });
         const shelfBack = new THREE.MeshStandardMaterial({ color: 0xe4e4df, roughness: 0.75 });
@@ -4220,7 +4497,7 @@
         grp.add(makeBox(w - 0.04, h, headD - 0.04, shelfBack, 0, 0, -d / 2 + headD / 2));
         grp.add(makeBox(w, h, 0.035, bWhite, 0, 0, -d / 2 + headD - 0.018)); // Framsida gavel
         grp.add(makeBox(w, h, 0.03, bWhite, 0, 0, -d / 2 + 0.015));          // Baksida gavel
-        grp.add(makeBox(w + 0.004, 0.03, headD, bWhite, 0, h - 0.03, -d / 2 + headD / 2)); // Toppskiva
+        grp.add(makeRoundedBox(w + 0.004, 0.032, headD, bWhite, 0, h - 0.032, -d / 2 + headD / 2, 0.008)); // Toppskiva
         // 3 hyllplan i sidofacken på båda sidor av gaveln
         [0.52, 0.72, 0.91].forEach(sy => {
           grp.add(makeBox(w - 0.006, 0.022, headD - 0.02, bWhite, 0, sy, -d / 2 + headD / 2));
@@ -4251,16 +4528,16 @@
           });
         });
 
-        // 160x200 resårmadrass, påslakan & 2 örngott i vald sängklädesfärg (t.ex. Ängslilja blek grågrön)
-        grp.add(makeBox(w - 0.06, 0.22, bodyLen - 0.06, mattMat, 0, frameH - 0.06, bodyZ));
-        grp.add(makeBox(w - 0.04, 0.08, bodyLen * 0.70, duvetMat, 0, frameH + 0.14, bodyZ + bodyLen * 0.13));
+        // Mjukt rundad 160x200 resårmadrass, påslakan & 2 örngott i vald sängklädesfärg
+        grp.add(makeRoundedBox(w - 0.06, 0.22, bodyLen - 0.06, mattMat, 0, frameH - 0.06, bodyZ, 0.036));
+        grp.add(makeRoundedBox(w - 0.03, 0.085, bodyLen * 0.70, duvetMat, 0, frameH + 0.14, bodyZ + bodyLen * 0.13, 0.032));
         [-w * 0.23, w * 0.23].forEach(px => {
-          const pil = makeBox(w * 0.38, 0.14, 0.42, pillowMat, px, frameH + 0.16, -d / 2 + headD + 0.26);
+          const pil = makeRoundedBox(w * 0.38, 0.145, 0.42, pillowMat, px, frameH + 0.16, -d / 2 + headD + 0.26, 0.048);
           pil.rotation.x = 0.16;
           grp.add(pil);
         });
       } else if (item.type === 'storklintabed') {
-        // IKEA STORKLINTA sängstomme med 2 sänglådor, vit, 140x200 (149 x 209 x 101 cm) + valbar sängklädesfärg
+        // IKEA STORKLINTA sängstomme med 2 sänglådor, vit, 140x200 (149 x 209 x 101 cm) + mjuka rundade sängkläder
         const sWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f5f5f2', roughness: 0.46 });
         const seamMat = new THREE.MeshStandardMaterial({ color: 0xd6d6d2, roughness: 0.75 });
         const bedCol = new THREE.Color(item.beddingColor || '#f3f2ee');
@@ -4273,7 +4550,7 @@
         const bodyZ = headT / 2;
 
         // Slät, hög huvudgavel (101 cm) & vit sängstomme
-        grp.add(makeBox(w, h, headT, sWhite, 0, 0, -d / 2 + headT / 2));
+        grp.add(makeRoundedBox(w, h, headT, sWhite, 0, 0, -d / 2 + headT / 2, 0.010));
         grp.add(makeBox(w, footH, bodyLen, sWhite, 0, 0, bodyZ));
         // 2 utdragbara sänglådor (98 cm breda) på långsidorna med steglöst utdrag (cm)
         const pull = (item.drawerPull || 0) / 100;
@@ -4293,11 +4570,11 @@
           });
         });
 
-        // 140x200 resårmadrass, täcke & 2 kuddar i vald sängklädesfärg
-        grp.add(makeBox(w - 0.08, 0.21, bodyLen - 0.06, mattMat, 0, footH - 0.04, bodyZ));
-        grp.add(makeBox(w - 0.06, 0.07, bodyLen * 0.68, duvetMat, 0, footH + 0.15, bodyZ + bodyLen * 0.14));
+        // Mjukt rundad 140x200 resårmadrass, täcke & 2 kuddar i vald sängklädesfärg
+        grp.add(makeRoundedBox(w - 0.08, 0.21, bodyLen - 0.06, mattMat, 0, footH - 0.04, bodyZ, 0.034));
+        grp.add(makeRoundedBox(w - 0.05, 0.075, bodyLen * 0.68, duvetMat, 0, footH + 0.15, bodyZ + bodyLen * 0.14, 0.030));
         [-w * 0.22, w * 0.22].forEach(px => {
-          const pil = makeBox(w * 0.36, 0.13, 0.40, pillowMat, px, footH + 0.17, -d / 2 + headT + 0.24);
+          const pil = makeRoundedBox(w * 0.36, 0.135, 0.40, pillowMat, px, footH + 0.17, -d / 2 + headT + 0.24, 0.044);
           pil.rotation.x = 0.15;
           grp.add(pil);
         });
@@ -4305,11 +4582,11 @@
         const bedCol = new THREE.Color(item.beddingColor || '#f3f2ee');
         const duvetMat = new THREE.MeshStandardMaterial({ color: bedCol, roughness: 0.92 });
         const pillowMat = new THREE.MeshStandardMaterial({ color: bedCol.clone().lerp(new THREE.Color(0xffffff), 0.14), roughness: 0.90 });
-        grp.add(makeBox(w, h * 0.65, d, mainMat, 0, 0.05, 0));
-        grp.add(makeBox(w, h * 1.65, 0.10, darkMat, 0, 0, -d / 2 + 0.05));
-        grp.add(makeBox(w - 0.08, h * 0.30, d * 0.72, duvetMat, 0, h * 0.70, d * 0.10));
+        grp.add(makeRoundedBox(w, h * 0.65, d, mainMat, 0, 0.05, 0, 0.024));
+        grp.add(makeRoundedBox(w, h * 1.65, 0.10, darkMat, 0, 0, -d / 2 + 0.05, 0.014));
+        grp.add(makeRoundedBox(w - 0.08, h * 0.30, d * 0.72, duvetMat, 0, h * 0.70, d * 0.10, 0.030));
         const pillows = item.type === 'singlebed' ? [0] : [-w * 0.24, w * 0.24];
-        pillows.forEach(px => grp.add(makeBox(w * 0.38, 0.14, 0.42, pillowMat, px, h * 0.72, -d / 2 + 0.34)));
+        pillows.forEach(px => grp.add(makeRoundedBox(w * 0.38, 0.14, 0.42, pillowMat, px, h * 0.72, -d / 2 + 0.34, 0.044)));
       } else if (item.type === 'dining' || item.type === 'patioset') {
         // Bordsskiva + 4 kraftiga bordsben
         grp.add(makeBox(w, 0.05, d, mainMat, 0, h - 0.05, 0));
@@ -4331,21 +4608,22 @@
           });
         }
       } else if (item.type === 'coffeetable') {
-        // Satsbord: två svarta kvadratiska träsoffbord där den mindre delen kan skjutas in under den större
-        const blkWood = new THREE.MeshStandardMaterial({ color: item.color || '#222427', roughness: 0.65 });
+        // Centrerat satsbord: två svarta kvadratiska träsoffbord med rundade kanter där den mindre delen skjuts in exakt centrerat under den större
+        const blkWood = new THREE.MeshStandardMaterial({ color: item.color || '#222427', roughness: 0.60 });
+        blkWood.userData.maxEnvIntensity = 0.24;
         const nestRatio = THREE.MathUtils.clamp((item.nestRatio || 0) / 100, 0, 1);
         const s1 = 0.55, h1 = h;
-        const x1 = -0.22 * (1 - nestRatio * 0.55), z1 = -0.02 * (1 - nestRatio);
-        grp.add(makeBox(s1, 0.035, s1, blkWood, x1, h1 - 0.035, z1));
-        [[-s1 / 2 + 0.035, -s1 / 2 + 0.035], [s1 / 2 - 0.035, -s1 / 2 + 0.035], [-s1 / 2 + 0.035, s1 / 2 - 0.035], [s1 / 2 - 0.035, s1 / 2 - 0.035]].forEach(([lx, lz]) => {
-          grp.add(makeBox(0.045, h1 - 0.035, 0.045, blkWood, x1 + lx, 0, z1 + lz));
-        });
         const s2 = 0.44, h2 = Math.max(0.30, h - 0.07);
-        const x2 = THREE.MathUtils.lerp(0.24, x1, nestRatio);
-        const z2 = THREE.MathUtils.lerp(0.05, z1, nestRatio);
-        grp.add(makeBox(s2, 0.035, s2, blkWood, x2, h2 - 0.035, z2));
-        [[-s2 / 2 + 0.030, -s2 / 2 + 0.030], [s2 / 2 - 0.030, -s2 / 2 + 0.030], [-s2 / 2 + 0.030, s2 / 2 - 0.030], [s2 / 2 - 0.030, s2 / 2 - 0.030]].forEach(([lx, lz]) => {
-          grp.add(makeBox(0.040, h2 - 0.035, 0.040, blkWood, x2 + lx, 0, z2 + lz));
+        // Symmetrisk centrering kring (0, 0) i både utdraget och inskjutet läge
+        const x1 = -0.20 * (1 - nestRatio);
+        const x2 =  0.255 * (1 - nestRatio);
+        grp.add(makeRoundedBox(s1, 0.036, s1, blkWood, x1, h1 - 0.036, 0, 0.010));
+        [[-s1 / 2 + 0.04, -s1 / 2 + 0.04], [s1 / 2 - 0.04, -s1 / 2 + 0.04], [-s1 / 2 + 0.04, s1 / 2 - 0.04], [s1 / 2 - 0.04, s1 / 2 - 0.04]].forEach(([lx, lz]) => {
+          grp.add(makeRoundedBox(0.044, h1 - 0.036, 0.044, blkWood, x1 + lx, 0, lz, 0.008));
+        });
+        grp.add(makeRoundedBox(s2, 0.036, s2, blkWood, x2, h2 - 0.036, 0, 0.010));
+        [[-s2 / 2 + 0.035, -s2 / 2 + 0.035], [s2 / 2 - 0.035, -s2 / 2 + 0.035], [-s2 / 2 + 0.035, s2 / 2 - 0.035], [s2 / 2 - 0.035, s2 / 2 - 0.035]].forEach(([lx, lz]) => {
+          grp.add(makeRoundedBox(0.038, h2 - 0.036, 0.038, blkWood, x2 + lx, 0, lz, 0.007));
         });
       } else if (item.type === 'tvbench') {
         // IKEA HEMNES TV-bänk i svartbrun bets (183 x 47 x 57 cm) med 3 öppna fack upptill & 3 lådor med knoppar nedtill
@@ -4363,8 +4641,8 @@
          [-innerW / 2 + 0.028,  innerD / 2 - 0.028], [innerW / 2 - 0.028,  innerD / 2 - 0.028]].forEach(([lx, lz]) => {
           grp.add(makeBox(0.052, h - 0.032, 0.052, hDark, lx, 0, lz));
         });
-        // Lätt utskjutande profilerad toppskiva
-        grp.add(makeBox(w, 0.032, d, hDark, 0, h - 0.032, 0));
+        // Lätt utskjutande mjukt rundad toppskiva
+        grp.add(makeRoundedBox(w, 0.034, d, hDark, 0, h - 0.034, 0, 0.008));
         // Sidopaneler, bakstycke & bottenplatta
         grp.add(makeBox(0.026, bodyH, innerD - 0.04, hDark, -innerW / 2 + 0.028, legH, 0));
         grp.add(makeBox(0.026, bodyH, innerD - 0.04, hDark,  innerW / 2 - 0.028, legH, 0));
@@ -4399,9 +4677,10 @@
           knob.position.set(cx, legH + 0.030 + drawH / 2, fz + 0.016);
           grp.add(knob);
         });
-      } else if (item.type === 'tv') {
-        grp.add(makeBox(w, h, Math.max(0.04, d), darkMat, 0, 0, 0));
-        grp.add(makeBox(w - 0.06, h - 0.06, 0.01, new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.1, metalness: 0.4 }), 0, 0.03, Math.max(0.04, d) / 2 + 0.002));
+      } else if (item.type === 'tv' || item.type === 'tv65' || item.type === 'tv55') {
+        const tvD = Math.max(0.04, d);
+        grp.add(makeRoundedBox(w, h, tvD, darkMat, 0, 0, 0, 0.010));
+        grp.add(makeBox(w - 0.05, h - 0.05, 0.008, new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.12, metalness: 0.35 }), 0, 0.025, tvD / 2 + 0.002, false, false));
       } else if (item.type === 'rug') {
         grp.add(makeBox(w, Math.max(0.015, h), d, mainMat, 0, 0, 0, false, true));
       } else if (item.type === 'monstera') {
@@ -4411,16 +4690,19 @@
         const mossMat = new THREE.MeshStandardMaterial({ color: 0x8b623c, roughness: 0.95 });
         const stemMat = new THREE.MeshStandardMaterial({ color: 0x3b6e38, roughness: 0.7 });
         const leafMat1 = new THREE.MeshStandardMaterial({ color: item.color || '#2f6a39', roughness: 0.42, metalness: 0.04, side: THREE.DoubleSide });
-        const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x3b7d42, roughness: 0.44, metalness: 0.04, side: THREE.DoubleSide });
-        leafMat1.userData.maxEnvIntensity = 0.28;
-        leafMat2.userData.maxEnvIntensity = 0.28;
-
-        // Grå kruka + jord + brun mosspåle
-        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.14, 0.28, 18), potMat);
-        pot.position.y = 0.14; pot.castShadow = true; pot.receiveShadow = true;
+        const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x3c7d41, roughness: 0.45, metalness: 0.04, side: THREE.DoubleSide });
+        leafMat1.userData.maxEnvIntensity = 0.24;
+        leafMat2.userData.maxEnvIntensity = 0.24;
+        // Grå kruka + rundad krukkant + jord (utan Z-fighting) + brun mosspåle
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.14, 0.272, 18), potMat);
+        pot.position.y = 0.136; pot.castShadow = true; pot.receiveShadow = true;
         grp.add(pot);
-        const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.02, 16), soilMat);
-        soil.position.y = 0.27;
+        const potRim = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.011, 8, 20), potMat);
+        potRim.rotation.x = Math.PI / 2;
+        potRim.position.y = 0.274;
+        grp.add(potRim);
+        const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.162, 0.162, 0.010, 16), soilMat);
+        soil.position.y = 0.278;
         grp.add(soil);
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, h * 0.62, 10), mossMat);
         pole.position.set(0.02, 0.25 + h * 0.30, -0.02);
@@ -4749,41 +5031,58 @@
           grp.add(cone);
         });
       } else if (PERSON_TYPES.includes(item.type)) {
-        // Människor i verklig skala (vuxna & barn – asiater) med proportioner som skalar exakt till item.h cm
+        // Människor i verklig skala (vuxna, äldre 78 år & barn – asiater) med naturliga längdanpassade proportioner & mjuka axlar
+        const isElder = item.type === 'person_elder_woman';
         const isChild = item.type === 'person_boy' || item.type === 'person_girl';
-        const isFemale = item.type === 'person_woman' || item.type === 'person_girl';
-        const refH = item.type === 'person_man' ? 1.75 : (item.type === 'person_woman' ? 1.63 : (item.type === 'person_boy' ? 1.25 : 1.20));
-        const sc = h / refH;
+        const isFemale = item.type === 'person_woman' || isElder || item.type === 'person_girl';
+        const targetH = Math.max(0.55, h);
+        // Äldre kvinna har alltid vuxna proportioner även vid 150–155 cm; barn & unga övergår mjukt efter längd
+        const grow = isElder ? 1.0 : THREE.MathUtils.clamp((targetH - 0.85) / 0.78, 0, 1);
 
         const fig = new THREE.Group();
-        const skinMat = new THREE.MeshStandardMaterial({ color: isChild ? 0xeac6a6 : 0xe4be9d, roughness: 0.62 });
-        const hairMat = new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.45, metalness: 0.08 });
-        const eyeMat  = new THREE.MeshBasicMaterial({ color: 0x151518 });
-        const topMat  = new THREE.MeshStandardMaterial({ color: item.color || (isFemale ? '#c48b71' : '#3b5266'), roughness: 0.78 });
+        const skinMat  = new THREE.MeshStandardMaterial({ color: isChild ? 0xebc7a8 : (isElder ? 0xe0ba9a : 0xe4be9d), roughness: 0.62 });
+        skinMat.userData.maxEnvIntensity = 0.16;
+        const noseMat  = new THREE.MeshStandardMaterial({ color: isChild ? 0xe0b592 : 0xd7ab86, roughness: 0.64 });
+        noseMat.userData.maxEnvIntensity = 0.16;
+        const hairMat  = new THREE.MeshStandardMaterial({ color: isElder ? 0x5c616a : 0x16161a, roughness: 0.46, metalness: 0.08 });
+        hairMat.userData.maxEnvIntensity = 0.22;
+        const silverMat = new THREE.MeshStandardMaterial({ color: 0x8d939d, roughness: 0.50, metalness: 0.10 });
+        const eyeMat   = new THREE.MeshBasicMaterial({ color: 0x151518 });
+        const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const mouthMat = new THREE.MeshBasicMaterial({ color: 0x9b5a55 });
+        const blushMat = new THREE.MeshBasicMaterial({ color: 0xe49b93, transparent: true, opacity: isFemale || grow < 0.75 ? 0.30 : 0.12, depthWrite: false });
+        const topMat   = new THREE.MeshStandardMaterial({ color: item.color || (isElder ? '#8f6374' : (isFemale ? '#c48b71' : '#3b5266')), roughness: 0.78 });
+        topMat.userData.maxEnvIntensity = 0.18;
+        const blouseMat = new THREE.MeshStandardMaterial({ color: 0xf4f0e8, roughness: 0.75 });
+        blouseMat.userData.maxEnvIntensity = 0.16;
         const pantsMat = new THREE.MeshStandardMaterial({
-          color: item.type === 'person_man' ? 0x262c35 : (item.type === 'person_woman' ? 0x3b4048 : (item.type === 'person_boy' ? 0x2f3b4c : 0x4b3f52)),
+          color: item.type === 'person_man' ? 0x262c35 : (isElder ? 0x353940 : (item.type === 'person_woman' ? 0x3b4048 : (item.type === 'person_boy' ? 0x2f3b4c : 0x4b3f52))),
           roughness: 0.84
         });
-        const shoeMat = new THREE.MeshStandardMaterial({ color: isChild ? 0xf2f2ee : 0x24262b, roughness: 0.65 });
+        pantsMat.userData.maxEnvIntensity = 0.16;
+        const shoeMat = new THREE.MeshStandardMaterial({ color: (!isElder && grow < 0.85) ? 0xf2f2ee : 0x24262b, roughness: 0.65 });
 
-        // Proportioner baserade på refH så att hjässan landar exakt vid refH (och skalas med sc till exakt h)
-        const shoeH   = refH * 0.045;
-        const legH    = refH * (isChild ? 0.39 : 0.445);
-        const torsoH  = refH * (isChild ? 0.315 : 0.305);
-        const neckH   = refH * 0.035;
-        const headR   = refH * (isChild ? 0.090 : 0.068);
-        const hipY    = shoeH + legH;
-        const shoulderY = hipY + torsoH;
-        const headY   = shoulderY + neckH + headR * 0.92;
-        const shoulderW = refH * (isChild ? 0.22 : (isFemale ? 0.215 : 0.245));
-        const hipW      = refH * (isChild ? 0.18 : (isFemale ? 0.195 : 0.19));
-        const legX      = hipW * 0.30;
-        const legR      = refH * (isChild ? 0.043 : 0.040);
+        // Anatomiska proportioner beräknade direkt från verklig längd targetH så hjässan alltid landar exakt vid targetH
+        const headR     = THREE.MathUtils.lerp(0.088, isFemale ? 0.104 : 0.112, grow) * (0.94 + Math.min(targetH, 2.0) * 0.035);
+        const headY     = targetH - headR * 1.12;
+        const neckH     = THREE.MathUtils.lerp(0.025, 0.052, grow);
+        const shoulderY = headY - headR * 0.92 - neckH;
+        const shoeH     = THREE.MathUtils.lerp(0.042, isElder ? 0.058 : 0.072, grow);
+        const bodyStack = Math.max(0.24, shoulderY - shoeH);
+        const legFrac   = THREE.MathUtils.lerp(0.51, isElder ? 0.56 : 0.59, grow);
+        const legH      = bodyStack * legFrac;
+        const torsoH    = bodyStack * (1 - legFrac);
+        const hipY      = shoeH + legH;
+        const shoulderW = THREE.MathUtils.lerp(0.24, isElder ? 0.34 : (isFemale ? 0.36 : 0.43), grow) * (0.94 + Math.max(0, targetH - 1.6) * 0.18);
+        const hipW      = THREE.MathUtils.lerp(0.20, isElder ? 0.32 : (isFemale ? 0.33 : 0.32), grow) * (0.94 + Math.max(0, targetH - 1.6) * 0.15);
+        const legX      = hipW * 0.28;
+        const legR      = THREE.MathUtils.lerp(0.043, isFemale ? 0.058 : 0.066, grow);
+        const shoeLen   = THREE.MathUtils.lerp(0.155, isFemale ? 0.220 : 0.255, grow);
 
         // Skor & ben
         [-legX, legX].forEach(lx => {
-          fig.add(makeBox(legR * 2.1, shoeH, refH * 0.145, shoeMat, lx, 0, refH * 0.025));
-          const leg = new THREE.Mesh(new THREE.CylinderGeometry(legR * 1.08, legR * 0.86, legH, 14), pantsMat);
+          fig.add(makeRoundedBox(legR * 2.0, shoeH, shoeLen, shoeMat, lx, 0, shoeLen * 0.18, 0.014));
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(legR * 1.06, legR * 0.84, legH, 14), pantsMat);
           leg.position.set(lx, shoeH + legH / 2, 0);
           leg.castShadow = true;
           leg.receiveShadow = true;
@@ -4792,78 +5091,162 @@
 
         // Höft / kjol (tjej) eller byxlinning
         if (item.type === 'person_girl') {
-          const skirt = new THREE.Mesh(new THREE.CylinderGeometry(hipW * 0.56, hipW * 0.86, refH * 0.16, 18), topMat);
-          skirt.position.set(0, hipY - refH * 0.02, 0);
+          const flare = THREE.MathUtils.lerp(1.56, 1.32, grow);
+          const skirtH = THREE.MathUtils.lerp(torsoH * 0.56, torsoH * 0.62, grow);
+          const skirt = new THREE.Mesh(new THREE.CylinderGeometry(hipW * 0.56, hipW * 0.56 * flare, skirtH, 18), topMat);
+          skirt.position.set(0, hipY - skirtH * 0.15, 0);
           skirt.castShadow = true;
           fig.add(skirt);
         } else {
-          fig.add(makeBox(hipW * 1.05, refH * 0.08, refH * 0.115, pantsMat, 0, hipY - refH * 0.04, 0));
+          fig.add(makeRoundedBox(hipW * 1.04, torsoH * 0.24, hipW * 0.60, pantsMat, 0, hipY - torsoH * 0.12, 0, 0.018));
         }
 
-        // Överkropp (mjukt rundad bål)
-        const torsoGeo = new THREE.CylinderGeometry(shoulderW * 0.46, hipW * 0.46, torsoH, 16);
-        torsoGeo.scale(1.12, 1, 0.64);
+        // Överkropp (mjukt rundad bål + välvd axelkupa så övergången till armarna blir helt naturlig)
+        const torsoGeo = new THREE.CylinderGeometry(shoulderW * 0.44, hipW * 0.46, torsoH, 16);
+        torsoGeo.scale(1.08, 1, 0.64);
         const torso = new THREE.Mesh(torsoGeo, topMat);
         torso.position.set(0, hipY + torsoH / 2, 0);
         torso.castShadow = true;
         torso.receiveShadow = true;
         fig.add(torso);
 
-        // Armar & händer
-        const armLen = torsoH * 1.02;
-        const armR = refH * (isChild ? 0.032 : 0.029);
+        const shoulderBridge = new THREE.Mesh(new THREE.SphereGeometry(shoulderW * 0.48, 16, 10), topMat);
+        shoulderBridge.scale.set(1.04, 0.34, 0.60);
+        shoulderBridge.position.set(0, shoulderY - 0.008, 0);
+        shoulderBridge.castShadow = true;
+        fig.add(shoulderBridge);
+
+        // Äldre kvinna 78 år: elegant krämvit blus & pärlknappar mitt fram på koftan
+        if (isElder) {
+          const vPanel = makeRoundedBox(shoulderW * 0.26, torsoH * 0.72, 0.014, blouseMat, 0, hipY + torsoH * 0.26, shoulderW * 0.275, 0.005, false, false);
+          fig.add(vPanel);
+          const pearlMat = new THREE.MeshStandardMaterial({ color: 0xfafaf5, roughness: 0.25, metalness: 0.15 });
+          [0.36, 0.52, 0.68].forEach(frac => {
+            const btn = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6), pearlMat);
+            btn.position.set(shoulderW * 0.145, hipY + torsoH * frac, shoulderW * 0.285);
+            fig.add(btn);
+          });
+        }
+
+        // Mjukt integrerade axlar, armar & händer
+        const armLen = Math.max(0.14, torsoH * 0.98);
+        const armR = THREE.MathUtils.lerp(0.030, isFemale ? 0.040 : 0.046, grow);
         [-1, 1].forEach(side => {
-          const ax = side * (shoulderW * 0.54 + armR * 0.45);
-          const arm = new THREE.Mesh(new THREE.CylinderGeometry(armR * 1.05, armR * 0.82, armLen, 12), topMat);
-          arm.position.set(ax, shoulderY - armLen * 0.48, 0);
-          arm.rotation.z = side * 0.07;
+          const ax = side * (shoulderW * 0.44 + armR * 0.24);
+          const shoulder = new THREE.Mesh(new THREE.SphereGeometry(armR * 1.06, 10, 10), topMat);
+          shoulder.position.set(ax * 0.95, shoulderY - armR * 0.35, 0);
+          shoulder.castShadow = true;
+          fig.add(shoulder);
+
+          const arm = new THREE.Mesh(new THREE.CylinderGeometry(armR * 1.02, armR * 0.78, armLen, 12), topMat);
+          arm.position.set(ax, shoulderY - armLen * 0.50 - armR * 0.25, 0);
+          arm.rotation.z = side * 0.05;
           arm.castShadow = true;
           fig.add(arm);
-          const hand = new THREE.Mesh(new THREE.SphereGeometry(armR * 0.98, 10, 10), skinMat);
-          hand.position.set(ax + side * 0.025 * refH, shoulderY - armLen - armR * 0.3, 0);
+
+          const hand = new THREE.Mesh(new THREE.SphereGeometry(armR * 0.94, 10, 10), skinMat);
+          hand.position.set(ax + side * armLen * 0.05, shoulderY - armLen - armR * 0.42, 0);
           fig.add(hand);
         });
 
         // Hals & huvud
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(headR * 0.42, headR * 0.48, neckH + headR * 0.3, 12), skinMat);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(headR * 0.40, headR * 0.46, neckH + headR * 0.35, 12), skinMat);
         neck.position.set(0, shoulderY + neckH * 0.5, 0);
         fig.add(neck);
 
-        const head = new THREE.Mesh(new THREE.SphereGeometry(headR, 18, 16), skinMat);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(headR, 20, 16), skinMat);
         head.scale.set(0.95, 1.06, 0.96);
         head.position.set(0, headY, 0);
         head.castShadow = true;
         fig.add(head);
 
-        // Ögon (framåt = +Z)
-        [-headR * 0.34, headR * 0.34].forEach(ex => {
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.095, 8, 8), eyeMat);
-          eye.scale.set(1.25, 0.72, 0.6);
-          eye.position.set(ex, headY + headR * 0.05, headR * 0.89);
+        // Ansiktsdrag (framåt = +Z) – tydligt synliga ovanför mun och under hårlinjen
+        [-1, 1].forEach(side => {
+          const ex = side * headR * 0.32;
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.102, 10, 8), eyeMat);
+          eye.scale.set(1.18, 0.78, 0.55);
+          eye.position.set(ex, headY + headR * 0.02, headR * 0.895);
           fig.add(eye);
+          const glint = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.032, 6, 6), glintMat);
+          glint.position.set(ex + headR * 0.03, headY + headR * 0.055, headR * 0.948);
+          fig.add(glint);
+
+          const brow = new THREE.Mesh(new THREE.BoxGeometry(headR * 0.25, headR * 0.034, headR * 0.04), hairMat);
+          brow.position.set(ex, headY + headR * 0.19, headR * 0.905);
+          brow.rotation.z = side > 0 ? -0.06 : 0.06;
+          fig.add(brow);
+
+          const cheek = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.115, 8, 6), blushMat);
+          cheek.scale.set(1.15, 0.72, 0.28);
+          cheek.position.set(side * headR * 0.50, headY - headR * 0.18, headR * 0.81);
+          fig.add(cheek);
         });
 
-        // Svart hår (anpassat för man, kvinna, kille och tjej)
+        // Näsa & vänligt leende
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.072, 10, 8), noseMat);
+        nose.scale.set(0.85, 0.80, 1.05);
+        nose.position.set(0, headY - headR * 0.13, headR * 0.955);
+        fig.add(nose);
+
+        const smile = new THREE.Mesh(new THREE.TorusGeometry(headR * 0.155, headR * 0.023, 6, 14, Math.PI * 0.76), mouthMat);
+        smile.position.set(0, headY - headR * 0.22, headR * 0.915);
+        smile.rotation.set(0.14, 0, Math.PI * 1.12);
+        fig.add(smile);
+
+        // Tunna, eleganta glasögon för äldre kvinna 78 år
+        if (isElder) {
+          const glassFrameMat = new THREE.MeshStandardMaterial({ color: 0x8a6d4b, roughness: 0.35, metalness: 0.65 });
+          [-1, 1].forEach(side => {
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(headR * 0.20, headR * 0.017, 6, 16), glassFrameMat);
+            rim.scale.set(1.12, 0.88, 1);
+            rim.position.set(side * headR * 0.32, headY + headR * 0.01, headR * 0.96);
+            fig.add(rim);
+            const templeArm = makeBox(headR * 0.025, headR * 0.025, headR * 0.85, glassFrameMat, side * headR * 0.60, headY + headR * 0.01, headR * 0.52, false, false);
+            fig.add(templeArm);
+          });
+          fig.add(makeBox(headR * 0.20, headR * 0.024, headR * 0.024, glassFrameMat, 0, headY + headR * 0.03, headR * 0.97, false, false));
+        }
+
+        // Hår – lutat bakåt så pannan, ögonbrynen och hela ansiktet förblir helt fria
         const hairCap = new THREE.Mesh(
-          new THREE.SphereGeometry(headR * 1.045, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
+          new THREE.SphereGeometry(headR * 1.04, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.52),
           hairMat
         );
-        hairCap.scale.set(0.97, 1.06, 0.99);
-        hairCap.position.set(0, headY + headR * 0.05, -headR * 0.05);
+        hairCap.scale.set(0.98, 1.07, 1.00);
+        hairCap.rotation.x = -0.46;
+        hairCap.position.set(0, headY + headR * 0.04, -headR * 0.04);
         hairCap.castShadow = true;
         fig.add(hairCap);
 
-        if (isFemale) {
-          // Längre svart hår bakåt och längs sidorna
-          const hairLen = isChild ? headR * 2.1 : headR * 2.8;
-          const backHair = new THREE.Mesh(new THREE.CylinderGeometry(headR * 0.96, headR * 1.05, hairLen, 16), hairMat);
-          backHair.scale.set(0.96, 1, 0.55);
-          backHair.position.set(0, headY - hairLen * 0.40, -headR * 0.45);
+        [-1, 1].forEach(side => {
+          const temple = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.22, 10, 8), isElder ? silverMat : hairMat);
+          temple.scale.set(0.75, 1.05, 0.90);
+          temple.position.set(side * headR * 0.62, headY + headR * 0.44, headR * 0.48);
+          fig.add(temple);
+        });
+
+        if (isElder) {
+          // Silverstrimmigt uppsatt hår i en nätt låg knut i nacken
+          const backUpdo = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.98, 14, 12), hairMat);
+          backUpdo.scale.set(0.96, 0.92, 0.62);
+          backUpdo.position.set(0, headY - headR * 0.06, -headR * 0.42);
+          fig.add(backUpdo);
+          const bun = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.44, 14, 12), silverMat);
+          bun.scale.set(1.05, 0.92, 0.86);
+          bun.position.set(0, headY - headR * 0.16, -headR * 0.95);
+          bun.castShadow = true;
+          fig.add(bun);
+        } else if (isFemale) {
+          // Längre svart hår bakåt och snyggt bakom kinderna
+          const hairLen = THREE.MathUtils.lerp(headR * 2.1, headR * 2.9, grow);
+          const backHair = new THREE.Mesh(new THREE.CylinderGeometry(headR * 0.96, headR * 1.06, hairLen, 16), hairMat);
+          backHair.scale.set(0.96, 1, 0.56);
+          backHair.position.set(0, headY - hairLen * 0.39, -headR * 0.45);
           backHair.castShadow = true;
           fig.add(backHair);
-          [-headR * 0.76, headR * 0.76].forEach(hx => {
-            const sideLock = new THREE.Mesh(new THREE.CylinderGeometry(headR * 0.26, headR * 0.22, hairLen * 0.78, 10), hairMat);
-            sideLock.position.set(hx, headY - hairLen * 0.32, headR * 0.02);
+          [-headR * 0.78, headR * 0.78].forEach(hx => {
+            const sideLock = new THREE.Mesh(new THREE.CylinderGeometry(headR * 0.22, headR * 0.19, hairLen * 0.74, 10), hairMat);
+            sideLock.position.set(hx, headY - hairLen * 0.31, -headR * 0.12);
             fig.add(sideLock);
           });
         } else {
@@ -4874,7 +5257,6 @@
           fig.add(backShort);
         }
 
-        fig.scale.setScalar(sc);
         grp.add(fig);
       } else {
         // Generisk / egen möbel med exakta yttermått
@@ -4891,6 +5273,13 @@
       return grp;
     }
 
+    // Begär uppdatering av den bakade huvudskuggkartan endast när scenen faktiskt ändras
+    function requestShadowUpdate() {
+      if (renderer && renderer.shadowMap) {
+        renderer.shadowMap.needsUpdate = true;
+      }
+    }
+
     function syncAllFurniture() {
       furnitureMeshes.forEach(mesh => furnitureGroup.remove(mesh));
       furnitureMeshes.clear();
@@ -4905,6 +5294,7 @@
       syncPersonLabels();
       rebuildSceneCaches();
       updateEnvironmentBrightness(lastDayFactor);
+      requestShadowUpdate();
     }
 
     function rebuildFurnitureItem(id) {
@@ -4920,6 +5310,7 @@
       if (PERSON_TYPES.includes(item.type)) syncPersonLabels();
       rebuildSceneCaches();
       updateEnvironmentBrightness(lastDayFactor);
+      requestShadowUpdate();
     }
 
     function updateSelectionRing() {
@@ -5034,7 +5425,7 @@
           const c = STATIC_COLLIDERS[i];
           if (yMax <= c[4] + 0.02 || yMin >= c[5] - 0.02) continue;
           // Tillåt väggmonterad TV & smala väggobjekt att ligga tätt mot vägg (4 cm marginal)
-          const pad = item.type === 'tv' ? 0.04 : 0;
+          const pad = (item.type === 'tv' || item.type === 'tv65' || item.type === 'tv55') ? 0.04 : 0;
           if (satRectsOverlap(fp, makeAABBPoly(c[0] + pad, c[1] + pad, c[2] - pad, c[3] - pad))) {
             return true;
           }
@@ -5394,6 +5785,7 @@
             }
             updateSelectionRing();
             updateInspectorReadout();
+            if ((frameCounter & 3) === 0) requestShadowUpdate();
           }
           return;
         }
@@ -5412,6 +5804,7 @@
         if (isDraggingItem && dragSnapshotPushed) {
           isPassingThrough = false;
           if (selectionRing) selectionRing.material.color.setHex(0x2f3e36);
+          requestShadowUpdate();
           saveState();
         }
 
@@ -5569,6 +5962,28 @@
             };
             state.furniture = state.furniture.map(f => syncV252[f.id] ? { ...f, ...syncV252[f.id] } : f);
           }
+          // Engångssynk för v1.27.8: Uppgradera TV i Sovrum 1 till 65" (120 cm upp) & lägg till 55" TV i 1/2-Rum 1
+          if (!data.settings || !data.settings.tvsV278Synced) {
+            state.furniture = state.furniture.map(f => f.id === 'def-tv-bed1'
+              ? { ...f, type: 'tv65', name: 'TV 65"', w: 145, d: 6, h: 83, y: 1.20 }
+              : f
+            );
+            if (!state.furniture.some(f => f.id === 'def-tv-bed1')) {
+              const tvBedDef = DEFAULT_FURNITURE.find(f => f.id === 'def-tv-bed1');
+              if (tvBedDef) state.furniture.push(JSON.parse(JSON.stringify(tvBedDef)));
+            }
+            if (!state.furniture.some(f => f.id === 'def-tv-rum1')) {
+              const tvRum1Def = DEFAULT_FURNITURE.find(f => f.id === 'def-tv-rum1');
+              if (tvRum1Def) state.furniture.push(JSON.parse(JSON.stringify(tvRum1Def)));
+            }
+          }
+          // Engångssynk för v1.28.2: Centrera satsbordet exakt mellan TV-bänk & soffa
+          if (!data.settings || !data.settings.ctableCenteredV282) {
+            state.furniture = state.furniture.map(f => f.id === 'def-ctable'
+              ? { ...f, x: 6.54, z: 10.87 }
+              : f
+            );
+          }
         } else {
           state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
         }
@@ -5592,6 +6007,8 @@
           state.carsV25Added = true;
           state.layoutV26Synced = true;
           state.layoutV252Synced = true;
+          state.tvsV278Synced = true;
+          state.ctableCenteredV282 = true;
           if (data.settings.chargerMode === 'charging' || data.settings.chargerMode === 'holstered') {
             state.chargerMode = data.settings.chargerMode;
           }
@@ -5634,6 +6051,8 @@
             carsV25Added: true,
             layoutV26Synced: true,
             layoutV252Synced: true,
+            tvsV278Synced: true,
+            ctableCenteredV282: true,
             chargerMode: state.chargerMode,
             chargingCarId: state.chargingCarId,
             sunHour: state.sunHour,
@@ -6037,6 +6456,7 @@
       const dot = document.getElementById('roof-dot');
       dot.className = visible ? 'w-2 h-2 rounded-full bg-emerald-600' : 'w-2 h-2 rounded-full bg-amber-500';
       updateIndoorLights();
+      requestShadowUpdate();
     }
 
     function updateWetTileSize(cm) {
@@ -6342,6 +6762,7 @@
           const mesh = furnitureMeshes.get(item.id);
           if (mesh) mesh.rotation.y = THREE.MathUtils.degToRad(item.rot);
           if (CAR_TYPES.includes(item.type) && state.chargingCarId === item.id) updateChargerCable();
+          requestShadowUpdate();
           updateInspectorReadout();
           saveState();
         };
@@ -6379,10 +6800,11 @@
           const baseY = item.outdoor ? 0.02 : (item.shed ? 0.145 : H.FLOOR_Y + item.y);
           mesh.position.y = baseY;
         }
+        requestShadowUpdate();
         saveState();
       };
 
-      // Alex-hurtsar i sidled
+      // Alex-hurtsar i sidledes
       const bindAlexSlider = (id, key, valId) => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -6556,6 +6978,7 @@
       chkNeighbors.onchange = (e) => {
         state.showNeighbors = e.target.checked;
         if (neighborsGroup) neighborsGroup.visible = state.showNeighbors;
+        requestShadowUpdate();
         saveState();
       };
 
@@ -6898,6 +7321,7 @@
         const hiddenByRoof = state.roofVisible && isInsideHouse;
         if (hiddenByRoof || camCtrl.radius > 45) {
           el.style.opacity = '0';
+          el.style.visibility = 'hidden';
           return;
         }
         const baseY = item.outdoor ? 0.02 : (item.shed ? 0.145 : H.FLOOR_Y + (item.y || 0));
@@ -6905,10 +7329,12 @@
         tmpVec.set(item.x, headTopY, item.z).project(camera);
         if (tmpVec.z > 1) {
           el.style.opacity = '0';
+          el.style.visibility = 'hidden';
           return;
         }
         el.style.left = `${(tmpVec.x * 0.5 + 0.5) * w}px`;
         el.style.top = `${(-tmpVec.y * 0.5 + 0.5) * h}px`;
+        el.style.visibility = 'visible';
         el.style.opacity = '1';
       });
     }
@@ -6924,15 +7350,18 @@
         const visible = !state.firstPerson && state.showLabels && (isOutdoor || !state.roofVisible) && camCtrl.radius < 42;
         if (!visible) {
           el.style.opacity = '0';
+          el.style.visibility = 'hidden';
           return;
         }
         tmpVec.set(r.cx, H.FLOOR_Y + 0.15, r.cz).project(camera);
         if (tmpVec.z > 1) {
           el.style.opacity = '0';
+          el.style.visibility = 'hidden';
           return;
         }
         el.style.left = `${(tmpVec.x * 0.5 + 0.5) * w}px`;
         el.style.top = `${(-tmpVec.y * 0.5 + 0.5) * h}px`;
+        el.style.visibility = 'visible';
         el.style.opacity = '1';
       });
     }
@@ -7077,19 +7506,16 @@
       moonGrp.add(moonHalo);
       moonMesh = moonGrp;
       skyGroup.add(moonMesh);
-      // Mjuka 3D-moln i lager (högre upp så de aldrig skär grannhus eller tak)
+      // Mjuka 3D-moln i lager (lättviktigt material utan PBR-ljusberäkning mot inomhuslamporna)
       cloudsGroup = new THREE.Group();
-      cloudSharedMat = new THREE.MeshStandardMaterial({
+      cloudSharedMat = new THREE.MeshBasicMaterial({
         color: 0xf7f9fc,
-        emissive: 0x1b2333,
-        emissiveIntensity: 0.10,
-        roughness: 0.96,
-        metalness: 0.0,
         transparent: true,
         opacity: 0.78,
-        depthWrite: false
+        depthWrite: false,
+        fog: false
       });
-      const sharedCloudGeo = new THREE.IcosahedronGeometry(1, 2);
+      const sharedCloudGeo = new THREE.IcosahedronGeometry(1, 1);
       const cloudDefs = [
         [-56, 62, -72, 1.35], [-18, 68, -88, 1.55], [24, 64, -82, 1.25],
         [64, 70, -66, 1.40], [-82, 58, -28, 1.20], [82, 62, -18, 1.30],
@@ -7280,6 +7706,7 @@
       lastDayFactor = dayFactor;
       updateEnvironmentBrightness(dayFactor);
       updateIndoorLights();
+      requestShadowUpdate();
     }
 
     function rebuildSceneCaches() {
@@ -7311,8 +7738,8 @@
         mat.envMapIntensity = Math.min(envInten, cap);
       }
       if (MATS.intWall) MATS.intWall.emissiveIntensity = 0.08 * dayFactor;
-      if (MATS.ceiling) MATS.ceiling.emissiveIntensity = 0.15 * dayFactor;
-      if (MATS.ceilingBath) MATS.ceilingBath.emissiveIntensity = 0.15 * dayFactor;
+      if (MATS.ceiling) MATS.ceiling.emissiveIntensity = 0.26 * dayFactor;
+      if (MATS.ceilingBath) MATS.ceilingBath.emissiveIntensity = 0.26 * dayFactor;
     }
 
     function updateIndoorLights() {
@@ -7351,6 +7778,11 @@
         pt.color.copy(tmpWarmLightColor);
         pt.intensity = isOn ? (pt.userData.baseIntensity || 0.90) * (0.55 + eveningBoost * 0.85) : 0;
       }
+
+      if (regnskurFabricMat) {
+        const sr1On = state.roomLights['sovrum1'] !== false;
+        regnskurFabricMat.emissiveIntensity = sr1On ? (0.34 + eveningBoost * 0.34) : 0.0;
+      }
     }
 
     /* =========================================================================
@@ -7371,9 +7803,10 @@
       renderer.setSize(initW, initH, false);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.autoUpdate = false;
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.86;
+      renderer.toneMappingExposure = 0.90;
       wrap.appendChild(renderer.domElement);
 
       // Procedurell HDRI-miljö för äkta reflektioner på billack, fönster, krom & rostfritt stål
@@ -7388,8 +7821,10 @@
       sunLight = new THREE.DirectionalLight(0xfff1d6, 1.65);
       sunLight.position.set(22, 34, 18);
       sunLight.castShadow = true;
-      sunLight.shadow.mapSize.width = 2048;
-      sunLight.shadow.mapSize.height = 2048;
+      const isTouchDev = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints > 0);
+      const shadowRes = isTouchDev ? 1024 : 2048;
+      sunLight.shadow.mapSize.width = shadowRes;
+      sunLight.shadow.mapSize.height = shadowRes;
       sunLight.shadow.camera.near = 2;
       sunLight.shadow.camera.far = 140;
       const d = 48;
@@ -7423,6 +7858,7 @@
       updateIndoorLights();
       doorsGroup.visible = state.showDoors;
       neighborsGroup.visible = state.showNeighbors;
+      requestShadowUpdate();
 
       camCtrl = new SmoothCameraController(camera, renderer.domElement);
       if (!state.showNeighbors) {

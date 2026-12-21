@@ -819,17 +819,17 @@
     </div>
 
     <!-- Flikar -->
-    <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-black/5 mb-3">
+    <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-black/5 mb-3 shrink-0">
       <button data-tab="catalog" class="tab-btn active py-1.5 rounded-lg text-xs font-medium bg-white text-[#1c2421] shadow-sm">Katalog</button>
       <button data-tab="custom" class="tab-btn py-1.5 rounded-lg text-xs font-medium text-[#5c6b64]">Egen möbel</button>
       <button data-tab="scenes" class="tab-btn py-1.5 rounded-lg text-xs font-medium text-[#5c6b64]">Scener</button>
     </div>
 
     <!-- Flik 1: Katalog -->
-    <div id="tab-catalog" class="tab-content flex-1 overflow-y-auto space-y-2">
-      <input id="catalog-search" type="search" placeholder="Sök objekt i katalogen..." class="w-full px-3 py-1.5 rounded-xl bg-white/90 border border-black/10 text-xs text-[#1c2421] placeholder-[#5c6b64] outline-none focus:border-[#2f3e36]" />
-      <div id="catalog-cats" class="flex flex-wrap gap-1 pb-0.5"></div>
-      <div id="catalog-grid" class="grid grid-cols-2 gap-2"></div>
+    <div id="tab-catalog" class="tab-content flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <input id="catalog-search" type="search" placeholder="Sök objekt i katalogen..." class="shrink-0 w-full px-3 py-1.5 rounded-xl bg-white/90 border border-black/10 text-xs text-[#1c2421] placeholder-[#5c6b64] outline-none focus:border-[#2f3e36]" />
+      <div id="catalog-cats" class="shrink-0 flex flex-wrap gap-1 pb-0.5"></div>
+      <div id="catalog-grid" class="flex-1 min-h-0 overflow-y-auto grid grid-cols-2 gap-2 content-start pr-0.5"></div>
     </div>
 
     <!-- Flik 2: Skapa egen möbel med exakta cm-mått -->
@@ -7707,6 +7707,22 @@
           roomsList.appendChild(btn);
         });
       }
+
+      // 2) Flikar i Möblera (Katalog, Egen möbel & Scener)
+      document.querySelectorAll('#drawer-furniture .tab-btn').forEach(btn => {
+        btn.onclick = () => {
+          const targetTab = btn.dataset.tab;
+          document.querySelectorAll('#drawer-furniture .tab-btn').forEach(b => {
+            const act = b.dataset.tab === targetTab;
+            b.className = act
+              ? 'tab-btn active py-1.5 rounded-lg text-xs font-medium bg-white text-[#1c2421] shadow-sm'
+              : 'tab-btn py-1.5 rounded-lg text-xs font-medium text-[#5c6b64]';
+          });
+          document.querySelectorAll('#drawer-furniture .tab-content').forEach(tc => {
+            tc.classList.toggle('hidden', tc.id !== 'tab-' + targetTab);
+          });
+        };
+      });
 
       // 3) Sökbar, kategoriserad & alfabetisk möbelkatalog (A–Ö)
       const CATALOG_CATEGORIES = [

@@ -838,7 +838,8 @@
 
     <!-- Flik 1: Katalog -->
     <div id="tab-catalog" class="tab-content flex-1 overflow-y-auto space-y-2">
-      <p class="text-[11px] text-[#5c6b64] mb-1">Tryck på en möbel för att placera den. Klicka och dra i 3D för att flytta.</p>
+      <input id="catalog-search" type="search" placeholder="Sök objekt i katalogen..." class="w-full px-3 py-1.5 rounded-xl bg-white/90 border border-black/10 text-xs text-[#1c2421] placeholder-[#5c6b64] outline-none focus:border-[#2f3e36]" />
+      <div id="catalog-cats" class="flex flex-wrap gap-1 pb-0.5"></div>
       <div id="catalog-grid" class="grid grid-cols-2 gap-2"></div>
     </div>
 
@@ -1091,7 +1092,7 @@
       { type: 'toaster',       name: 'Brödrost',               w: 28, d: 18, h: 19,  color: '#cfd5dc', icon: '🍞' },
       { type: 'knifeblock',    name: 'Magnetiskt knivställ',   w: 26, d: 12, h: 24,  color: '#9c7348', icon: '🔪' },
       { type: 'airpurifier',   name: 'Luftrenare',             w: 28, d: 28, h: 52,  color: '#f5f6f7', icon: '💨' },
-      { type: 'heater',        name: 'Portabelt värmeelement', w: 46, d: 24, h: 64,  color: '#f4f4f2', icon: '🌡️' },
+      { type: 'heater',        name: 'Mill CO1200WIFI3 element', w: 62, d: 24, h: 39, color: '#f6f6f4', icon: '🌡️' },
       { type: 'laundryrack',   name: 'Klädhängarställ (tvätt)',w: 174, d: 55, h: 105, color: '#22252a', icon: '🧺' },
       // Steg 7: Teknik, inredning & uteplats
       { type: 'mbp16',         name: '16" MacBook Pro',        w: 36, d: 25, h: 24,  color: '#2b2f36', icon: '💻' },
@@ -5908,20 +5909,37 @@
         const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.005, r * 1.005, h * 0.28, 22), new THREE.MeshStandardMaterial({ color: 0xd9dde2, roughness: 0.78 }));
         band.position.y = h * 0.26; grp.add(band);
       } else if (item.type === 'heater') {
-        // Portabelt vitt oljefyllt värmeelement med ribbor, kontrollpanel & små hjul
-        const hWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f4f4f2', roughness: 0.35, metalness: 0.1 });
-        [[-w * 0.34, 0], [w * 0.34, 0]].forEach(([hx, hz]) => {
-          grp.add(makeBox(0.035, 0.03, d * 0.92, darkMat, hx, 0.025, hz));
-          [-d * 0.36, d * 0.36].forEach(wz => {
-            const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.018, 12), darkMat);
-            wh.rotation.z = Math.PI / 2; wh.position.set(hx, 0.022, wz); grp.add(wh);
-          });
+        // Mill CO1200WIFI3 WiFi portabelt värmeelement (62 x 24 x 38,5 cm) – rundad vit frontpanel, svart mittkärna & aluminiumfot
+        const millWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f6f6f4', roughness: 0.28, metalness: 0.04 });
+        const millBlack = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.42, metalness: 0.25 });
+        const aluMat = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.30, metalness: 0.72 });
+        // Karakteristisk slank aluminiumbåge som fot (öppen ram med två uppåtsvängda ben)
+        [-d * 0.42, d * 0.42].forEach(fz => {
+          grp.add(makeRoundedBox(w * 0.88, 0.014, 0.022, aluMat, 0, 0, fz, 0.004));
         });
-        for (let i = -3; i <= 3; i++) {
-          grp.add(makeRoundedBox(0.032, h - 0.11, d * 0.56, hWhite, i * (w * 0.115), 0.075, 0, 0.010));
-        }
-        grp.add(makeRoundedBox(0.06, h - 0.10, d * 0.60, hWhite, w * 0.43, 0.07, 0, 0.012));
-        grp.add(makeBox(0.012, 0.12, 0.06, darkMat, w * 0.46, h * 0.68, 0, false, false));
+        [-w * 0.43, w * 0.43].forEach(fx => {
+          grp.add(makeRoundedBox(0.022, 0.014, d * 0.88, aluMat, fx, 0, 0, 0.004));
+          const footLeg = makeRoundedBox(0.022, 0.068, 0.032, aluMat, fx, 0.008, 0, 0.005);
+          footLeg.rotation.z = fx > 0 ? 0.14 : -0.14;
+          grp.add(footLeg);
+        });
+        // Svart rundad mittkärna (synlig på sidor, topp & botten som luftutsläpp)
+        const bodyY = 0.055;
+        const bodyH = Math.max(0.28, h - 0.055);
+        grp.add(makeRoundedBox(w - 0.008, bodyH, 0.088, millBlack, 0, bodyY, 0, 0.036));
+        // Luftgallerspringa längs ovansidan
+        grp.add(makeBox(w * 0.78, 0.008, 0.026, darkMat, 0, bodyY + bodyH - 0.002, 0, false, false));
+        // Mjukt rundad vit fram- & bakpanel (Mill-signaturdesign)
+        grp.add(makeRoundedBox(w - 0.012, bodyH - 0.012, 0.020, millWhite, 0, bodyY + 0.006, 0.044, 0.028));
+        grp.add(makeRoundedBox(w - 0.012, bodyH - 0.012, 0.020, millWhite, 0, bodyY + 0.006, -0.044, 0.028));
+        // Diskret termostatvred & WiFi-indikator på höger svart gavel
+        const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.016, 14), aluMat);
+        knob.rotation.z = Math.PI / 2;
+        knob.position.set(w / 2 - 0.002, bodyY + bodyH * 0.36, 0);
+        grp.add(knob);
+        const led = new THREE.Mesh(new THREE.SphereGeometry(0.005, 8, 6), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        led.position.set(w / 2 - 0.002, bodyY + bodyH * 0.48, 0);
+        grp.add(led);
       } else if (item.type === 'laundryrack') {
         // Utfälld svart torkställning för tvätt med X-ben, mittsektion & två utfällbara vingar
         const metalMat = new THREE.MeshStandardMaterial({ color: item.color || '#22252a', roughness: 0.36, metalness: 0.55 });
@@ -7652,66 +7670,47 @@
         const chkSnap = document.getElementById('chk-snap');
         if (chkSnap) chkSnap.checked = state.snapEnabled;
       };
-      const snapBtn = document.getElementById('btn-toggle-snap');
-      if (snapBtn) {
-        snapBtn.onclick = () => {
-          state.snapEnabled = !state.snapEnabled;
-          syncSnapUI();
-          saveState();
-        };
-      }
-      syncSnapUI();
 
-      // 1) Rumshopp (Hoppa till rum)
-      const roomsList = document.getElementById('rooms-list');
-      if (roomsList) {
-        roomsList.innerHTML = '';
-        ROOMS.forEach(r => {
-          const btn = document.createElement('button');
-          btn.className = 'w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-black/[0.04] hover:bg-black/[0.08] text-left pill-btn';
-          btn.innerHTML = `<span class="text-xs font-semibold text-[#1c2421]">${r.name}</span><span class="text-[11px] text-[#5c6b64]">${r.area}</span>`;
-          btn.onclick = () => {
-            if (state.firstPerson) {
-              fpState.pos.set(r.cx, getGroundHeightAt(r.cx, r.cz), r.cz);
-              fpState.groundY = fpState.pos.y;
-              closeAllDrawers();
-              showToast(`Gick till ${r.name}`);
-            } else {
-              const isOutdoor = r.id === 'tradgard' || r.id === 'altan';
-              setRoofVisible(isOutdoor);
-              setActiveViewBtn(isOutdoor ? 'view-ext' : 'view-plan');
-              camCtrl.setView(r.cx, H.FLOOR_Y + 0.4, r.cz, r.camDist, r.theta, r.phi);
-              closeAllDrawers();
-            }
-          };
-          roomsList.appendChild(btn);
-        });
-      }
-
-      // 2) Flikar i Möblera-panelen (Katalog / Egen möbel / Scener)
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.onclick = () => {
-          const target = btn.dataset.tab;
-          document.querySelectorAll('.tab-btn').forEach(b => {
-            const active = b.dataset.tab === target;
-            b.classList.toggle('active', active);
-            b.classList.toggle('bg-white', active);
-            b.classList.toggle('text-[#1c2421]', active);
-            b.classList.toggle('shadow-sm', active);
-            b.classList.toggle('text-[#5c6b64]', !active);
-          });
-          ['catalog', 'custom', 'scenes'].forEach(t => {
-            const el = document.getElementById('tab-' + t);
-            if (el) el.classList.toggle('hidden', t !== target);
-          });
-        };
-      });
-
-      // 3) Möbelkatalog
+      // 3) Sökbar, kategoriserad & alfabetisk möbelkatalog (A–Ö)
+      const CATALOG_CATEGORIES = [
+        { id: 'all',       label: 'Alla' },
+        { id: 'furniture', label: 'Möbler' },
+        { id: 'kitchen',   label: 'Kök' },
+        { id: 'tech',      label: 'Teknik' },
+        { id: 'decor',     label: 'Inredning' },
+        { id: 'outdoor',   label: 'Växter & Ute' },
+        { id: 'vehicles',  label: 'Fordon' },
+        { id: 'people',    label: 'Personer' }
+      ];
+      const getCatalogCat = (def) => {
+        if (PERSON_TYPES.includes(def.type)) return 'people';
+        if (CAR_TYPES.includes(def.type) || ['ecoride', 'ausom'].includes(def.type)) return 'vehicles';
+        if (TREE_TYPES.includes(def.type) || ['monstera', 'pilea', 'terracottaplant', 'bushyplant', 'tallplant', 'greenhouse', 'patioset', 'banhcan', 'grill'].includes(def.type)) return 'outdoor';
+        if (['alhult', 'dining', 'ricecooker', 'airfryer', 'toaster', 'knifeblock'].includes(def.type)) return 'kitchen';
+        if (['tv', 'tv65', 'tv55', 'sonossub', 'homepod', 'imac27', 'bambulab', 'mbp16', 'ps5', 'ps5dock', 'boschvac', 'airpurifier', 'heater', 'walkingpad'].includes(def.type)) return 'tech';
+        if (['piano', 'rug', 'hallmirror', 'floorlamp', 'curtains', 'jacket', 'speedcube', 'laundryrack'].includes(def.type)) return 'decor';
+        return 'furniture';
+      };
+      let activeCatalogCat = 'all';
+      const catTabsEl = document.getElementById('catalog-cats');
       const catGrid = document.getElementById('catalog-grid');
-      if (catGrid) {
+      const catSearchEl = document.getElementById('catalog-search');
+      const renderCatalog = () => {
+        if (!catGrid) return;
+        const q = (catSearchEl && catSearchEl.value || '').trim().toLowerCase();
+        const items = FURNITURE_CATALOG
+          .filter(def => {
+            if (activeCatalogCat !== 'all' && getCatalogCat(def) !== activeCatalogCat) return false;
+            if (q && !def.name.toLowerCase().includes(q) && !def.type.toLowerCase().includes(q)) return false;
+            return true;
+          })
+          .sort((a, b) => a.name.localeCompare(b.name, 'sv'));
         catGrid.innerHTML = '';
-        FURNITURE_CATALOG.forEach(def => {
+        if (items.length === 0) {
+          catGrid.innerHTML = '<div class="col-span-2 py-6 text-center text-[11px] text-[#5c6b64]">Inga objekt matchar din sökning.</div>';
+          return;
+        }
+        items.forEach(def => {
           const card = document.createElement('button');
           card.className = 'p-2.5 rounded-xl bg-black/[0.04] hover:bg-black/[0.08] text-left flex flex-col gap-0.5 pill-btn';
           card.innerHTML = `
@@ -7722,7 +7721,28 @@
           card.onclick = () => addFurnitureFromDef(def);
           catGrid.appendChild(card);
         });
-      }
+      };
+      const renderCatalogTabs = () => {
+        if (!catTabsEl) return;
+        catTabsEl.innerHTML = '';
+        CATALOG_CATEGORIES.forEach(cat => {
+          const btn = document.createElement('button');
+          const act = activeCatalogCat === cat.id;
+          btn.className = act
+            ? 'shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-[#2f3e36] text-white pill-btn'
+            : 'shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-medium bg-black/[0.05] text-[#3b4742] hover:bg-black/[0.09] pill-btn';
+          btn.textContent = cat.label;
+          btn.onclick = () => {
+            activeCatalogCat = cat.id;
+            renderCatalogTabs();
+            renderCatalog();
+          };
+          catTabsEl.appendChild(btn);
+        });
+      };
+      if (catSearchEl) catSearchEl.oninput = renderCatalog;
+      renderCatalogTabs();
+      renderCatalog();
 
       // 4) Skapa egen möbel
       const custColors = document.getElementById('cust-colors');

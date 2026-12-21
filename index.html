@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.0" />
+  <meta name="app-version" content="v1.29.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -436,7 +436,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.0</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.1</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -683,6 +683,28 @@
       <input id="insp-piano-bench" type="range" min="0" max="100" step="5" value="0" class="w-full h-1.5 rounded-lg cursor-pointer mb-2" />
       <button id="btn-toggle-piano-bench" class="w-full py-1.5 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
         Skjut in under pianot
+      </button>
+    </div>
+
+    <!-- Lägesknapp för 16" MacBook Pro (Öppen / Stängd) -->
+    <div id="insp-mbp-controls" class="hidden mb-3 pt-2 border-t border-black/10">
+      <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1.5">
+        <span>MacBook Pro-läge</span>
+        <span id="insp-mbp-state" class="font-semibold text-[#1c2421]">Öppen</span>
+      </div>
+      <button id="btn-toggle-mbp" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
+        Stäng locket
+      </button>
+    </div>
+
+    <!-- Lägesknapp för 3×3 stickerless speedcube (Löst / Blandad) -->
+    <div id="insp-cube-controls" class="hidden mb-3 pt-2 border-t border-black/10">
+      <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1.5">
+        <span>Speedcube-läge</span>
+        <span id="insp-cube-state" class="font-semibold text-[#1c2421]">Löst</span>
+      </div>
+      <button id="btn-toggle-cube" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
+        Blanda kuben
       </button>
     </div>
 
@@ -944,7 +966,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.0</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.1</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -965,7 +987,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.0';
+    const APP_VERSION = 'v1.29.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1061,7 +1083,16 @@
       { type: 'knifeblock',    name: 'Magnetiskt knivställ',   w: 26, d: 12, h: 24,  color: '#9c7348', icon: '🔪' },
       { type: 'airpurifier',   name: 'Luftrenare',             w: 28, d: 28, h: 52,  color: '#f5f6f7', icon: '💨' },
       { type: 'heater',        name: 'Portabelt värmeelement', w: 46, d: 24, h: 64,  color: '#f4f4f2', icon: '🌡️' },
-      { type: 'laundryrack',   name: 'Klädhängarställ (tvätt)',w: 174, d: 55, h: 105, color: '#e6e8eb', icon: '🧺' }
+      { type: 'laundryrack',   name: 'Klädhängarställ (tvätt)',w: 174, d: 55, h: 105, color: '#22252a', icon: '🧺' },
+      // Steg 7: Teknik, inredning & uteplats
+      { type: 'mbp16',         name: '16" MacBook Pro',        w: 36, d: 25, h: 24,  color: '#2b2f36', icon: '💻' },
+      { type: 'ps5',           name: 'PS5 (liggande)',         w: 39, d: 26, h: 11,  color: '#f5f6f8', icon: '🎮' },
+      { type: 'ps5dock',       name: 'PS5-docka + 2 kontroll', w: 18, d: 12, h: 10,  color: '#f5f6f8', icon: '🕹️' },
+      { type: 'speedcube',     name: '3×3 Speedcube',          w: 6,  d: 6,  h: 6,   color: '#ffffff', icon: '🧊' },
+      { type: 'smallstool',    name: 'Liten pall',             w: 34, d: 34, h: 45,  color: '#b89469', icon: '🪑' },
+      { type: 'stepstool',     name: 'Ihopfällbar trapppall',  w: 44, d: 48, h: 63,  color: '#f4f4f1', icon: '🪜' },
+      { type: 'jacket',        name: 'Jacka på klädgalge',     w: 52, d: 18, h: 78,  color: '#2f3e36', icon: '🧥', defaultY: 96 },
+      { type: 'grill',         name: 'Svart klotgrill',        w: 64, d: 64, h: 98,  color: '#181a1e', icon: '🔥', outdoor: true }
     ];
 
     const PERSON_TYPES = ['person_man', 'person_woman', 'person_elder_woman', 'person_boy', 'person_girl'];
@@ -5877,8 +5908,8 @@
         grp.add(makeRoundedBox(0.06, h - 0.10, d * 0.60, hWhite, w * 0.43, 0.07, 0, 0.012));
         grp.add(makeBox(0.012, 0.12, 0.06, darkMat, w * 0.46, h * 0.68, 0, false, false));
       } else if (item.type === 'laundryrack') {
-        // Utfälld torkställning för tvätt med X-ben, mittsektion & två utfällbara vingar
-        const metalMat = new THREE.MeshStandardMaterial({ color: item.color || '#e6e8eb', roughness: 0.32, metalness: 0.65 });
+        // Utfälld svart torkställning för tvätt med X-ben, mittsektion & två utfällbara vingar
+        const metalMat = new THREE.MeshStandardMaterial({ color: item.color || '#22252a', roughness: 0.36, metalness: 0.55 });
         const midW = w * 0.58;
         const wingW = w * 0.24;
         const deckY = h * 0.78;
@@ -5906,6 +5937,139 @@
           }
           grp.add(wing);
         });
+      } else if (item.type === 'mbp16') {
+        // 16" MacBook Pro (Space Black) med läge: öppen / stängd
+        const aluMat = new THREE.MeshStandardMaterial({ color: item.color || '#2b2f36', roughness: 0.28, metalness: 0.72 });
+        const keyMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.65 });
+        const scrMat = new THREE.MeshStandardMaterial({ color: 0x1e2c3e, emissive: 0x102030, emissiveIntensity: 0.45, roughness: 0.12 });
+        const baseH = 0.016;
+        grp.add(makeRoundedBox(w, baseH, d, aluMat, 0, 0, 0, 0.004));
+        if (item.closed) {
+          grp.add(makeRoundedBox(w, 0.008, d, aluMat, 0, baseH, 0, 0.003));
+        } else {
+          grp.add(makeBox(w * 0.86, 0.004, d * 0.44, keyMat, 0, baseH, -d * 0.10, false, false));
+          grp.add(makeBox(w * 0.36, 0.002, d * 0.28, new THREE.MeshStandardMaterial({ color: 0x20242a, roughness: 0.3 }), 0, baseH, d * 0.28, false, false));
+          const lidPivot = new THREE.Group();
+          lidPivot.position.set(0, baseH, -d / 2 + 0.005);
+          lidPivot.rotation.x = -0.26;
+          lidPivot.add(makeRoundedBox(w, d * 0.96, 0.008, aluMat, 0, 0, 0, 0.003));
+          lidPivot.add(makeBox(w * 0.94, d * 0.88, 0.003, scrMat, 0, d * 0.04, 0.005, false, false));
+          grp.add(lidPivot);
+        }
+      } else if (item.type === 'ps5') {
+        // PlayStation 5 (liggande) med vita sidopaneler, svart blank kärna & blå LED-list
+        const psWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f5f6f8', roughness: 0.32 });
+        const psBlack = new THREE.MeshPhysicalMaterial({ color: 0x15171b, roughness: 0.16, clearcoat: 0.9 });
+        const psBlue = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        grp.add(makeBox(w * 0.92, h * 0.62, d * 0.84, psBlack, 0, h * 0.18, 0));
+        grp.add(makeRoundedBox(w, h * 0.20, d, psWhite, 0, h * 0.78, 0, 0.014));
+        grp.add(makeRoundedBox(w * 0.98, h * 0.18, d * 0.96, psWhite, 0, 0, 0, 0.012));
+        grp.add(makeBox(w * 0.65, 0.006, 0.008, psBlue, 0, h * 0.74, d * 0.43, false, false));
+      } else if (item.type === 'ps5dock') {
+        // PS5 DualSense-laddstation med 2 st vita/svarta handkontroller
+        const psWhite = new THREE.MeshStandardMaterial({ color: 0xf5f6f8, roughness: 0.32 });
+        const psBlack = new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.45 });
+        grp.add(makeRoundedBox(w, 0.028, d, psWhite, 0, 0, 0, 0.008));
+        grp.add(makeBox(w * 0.76, 0.020, d * 0.72, psBlack, 0, 0.024, 0));
+        [-w * 0.24, w * 0.24].forEach(cx => {
+          const ctrl = new THREE.Group();
+          ctrl.position.set(cx, 0.044, 0);
+          ctrl.rotation.x = 0.24;
+          ctrl.add(makeRoundedBox(0.068, 0.036, 0.048, psWhite, 0, 0.01, 0, 0.01));
+          ctrl.add(makeBox(0.044, 0.022, 0.030, psBlack, 0, 0.016, 0.008, false, false));
+          grp.add(ctrl);
+        });
+      } else if (item.type === 'speedcube') {
+        // 3×3 stickerless speedcube (Löst / Blandad)
+        const s = Math.min(w, d, h);
+        const cubeBody = new THREE.Group();
+        const pal = [0xffffff, 0xffd500, 0xd91e2a, 0xff6b1a, 0x009b48, 0x1e56d9];
+        const scrIdx = (f, r, c) => (f * 5 + r * 3 + c * 2) % 6;
+        const tileS = s / 3 - 0.002;
+        const tileGeo = new THREE.BoxGeometry(tileS, tileS, 0.002);
+        const makeTile = (col, x, y, z, rx, ry) => {
+          const m = new THREE.Mesh(tileGeo, new THREE.MeshStandardMaterial({ color: col, roughness: 0.22 }));
+          m.position.set(x, y, z);
+          m.rotation.set(rx, ry, 0);
+          cubeBody.add(m);
+        };
+        const off = s / 2;
+        cubeBody.add(makeBox(s * 0.96, s * 0.96, s * 0.96, darkMat, 0, -s * 0.48, 0, false, false));
+        for (let r = -1; r <= 1; r++) {
+          for (let c = -1; c <= 1; c++) {
+            const p = (r + 1) * 0.0 + c * (s / 3);
+            const q = r * (s / 3);
+            makeTile(pal[item.scrambled ? scrIdx(0, r + 1, c + 1) : 0], p,  off, q, -Math.PI / 2, 0);
+            makeTile(pal[item.scrambled ? scrIdx(1, r + 1, c + 1) : 1], p, -off, q,  Math.PI / 2, 0);
+            makeTile(pal[item.scrambled ? scrIdx(2, r + 1, c + 1) : 2], p, q,  off, 0, 0);
+            makeTile(pal[item.scrambled ? scrIdx(3, r + 1, c + 1) : 3], p, q, -off, 0, Math.PI);
+            makeTile(pal[item.scrambled ? scrIdx(4, r + 1, c + 1) : 4],  off, q, p, 0,  Math.PI / 2);
+            makeTile(pal[item.scrambled ? scrIdx(5, r + 1, c + 1) : 5], -off, q, p, 0, -Math.PI / 2);
+          }
+        }
+        cubeBody.position.y = off;
+        grp.add(cubeBody);
+      } else if (item.type === 'smallstool') {
+        // Liten rund träpall
+        const sWood = new THREE.MeshStandardMaterial({ color: item.color || '#b89469', roughness: 0.62 });
+        const seat = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.48, w * 0.48, 0.036, 20), sWood);
+        seat.position.y = h - 0.018; seat.castShadow = true; grp.add(seat);
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, h - 0.03, 10), sWood);
+          leg.position.set(Math.cos(a) * w * 0.28, (h - 0.03) / 2, Math.sin(a) * w * 0.28);
+          leg.castShadow = true; grp.add(leg);
+        }
+      } else if (item.type === 'stepstool') {
+        // Ihopfällbar pall med 2 trappsteg
+        const stWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f4f4f1', roughness: 0.42 });
+        [-w * 0.44, w * 0.44].forEach(lx => {
+          const front = makeBox(0.032, h, 0.042, stWhite, lx, 0, d * 0.24);
+          front.rotation.x = -0.18; grp.add(front);
+          const back = makeBox(0.032, h, 0.042, stWhite, lx, 0, -d * 0.24);
+          back.rotation.x = 0.24; grp.add(back);
+        });
+        grp.add(makeRoundedBox(w * 0.92, 0.032, d * 0.42, stWhite, 0, h * 0.38, d * 0.14, 0.006));
+        grp.add(makeRoundedBox(w * 0.92, 0.034, d * 0.56, stWhite, 0, h - 0.034, 0, 0.006));
+      } else if (item.type === 'jacket') {
+        // Jacka hängd på klädgalge (för entréhallen)
+        const jMat = new THREE.MeshStandardMaterial({ color: item.color || '#2f3e36', roughness: 0.85 });
+        const hook = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.004, 6, 12, Math.PI * 1.4), MATS.chrome);
+        hook.position.set(0, h - 0.025, 0); grp.add(hook);
+        const hanger = makeBox(w * 0.72, 0.022, 0.022, woodMat, 0, h - 0.08, 0);
+        grp.add(hanger);
+        grp.add(makeRoundedBox(w * 0.72, h * 0.82, d * 0.85, jMat, 0, 0.02, 0, 0.04));
+        [-w * 0.42, w * 0.42].forEach(sx => {
+          const slv = makeRoundedBox(w * 0.18, h * 0.68, d * 0.62, jMat, sx, h * 0.14, 0, 0.028);
+          slv.rotation.z = sx > 0 ? -0.10 : 0.10;
+          grp.add(slv);
+        });
+      } else if (item.type === 'grill') {
+        // Klassisk svart klotgrill (Weber-stil) med lock, termometer, askfångare & 3 ben
+        const grillBlk = new THREE.MeshStandardMaterial({ color: item.color || '#181a1e', roughness: 0.24, metalness: 0.58 });
+        const bowlR = Math.min(w, d) * 0.44;
+        const bowlY = h * 0.62;
+        const lower = new THREE.Mesh(new THREE.SphereGeometry(bowlR, 22, 14, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), grillBlk);
+        lower.position.y = bowlY; lower.castShadow = true; grp.add(lower);
+        const lid = new THREE.Mesh(new THREE.SphereGeometry(bowlR * 1.01, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), grillBlk);
+        lid.position.y = bowlY + 0.004; lid.castShadow = true; grp.add(lid);
+        grp.add(makeRoundedBox(0.14, 0.042, 0.036, darkMat, 0, bowlY + bowlR + 0.01, 0, 0.008));
+        // 3 kromade ben, triangulär hylla & 2 hjul
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2;
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, bowlY * 0.88, 8), MATS.chrome);
+          leg.position.set(Math.cos(a) * bowlR * 0.62, bowlY * 0.42, Math.sin(a) * bowlR * 0.62);
+          leg.rotation.set(Math.sin(a) * 0.22, 0, -Math.cos(a) * 0.22);
+          grp.add(leg);
+          if (i < 2) {
+            const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.034, 14), darkMat);
+            wh.rotation.x = Math.PI / 2;
+            wh.position.set(Math.cos(a) * bowlR * 0.78, 0.085, Math.sin(a) * bowlR * 0.78);
+            grp.add(wh);
+          }
+        }
+        const ashCatch = new THREE.Mesh(new THREE.CylinderGeometry(bowlR * 0.36, bowlR * 0.32, 0.12, 16), MATS.steel);
+        ashCatch.position.y = bowlY - bowlR * 0.92; grp.add(ashCatch);
       } else {
         // Generisk / egen möbel med exakta yttermått
         grp.add(makeBox(w, h, d, mainMat, 0, 0, 0));
@@ -6547,6 +6711,10 @@
             if (base.id === 'def-tvb' && !base.hemnesTvV16) {
               return { ...base, name: 'HEMNES TV-bänk 183', x: Math.max(base.x, 5.14), w: 183, d: 47, h: 57, color: '#2b2420', hemnesTvV16: true };
             }
+            // Uppdatera Klädhängarställ för tvätt till svart
+            if (base.type === 'laundryrack' && base.color === '#e6e8eb') {
+              return { ...base, color: '#22252a' };
+            }
             // Sätt Ängslilja (blek grågrön) som förval på sängen i Sovrum 1
             if (base.id === 'def-bed1' && !base.beddingColor) {
               return { ...base, beddingColor: '#b7c4b5' };
@@ -6987,6 +7155,30 @@
         pianoBox.classList.remove('hidden');
       } else {
         pianoBox.classList.add('hidden');
+      }
+
+      // Visa lägesknapp för 16" MacBook Pro (Öppen / Stängd)
+      const mbpBox = document.getElementById('insp-mbp-controls');
+      if (mbpBox) {
+        if (item.type === 'mbp16') {
+          document.getElementById('insp-mbp-state').textContent = item.closed ? 'Stängd' : 'Öppen';
+          document.getElementById('btn-toggle-mbp').textContent = item.closed ? 'Öppna locket' : 'Stäng locket';
+          mbpBox.classList.remove('hidden');
+        } else {
+          mbpBox.classList.add('hidden');
+        }
+      }
+
+      // Visa lägesknapp för 3×3 speedcube (Löst / Blandad)
+      const cubeBox = document.getElementById('insp-cube-controls');
+      if (cubeBox) {
+        if (item.type === 'speedcube') {
+          document.getElementById('insp-cube-state').textContent = item.scrambled ? 'Blandad' : 'Löst';
+          document.getElementById('btn-toggle-cube').textContent = item.scrambled ? 'Lös kuben' : 'Blanda kuben';
+          cubeBox.classList.remove('hidden');
+        } else {
+          cubeBox.classList.add('hidden');
+        }
       }
 
       // Visa laddningskontroll när en elbil är markerad
@@ -7666,6 +7858,28 @@
         if (!item) return;
         pushUndo();
         updatePianoBench((item.benchInRatio || 0) >= 50 ? 0 : 100);
+      };
+
+      // 16" MacBook Pro (Öppen / Stängd)
+      document.getElementById('btn-toggle-mbp').onclick = () => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item || item.type !== 'mbp16') return;
+        pushUndo();
+        item.closed = !item.closed;
+        rebuildFurnitureItem(item.id);
+        selectFurniture(item.id);
+        saveState();
+      };
+
+      // 3×3 Speedcube (Löst / Blandad)
+      document.getElementById('btn-toggle-cube').onclick = () => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item || item.type !== 'speedcube') return;
+        pushUndo();
+        item.scrambled = !item.scrambled;
+        rebuildFurnitureItem(item.id);
+        selectFurniture(item.id);
+        saveState();
       };
 
       // Elbilsladdning i inspektören

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.28.5" />
+  <meta name="app-version" content="v1.28.7" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -436,7 +436,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.28.5</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.28.7</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -882,7 +882,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.28.5</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.28.7</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -903,7 +903,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.28.5';
+    const APP_VERSION = 'v1.28.7';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1115,6 +1115,7 @@
     let scene, camera, renderer, raycaster;
     let sunLight, hemiLight, entryLight;
     let entryDownlightMat = null;
+    let kitchenLedMat = null;
     let regnskurFabricMat = null;
     let skyGroup, sunMesh, moonMesh, cloudsGroup, cloudSharedMat, starsPoints;
     let houseGroup, roofGroup, shadowRoofGroup, indoorLightsGroup, shedRoofGroup, doorsGroup, neighborsGroup, furnitureGroup, chargerCableGroup, selectionRing;
@@ -1759,15 +1760,90 @@
           }
           // Glasruta
           grp.add(makeBox(op.w - fw * 1.8, op.h - fw * 1.8, 0.028, MATS.glass, cx, op.sill + fw * 0.9, 0, false, false));
+
+          // Prestandasnåla spröjs (enligt bygglovsritning 23127-2, utan castShadow för jämn 60 FPS)
+          const glassW = op.w - fw * 1.8;
+          const glassH = op.h - fw * 1.8;
+          const gBot = op.sill + fw * 0.9;
+          const spThick = 0.024;
+          const spDepthOut = 0.020;
+          const spDepthIn = 0.018;
+          const addMuntin = (mw, mh, mx, my) => {
+            grp.add(makeBox(mw, mh, spDepthOut, MATS.frameOut, mx, my, outZ * 0.55, false, false));
+            grp.add(makeBox(mw, mh, spDepthIn, MATS.frameIn, mx, my, inZ * 0.55, false, false));
+          };
+          if (op.type === 'patio') {
+            // Dubbel altandörr: 1 vertikal + 3 horisontella spröjs per dörrblad
+            [-0.25, 0.25].forEach(frac => {
+              addMuntin(spThick, glassH, cx + glassW * frac, gBot);
+            });
+            [0.25, 0.50, 0.75].forEach(frac => {
+              addMuntin(glassW, spThick, cx, gBot + glassH * frac - spThick / 2);
+            });
+          } else if (op.type === 'sidelight') {
+            // Sidoljus bredvid ytterdörr: 3 horisontella spröjs
+            [0.25, 0.50, 0.75].forEach(frac => {
+              addMuntin(glassW, spThick, cx, gBot + glassH * frac - spThick / 2);
+            });
+          } else if (op.type === 'window') {
+            if (op.w >= 0.75 && op.h >= 1.8) {
+              // Stora fönsterdörrar / höga fönster i kök & vardagsrum
+              addMuntin(spThick, glassH, cx, gBot);
+              [0.25, 0.50, 0.75].forEach(frac => {
+                addMuntin(glassW, spThick, cx, gBot + glassH * frac - spThick / 2);
+              });
+            } else if (op.w >= 0.75 && op.h >= 1.1) {
+              // Standardfönster (Sovrum 1, 1/2-Rum 1 & 2): kors + mittdelning (2×2 eller 2×3)
+              addMuntin(spThick, glassH, cx, gBot);
+              [0.33, 0.67].forEach(frac => {
+                addMuntin(glassW, spThick, cx, gBot + glassH * frac - spThick / 2);
+              });
+            } else if (op.w >= 0.90 && op.h < 0.75) {
+              // Breda liggande fönster (vardagsrum söder): 2 vertikala spröjs
+              [-0.17, 0.17].forEach(frac => {
+                addMuntin(spThick, glassH, cx + glassW * frac, gBot);
+              });
+            } else if (op.w >= 0.55 && op.h >= 1.8) {
+              // Smala höga sidofönster vid altandörr
+              [0.25, 0.50, 0.75].forEach(frac => {
+                addMuntin(glassW, spThick, cx, gBot + glassH * frac - spThick / 2);
+              });
+            } else if (op.h >= 1.0) {
+              // Smalt högt fönster (t.ex. norra gaveln)
+              addMuntin(glassW, spThick, cx, gBot + glassH * 0.50 - spThick / 2);
+            }
+          }
         } else if (op.type === 'extdoor') {
-          // Hel mörkgrå ytterdörr utan glas + karm + handtag på vänster sida sett utifrån
+          // Ytterdörr Noret V78-G (Mörkgrå NCS S 6000-N) med 4 vertikala klarglasrutor & Stockholm F1-handtag
           const fw = 0.06;
           grp.add(makeBox(op.w, fw, thickness * 0.82, MATS.frameOut, cx, topY - fw, 0, false, true));
           grp.add(makeBox(fw, op.h, thickness * 0.82, MATS.frameOut, opStart + fw / 2, op.sill, 0, false, true));
           grp.add(makeBox(fw, op.h, thickness * 0.82, MATS.frameOut, opEnd - fw / 2, op.sill, 0, false, true));
-          grp.add(makeBox(op.w - fw * 1.6, op.h - fw, 0.07, MATS.doorDark, cx, op.sill, 0, true, true));
-          // Handtag på vänster sida (sett utifrån på södra entréväggen)
-          grp.add(makeBox(0.12, 0.025, 0.14, MATS.chrome, cx - 0.34, op.sill + 1.00, 0, false, false));
+          grp.add(makeBox(op.w - fw * 1.6, op.h - fw, 0.068, MATS.doorDark, cx, op.sill, 0, true, true));
+          // 4 små vertikala glasrutor upptill (centrerade enligt tillvalsbilden)
+          const paneW = 0.16, paneH = 0.135;
+          for (let i = 0; i < 4; i++) {
+            const py = op.sill + 1.06 + i * 0.195;
+            grp.add(makeBox(paneW + 0.036, paneH + 0.036, 0.078, MATS.frameOut, cx, py - 0.018, 0, false, false));
+            grp.add(makeBox(paneW, paneH, 0.082, MATS.glass, cx, py, 0, false, false));
+          }
+          // Handtag Stockholm F1 & låsvred på vänster sida sett utifrån
+          grp.add(makeBox(0.12, 0.024, 0.14, MATS.chrome, cx - 0.34, op.sill + 1.00, 0, false, false));
+          grp.add(makeBox(0.036, 0.036, 0.09, MATS.chrome, cx - 0.34, op.sill + 1.08, 0, false, false));
+        } else if (op.type === 'door') {
+          // Vit innerdörr med karm & standardhandtag i krom (öppen/på glänt så insynen bibehålls)
+          const fw = 0.042;
+          const leafW = op.w - fw * 2;
+          const leafH = op.h - fw;
+          grp.add(makeBox(op.w, fw, thickness + 0.018, MATS.frameIn, cx, topY - fw, 0, false, true));
+          grp.add(makeBox(fw, op.h, thickness + 0.018, MATS.frameIn, opStart + fw / 2, op.sill, 0, false, true));
+          grp.add(makeBox(fw, op.h, thickness + 0.018, MATS.frameIn, opEnd - fw / 2, op.sill, 0, false, true));
+          const leafPivot = new THREE.Group();
+          leafPivot.position.set(opStart + fw, op.sill, 0);
+          leafPivot.rotation.y = 0.48; // På glänt (~28°) för naturlig rumsupplevelse & fri insyn
+          leafPivot.add(makeBox(leafW, leafH, 0.040, MATS.cabWhite, leafW / 2, 0, 0, false, true));
+          leafPivot.add(makeBox(0.10, 0.020, 0.095, MATS.chrome, leafW - 0.09, 1.00, 0, false, false));
+          grp.add(leafPivot);
         }
         cursor = opEnd;
       }
@@ -2124,7 +2200,7 @@
       // Kök: Helvita Ballingslöv ramluckor + Fusion Grey kompositbänkskiva + Rostfria Siemens-vitvaror (exakt enligt referensbild & planritning)
       const ovenGlass = new THREE.MeshStandardMaterial({ color: 0x101318, roughness: 0.14, metalness: 0.35 });
       const ledWarm = new THREE.MeshBasicMaterial({ color: 0xfff1d0 });
-
+      kitchenLedMat = new THREE.MeshBasicMaterial({ color: 0xfff1d0 });
       // Världsskalad Fusion Grey-bänkskiva så mönstret aldrig blir utdraget
       const makeFusionCounter = (w, h, d, x, y, z) => {
         const geo = new THREE.BoxGeometry(w, h, d);
@@ -2282,9 +2358,9 @@
       // Hörnöverskåp längs södra köksväggen (X: 0.672..1.312, Z: 8.14..8.50)
       houseGroup.add(makeBox(0.64, 1.02, 0.36, MATS.cabWhite, 0.992, fy + 1.48, 8.32));
       addShakerFront(0.62, 0.72, 0.992, fy + 1.50, 8.139, '-z', 'vert-bl');
-      houseGroup.add(makeBox(0.025, 0.012, 2.12, ledWarm, 0.56, fy + 1.474, 7.04, false, false));
-
-      // 4) Stänkskydd: Matt vitt 10x30 cm kakel i halvförband mellan bänkskiva & överskåp samt bakom fläkten
+      // Tänd- och släckbar LED-ljusslinga under överskåpen (både söder och norr om fläkten)
+      houseGroup.add(makeBox(0.025, 0.012, 2.12, kitchenLedMat, 0.56, fy + 1.474, 7.04, false, false));
+      houseGroup.add(makeBox(0.025, 0.012, 0.50, kitchenLedMat, 0.56, fy + 1.474, 4.775, false, false));
       const addKitchenTiles = (w, h, x, y, z, rotY) => {
         const geo = new THREE.PlaneGeometry(w, h);
         const uv = geo.attributes.uv;
@@ -2713,13 +2789,15 @@
         kok_plafond_1: 'Kökslampa (norr)',
         kok_plafond_2: 'Kökslampa (söder)',
         kok_plafond_3: 'Hallampa',
+        kok_led: 'LED-list kök',
         vardagsrum: 'Taklampa vardagsrum',
         rum1: '1/2-Rum 1',
         rum2: '1/2-Rum 2',
         bad: 'WC / Dusch',
         wc: 'Lilla WC',
         tvatt: 'Tvätt',
-        entre: 'Entré'
+        entre: 'Entré',
+        forrad: 'Uteförråd'
       };
       indoorLightsGroup.userData.lightNames = ROOM_LIGHT_NAMES;
 
@@ -2774,39 +2852,53 @@
       };
 
       // 1) Taklampa över matbordet: 3 sfäriska ljuskällor inuti skärmarna (rumsbegränsad räckvidd så ljuset ej läcker in i Sovrum 1)
-      addRoomPointLight('kok_matbord', 2.65, ceilY - 0.80, 6.10, 1.15, 2.85, false);
+      addRoomPointLight('kok_matbord', 2.65, ceilY - 0.80, 6.10, 1.05, 2.35, false);
       [-0.30, 0, 0.30].forEach(dz => {
         addSphericalOrb('kok_matbord', 2.65, ceilY - 0.76, 6.10 + dz, 0.052, 0.13, 0.22, true);
       });
 
-      // 2) 3 runda taklampor (plafonder) längs köksgången – sfärisk ljuskälla i varje lampa (rumsbegränsad räckvidd)
+      // 2) 3 runda taklampor (plafonder) längs köksgången – sfärisk ljuskälla centrerad i varje lampa
       [
-        ['kok_plafond_1', 1.38, 5.15, 0.78, 2.25],
-        ['kok_plafond_2', 1.38, 6.95, 0.70, 2.45],
-        ['kok_plafond_3', 3.15, 8.55, 0.70, 2.60]
+        ['kok_plafond_1', 1.38, 5.15, 0.82, 1.65],
+        ['kok_plafond_2', 1.38, 6.95, 0.72, 2.35],
+        ['kok_plafond_3', 3.15, 8.55, 0.68, 2.50]
       ].forEach(([lid, lx, lz, inten, dist]) => {
         addRoomPointLight(lid, lx, ceilY - 0.14, lz, inten, dist, false);
         addSphericalOrb(lid, lx, ceilY - 0.072, lz, 0.048, 0.13, 0.26, true);
       });
 
+      // 2b) Tänd- och släckbar LED-ljusslinga under köksskåpen (lyser upp bänkskiva & ugnshörn utan att läcka in i Sovrum 1)
+      addRoomPointLight('kok_led', 0.84, fy + 1.36, 5.65, 0.68, 2.20, false);
+      [
+        [0.58, fy + 1.44, 7.04, 0.32, 0.16, 2.16],
+        [0.58, fy + 1.44, 4.775, 0.32, 0.16, 0.56]
+      ].forEach(([hx, hy, hz, hw, hh, hd]) => {
+        const ledHit = new THREE.Mesh(new THREE.BoxGeometry(hw, hh, hd), sharedOrbHitMat);
+        ledHit.position.set(hx, hy, hz);
+        ledHit.userData.isLedHit = true;
+        ledHit.userData.lightId = 'kok_led';
+        indoorLightsGroup.add(ledHit);
+      });
+
       // 3) Vardagsrum: sfärisk ljuskälla inuti den skiktade träpendeln (rumsbegränsad räckvidd)
-      addRoomPointLight('vardagsrum', lrX, ceilY - 0.56, lrZ, 1.25, 4.8, false);
+      addRoomPointLight('vardagsrum', lrX, ceilY - 0.56, lrZ, 1.18, 4.6, false);
       addSphericalOrb('vardagsrum', lrX, ceilY - 0.55, lrZ, 0.088, 0.16, 0.34, true);
 
       // 3b) Sovrum 1: synlig varmvit glödlampa centrerad inuti den halvtransparenta REGNSKUR / SUNNEBY-lampan
-      addRoomPointLight('sovrum1', sr1X, sr1ShadeY, sr1Z, 1.15, 3.8, false);
+      addRoomPointLight('sovrum1', sr1X, sr1ShadeY, sr1Z, 1.08, 3.6, false);
       addSphericalOrb('sovrum1', sr1X, sr1ShadeY, sr1Z, 0.048, 0.12, 0.30, true);
 
-      // 4) Övriga rum utan takarmatur: egen sfärisk ljuskälla med rumsbegränsad räckvidd
+      // 4) Övriga rum utan takarmatur + uteförråd: egen sfärisk ljuskälla med rumsbegränsad räckvidd
       [
-        ['rum1',    11.00, 8.90, 0.92, 3.6],
-        ['rum2',    11.00, 11.20, 0.92, 3.6],
-        ['bad',     1.65, 9.85, 1.12, 4.0],
-        ['wc',      4.18, 10.15, 0.78, 2.6],
-        ['tvatt',   1.55, 11.75, 0.98, 3.6],
-        ['entre',   3.65, 11.65, 0.95, 4.2]
+        ['rum1',    11.00, 8.90, 0.86, 3.5],
+        ['rum2',    11.00, 11.20, 0.86, 3.5],
+        ['bad',     1.65, 9.85, 0.96, 3.8],
+        ['wc',      4.18, 10.15, 0.70, 2.5],
+        ['tvatt',   1.55, 11.75, 0.88, 3.4],
+        ['entre',   3.65, 11.65, 0.88, 4.0],
+        ['forrad',  12.00, -1.80, 0.85, 3.2]
       ].forEach(([lid, lx, lz, inten, dist]) => {
-        const lightY = lid === 'bad' ? fy + 2.20 : fy + wh - 0.28;
+        const lightY = lid === 'bad' ? fy + 2.20 : (lid === 'forrad' ? 2.05 : fy + wh - 0.28);
         addRoomPointLight(lid, lx, lightY, lz, inten, dist, false);
         addSphericalOrb(lid, lx, lightY, lz, lid === 'wc' ? 0.08 : 0.10, lid === 'wc' ? 0.19 : 0.24, 0.30, false);
       });
@@ -3281,8 +3373,8 @@
        Exakt enligt Situationsplan 1_2.pdf & Tillval marksten 3_178.pdf
        ========================================================================= */
     function buildPlotAndNeighborhood() {
-      // Stor bakgrundsmark under kvarteret (sänkt till -0.50 så alla grannhusens altaner syns tydligt)
-      const bigGround = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x628550, roughness: 0.98 }));
+      // Stor rund omgivningsmark under kvarteret (sänkt till -0.50 så alla grannhusens altaner syns tydligt)
+      const bigGround = new THREE.Mesh(new THREE.CircleGeometry(145, 72), new THREE.MeshStandardMaterial({ color: 0x628550, roughness: 0.98 }));
       bigGround.rotation.x = -Math.PI / 2;
       bigGround.position.set(14, -0.50, 22);
       bigGround.receiveShadow = true;
@@ -5625,7 +5717,7 @@
       for (let i = 0; i < hits.length; i++) {
         let obj = hits[i].object;
         let orbGrp = obj;
-        while (orbGrp && !orbGrp.userData.isLightOrb) orbGrp = orbGrp.parent;
+        while (orbGrp && !orbGrp.userData.isLightOrb && !orbGrp.userData.isLedHit) orbGrp = orbGrp.parent;
         if (orbGrp && !orbGrp.visible) continue;
         while (obj && !obj.userData.lightId) obj = obj.parent;
         if (obj && obj.userData.lightId) {
@@ -7534,27 +7626,39 @@
       // Synlig sol med mjuk, proportionerlig aura
       const sunGrp = new THREE.Group();
       const sunCore = new THREE.Mesh(
-        new THREE.SphereGeometry(2.6, 22, 22),
-        new THREE.MeshBasicMaterial({ color: 0xfff4c8, fog: false })
+        new THREE.SphereGeometry(3.2, 20, 20),
+        new THREE.MeshBasicMaterial({ color: 0xfff6d6, fog: false })
       );
       const sunHalo = new THREE.Mesh(
-        new THREE.SphereGeometry(4.8, 22, 22),
-        new THREE.MeshBasicMaterial({ color: 0xffcf78, transparent: true, opacity: 0.16, depthWrite: false, fog: false })
+        new THREE.SphereGeometry(6.8, 20, 20),
+        new THREE.MeshBasicMaterial({ color: 0xffdf99, transparent: true, opacity: 0.24, depthWrite: false, fog: false })
       );
       sunGrp.add(sunCore);
       sunGrp.add(sunHalo);
       sunMesh = sunGrp;
       skyGroup.add(sunMesh);
 
-      // Synlig måne med mjuk, proportionerlig glöd
+      // Klassisk båg-/krokformad månskära med mjuk, diskret glöd
       const moonGrp = new THREE.Group();
-      const moonCore = new THREE.Mesh(
-        new THREE.SphereGeometry(2.0, 22, 22),
-        new THREE.MeshBasicMaterial({ color: 0xf4f7ff, fog: false })
+      const moonShape = new THREE.Shape();
+      const moonR = 2.5;
+      const aStart = 0.28 * Math.PI;
+      const aEnd = 1.72 * Math.PI;
+      moonShape.absarc(0, 0, moonR, aStart, aEnd, false);
+      moonShape.bezierCurveTo(
+        -1.85, -1.45,
+        -1.85,  1.45,
+        moonR * Math.cos(aStart), moonR * Math.sin(aStart)
       );
+      moonShape.closePath();
+      const moonCore = new THREE.Mesh(
+        new THREE.ShapeGeometry(moonShape, 24),
+        new THREE.MeshBasicMaterial({ color: 0xf6f8ff, side: THREE.DoubleSide, fog: false })
+      );
+      moonCore.rotation.z = -0.38;
       const moonHalo = new THREE.Mesh(
-        new THREE.SphereGeometry(3.6, 22, 22),
-        new THREE.MeshBasicMaterial({ color: 0x9bb8e8, transparent: true, opacity: 0.14, depthWrite: false, fog: false })
+        new THREE.SphereGeometry(3.5, 18, 18),
+        new THREE.MeshBasicMaterial({ color: 0x9bb8e8, transparent: true, opacity: 0.10, depthWrite: false, fog: false })
       );
       moonGrp.add(moonCore);
       moonGrp.add(moonHalo);
@@ -7707,7 +7811,7 @@
         .copy(lowSunColor)
         .lerp(midSunColor, Math.pow(elevNorm, 0.65))
         .lerp(moonLightColor, 1.0 - dayFactor);
-      sunLight.intensity = THREE.MathUtils.lerp(0.24, 0.85 + elevNorm * 1.25, dayFactor);
+      sunLight.intensity = THREE.MathUtils.lerp(0.20, 0.72 + elevNorm * 1.08, dayFactor);
 
       const nightTop = new THREE.Color(0x070d1a);
       const nightHor = new THREE.Color(0x131e33);
@@ -7748,7 +7852,7 @@
 
       hemiLight.color.copy(topCol);
       hemiLight.groundColor.setHex(0x1f2b1c).multiplyScalar(0.38 + 0.62 * dayFactor);
-      hemiLight.intensity = THREE.MathUtils.lerp(0.10, 0.14 + elevNorm * 0.16, dayFactor);
+      hemiLight.intensity = THREE.MathUtils.lerp(0.08, 0.14 + elevNorm * 0.16, dayFactor);
 
       // Entrébelysning under skärmtaket tänds mjukt vid skymning & natt
       const nightAmt = THREE.MathUtils.clamp(1.0 - dayFactor, 0, 1);
@@ -7797,7 +7901,8 @@
     }
 
     function updateIndoorLights() {
-      const eveningBoost = 1.0 - lastDayFactor * 0.55;
+      const eveningBoost = 1.0 - lastDayFactor * 0.65;
+      const indoorScale = 0.36 + eveningBoost * 0.78;
       tmpWarmLightColor.copy(WARM_LIGHT_LOW).lerp(WARM_LIGHT_HIGH, lastDayFactor * 0.45);
 
       if (indoorLightsGroup) {
@@ -7809,7 +7914,7 @@
           if (child.isPointLight) {
             const base = child.userData.baseIntensity || 0.85;
             child.color.copy(tmpWarmLightColor);
-            child.intensity = isOn ? base * (0.55 + eveningBoost * 0.85) : 0;
+            child.intensity = isOn ? base * indoorScale : 0;
           } else if (child.userData && child.userData.isLightOrb) {
             child.visible = child.userData.inFixture ? true : (!state.roofVisible || state.firstPerson);
             const core = child.children[0];
@@ -7820,8 +7925,15 @@
               const growth = child.userData.inFixture ? 0.22 : 0.50;
               halo.scale.setScalar((halo.userData.baseRadius || 0.22) * (0.85 + eveningBoost * growth));
             }
+          } else if (child.userData && child.userData.isLedHit) {
+            child.visible = !state.roofVisible || state.firstPerson;
           }
         }
+      }
+
+      if (kitchenLedMat) {
+        const ledOn = state.roomLights['kok_led'] !== false;
+        kitchenLedMat.color.setHex(ledOn ? 0xfff1d0 : 0x55595e);
       }
 
       for (let i = 0; i < cachedFloorLampLights.length; i++) {
@@ -7830,12 +7942,12 @@
         const item = fid ? state.furniture.find(f => f.id === fid) : null;
         const isOn = !item || item.lightOn !== false;
         pt.color.copy(tmpWarmLightColor);
-        pt.intensity = isOn ? (pt.userData.baseIntensity || 0.90) * (0.55 + eveningBoost * 0.85) : 0;
+        pt.intensity = isOn ? (pt.userData.baseIntensity || 0.90) * indoorScale : 0;
       }
 
       if (regnskurFabricMat) {
         const sr1On = state.roomLights['sovrum1'] !== false;
-        regnskurFabricMat.emissiveIntensity = sr1On ? (0.34 + eveningBoost * 0.34) : 0.0;
+        regnskurFabricMat.emissiveIntensity = sr1On ? (0.28 + eveningBoost * 0.36) : 0.0;
       }
     }
 

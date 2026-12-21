@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.28.8" />
+  <meta name="app-version" content="v1.28.9" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -436,7 +436,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.28.8</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.28.9</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -687,14 +687,27 @@
     </div>
 
     <!-- Elbilsladdning i inspektören (visas när en bil är markerad) -->
-    <div id="insp-car-controls" class="hidden mb-3 pt-2 border-t border-black/10">
-      <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1.5">
-        <span>Tesla Wall Connector</span>
-        <span id="insp-car-charge-state" class="font-semibold text-[#1c2421]">Ej inkopplad</span>
+    <div id="insp-car-controls" class="hidden mb-3 pt-2 border-t border-black/10 space-y-2">
+      <div>
+        <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
+          <span>Tesla Wall Connector</span>
+          <span id="insp-car-charge-state" class="font-semibold text-[#1c2421]">Ej inkopplad</span>
+        </div>
+        <button id="btn-toggle-car-charge" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
+          Ladda denna bil
+        </button>
       </div>
-      <button id="btn-toggle-car-charge" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
-        Ladda denna bil
-      </button>
+      <div>
+        <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
+          <span>Utomhusuttag (230V)</span>
+          <span id="insp-car-outlet-state" class="font-semibold text-[#1c2421]">I bilen</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1">
+          <button data-outlet="off" class="car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Ur</button>
+          <button data-outlet="outlet1" class="car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Uttag 1</button>
+          <button data-outlet="outlet2" class="car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Uttag 2</button>
+        </div>
+      </div>
     </div>
 
     <!-- Personanpassning (visas när en 3D-person är markerad) -->
@@ -904,6 +917,20 @@
         </label>
       </div>
 
+      <!-- Elbilsladdning: 2 st utomhus-strömuttag (smal 230V-kabel, förvaras i bilen när av) -->
+      <div class="space-y-2 bg-black/[0.03] rounded-2xl p-3">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Utomhusuttag (230V)</div>
+        <div class="grid grid-cols-3 gap-1">
+          <button id="btn-outlet-off" class="pill-btn py-1.5 rounded-xl text-[11px] font-medium bg-[#2f3e36] text-white">Av</button>
+          <button id="btn-outlet-1" class="pill-btn py-1.5 rounded-xl text-[11px] font-medium bg-white text-[#1c2421] border border-black/10">Uttag 1</button>
+          <button id="btn-outlet-2" class="pill-btn py-1.5 rounded-xl text-[11px] font-medium bg-white text-[#1c2421] border border-black/10">Uttag 2</button>
+        </div>
+        <label id="outlet-car-wrap" class="block pt-0.5">
+          <span class="text-[11px] text-[#5c6b64] block mb-1">Bil på 230V-sladd</span>
+          <select id="sel-outlet-car" class="flat-select w-full"></select>
+        </label>
+      </div>
+
       <!-- Installera som app (Chrome / Docka / Hemskärm) -->
       <div class="space-y-2 bg-black/[0.03] rounded-2xl p-3">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Installera som app</div>
@@ -917,7 +944,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.28.8</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.28.9</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -938,7 +965,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.28.8';
+    const APP_VERSION = 'v1.28.9';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1018,6 +1045,7 @@
       { type: 'birchtree',   name: 'Björk',                w: 220, d: 220, h: 420, color: '#6ea356', icon: '🌿', outdoor: true },
       { type: 'mapletree',   name: 'Japansk lönn',         w: 230, d: 230, h: 270, color: '#b53a32', icon: '🍁', outdoor: true },
       { type: 'sprucetree',  name: 'Gran',                 w: 210, d: 210, h: 430, color: '#2b5434', icon: '🌲', outdoor: true },
+      { type: 'greenhouse',  name: 'Glasväxthus (tomater)',w: 240, d: 300, h: 235, color: '#2b3036', icon: '🍅', outdoor: true },
       { type: 'teslay',      name: 'Tesla Model Y (2026)', w: 480, d: 192, h: 161, color: '#f4f6f9', icon: '🚗', outdoor: true },
       { type: 'volvoex40',   name: 'Volvo EX40 (2026)',    w: 444, d: 186, h: 163, color: '#f5f6f8', icon: '🚙', outdoor: true },
       { type: 'person_man',         name: 'Vuxen man (asiat)',          w: 46, d: 28, h: 175, color: '#3b5266', icon: '🧑🏻' },
@@ -1044,6 +1072,10 @@
     ];
     const CAR_TYPES = ['teslay', 'volvoex40'];
     const CHARGER_POS = { x: 7.60, y: H.FLOOR_Y + 1.15, z: 12.60 };
+    const OUTLET_POSITIONS = {
+      outlet1: { x: 2.05, y: H.FLOOR_Y + 0.65, z: 13.00, label: 'Uttag 1 (Entré)' },
+      outlet2: { x: 10.20, y: H.FLOOR_Y + 0.65, z: 12.60, label: 'Uttag 2 (Söderfasad)' }
+    };
     const CUSTOM_COLORS = ['#7a847e', '#b89f82', '#d6c8b6', '#3a4240', '#c47d5b', '#e5e3dc', '#4b5d67', '#2f3e36'];
     const BED_TYPES = ['brimnesbed', 'storklintabed', 'hemnesbed', 'bed140', 'doublebed', 'singlebed'];
     const DRAWER_MAX_CM = {
@@ -1089,6 +1121,7 @@
       // Uteplats (Altan): Bánh căn-ugn på plåtunderlag med vattenkanna bredvid & Trädgård
       { id: 'def-banhcan',type: 'banhcan',     name: 'Bánh căn-ugn + kanna', x: 6.85,  z: 5.55, y: 0,    rot: 0,   w: 100, d: 80,  h: 55,  color: '#b85d38' },
       { id: 'def-cherry', type: 'cherrytree',  name: 'Körsbärsträd',         x: 8.40,  z: -6.20,y: 0,    rot: 0,   w: 260, d: 260, h: 340, color: '#f3b7c8', outdoor: true },
+      { id: 'def-greenhouse', type: 'greenhouse', name: 'Glasväxthus (tomater)', x: 1.33, z: -9.18, y: 0, rot: 0, w: 240, d: 300, h: 235, color: '#2b3036', outdoor: true },
       // Uteförråd (4,9 m²): Hejne hylla, Ecoride elcykel & Ausom K20 Pro elskoter
       { id: 'def-hejne',  type: 'hejne',       name: 'Hejne hylla 78',       x: 12.60, z: -2.70,y: 0,    rot: 0,   w: 78,  d: 50,  h: 172, color: '#dfc59a', shed: true },
       { id: 'def-ecoride',type: 'ecoride',     name: 'Ecoride Elcykel',      x: 11.85, z: -1.15,y: 0,    rot: 0,   w: 185, d: 65,  h: 112, color: '#1b1d20', shed: true },
@@ -1132,8 +1165,11 @@
       tvsV278Synced: false,
       ctableCenteredV282: false,
       step1V285Synced: false,
+      step5V289Synced: false,
       chargerMode: 'charging',
       chargingCarId: 'def-tesla',
+      outletMode: 'off',
+      outletCarId: '',
       sunHour: 14.0,
       roomLights: {},
       activeView: 'ext',
@@ -1153,7 +1189,8 @@
     let kitchenLedMat = null;
     let regnskurFabricMat = null;
     let skyGroup, sunMesh, moonMesh, cloudsGroup, cloudSharedMat, starsPoints;
-    let houseGroup, roofGroup, shadowRoofGroup, indoorLightsGroup, shedRoofGroup, doorsGroup, neighborsGroup, furnitureGroup, chargerCableGroup, selectionRing;
+    let houseGroup, roofGroup, shadowRoofGroup, indoorLightsGroup, shedRoofGroup, doorsGroup, neighborsGroup, furnitureGroup, chargerCableGroup, outletCableGroup, selectionRing;
+    let outletLids = {};
     let floorPlane;
     let camCtrl;
     let mowerObj = null;
@@ -1797,13 +1834,12 @@
           // Glasruta
           grp.add(makeBox(op.w - fw * 1.8, op.h - fw * 1.8, 0.028, MATS.glass, cx, op.sill + fw * 0.9, 0, false, false));
 
-          // Prestandasnåla spröjs (enligt bygglovsritning 23127-2, utan castShadow för jämn 60 FPS)
+          // Prestandasnåla spröjs endast på utsidan (enligt bygglovsritning 23127-2, utan castShadow för jämn 60 FPS)
           const glassW = op.w - fw * 1.8;
           const glassH = op.h - fw * 1.8;
           const gBot = op.sill + fw * 0.9;
           const spThick = 0.024;
           const spDepthOut = 0.020;
-          const spDepthIn = 0.018;
           const muntinBucket = parent.userData && parent.userData.muntins;
           const mQuat = new THREE.Quaternion();
           const addMuntin = (mw, mh, mx, my) => {
@@ -1813,16 +1849,9 @@
                 mQuat,
                 new THREE.Vector3(mw, mh, spDepthOut)
               ).premultiply(grp.matrix);
-              const mIn = new THREE.Matrix4().compose(
-                new THREE.Vector3(mx, my + mh / 2, inZ * 0.55),
-                mQuat,
-                new THREE.Vector3(mw, mh, spDepthIn)
-              ).premultiply(grp.matrix);
               muntinBucket.out.push(mOut);
-              muntinBucket.in.push(mIn);
             } else {
               grp.add(makeBox(mw, mh, spDepthOut, MATS.frameOut, mx, my, outZ * 0.55, false, false));
-              grp.add(makeBox(mw, mh, spDepthIn, MATS.frameIn, mx, my, inZ * 0.55, false, false));
             }
           };
           if (op.type === 'patio') {
@@ -2160,25 +2189,19 @@
       // Vitmålad innerväggsfinish på invändiga hörnkanter vid entrén (Z = 12.288)
       houseGroup.add(makeBox(wt, wh, 0.008, MATS.intWall, 4.50 - wt / 2, fy, 12.60 - wt - 0.004, false, true));
 
-      // Slå ihop alla fönsterspröjs till 2 snabba InstancedMesh (2 draw calls istället för ~90)
+      // Slå ihop alla utvändiga fönsterspröjs till 1 snabb InstancedMesh
       if (houseGroup.userData.muntins) {
         const unitBox = new THREE.BoxGeometry(1, 1, 1);
-        const { out: outMats, in: inMats } = houseGroup.userData.muntins;
+        const { out: outMats } = houseGroup.userData.muntins;
         if (outMats.length > 0) {
           const imOut = new THREE.InstancedMesh(unitBox, MATS.frameOut, outMats.length);
           for (let i = 0; i < outMats.length; i++) imOut.setMatrixAt(i, outMats[i]);
           imOut.instanceMatrix.needsUpdate = true;
           houseGroup.add(imOut);
         }
-        if (inMats.length > 0) {
-          const imIn = new THREE.InstancedMesh(unitBox, MATS.frameIn, inMats.length);
-          for (let i = 0; i < inMats.length; i++) imIn.setMatrixAt(i, inMats[i]);
-          imIn.instanceMatrix.needsUpdate = true;
-          houseGroup.add(imIn);
-        }
         delete houseGroup.userData.muntins;
       }
-      // Entrétrappa i betong + skärmtak över ytterdörren + 2 infällda downlights + Tesla Wall Connector på södra fasaden
+      // Entrétrappa i betong + skärmtak över ytterdörren + 2 infällda downlights + Tesla Wall Connector & 2 st utomhus-strömuttag
       houseGroup.add(makeBox(1.85, 0.14, 1.15, MATS.foundation, 3.35, 0.01, 13.58));
       houseGroup.add(makeBox(1.96, 0.13, 1.05, MATS.trimDark, 3.35, fy + 2.22, 13.52));
       entryDownlightMat = new THREE.MeshBasicMaterial({ color: 0xffe4b0 });
@@ -2191,6 +2214,7 @@
       entryLight.position.set(3.35, fy + 2.12, 13.52);
       houseGroup.add(entryLight);
       buildTeslaWallConnector(houseGroup, 7.60, fy + 1.15, 12.60);
+      buildOutdoorOutlets(houseGroup);
       // 4) INNERVÄGGAR (100 mm tjocka, vitmålade S 0500-N, exakt enligt 23127-1 – 2 cm överlapp mot ytterväggar för 100% täta hörn)
       const iwt = H.IWT;
       const seal = 0.02;
@@ -3073,6 +3097,115 @@
       chargerCableGroup.add(plug);
     }
 
+    // 2 st väderskyddade utomhus-strömuttag (230V) med fjädrande lock på södra fasaden
+    function buildOutdoorOutlets(parent) {
+      const boxMat = new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.45, metalness: 0.25 });
+      const lidMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.38, metalness: 0.22 });
+      const socketInMat = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.7 });
+      outletLids = {};
+
+      Object.entries(OUTLET_POSITIONS).forEach(([key, pos]) => {
+        const og = new THREE.Group();
+        og.position.set(pos.x, pos.y, pos.z);
+        // Själva uttagshuset + försänkt uttagsbrunn
+        og.add(makeBox(0.085, 0.105, 0.055, boxMat, 0, -0.052, 0.028, false, true));
+        const well = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.012, 14), socketInMat);
+        well.rotation.x = Math.PI / 2;
+        well.position.set(0, -0.005, 0.054);
+        og.add(well);
+        // Gångjärnslock upptill (öppnas när sladd är inkopplad, stängt när av)
+        const lidPivot = new THREE.Group();
+        lidPivot.position.set(0, 0.038, 0.056);
+        const lid = makeBox(0.076, 0.082, 0.012, lidMat, 0, -0.082, 0.006, false, false);
+        lidPivot.add(lid);
+        og.add(lidPivot);
+        outletLids[key] = lidPivot;
+        parent.add(og);
+      });
+
+      outletCableGroup = new THREE.Group();
+      parent.add(outletCableGroup);
+    }
+
+    // Smal 230V-laddsladd från valt utomhusuttag till EX40 eller Tesla (förvaras i bilen när av, ligger helt ovanpå marksten/asfalt)
+    function updateOutletCable() {
+      if (!outletCableGroup) return;
+      while (outletCableGroup.children.length > 0) {
+        outletCableGroup.remove(outletCableGroup.children[0]);
+      }
+
+      const activeKey = (state.outletMode === 'outlet1' || state.outletMode === 'outlet2') ? state.outletMode : null;
+      const targetCar = activeKey
+        ? state.furniture.find(f => f.id === state.outletCarId && CAR_TYPES.includes(f.type))
+        : null;
+
+      // Öppna lock på aktivt uttag, stäng övriga
+      Object.keys(outletLids).forEach(k => {
+        if (outletLids[k]) {
+          outletLids[k].rotation.x = (targetCar && activeKey === k) ? -1.45 : 0;
+        }
+      });
+
+      if (!activeKey || !targetCar) return;
+
+      const pos = OUTLET_POSITIONS[activeKey];
+      const cableMat = new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.62 });
+      const boxMat = new THREE.MeshStandardMaterial({ color: 0x262a31, roughness: 0.42, metalness: 0.25 });
+      const ledMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+
+      const L = (targetCar.w || 444) / 100;
+      const W = (targetCar.d || 186) / 100;
+      const localPortX = targetCar.type === 'volvoex40' ? -L / 2 + 0.56 : -L / 2 + 0.24;
+      const localPortZ = -W / 2 + 0.02;
+      const portY = targetCar.type === 'volvoex40' ? 0.90 : 0.86;
+      const rad = THREE.MathUtils.degToRad(targetCar.rot || 0);
+      const cosR = Math.cos(rad), sinR = Math.sin(rad);
+
+      const portX = targetCar.x + localPortX * cosR + localPortZ * sinR;
+      const portZ = targetCar.z - localPortX * sinR + localPortZ * cosR;
+      const outX = -sinR, outZ = -cosR;
+      const prePortX = portX + outX * 0.34;
+      const prePortZ = portZ + outZ * 0.34;
+      const dropX = portX + outX * 0.72;
+      const dropZ = portZ + outZ * 0.72;
+
+      const midX = (pos.x + dropX) * 0.5;
+      const midZ = Math.max(pos.z + 0.55, (pos.z + 0.55 + dropZ) * 0.5);
+
+      // Schuko-stickpropp i uttaget
+      const schuko = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.055, 12), cableMat);
+      schuko.rotation.x = Math.PI / 2;
+      schuko.position.set(pos.x, pos.y - 0.005, pos.z + 0.072);
+      outletCableGroup.add(schuko);
+
+      // Smalare laddsladd (radie 8.5 mm) clamped ovanpå marksten & asfalt (y >= 0.066)
+      const rawCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(pos.x, pos.y - 0.005, pos.z + 0.095),
+        new THREE.Vector3(pos.x, pos.y - 0.32, pos.z + 0.18),
+        new THREE.Vector3(pos.x, 0.085, pos.z + 0.52),
+        new THREE.Vector3(midX, 0.072, midZ),
+        new THREE.Vector3(dropX, 0.082, dropZ),
+        new THREE.Vector3(prePortX, portY * 0.55, prePortZ),
+        new THREE.Vector3(portX + outX * 0.06, portY, portZ + outZ * 0.06),
+        new THREE.Vector3(portX, portY, portZ)
+      ]);
+      const clampedPts = rawCurve.getPoints(52).map(p => new THREE.Vector3(p.x, Math.max(p.y, 0.066), p.z));
+      const cableGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(clampedPts), 52, 0.0085, 8, false);
+      const cableMesh = new THREE.Mesh(cableGeo, cableMat);
+      cableMesh.castShadow = true;
+      outletCableGroup.add(cableMesh);
+
+      // Liten 230V laddklump (ICCB) som vilar på markstenen strax efter uttaget
+      const iccb = makeBox(0.075, 0.042, 0.17, boxMat, pos.x, 0.052, pos.z + 0.62, true, true);
+      outletCableGroup.add(iccb);
+      outletCableGroup.add(makeBox(0.018, 0.006, 0.045, ledMat, pos.x, 0.095, pos.z + 0.62, false, false));
+
+      // Smäckert typ 2-handtag i bilens laddport
+      const plug = makeBox(0.05, 0.06, 0.11, cableMat, portX + outX * 0.03, portY - 0.03, portZ + outZ * 0.03);
+      plug.rotation.y = rad;
+      outletCableGroup.add(plug);
+    }
+
     // Vit 2026 Volvo EX40 – skulpterad el-SUV (4440 x 1863 x 1630 mm) med Crystal White-lack, svart kontrasttak, Thors hammare & vertikala bakljus
     function buildVolvoEX40(parent, x, y, z, rotY) {
       const car = new THREE.Group();
@@ -3808,6 +3941,7 @@
       if (x > 4.20 && x < 9.55 && z > 3.35 && z < 7.80) return false;
       if (x > 10.50 && x < 13.50 && z > -4.35 && z < 0.10) return false; // Inkl. laddstationen på norra sidan
       if (state.furniture.some(f => TREE_TYPES.includes(f.type) && Math.hypot(x - f.x, z - f.z) < 0.85)) return false;
+      if (state.furniture.some(f => f.type === 'greenhouse' && Math.abs(x - f.x) < (f.w / 200 + 0.45) && Math.abs(z - f.z) < (f.d / 200 + 0.45))) return false;
       return true;
     }
 
@@ -5059,157 +5193,331 @@
           }
         });
       } else if (item.type === 'cherrytree') {
-        // Organiskt blommande körsbärsträd med förgrenad stam & fylliga blomklasar
-        const barkMat = new THREE.MeshStandardMaterial({ color: 0x5c402e, roughness: 0.94 });
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.16, h * 0.46, 12), barkMat);
-        trunk.position.y = h * 0.23;
+        // Detaljerat blommande körsbärsträd med rotutsvällning, grenkrona & fylliga blomklasar i 3 toner
+        const barkMat = new THREE.MeshStandardMaterial({ color: 0x523727, roughness: 0.94 });
+        const rootFlare = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, h * 0.10, 10), barkMat);
+        rootFlare.position.y = h * 0.05;
+        grp.add(rootFlare);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.15, h * 0.46, 10), barkMat);
+        trunk.position.y = h * 0.24;
         trunk.castShadow = true;
         grp.add(trunk);
-        // 3 huvudgrenar
-        [[-0.32, 0.42, 0.18], [0.35, -0.45, -0.16], [0.08, 0.15, -0.38]].forEach(([bx, rz, rx]) => {
-          const br = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, h * 0.28, 8), barkMat);
-          br.position.set(bx, h * 0.48, rx * 0.6);
+        // 5 naturligt vinklade huvudgrenar + sekundära grenar
+        [
+          [-0.28, 0.44, 0.16, 0.28, 0.48], [0.30, -0.46, -0.14, 0.28, 0.47],
+          [0.06, 0.14, -0.42, 0.26, 0.49], [-0.14, 0.24, 0.38, 0.24, 0.46],
+          [0.18, -0.22, 0.34, 0.24, 0.50]
+        ].forEach(([bx, rz, rx, lenF, yF]) => {
+          const br = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.062, h * lenF, 7), barkMat);
+          br.position.set(bx, h * yF, rx * 0.55);
           br.rotation.set(rx, 0, rz);
           br.castShadow = true;
           grp.add(br);
         });
-        const blossomMat1 = new THREE.MeshStandardMaterial({ color: 0xe9a6b9, roughness: 0.88 });
-        const blossomMat2 = new THREE.MeshStandardMaterial({ color: 0xf4cad6, roughness: 0.88 });
-        const blossomMat3 = new THREE.MeshStandardMaterial({ color: 0xdc8da5, roughness: 0.90 });
-        const r = Math.min(w, d) * 0.27;
+        const blossomMat1 = new THREE.MeshStandardMaterial({ color: 0xeba7bc, roughness: 0.86 });
+        const blossomMat2 = new THREE.MeshStandardMaterial({ color: 0xf7d0dc, roughness: 0.86 });
+        const blossomMat3 = new THREE.MeshStandardMaterial({ color: 0xd9849e, roughness: 0.88 });
+        const bGeo = new THREE.IcosahedronGeometry(1, 2);
+        const r = Math.min(w, d) * 0.26;
         [
-          [0, h * 0.70, 0, r * 1.15, blossomMat1],
-          [-r * 0.82, h * 0.60, r * 0.32, r * 0.88, blossomMat2],
-          [r * 0.80, h * 0.62, -r * 0.28, r * 0.90, blossomMat1],
-          [0.12, h * 0.58, -r * 0.75, r * 0.84, blossomMat3],
-          [-0.25, h * 0.82, -0.12, r * 0.80, blossomMat2],
-          [0.32, h * 0.78, 0.45, r * 0.76, blossomMat2],
-          [-0.48, h * 0.66, -0.52, r * 0.74, blossomMat3]
-        ].forEach(([bx, by, bz, br, bm]) => {
-          const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(br, 2), bm);
+          [0, h * 0.72, 0, r * 1.12, 1.12, 0.85, blossomMat1, true],
+          [-r * 0.88, h * 0.60, r * 0.36, r * 0.82, 1.08, 0.82, blossomMat2, true],
+          [r * 0.86, h * 0.62, -r * 0.30, r * 0.84, 1.10, 0.84, blossomMat1, true],
+          [0.14, h * 0.58, -r * 0.80, r * 0.78, 1.05, 0.82, blossomMat3, false],
+          [-0.24, h * 0.85, -0.14, r * 0.76, 1.10, 0.78, blossomMat2, false],
+          [0.36, h * 0.79, 0.52, r * 0.74, 1.06, 0.80, blossomMat2, false],
+          [-0.52, h * 0.67, -0.56, r * 0.72, 1.05, 0.82, blossomMat3, false],
+          [0.54, h * 0.56, 0.58, r * 0.64, 1.12, 0.78, blossomMat1, false],
+          [-0.42, h * 0.76, 0.44, r * 0.66, 1.04, 0.82, blossomMat2, false],
+          [0.44, h * 0.80, -0.46, r * 0.64, 1.06, 0.80, blossomMat3, false]
+        ].forEach(([bx, by, bz, br, sx, sy, bm, cast]) => {
+          const sp = new THREE.Mesh(bGeo, bm);
           sp.position.set(bx, by, bz);
-          sp.castShadow = true;
+          sp.scale.set(br * sx, br * sy, br * sx);
+          sp.castShadow = cast;
           sp.receiveShadow = true;
           grp.add(sp);
         });
       } else if (item.type === 'appletree') {
-        // Äppelträd med lummig grön krona och små röda äpplen
-        const barkMat = new THREE.MeshStandardMaterial({ color: 0x5c4330, roughness: 0.94 });
-        const leaf1 = new THREE.MeshStandardMaterial({ color: item.color || '#4f8244', roughness: 0.86 });
-        const leaf2 = new THREE.MeshStandardMaterial({ color: 0x629652, roughness: 0.86 });
-        const appleMat = new THREE.MeshStandardMaterial({ color: 0xd63638, roughness: 0.42 });
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.17, h * 0.44, 12), barkMat);
+        // Detaljerat äppelträd med knotig förgrenad stam, skiktad lövkrona och mogna röda äpplen
+        const barkMat = new THREE.MeshStandardMaterial({ color: 0x573e2b, roughness: 0.94 });
+        const leaf1 = new THREE.MeshStandardMaterial({ color: item.color || '#4a7d40', roughness: 0.85 });
+        const leaf2 = new THREE.MeshStandardMaterial({ color: 0x629950, roughness: 0.85 });
+        const leaf3 = new THREE.MeshStandardMaterial({ color: 0x3b6633, roughness: 0.88 });
+        const appleMat = new THREE.MeshStandardMaterial({ color: 0xd63638, roughness: 0.36 });
+        const rootFlare = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.25, h * 0.10, 10), barkMat);
+        rootFlare.position.y = h * 0.05;
+        grp.add(rootFlare);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.16, h * 0.43, 10), barkMat);
         trunk.position.y = h * 0.22;
         trunk.castShadow = true;
         grp.add(trunk);
-        const r = Math.min(w, d) * 0.28;
-        [
-          [0, h * 0.68, 0, r * 1.15, leaf1],
-          [-r * 0.80, h * 0.58, r * 0.30, r * 0.88, leaf2],
-          [r * 0.78, h * 0.60, -r * 0.25, r * 0.90, leaf1],
-          [0.10, h * 0.56, -r * 0.74, r * 0.82, leaf2],
-          [-0.20, h * 0.82, -0.10, r * 0.78, leaf1],
-          [0.35, h * 0.75, 0.48, r * 0.76, leaf2]
-        ].forEach(([bx, by, bz, br, lm]) => {
-          const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(br, 2), lm);
-          sp.position.set(bx, by, bz);
-          sp.castShadow = true;
-          sp.receiveShadow = true;
-          grp.add(sp);
-        });
-        for (let i = 0; i < 12; i++) {
-          const a = (i / 12) * Math.PI * 2;
-          const ar = r * (0.95 + (i % 3) * 0.18);
-          const apple = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), appleMat);
-          apple.position.set(Math.cos(a) * ar, h * (0.56 + (i % 4) * 0.06), Math.sin(a) * ar);
-          grp.add(apple);
-        }
-      } else if (item.type === 'birchtree') {
-        // Nordisk björk med vit näverstam, mörka markeringar & luftig ljusgrön krona
-        const birchBark = new THREE.MeshStandardMaterial({ color: 0xebeae4, roughness: 0.82 });
-        const barkMark  = new THREE.MeshStandardMaterial({ color: 0x2d2e30, roughness: 0.90 });
-        const leaf1 = new THREE.MeshStandardMaterial({ color: item.color || '#6ea356', roughness: 0.84 });
-        const leaf2 = new THREE.MeshStandardMaterial({ color: 0x86ba68, roughness: 0.84 });
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.12, h * 0.62, 12), birchBark);
-        trunk.position.y = h * 0.31;
-        trunk.castShadow = true;
-        grp.add(trunk);
-        for (let i = 0; i < 6; i++) {
-          const band = new THREE.Mesh(new THREE.CylinderGeometry(0.095 - i * 0.005, 0.10 - i * 0.005, 0.06, 10), barkMark);
-          band.position.y = 0.25 + i * (h * 0.09);
-          grp.add(band);
-        }
-        const r = Math.min(w, d) * 0.25;
-        [
-          [0, h * 0.78, 0, r * 1.05, leaf1],
-          [-r * 0.68, h * 0.68, r * 0.25, r * 0.84, leaf2],
-          [r * 0.66, h * 0.70, -r * 0.22, r * 0.86, leaf1],
-          [0.08, h * 0.88, -0.10, r * 0.78, leaf2],
-          [-0.25, h * 0.60, -r * 0.55, r * 0.75, leaf1],
-          [0.28, h * 0.62, r * 0.55, r * 0.74, leaf2]
-        ].forEach(([bx, by, bz, br, lm]) => {
-          const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(br, 2), lm);
-          sp.position.set(bx, by, bz);
-          sp.scale.set(0.95, 1.15, 0.95);
-          sp.castShadow = true;
-          sp.receiveShadow = true;
-          grp.add(sp);
-        });
-      } else if (item.type === 'mapletree') {
-        // Japansk lönn med mörk förgrenad stam och djuprött bladverk i lager
-        const barkMat = new THREE.MeshStandardMaterial({ color: 0x453228, roughness: 0.92 });
-        const red1 = new THREE.MeshStandardMaterial({ color: item.color || '#b53a32', roughness: 0.86 });
-        const red2 = new THREE.MeshStandardMaterial({ color: 0xd14d3d, roughness: 0.86 });
-        const red3 = new THREE.MeshStandardMaterial({ color: 0x8f2924, roughness: 0.88 });
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, h * 0.42, 10), barkMat);
-        trunk.position.y = h * 0.21;
-        trunk.castShadow = true;
-        grp.add(trunk);
-        [[-0.28, 0.45, 0.12], [0.30, -0.42, -0.14], [0.05, 0.12, -0.38]].forEach(([bx, rz, rx]) => {
-          const br = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.055, h * 0.30, 8), barkMat);
-          br.position.set(bx, h * 0.44, rx * 0.5);
+        [[-0.26, 0.42, 0.14], [0.28, -0.44, -0.16], [0.05, 0.12, -0.38], [-0.12, 0.20, 0.36]].forEach(([bx, rz, rx]) => {
+          const br = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.068, h * 0.26, 7), barkMat);
+          br.position.set(bx, h * 0.45, rx * 0.52);
           br.rotation.set(rx, 0, rz);
           br.castShadow = true;
           grp.add(br);
         });
-        const r = Math.min(w, d) * 0.26;
+        const lGeo = new THREE.IcosahedronGeometry(1, 2);
+        const r = Math.min(w, d) * 0.27;
         [
-          [0, h * 0.74, 0, r * 1.15, red1],
-          [-r * 0.85, h * 0.62, r * 0.32, r * 0.92, red2],
-          [r * 0.82, h * 0.64, -r * 0.28, r * 0.90, red3],
-          [0.10, h * 0.58, -r * 0.72, r * 0.84, red1],
-          [-0.22, h * 0.84, 0.15, r * 0.82, red2],
-          [0.34, h * 0.72, 0.50, r * 0.78, red3]
-        ].forEach(([bx, by, bz, br, rm]) => {
-          const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(br, 2), rm);
+          [0, h * 0.69, 0, r * 1.10, leaf1, true],
+          [-r * 0.84, h * 0.58, r * 0.32, r * 0.84, leaf2, true],
+          [r * 0.82, h * 0.60, -r * 0.26, r * 0.86, leaf1, true],
+          [0.12, h * 0.56, -r * 0.76, r * 0.78, leaf3, false],
+          [-0.22, h * 0.83, -0.10, r * 0.74, leaf2, false],
+          [0.36, h * 0.76, 0.50, r * 0.72, leaf1, false],
+          [-0.46, h * 0.66, -0.50, r * 0.70, leaf3, false],
+          [0.44, h * 0.56, 0.52, r * 0.66, leaf2, false]
+        ].forEach(([bx, by, bz, br, lm, cast]) => {
+          const sp = new THREE.Mesh(lGeo, lm);
           sp.position.set(bx, by, bz);
-          sp.scale.set(1.18, 0.68, 1.18);
-          sp.castShadow = true;
+          sp.scale.set(br * 1.08, br * 0.88, br * 1.08);
+          sp.castShadow = cast;
+          sp.receiveShadow = true;
+          grp.add(sp);
+        });
+        const appleGeo = new THREE.SphereGeometry(0.052, 7, 6);
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2 + (i % 3) * 0.15;
+          const ar = r * (0.94 + (i % 3) * 0.16);
+          const apple = new THREE.Mesh(appleGeo, appleMat);
+          apple.position.set(Math.cos(a) * ar, h * (0.55 + (i % 4) * 0.06), Math.sin(a) * ar);
+          grp.add(apple);
+        }
+      } else if (item.type === 'birchtree') {
+        // Nordisk björk med vit näverstam, mörka markeringar, slanka grenar & luftig ljusgrön krona
+        const birchBark = new THREE.MeshStandardMaterial({ color: 0xefeee8, roughness: 0.80 });
+        const barkMark  = new THREE.MeshStandardMaterial({ color: 0x2b2c2e, roughness: 0.90 });
+        const leaf1 = new THREE.MeshStandardMaterial({ color: item.color || '#6da355', roughness: 0.82 });
+        const leaf2 = new THREE.MeshStandardMaterial({ color: 0x87bd68, roughness: 0.82 });
+        const leaf3 = new THREE.MeshStandardMaterial({ color: 0x578a43, roughness: 0.85 });
+        const rootBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, h * 0.09, 10), barkMark);
+        rootBase.position.y = h * 0.045;
+        grp.add(rootBase);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.115, h * 0.66, 10), birchBark);
+        trunk.position.y = h * 0.34;
+        trunk.castShadow = true;
+        grp.add(trunk);
+        for (let i = 0; i < 7; i++) {
+          const band = new THREE.Mesh(new THREE.CylinderGeometry(0.092 - i * 0.005, 0.096 - i * 0.005, 0.045, 9), barkMark);
+          band.position.y = 0.36 + i * (h * 0.075);
+          grp.add(band);
+        }
+        [[-0.22, 0.32, 0.10, 0.56], [0.24, -0.34, -0.12, 0.58], [0.06, 0.12, -0.30, 0.62], [-0.10, 0.16, 0.28, 0.52]].forEach(([bx, rz, rx, yf]) => {
+          const br = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.038, h * 0.24, 6), birchBark);
+          br.position.set(bx, h * yf, rx * 0.5);
+          br.rotation.set(rx, 0, rz);
+          grp.add(br);
+        });
+        const lGeo = new THREE.IcosahedronGeometry(1, 2);
+        const r = Math.min(w, d) * 0.24;
+        [
+          [0, h * 0.80, 0, r * 1.02, leaf1, true],
+          [-r * 0.72, h * 0.68, r * 0.26, r * 0.80, leaf2, true],
+          [r * 0.70, h * 0.70, -r * 0.24, r * 0.82, leaf1, true],
+          [0.08, h * 0.90, -0.10, r * 0.74, leaf2, false],
+          [-0.28, h * 0.58, -r * 0.56, r * 0.72, leaf3, false],
+          [0.30, h * 0.60, r * 0.56, r * 0.70, leaf2, false],
+          [-0.42, h * 0.76, 0.38, r * 0.64, leaf1, false],
+          [0.40, h * 0.78, -0.40, r * 0.62, leaf3, false]
+        ].forEach(([bx, by, bz, br, lm, cast]) => {
+          const sp = new THREE.Mesh(lGeo, lm);
+          sp.position.set(bx, by, bz);
+          sp.scale.set(br * 0.92, br * 1.18, br * 0.92);
+          sp.castShadow = cast;
+          sp.receiveShadow = true;
+          grp.add(sp);
+        });
+      } else if (item.type === 'mapletree') {
+        // Japansk lönn med flerstammig skulptural stam och skiktat djuprött bladverk i horisontella moln
+        const barkMat = new THREE.MeshStandardMaterial({ color: 0x423026, roughness: 0.92 });
+        const red1 = new THREE.MeshStandardMaterial({ color: item.color || '#b53a32', roughness: 0.85 });
+        const red2 = new THREE.MeshStandardMaterial({ color: 0xd4503d, roughness: 0.85 });
+        const red3 = new THREE.MeshStandardMaterial({ color: 0x87231e, roughness: 0.88 });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.13, h * 0.38, 10), barkMat);
+        trunk.position.y = h * 0.19;
+        trunk.castShadow = true;
+        grp.add(trunk);
+        [[-0.30, 0.48, 0.14], [0.32, -0.46, -0.16], [0.06, 0.14, -0.42], [-0.14, 0.28, 0.36]].forEach(([bx, rz, rx]) => {
+          const br = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.052, h * 0.32, 7), barkMat);
+          br.position.set(bx, h * 0.43, rx * 0.55);
+          br.rotation.set(rx, 0, rz);
+          br.castShadow = true;
+          grp.add(br);
+        });
+        const lGeo = new THREE.IcosahedronGeometry(1, 2);
+        const r = Math.min(w, d) * 0.25;
+        [
+          [0, h * 0.76, 0, r * 1.14, red1, true],
+          [-r * 0.88, h * 0.62, r * 0.34, r * 0.88, red2, true],
+          [r * 0.84, h * 0.64, -r * 0.30, r * 0.86, red3, true],
+          [0.12, h * 0.58, -r * 0.76, r * 0.80, red1, false],
+          [-0.24, h * 0.86, 0.16, r * 0.78, red2, false],
+          [0.38, h * 0.72, 0.54, r * 0.74, red3, false],
+          [-0.50, h * 0.70, -0.46, r * 0.70, red1, false],
+          [0.44, h * 0.80, -0.42, r * 0.68, red2, false]
+        ].forEach(([bx, by, bz, br, rm, cast]) => {
+          const sp = new THREE.Mesh(lGeo, rm);
+          sp.position.set(bx, by, bz);
+          sp.scale.set(br * 1.24, br * 0.62, br * 1.24);
+          sp.castShadow = cast;
           sp.receiveShadow = true;
           grp.add(sp);
         });
       } else if (item.type === 'sprucetree') {
-        // Skandinavisk gran i täta mörkgröna barrskikt
-        const barkMat = new THREE.MeshStandardMaterial({ color: 0x4d3726, roughness: 0.95 });
-        const pine1 = new THREE.MeshStandardMaterial({ color: item.color || '#2b5434', roughness: 0.88 });
-        const pine2 = new THREE.MeshStandardMaterial({ color: 0x35663e, roughness: 0.88 });
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.13, h * 0.32, 10), barkMat);
-        trunk.position.y = h * 0.16;
+        // Skandinavisk gran i 7 naturligt vridna barrskikt med djup skogsgrön nyansvariation
+        const barkMat = new THREE.MeshStandardMaterial({ color: 0x4b3524, roughness: 0.95 });
+        const pine1 = new THREE.MeshStandardMaterial({ color: item.color || '#284f31', roughness: 0.88 });
+        const pine2 = new THREE.MeshStandardMaterial({ color: 0x34663d, roughness: 0.88 });
+        const pine3 = new THREE.MeshStandardMaterial({ color: 0x1f3f27, roughness: 0.90 });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.14, h * 0.34, 9), barkMat);
+        trunk.position.y = h * 0.17;
         trunk.castShadow = true;
         grp.add(trunk);
-        const baseR = Math.min(w, d) * 0.46;
+        const baseR = Math.min(w, d) * 0.45;
         [
-          [0.28, 1.00, 0.34, pine1],
-          [0.46, 0.82, 0.30, pine2],
-          [0.62, 0.64, 0.26, pine1],
-          [0.76, 0.45, 0.22, pine2],
-          [0.88, 0.26, 0.18, pine1]
-        ].forEach(([yFrac, rFrac, hFrac, pm]) => {
-          const cone = new THREE.Mesh(new THREE.ConeGeometry(baseR * rFrac, h * hFrac, 12), pm);
+          [0.20, 1.00, 0.28, pine3, 0.0, true],
+          [0.34, 0.86, 0.26, pine1, 0.4, true],
+          [0.47, 0.72, 0.24, pine2, 0.8, true],
+          [0.59, 0.58, 0.22, pine1, 1.2, false],
+          [0.70, 0.44, 0.20, pine2, 1.6, false],
+          [0.80, 0.30, 0.18, pine1, 2.0, false],
+          [0.89, 0.17, 0.16, pine2, 2.4, false]
+        ].forEach(([yFrac, rFrac, hFrac, pm, ry, cast]) => {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(baseR * rFrac, h * hFrac, 9), pm);
           cone.position.y = h * yFrac + (h * hFrac) * 0.32;
-          cone.castShadow = true;
+          cone.rotation.y = ry;
+          cone.castShadow = cast;
           cone.receiveShadow = true;
           grp.add(cone);
+        });
+      } else if (item.type === 'greenhouse') {
+        // Skandinaviskt glasväxthus med mörk aluminiumram, sadeltak, öppen skjutdörr & frodiga tomatplantor
+        const frameMat = new THREE.MeshStandardMaterial({ color: item.color || '#2b3036', roughness: 0.38, metalness: 0.55 });
+        const glassMat = new THREE.MeshPhysicalMaterial({
+          color: 0xd6ecf7, transparent: true, opacity: 0.30,
+          roughness: 0.06, metalness: 0.08, clearcoat: 1.0, depthWrite: false, side: THREE.DoubleSide
+        });
+        const gravelMat = new THREE.MeshStandardMaterial({ color: 0xb7b9b5, roughness: 0.92 });
+        const bedWood = new THREE.MeshStandardMaterial({ color: 0x6b5038, roughness: 0.85 });
+        const soilMat = new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 0.96 });
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0x3c6e34, roughness: 0.78 });
+        const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x3f7d38, roughness: 0.65 });
+        const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x529443, roughness: 0.65 });
+        const stakeMat = new THREE.MeshStandardMaterial({ color: 0xa6895b, roughness: 0.85 });
+        const tomatoRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32 });
+
+        const eaveH = h * 0.66;
+        const ridgeH = h;
+        const roofRise = ridgeH - eaveH;
+        const halfW = w / 2;
+        const halfD = d / 2;
+        const slopeLen = Math.hypot(halfW, roofRise);
+        const roofAng = Math.atan2(roofRise, halfW);
+        const postT = 0.045;
+
+        // 1) Sockel, grusbädd & mittgång i marksten
+        grp.add(makeBox(w + 0.06, 0.08, d + 0.06, frameMat, 0, 0, 0, false, true));
+        grp.add(makeBox(w - 0.06, 0.05, d - 0.06, gravelMat, 0, 0.01, 0, false, true));
+
+        // 2) Hörnstolpar, sidostolpar & takfotbalkar
+        const bays = 4;
+        for (let i = 0; i <= bays; i++) {
+          const pz = -halfD + (i / bays) * d;
+          [-halfW + postT / 2, halfW - postT / 2].forEach(px => {
+            grp.add(makeBox(postT, eaveH, postT, frameMat, px, 0.06, pz, true, false));
+          });
+          // Taksparrar i varje fack
+          [-1, 1].forEach(side => {
+            const rafter = makeBox(slopeLen, 0.036, 0.036, frameMat, side * halfW / 2, eaveH + roofRise / 2 - 0.018, pz, false, false);
+            rafter.rotation.z = side * -roofAng;
+            grp.add(rafter);
+          });
+        }
+        // Längsgående balkar vid takfot & nock + gavelbalkar
+        [-halfW + postT / 2, halfW - postT / 2].forEach(px => {
+          grp.add(makeBox(postT, 0.055, d, frameMat, px, eaveH - 0.02, 0, false, false));
+        });
+        grp.add(makeBox(0.06, 0.07, d + 0.04, frameMat, 0, ridgeH - 0.04, 0, false, false));
+        [-halfD + postT / 2, halfD - postT / 2].forEach(pz => {
+          grp.add(makeBox(w, 0.045, postT, frameMat, 0, eaveH - 0.02, pz, false, false));
+        });
+        // Dörrkarm framtill (+Z) med skjutdörr lätt på glänt
+        const doorW = 0.72, doorH = eaveH - 0.06;
+        [-doorW / 2, doorW / 2].forEach(dx => {
+          grp.add(makeBox(postT, doorH, postT, frameMat, dx, 0.06, halfD - postT / 2, false, false));
+        });
+        grp.add(makeBox(doorW, 0.04, 0.03, frameMat, 0.34, 0.08, halfD + 0.02, false, false));
+        grp.add(makeBox(doorW, 0.04, 0.03, frameMat, 0.34, doorH + 0.02, halfD + 0.02, false, false));
+        grp.add(makeBox(0.03, doorH, 0.03, frameMat, 0.34 - doorW / 2, 0.08, halfD + 0.02, false, false));
+        grp.add(makeBox(0.03, doorH, 0.03, frameMat, 0.34 + doorW / 2, 0.08, halfD + 0.02, false, false));
+
+        // 3) Glasväggar & glastak
+        const addGlass = (gw, gh, gd, gx, gy, gz, rz = 0) => {
+          const m = makeBox(gw, gh, gd, glassMat, gx, gy, gz, false, false);
+          if (rz) m.rotation.z = rz;
+          m.renderOrder = 2;
+          grp.add(m);
+        };
+        addGlass(0.012, eaveH - 0.08, d - 0.08, -halfW + 0.02, 0.08, 0);
+        addGlass(0.012, eaveH - 0.08, d - 0.08,  halfW - 0.02, 0.08, 0);
+        addGlass(w - 0.08, eaveH - 0.08, 0.012, 0, 0.08, -halfD + 0.02);
+        addGlass((w - doorW) / 2 - 0.04, eaveH - 0.08, 0.012, -(w + doorW) / 4, 0.08, halfD - 0.02);
+        addGlass((w - doorW) / 2 - 0.04, eaveH - 0.08, 0.012,  (w + doorW) / 4, 0.08, halfD - 0.02);
+        addGlass(doorW - 0.06, doorH - 0.06, 0.010, 0.34, 0.11, halfD + 0.02);
+        // Glastakfall (vänster & höger)
+        [-1, 1].forEach(side => {
+          addGlass(slopeLen - 0.04, 0.012, d - 0.04, side * halfW / 2, eaveH + roofRise / 2 - 0.006, 0, side * -roofAng);
+        });
+        // Gaveltrianglar i glas
+        const gableSh = new THREE.Shape();
+        gableSh.moveTo(-halfW + 0.04, 0);
+        gableSh.lineTo(halfW - 0.04, 0);
+        gableSh.lineTo(0, roofRise - 0.03);
+        gableSh.closePath();
+        const gableGeo = new THREE.ShapeGeometry(gableSh);
+        [-halfD + 0.02, halfD - 0.02].forEach(gz => {
+          const gm = new THREE.Mesh(gableGeo, glassMat);
+          gm.position.set(0, eaveH, gz);
+          gm.renderOrder = 2;
+          grp.add(gm);
+        });
+
+        // 4) Två upphöjda odlingsbäddar längs sidorna fyllda med höga tomatplantor, stödpinnar & röda tomater
+        const bedW = Math.min(0.62, w * 0.26);
+        const bedD = d - 0.34;
+        const leafGeo = new THREE.IcosahedronGeometry(0.11, 1);
+        const tomGeo = new THREE.SphereGeometry(0.032, 8, 6);
+        [-halfW + bedW / 2 + 0.08, halfW - bedW / 2 - 0.08].forEach((bx, sideIdx) => {
+          grp.add(makeBox(bedW, 0.26, bedD, bedWood, bx, 0.06, 0, false, true));
+          grp.add(makeBox(bedW - 0.05, 0.04, bedD - 0.05, soilMat, bx, 0.29, 0, false, true));
+          // 4 tomatplantor per sida
+          for (let p = 0; p < 4; p++) {
+            const pz = -bedD / 2 + 0.32 + p * ((bedD - 0.64) / 3);
+            const plantH = 1.05 + ((p + sideIdx) % 3) * 0.16;
+            // Stödpinne + huvudstam
+            const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.012, plantH + 0.12, 6), stakeMat);
+            stake.position.set(bx + (sideIdx === 0 ? -0.05 : 0.05), 0.32 + (plantH + 0.12) / 2, pz);
+            grp.add(stake);
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, plantH, 6), stemMat);
+            stem.position.set(bx, 0.32 + plantH / 2, pz);
+            grp.add(stem);
+            // Bladklasar längs stammen
+            for (let k = 0; k < 4; k++) {
+              const ky = 0.52 + k * (plantH * 0.22);
+              const ang = (p * 1.7 + k * 2.1 + sideIdx);
+              const lf = new THREE.Mesh(leafGeo, (k + p) % 2 === 0 ? leafMat1 : leafMat2);
+              lf.scale.set(1.15, 0.78, 1.15);
+              lf.position.set(bx + Math.cos(ang) * 0.10, ky, pz + Math.sin(ang) * 0.10);
+              grp.add(lf);
+              // Röda tomater som hänger ut från plantan
+              const tom = new THREE.Mesh(tomGeo, tomatoRed);
+              tom.position.set(bx + Math.cos(ang + 1.2) * 0.14, ky - 0.04, pz + Math.sin(ang + 1.2) * 0.14);
+              grp.add(tom);
+            }
+          }
         });
       } else if (PERSON_TYPES.includes(item.type)) {
         // Människor i verklig skala (vuxna, äldre 78 år & barn – asiater) med naturliga längdanpassade proportioner & mjuka axlar
@@ -5503,6 +5811,7 @@
       });
       updateSelectionRing();
       updateChargerCable();
+      updateOutletCable();
       refreshChargerUI();
       syncPersonLabels();
       rebuildSceneCaches();
@@ -5519,7 +5828,10 @@
       furnitureGroup.add(mesh);
       furnitureMeshes.set(id, mesh);
       updateSelectionRing();
-      if (CAR_TYPES.includes(item.type)) updateChargerCable();
+      if (CAR_TYPES.includes(item.type)) {
+        updateChargerCable();
+        updateOutletCable();
+      }
       if (PERSON_TYPES.includes(item.type)) syncPersonLabels();
       rebuildSceneCaches();
       updateEnvironmentBrightness(lastDayFactor);
@@ -5996,6 +6308,9 @@
             if (CAR_TYPES.includes(item.type) && state.chargingCarId === item.id) {
               updateChargerCable();
             }
+            if (CAR_TYPES.includes(item.type) && state.outletCarId === item.id) {
+              updateOutletCable();
+            }
             updateSelectionRing();
             updateInspectorReadout();
             if ((frameCounter & 3) === 0) requestShadowUpdate();
@@ -6206,6 +6521,13 @@
               return f;
             });
           }
+          // Engångssynk för v1.28.9: Lägg till glasväxthus med tomatplantor i NV-hörnet (2 m från häckarna)
+          if (!data.settings || !data.settings.step5V289Synced) {
+            if (!state.furniture.some(f => f.type === 'greenhouse')) {
+              const ghDef = DEFAULT_FURNITURE.find(f => f.id === 'def-greenhouse');
+              if (ghDef) state.furniture.push(JSON.parse(JSON.stringify(ghDef)));
+            }
+          }
         } else {
           state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
         }
@@ -6232,11 +6554,18 @@
           state.tvsV278Synced = true;
           state.ctableCenteredV282 = true;
           state.step1V285Synced = true;
+          state.step5V289Synced = true;
           if (data.settings.chargerMode === 'charging' || data.settings.chargerMode === 'holstered') {
             state.chargerMode = data.settings.chargerMode;
           }
           if (data.settings.chargingCarId !== undefined) {
             state.chargingCarId = data.settings.chargingCarId;
+          }
+          if (data.settings.outletMode === 'off' || data.settings.outletMode === 'outlet1' || data.settings.outletMode === 'outlet2') {
+            state.outletMode = data.settings.outletMode;
+          }
+          if (data.settings.outletCarId !== undefined) {
+            state.outletCarId = data.settings.outletCarId;
           }
           if (typeof data.settings.sunHour === 'number') state.sunHour = data.settings.sunHour;
           if (data.settings.roomLights && typeof data.settings.roomLights === 'object') {
@@ -6277,8 +6606,11 @@
             tvsV278Synced: true,
             ctableCenteredV282: true,
             step1V285Synced: true,
+            step5V289Synced: true,
             chargerMode: state.chargerMode,
             chargingCarId: state.chargingCarId,
+            outletMode: state.outletMode,
+            outletCarId: state.outletCarId,
             sunHour: state.sunHour,
             roomLights: state.roomLights
           },
@@ -6536,6 +6868,15 @@
         const isThis = state.chargerMode === 'charging' && state.chargingCarId === item.id;
         document.getElementById('insp-car-charge-state').textContent = isThis ? 'Laddar (inkopplad)' : 'Ej inkopplad';
         document.getElementById('btn-toggle-car-charge').textContent = isThis ? 'Koppla ur (häng upp kabel)' : 'Koppla in laddkabel här';
+        const activeOut = (state.outletCarId === item.id && state.outletMode !== 'off') ? state.outletMode : 'off';
+        const outStateEl = document.getElementById('insp-car-outlet-state');
+        if (outStateEl) outStateEl.textContent = activeOut === 'off' ? 'Sladd i bilen' : (activeOut === 'outlet1' ? 'Uttag 1 (230V)' : 'Uttag 2 (230V)');
+        document.querySelectorAll('.car-outlet-btn').forEach(btn => {
+          const act = btn.dataset.outlet === activeOut;
+          btn.className = act
+            ? 'car-outlet-btn pill-btn py-1.5 rounded-lg bg-[#2f3e36] text-[11px] font-medium text-white'
+            : 'car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]';
+        });
         carBox.classList.remove('hidden');
       } else {
         carBox.classList.add('hidden');
@@ -6630,48 +6971,79 @@
       if (PERSON_TYPES.includes(def.type) && !wasCustomPersonTag) {
         delete item.personTag;
       }
-
       rebuildFurnitureItem(item.id);
-      refreshChargerUI();
       selectFurniture(item.id);
+      refreshChargerUI();
       saveState();
-      showToast(`Bytte ${prevName} mot ${def.name}`);
+      showToast(`Bytte till ${def.name}`);
     }
 
     function refreshChargerUI() {
-      const btnCharge = document.getElementById('btn-charger-charging');
-      const btnHolster = document.getElementById('btn-charger-holstered');
-      const sel = document.getElementById('sel-charging-car');
-      const wrap = document.getElementById('charger-car-wrap');
-      if (!btnCharge || !btnHolster || !sel) return;
-
-      const isCharging = state.chargerMode === 'charging';
-      btnCharge.className = isCharging
-        ? 'pill-btn py-2 rounded-xl text-xs font-medium bg-[#2f3e36] text-white'
-        : 'pill-btn py-2 rounded-xl text-xs font-medium bg-white text-[#1c2421] border border-black/10';
-      btnHolster.className = !isCharging
-        ? 'pill-btn py-2 rounded-xl text-xs font-medium bg-[#2f3e36] text-white'
-        : 'pill-btn py-2 rounded-xl text-xs font-medium bg-white text-[#1c2421] border border-black/10';
-      if (wrap) wrap.classList.toggle('opacity-50', !isCharging);
-
       const cars = state.furniture.filter(f => CAR_TYPES.includes(f.type));
-      sel.innerHTML = '';
-      if (cars.length === 0) {
-        const opt = document.createElement('option');
-        opt.value = '';
-        opt.textContent = 'Ingen bil utplacerad';
-        sel.appendChild(opt);
-      } else {
-        cars.forEach((c, idx) => {
+      const chBtn = document.getElementById('btn-charger-charging');
+      const hlBtn = document.getElementById('btn-charger-holstered');
+      const chSel = document.getElementById('sel-charging-car');
+      const chWrap = document.getElementById('charger-car-wrap');
+      if (chBtn && hlBtn && chSel) {
+        const actClass = 'pill-btn py-2 rounded-xl text-xs font-medium bg-[#2f3e36] text-white';
+        const inactClass = 'pill-btn py-2 rounded-xl text-xs font-medium bg-white text-[#1c2421] border border-black/10';
+        chBtn.className = state.chargerMode === 'charging' ? actClass : inactClass;
+        hlBtn.className = state.chargerMode === 'holstered' ? actClass : inactClass;
+        if (chWrap) chWrap.classList.toggle('opacity-50', state.chargerMode === 'holstered');
+
+        chSel.innerHTML = '';
+        if (cars.length === 0) {
           const opt = document.createElement('option');
-          opt.value = c.id;
-          opt.textContent = `${c.name}${cars.length > 1 ? ` #${idx + 1}` : ''}`;
-          sel.appendChild(opt);
-        });
-        if (!cars.some(c => c.id === state.chargingCarId)) {
-          state.chargingCarId = cars[0].id;
+          opt.value = '';
+          opt.textContent = 'Ingen bil utplacerad';
+          chSel.appendChild(opt);
+        } else {
+          cars.forEach((c, idx) => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = `${c.name}${cars.length > 1 ? ` #${idx + 1}` : ''}`;
+            chSel.appendChild(opt);
+          });
+          if (!cars.some(c => c.id === state.chargingCarId)) {
+            state.chargingCarId = cars[0].id;
+          }
+          chSel.value = state.chargingCarId || cars[0].id;
         }
-        sel.value = state.chargingCarId || cars[0].id;
+      }
+
+      // Synka även 230V-utomhusuttag i Inställningar & bilinspektör
+      const outOff = document.getElementById('btn-outlet-off');
+      const out1 = document.getElementById('btn-outlet-1');
+      const out2 = document.getElementById('btn-outlet-2');
+      const outSel = document.getElementById('sel-outlet-car');
+      const outWrap = document.getElementById('outlet-car-wrap');
+      if (outOff && out1 && out2 && outSel) {
+        const actClass = 'pill-btn py-1.5 rounded-xl text-[11px] font-medium bg-[#2f3e36] text-white';
+        const inactClass = 'pill-btn py-1.5 rounded-xl text-[11px] font-medium bg-white text-[#1c2421] border border-black/10';
+        outOff.className = state.outletMode === 'off' ? actClass : inactClass;
+        out1.className = state.outletMode === 'outlet1' ? actClass : inactClass;
+        out2.className = state.outletMode === 'outlet2' ? actClass : inactClass;
+        if (outWrap) outWrap.classList.toggle('opacity-50', state.outletMode === 'off');
+
+        outSel.innerHTML = '';
+        if (cars.length === 0) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'Ingen bil utplacerad';
+          outSel.appendChild(opt);
+        } else {
+          cars.forEach((c, idx) => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = `${c.name}${cars.length > 1 ? ` #${idx + 1}` : ''}`;
+            outSel.appendChild(opt);
+          });
+          if (!cars.some(c => c.id === state.outletCarId)) {
+            const otherCar = cars.find(c => c.id !== state.chargingCarId) || cars[0];
+            state.outletCarId = otherCar.id;
+          }
+          outSel.value = state.outletCarId || cars[0].id;
+        }
       }
 
       // Synka även inspektören om en bil är markerad
@@ -6682,6 +7054,15 @@
         const btEl = document.getElementById('btn-toggle-car-charge');
         if (stEl) stEl.textContent = isThis ? 'Laddar (inkopplad)' : 'Ej inkopplad';
         if (btEl) btEl.textContent = isThis ? 'Koppla ur (häng upp kabel)' : 'Koppla in laddkabel här';
+        const activeOut = (state.outletCarId === selItem.id && state.outletMode !== 'off') ? state.outletMode : 'off';
+        const ostEl = document.getElementById('insp-car-outlet-state');
+        if (ostEl) ostEl.textContent = activeOut === 'off' ? 'Sladd i bilen' : (activeOut === 'outlet1' ? 'Uttag 1 (230V)' : 'Uttag 2 (230V)');
+        document.querySelectorAll('.car-outlet-btn').forEach(btn => {
+          const act = btn.dataset.outlet === activeOut;
+          btn.className = act
+            ? 'car-outlet-btn pill-btn py-1.5 rounded-lg bg-[#2f3e36] text-[11px] font-medium text-white'
+            : 'car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]';
+        });
       }
     }
 
@@ -7013,6 +7394,7 @@
           const mesh = furnitureMeshes.get(item.id);
           if (mesh) mesh.rotation.y = THREE.MathUtils.degToRad(item.rot);
           if (CAR_TYPES.includes(item.type) && state.chargingCarId === item.id) updateChargerCable();
+          if (CAR_TYPES.includes(item.type) && state.outletCarId === item.id) updateOutletCable();
           requestShadowUpdate();
           updateInspectorReadout();
           saveState();
@@ -7176,6 +7558,26 @@
         refreshChargerUI();
         saveState();
       };
+
+      // Utomhusuttag (230V) i bilinspektören
+      document.querySelectorAll('.car-outlet-btn').forEach(btn => {
+        btn.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId);
+          if (!item || !CAR_TYPES.includes(item.type)) return;
+          const mode = btn.dataset.outlet;
+          if (mode === 'off') {
+            if (state.outletCarId === item.id) state.outletMode = 'off';
+            showToast('230V-sladd förvarad i bilen');
+          } else {
+            state.outletMode = mode;
+            state.outletCarId = item.id;
+            showToast(`Laddar ${item.name} via ${mode === 'outlet1' ? 'Uttag 1' : 'Uttag 2'}`);
+          }
+          updateOutletCable();
+          refreshChargerUI();
+          saveState();
+        };
+      });
 
       // Personanpassning (namn-tag & längd i cm)
       document.getElementById('insp-person-name').oninput = (e) => {
@@ -7359,6 +7761,29 @@
         state.chargingCarId = e.target.value;
         state.chargerMode = 'charging';
         updateChargerCable();
+        refreshChargerUI();
+        saveState();
+      };
+
+      // Utomhusuttag (230V) i Inställningar
+      const setOutletMode = (mode) => {
+        state.outletMode = mode;
+        if (mode !== 'off' && !state.furniture.some(f => f.id === state.outletCarId && CAR_TYPES.includes(f.type))) {
+          const cars = state.furniture.filter(f => CAR_TYPES.includes(f.type));
+          const pick = cars.find(c => c.id !== state.chargingCarId) || cars[0];
+          state.outletCarId = pick ? pick.id : '';
+        }
+        updateOutletCable();
+        refreshChargerUI();
+        saveState();
+      };
+      document.getElementById('btn-outlet-off').onclick = () => setOutletMode('off');
+      document.getElementById('btn-outlet-1').onclick = () => setOutletMode('outlet1');
+      document.getElementById('btn-outlet-2').onclick = () => setOutletMode('outlet2');
+      document.getElementById('sel-outlet-car').onchange = (e) => {
+        state.outletCarId = e.target.value;
+        if (state.outletMode === 'off') state.outletMode = 'outlet1';
+        updateOutletCable();
         refreshChargerUI();
         saveState();
       };

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.1" />
+  <meta name="app-version" content="v1.29.2" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -436,7 +436,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.1</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.2</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -708,6 +708,15 @@
       </button>
     </div>
 
+    <!-- Vikbara flärpar för klädhängarställ (tvätt) -->
+    <div id="insp-rack-controls" class="hidden mb-3 pt-2 border-t border-black/10">
+      <div class="text-[11px] text-[#3b4742] mb-1.5">Vikbara vingar</div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <button id="btn-toggle-rack-left" class="pill-btn py-2 rounded-xl bg-[#2f3e36] text-white text-[11px] font-medium">Vik in vänster</button>
+        <button id="btn-toggle-rack-right" class="pill-btn py-2 rounded-xl bg-[#2f3e36] text-white text-[11px] font-medium">Vik in höger</button>
+      </div>
+    </div>
+
     <!-- Elbilsladdning i inspektören (visas när en bil är markerad) -->
     <div id="insp-car-controls" class="hidden mb-3 pt-2 border-t border-black/10 space-y-2">
       <div>
@@ -966,7 +975,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.1</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.2</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -987,7 +996,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.1';
+    const APP_VERSION = 'v1.29.2';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1089,10 +1098,11 @@
       { type: 'ps5',           name: 'PS5 (liggande)',         w: 39, d: 26, h: 11,  color: '#f5f6f8', icon: '🎮' },
       { type: 'ps5dock',       name: 'PS5-docka + 2 kontroll', w: 18, d: 12, h: 10,  color: '#f5f6f8', icon: '🕹️' },
       { type: 'speedcube',     name: '3×3 Speedcube',          w: 6,  d: 6,  h: 6,   color: '#ffffff', icon: '🧊' },
-      { type: 'smallstool',    name: 'Liten pall',             w: 34, d: 34, h: 45,  color: '#b89469', icon: '🪑' },
-      { type: 'stepstool',     name: 'Ihopfällbar trapppall',  w: 44, d: 48, h: 63,  color: '#f4f4f1', icon: '🪜' },
+      { type: 'smallstool',    name: 'VILTO badrumspall',      w: 40, d: 32, h: 25,  color: '#d9c4a3', icon: '🪑' },
+      { type: 'stepstool',     name: 'Trapppall (trä)',        w: 44, d: 48, h: 63,  color: '#c9a97c', icon: '🪜' },
       { type: 'jacket',        name: 'Jacka på klädgalge',     w: 52, d: 18, h: 78,  color: '#2f3e36', icon: '🧥', defaultY: 96 },
-      { type: 'grill',         name: 'Svart klotgrill',        w: 64, d: 64, h: 98,  color: '#181a1e', icon: '🔥', outdoor: true }
+      { type: 'grill',         name: 'Svart klotgrill',        w: 64, d: 64, h: 98,  color: '#181a1e', icon: '🔥', outdoor: true },
+      { type: 'curtains',      name: 'Vita gardiner',          w: 150, d: 12, h: 225, color: '#f7f7f4', icon: '🪟', defaultY: 15 }
     ];
 
     const PERSON_TYPES = ['person_man', 'person_woman', 'person_elder_woman', 'person_boy', 'person_girl'];
@@ -1181,7 +1191,11 @@
       { id: 'def-sonossub',   type: 'sonossub',        name: 'Sonos Subwoofer',      x: 5.14, z: 9.70,  y: 0,    rot: 90,  w: 40,  d: 16,  h: 39,  color: '#15171b' },
       { id: 'def-floorlamp',  type: 'floorlamp',       name: 'Golvlampa vardagsrum', x: 9.28, z: 11.90, y: 0,    rot: 0,   w: 30,  d: 30,  h: 142, color: '#f3ebd8' },
       // Parkering: Flytt- & roterbar vit Tesla Model Y Performance 2026 (1P #2)
-      { id: 'def-tesla',      type: 'teslay',          name: 'Tesla Model Y (2026)', x: 9.10, z: 16.88, y: 0,    rot: 0,   w: 480, d: 192, h: 161, color: '#f4f6f9', outdoor: true }
+      { id: 'def-tesla',      type: 'teslay',          name: 'Tesla Model Y (2026)', x: 9.10, z: 16.88, y: 0,    rot: 0,   w: 480, d: 192, h: 161, color: '#f4f6f9', outdoor: true },
+      // Vita gardiner i Sovrum 1, Kök och Vardagsrum
+      { id: 'def-curt-bed1',  type: 'curtains',        name: 'Vita gardiner (Sovrum 1)',   x: 4.10, z: 2.04, y: 0.15, rot: 270, w: 260, d: 12, h: 225, color: '#f7f7f4' },
+      { id: 'def-curt-kok',   type: 'curtains',        name: 'Vita gardiner (Kök)',        x: 4.10, z: 5.50, y: 0.15, rot: 270, w: 260, d: 12, h: 225, color: '#f7f7f4' },
+      { id: 'def-curt-lr',    type: 'curtains',        name: 'Vita gardiner (Vardagsrum)', x: 7.45, z: 7.88, y: 0.15, rot: 0,   w: 280, d: 12, h: 225, color: '#f7f7f4' }
     ];
 
     const state = {
@@ -1206,6 +1220,7 @@
       ctableCenteredV282: false,
       step1V285Synced: false,
       step5V289Synced: false,
+      step8V292Synced: false,
       chargerMode: 'charging',
       chargingCarId: 'def-tesla',
       outletMode: 'off',
@@ -5926,11 +5941,12 @@
         for (let r = -3; r <= 3; r++) {
           grp.add(makeBox(midW, 0.008, 0.008, metalMat, 0, deckY + 0.004, r * (d * 0.125), false, false));
         }
-        // Två utfällbara vingar som lutar lätt uppåt
+        // Två utfällbara vingar som kan vikas in/ut separat
         [-1, 1].forEach(side => {
+          const isFolded = side === -1 ? !!item.foldLeft : !!item.foldRight;
           const wing = new THREE.Group();
           wing.position.set(side * midW / 2, deckY, 0);
-          wing.rotation.z = side * 0.28;
+          wing.rotation.z = isFolded ? (side * -2.92) : (side * 0.28);
           [-d / 2 + 0.015, d / 2 - 0.015].forEach(rz => wing.add(makeBox(wingW, 0.016, 0.016, metalMat, side * wingW / 2, 0, rz)));
           for (let r = -3; r <= 3; r++) {
             wing.add(makeBox(wingW, 0.007, 0.007, metalMat, side * wingW / 2, 0.004, r * (d * 0.125), false, false));
@@ -6010,27 +6026,60 @@
         cubeBody.position.y = off;
         grp.add(cubeBody);
       } else if (item.type === 'smallstool') {
-        // Liten rund träpall
-        const sWood = new THREE.MeshStandardMaterial({ color: item.color || '#b89469', roughness: 0.62 });
-        const seat = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.48, w * 0.48, 0.036, 20), sWood);
-        seat.position.y = h - 0.018; seat.castShadow = true; grp.add(seat);
-        for (let i = 0; i < 4; i++) {
-          const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, h - 0.03, 10), sWood);
-          leg.position.set(Math.cos(a) * w * 0.28, (h - 0.03) / 2, Math.sin(a) * w * 0.28);
+        // IKEA VILTO badrumspall i björk (40×32×25 cm) med rundade utåtvinklade ben & slåar
+        const birch = new THREE.MeshStandardMaterial({ color: item.color || '#d9c4a3', roughness: 0.56 });
+        const seat = makeRoundedBox(w, 0.026, d * 0.90, birch, 0, h - 0.026, 0, 0.012);
+        grp.add(seat);
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.014, h * 1.04, 10), birch);
+          leg.position.set(sx * (w * 0.38), h * 0.48, sz * (d * 0.33));
+          leg.rotation.set(sz * -0.14, 0, sx * 0.14);
           leg.castShadow = true; grp.add(leg);
-        }
-      } else if (item.type === 'stepstool') {
-        // Ihopfällbar pall med 2 trappsteg
-        const stWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f4f4f1', roughness: 0.42 });
-        [-w * 0.44, w * 0.44].forEach(lx => {
-          const front = makeBox(0.032, h, 0.042, stWhite, lx, 0, d * 0.24);
-          front.rotation.x = -0.18; grp.add(front);
-          const back = makeBox(0.032, h, 0.042, stWhite, lx, 0, -d * 0.24);
-          back.rotation.x = 0.24; grp.add(back);
         });
-        grp.add(makeRoundedBox(w * 0.92, 0.032, d * 0.42, stWhite, 0, h * 0.38, d * 0.14, 0.006));
-        grp.add(makeRoundedBox(w * 0.92, 0.034, d * 0.56, stWhite, 0, h - 0.034, 0, 0.006));
+        [-d * 0.32, d * 0.32].forEach(rz => {
+          const rBar = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, w * 0.78, 8), birch);
+          rBar.rotation.z = Math.PI / 2; rBar.position.set(0, h * 0.52, rz); grp.add(rBar);
+        });
+        [-w * 0.37, w * 0.37].forEach(rx => {
+          const sBar = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, d * 0.66, 8), birch);
+          sBar.rotation.x = Math.PI / 2; sBar.position.set(rx, h * 0.52, 0); grp.add(sBar);
+        });
+      } else if (item.type === 'stepstool') {
+        // Ihopfällbar trapppall i massivt naturträ (enligt foto) med topp-platta, 2 trappsteg & metallstag
+        const pine = new THREE.MeshStandardMaterial({ color: item.color || '#c9a97c', roughness: 0.64 });
+        [-w * 0.44, w * 0.44].forEach(lx => {
+          const front = makeBox(0.032, h * 1.03, 0.044, pine, lx, 0, d * 0.24);
+          front.rotation.x = -0.22; grp.add(front);
+          const back = makeBox(0.032, h * 1.02, 0.042, pine, lx, 0, -d * 0.22);
+          back.rotation.x = 0.20; grp.add(back);
+          // Metallstag (gångjärnsarm) på sidorna
+          grp.add(makeBox(0.006, 0.016, d * 0.72, MATS.steel, lx + (lx > 0 ? 0.018 : -0.018), h * 0.36, 0, false, false));
+        });
+        grp.add(makeRoundedBox(w * 0.94, 0.028, d * 0.34, pine, 0, h * 0.26, d * 0.24, 0.006));
+        grp.add(makeRoundedBox(w * 0.94, 0.028, d * 0.34, pine, 0, h * 0.56, d * 0.14, 0.006));
+        grp.add(makeRoundedBox(w, 0.030, d * 0.50, pine, 0, h - 0.030, 0, 0.007));
+      } else if (item.type === 'curtains') {
+        // Skira vita veckade gardinlängder på tunn gardinstång
+        const cMat = new THREE.MeshStandardMaterial({
+          color: item.color || '#f7f7f4',
+          roughness: 0.92,
+          transparent: true,
+          opacity: 0.86,
+          side: THREE.DoubleSide
+        });
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, w + 0.14, 10), darkMat);
+        rod.rotation.z = Math.PI / 2;
+        rod.position.set(0, h - 0.02, 0);
+        grp.add(rod);
+        const panelW = Math.min(0.42, w * 0.22);
+        [-1, 1].forEach(side => {
+          const baseX = side * (w / 2 - panelW / 2);
+          for (let f = 0; f < 4; f++) {
+            const fx = baseX + (f - 1.5) * (panelW / 4);
+            const fold = makeRoundedBox(panelW / 4 + 0.008, h - 0.04, 0.045, cMat, fx, 0, (f % 2 === 0 ? 0.012 : -0.012), 0.010, false, true);
+            grp.add(fold);
+          }
+        });
       } else if (item.type === 'jacket') {
         // Jacka hängd på klädgalge (för entréhallen)
         const jMat = new THREE.MeshStandardMaterial({ color: item.color || '#2f3e36', roughness: 0.85 });
@@ -6823,6 +6872,15 @@
               if (ghDef) state.furniture.push(JSON.parse(JSON.stringify(ghDef)));
             }
           }
+          // Engångssynk för v1.29.2: Vita gardiner i Sovrum 1, Kök och Vardagsrum
+          if (!data.settings || !data.settings.step8V292Synced) {
+            ['def-curt-bed1', 'def-curt-kok', 'def-curt-lr'].forEach(cid => {
+              if (!state.furniture.some(f => f.id === cid)) {
+                const cDef = DEFAULT_FURNITURE.find(f => f.id === cid);
+                if (cDef) state.furniture.push(JSON.parse(JSON.stringify(cDef)));
+              }
+            });
+          }
         } else {
           state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
         }
@@ -6850,6 +6908,7 @@
           state.ctableCenteredV282 = true;
           state.step1V285Synced = true;
           state.step5V289Synced = true;
+          state.step8V292Synced = true;
           if (data.settings.chargerMode === 'charging' || data.settings.chargerMode === 'holstered') {
             state.chargerMode = data.settings.chargerMode;
           }
@@ -6902,6 +6961,7 @@
             ctableCenteredV282: true,
             step1V285Synced: true,
             step5V289Synced: true,
+            step8V292Synced: true,
             chargerMode: state.chargerMode,
             chargingCarId: state.chargingCarId,
             outletMode: state.outletMode,
@@ -7178,6 +7238,18 @@
           cubeBox.classList.remove('hidden');
         } else {
           cubeBox.classList.add('hidden');
+        }
+      }
+
+      // Visa vikbara flärpar för klädhängarställ (tvätt)
+      const rackBox = document.getElementById('insp-rack-controls');
+      if (rackBox) {
+        if (item.type === 'laundryrack') {
+          document.getElementById('btn-toggle-rack-left').textContent = item.foldLeft ? 'Fäll ut vänster' : 'Vik in vänster';
+          document.getElementById('btn-toggle-rack-right').textContent = item.foldRight ? 'Fäll ut höger' : 'Vik in höger';
+          rackBox.classList.remove('hidden');
+        } else {
+          rackBox.classList.add('hidden');
         }
       }
 
@@ -7877,6 +7949,26 @@
         if (!item || item.type !== 'speedcube') return;
         pushUndo();
         item.scrambled = !item.scrambled;
+        rebuildFurnitureItem(item.id);
+        selectFurniture(item.id);
+        saveState();
+      };
+
+      // Vikbara flärpar för klädhängarställ (tvätt)
+      document.getElementById('btn-toggle-rack-left').onclick = () => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item || item.type !== 'laundryrack') return;
+        pushUndo();
+        item.foldLeft = !item.foldLeft;
+        rebuildFurnitureItem(item.id);
+        selectFurniture(item.id);
+        saveState();
+      };
+      document.getElementById('btn-toggle-rack-right').onclick = () => {
+        const item = state.furniture.find(f => f.id === state.selectedId);
+        if (!item || item.type !== 'laundryrack') return;
+        pushUndo();
+        item.foldRight = !item.foldRight;
         rebuildFurnitureItem(item.id);
         selectFurniture(item.id);
         saveState();

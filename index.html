@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.4" />
+  <meta name="app-version" content="v1.29.5" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -425,7 +425,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.4</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.5</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -965,7 +965,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.4</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.5</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -986,7 +986,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.4';
+    const APP_VERSION = 'v1.29.5';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1234,7 +1234,7 @@
     let kitchenLedMat = null;
     let regnskurFabricMat = null;
     let skyGroup, sunMesh, moonMesh, cloudsGroup, cloudSharedMat, starsPoints;
-    let houseGroup, roofGroup, shadowRoofGroup, indoorLightsGroup, shedRoofGroup, doorsGroup, neighborsGroup, furnitureGroup, chargerCableGroup, outletCableGroup, selectionRing;
+    let houseGroup, roofGroup, shadowRoofGroup, indoorLightsGroup, shedRoofGroup, doorsGroup, neighborsGroup, furnitureGroup, chargerCableGroup, outletCableGroup, selectionRing, selectionBox;
     let outletLids = {};
     let floorPlane;
     let camCtrl;
@@ -6193,12 +6193,22 @@
       const item = state.furniture.find(f => f.id === state.selectedId);
       if (!item) {
         selectionRing.visible = false;
+        if (selectionBox) selectionBox.visible = false;
         return;
       }
       const r = Math.max(item.w, item.d) / 200 + 0.18;
-      selectionRing.scale.set(r, r, 1);
+      selectionRing.scale.set(r, 1, r);
       selectionRing.position.set(item.x, (item.outdoor ? 0.04 : (item.shed ? 0.16 : H.FLOOR_Y + 0.025)), item.z);
       selectionRing.visible = true;
+      if (selectionBox) {
+        const mesh = furnitureMeshes.get(item.id);
+        if (mesh) {
+          selectionBox.setFromObject(mesh);
+          selectionBox.visible = true;
+        } else {
+          selectionBox.visible = false;
+        }
+      }
     }
 
     /* =========================================================================
@@ -6669,7 +6679,7 @@
               blocked = true;
             }
             if (selectionRing) {
-              selectionRing.material.color.setHex(isPassingThrough ? 0xf59e0b : (blocked ? 0xdc2626 : 0x2f3e36));
+              selectionRing.material.color.setHex(isPassingThrough ? 0xf59e0b : (blocked ? 0xdc2626 : 0x10b981));
             }
 
             const mesh = furnitureMeshes.get(item.id);
@@ -6703,7 +6713,7 @@
 
         if (isDraggingItem && dragSnapshotPushed) {
           isPassingThrough = false;
-          if (selectionRing) selectionRing.material.color.setHex(0x2f3e36);
+          if (selectionRing) selectionRing.material.color.setHex(0x10b981);
           requestShadowUpdate();
           saveState();
         }
@@ -9116,11 +9126,18 @@
       furnitureGroup = new THREE.Group();
       scene.add(furnitureGroup);
 
-      const ringGeo = new THREE.RingGeometry(0.88, 1.0, 32);
+      const ringGeo = new THREE.RingGeometry(0.84, 1.0, 48);
       ringGeo.rotateX(-Math.PI / 2);
-      selectionRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x2f3e36, transparent: true, opacity: 0.72, side: THREE.DoubleSide }));
+      selectionRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthTest: false }));
+      selectionRing.renderOrder = 10;
       selectionRing.visible = false;
       scene.add(selectionRing);
+
+      selectionBox = new THREE.BoxHelper(new THREE.Object3D(), 0x10b981);
+      selectionBox.material.transparent = true;
+      selectionBox.material.opacity = 0.85;
+      selectionBox.visible = false;
+      scene.add(selectionBox);
 
       syncAllFurniture();
       updateIndoorLights();

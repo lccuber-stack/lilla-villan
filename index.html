@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.28.9" />
+  <meta name="app-version" content="v1.29.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -436,7 +436,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.28.9</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.0</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -944,7 +944,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.28.9</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.0</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -965,7 +965,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.28.9';
+    const APP_VERSION = 'v1.29.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1052,7 +1052,16 @@
       { type: 'person_woman',       name: 'Vuxen kvinna (asiat)',       w: 42, d: 26, h: 163, color: '#c48b71', icon: '👩🏻' },
       { type: 'person_elder_woman', name: 'Äldre kvinna 78 år (asiat)', w: 41, d: 26, h: 155, color: '#8f6374', icon: '👵🏻' },
       { type: 'person_boy',         name: 'Barn kille (asiat)',         w: 34, d: 22, h: 125, color: '#4c7c59', icon: '👦🏻' },
-      { type: 'person_girl',        name: 'Barn tjej (asiat)',          w: 32, d: 22, h: 120, color: '#d47c8e', icon: '👧🏻' }
+      { type: 'person_girl',        name: 'Barn tjej (asiat)',          w: 32, d: 22, h: 120, color: '#d47c8e', icon: '👧🏻' },
+      // Steg 6: Kök, hushåll & klädvård
+      { type: 'ricecooker',    name: 'Riskokare',              w: 28, d: 30, h: 24,  color: '#f4f4f1', icon: '🍚' },
+      { type: 'airfryer',      name: 'Philips Airfryer',       w: 31, d: 34, h: 32,  color: '#1f2226', icon: '🍟' },
+      { type: 'boschvac',      name: 'Bosch Handdammsugare',   w: 25, d: 22, h: 118, color: '#f2f3f5', icon: '🧹' },
+      { type: 'toaster',       name: 'Brödrost',               w: 28, d: 18, h: 19,  color: '#cfd5dc', icon: '🍞' },
+      { type: 'knifeblock',    name: 'Magnetiskt knivställ',   w: 26, d: 12, h: 24,  color: '#9c7348', icon: '🔪' },
+      { type: 'airpurifier',   name: 'Luftrenare',             w: 28, d: 28, h: 52,  color: '#f5f6f7', icon: '💨' },
+      { type: 'heater',        name: 'Portabelt värmeelement', w: 46, d: 24, h: 64,  color: '#f4f4f2', icon: '🌡️' },
+      { type: 'laundryrack',   name: 'Klädhängarställ (tvätt)',w: 174, d: 55, h: 105, color: '#e6e8eb', icon: '🧺' }
     ];
 
     const PERSON_TYPES = ['person_man', 'person_woman', 'person_elder_woman', 'person_boy', 'person_girl'];
@@ -1827,6 +1836,12 @@
           grp.add(makeBox(op.w, fw * 0.85, 0.07, MATS.frameIn, cx, topY - fw * 0.85, inZ, false, true));
           grp.add(makeBox(fw * 0.85, op.h, 0.07, MATS.frameIn, opStart + fw * 0.42, op.sill, inZ, false, true));
           grp.add(makeBox(fw * 0.85, op.h, 0.07, MATS.frameIn, opEnd - fw * 0.42, op.sill, inZ, false, true));
+          // Fönsterbänk – Trend Funkis 38 (Klarvit NCS S 0500-N, mjukt rundad framkant) på alla fönster
+          if (op.type === 'window' && op.sill > 0.15) {
+            const sillDepth = thickness * 0.48 + 0.10;
+            const sillCenterZ = inZ + (-outSign) * 0.04;
+            grp.add(makeRoundedBox(op.w + 0.12, 0.038, sillDepth, MATS.frameIn, cx, op.sill - 0.018, sillCenterZ, 0.010, false, true));
+          }
           // Mittpost för dubbel altandörr
           if (op.type === 'patio') {
             grp.add(makeBox(0.065, op.h, thickness * 0.72, MATS.frameOut, cx, op.sill, 0, false, true));
@@ -5779,6 +5794,118 @@
           fig.position.set(0, legR * 1.15, targetH * 0.42);
         }
         grp.add(fig);
+      } else if (item.type === 'ricecooker') {
+        // Kompakt vit/rostfri riskokare med rundat lock, ångventil & LED-display
+        const bodyMat = new THREE.MeshStandardMaterial({ color: item.color || '#f4f4f1', roughness: 0.28, metalness: 0.08 });
+        const lidMat = new THREE.MeshStandardMaterial({ color: 0xe6e8eb, roughness: 0.22, metalness: 0.35 });
+        const r = Math.min(w, d) * 0.46;
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r, h * 0.72, 20), bodyMat);
+        body.position.y = h * 0.36; body.castShadow = true; grp.add(body);
+        const lid = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.86, r * 0.96, h * 0.24, 20), lidMat);
+        lid.position.y = h * 0.84; grp.add(lid);
+        grp.add(makeRoundedBox(w * 0.32, 0.024, d * 0.42, darkMat, 0, h * 0.92, -d * 0.06, 0.008));
+        grp.add(makeBox(0.08, 0.036, 0.012, darkMat, 0, h * 0.44, r * 0.96, false, false));
+        grp.add(makeBox(0.014, 0.010, 0.008, new THREE.MeshBasicMaterial({ color: 0x22c55e }), 0.02, h * 0.46, r * 0.97, false, false));
+      } else if (item.type === 'airfryer') {
+        // Philips Airfryer – mörkgrå/svart rundad kropp med utdragbar korg, kromhandtag & touchpanel
+        const afMat = new THREE.MeshPhysicalMaterial({ color: item.color || '#1f2226', roughness: 0.24, metalness: 0.18, clearcoat: 0.65 });
+        grp.add(makeRoundedBox(w, h, d * 0.92, afMat, 0, 0, -d * 0.04, 0.042));
+        grp.add(makeRoundedBox(w * 0.90, h * 0.48, d * 0.16, darkMat, 0, h * 0.04, d * 0.42, 0.018));
+        grp.add(makeBox(0.042, h * 0.26, 0.042, MATS.chrome, 0, h * 0.16, d * 0.50, false, false));
+        grp.add(makeBox(w * 0.56, 0.012, d * 0.28, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 0, h * 0.88, d * 0.28, false, false));
+      } else if (item.type === 'boschvac') {
+        // Bosch sladdlös hand-/skaftdammsugare
+        const bWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f2f3f5', roughness: 0.30, metalness: 0.12 });
+        const bRed = new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.35 });
+        // Golvmunstycke med rullborste
+        grp.add(makeRoundedBox(w, 0.065, d * 0.78, darkMat, 0, 0, d * 0.08, 0.014));
+        grp.add(makeBox(w * 0.86, 0.014, 0.032, bRed, 0, 0.064, d * 0.08, false, false));
+        // Skaft & avtagbar handdammsugarenhet
+        const pole = makeBox(0.045, h * 0.88, 0.045, MATS.steel, 0, 0.06, -d * 0.10);
+        pole.rotation.x = 0.08; grp.add(pole);
+        const body = makeRoundedBox(0.11, 0.42, 0.14, bWhite, 0, h * 0.38, -d * 0.06, 0.024);
+        body.rotation.x = 0.08; grp.add(body);
+        grp.add(makeBox(0.09, 0.16, 0.12, new THREE.MeshPhysicalMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.55, roughness: 0.1 }), 0, h * 0.46, -d * 0.04, false, false));
+        // Övre handtag
+        grp.add(makeRoundedBox(0.055, 0.18, 0.06, darkMat, 0, h * 0.84, -d * 0.14, 0.016));
+      } else if (item.type === 'toaster') {
+        // 2-skivors brödrost i borstat rostfritt stål med svarta gavlar & nedtryckbar spak
+        const steelMat = new THREE.MeshStandardMaterial({ color: item.color || '#cfd5dc', roughness: 0.24, metalness: 0.78 });
+        grp.add(makeRoundedBox(w, h, d, steelMat, 0, 0, 0, 0.028));
+        [-w * 0.48, w * 0.48].forEach(sx => grp.add(makeRoundedBox(0.016, h * 0.94, d * 0.94, darkMat, sx, 0.005, 0, 0.01)));
+        [-d * 0.19, d * 0.19].forEach(sz => grp.add(makeBox(w * 0.72, 0.008, 0.032, darkMat, 0, h - 0.002, sz, false, false)));
+        grp.add(makeBox(0.04, 0.016, 0.032, darkMat, w * 0.51, h * 0.52, 0, false, false));
+      } else if (item.type === 'knifeblock') {
+        // Magnetiskt knivställ i ekträ med 3 rostfria köksknivar
+        const oakMat = new THREE.MeshStandardMaterial({ color: item.color || '#9c7348', roughness: 0.62 });
+        const bladeMat = new THREE.MeshStandardMaterial({ color: 0xdbe1e8, roughness: 0.18, metalness: 0.92 });
+        grp.add(makeBox(w, 0.022, d, oakMat, 0, 0, 0));
+        const board = makeBox(w * 0.94, h * 0.86, 0.026, oakMat, 0, 0.02, -0.01);
+        board.rotation.x = -0.20; grp.add(board);
+        // 3 köksknivar (kockkniv, allkniv, skalkniv)
+        [[-0.075, 0.145, 0.036], [0, 0.118, 0.028], [0.075, 0.088, 0.022]].forEach(([kx, bLen, bW]) => {
+          const kGrp = new THREE.Group();
+          kGrp.position.set(kx, h * 0.42, 0.012);
+          kGrp.rotation.x = -0.20;
+          kGrp.add(makeBox(bW * 0.7, 0.095, 0.018, darkMat, 0, 0.02, 0.008, false, false));
+          kGrp.add(makeBox(bW, bLen, 0.004, bladeMat, 0, -bLen + 0.02, 0.006, false, false));
+          grp.add(kGrp);
+        });
+      } else if (item.type === 'airpurifier') {
+        // Cylindrisk vit luftrenare med luftintag runtom & mörkt galler upptill
+        const apWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f5f6f7', roughness: 0.38 });
+        const r = Math.min(w, d) * 0.48;
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.94, r, h, 24), apWhite);
+        cyl.position.y = h / 2; cyl.castShadow = true; grp.add(cyl);
+        const vent = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.72, r * 0.72, 0.016, 20), darkMat);
+        vent.position.y = h - 0.004; grp.add(vent);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.005, r * 1.005, h * 0.28, 22), new THREE.MeshStandardMaterial({ color: 0xd9dde2, roughness: 0.78 }));
+        band.position.y = h * 0.26; grp.add(band);
+      } else if (item.type === 'heater') {
+        // Portabelt vitt oljefyllt värmeelement med ribbor, kontrollpanel & små hjul
+        const hWhite = new THREE.MeshStandardMaterial({ color: item.color || '#f4f4f2', roughness: 0.35, metalness: 0.1 });
+        [[-w * 0.34, 0], [w * 0.34, 0]].forEach(([hx, hz]) => {
+          grp.add(makeBox(0.035, 0.03, d * 0.92, darkMat, hx, 0.025, hz));
+          [-d * 0.36, d * 0.36].forEach(wz => {
+            const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.018, 12), darkMat);
+            wh.rotation.z = Math.PI / 2; wh.position.set(hx, 0.022, wz); grp.add(wh);
+          });
+        });
+        for (let i = -3; i <= 3; i++) {
+          grp.add(makeRoundedBox(0.032, h - 0.11, d * 0.56, hWhite, i * (w * 0.115), 0.075, 0, 0.010));
+        }
+        grp.add(makeRoundedBox(0.06, h - 0.10, d * 0.60, hWhite, w * 0.43, 0.07, 0, 0.012));
+        grp.add(makeBox(0.012, 0.12, 0.06, darkMat, w * 0.46, h * 0.68, 0, false, false));
+      } else if (item.type === 'laundryrack') {
+        // Utfälld torkställning för tvätt med X-ben, mittsektion & två utfällbara vingar
+        const metalMat = new THREE.MeshStandardMaterial({ color: item.color || '#e6e8eb', roughness: 0.32, metalness: 0.65 });
+        const midW = w * 0.58;
+        const wingW = w * 0.24;
+        const deckY = h * 0.78;
+        // X-formade fällbara ben
+        [-1, 1].forEach(side => {
+          const z = side * (d * 0.42);
+          const leg1 = makeBox(0.018, h * 0.96, 0.018, metalMat, 0, 0, z);
+          leg1.rotation.z = 0.56; grp.add(leg1);
+          const leg2 = makeBox(0.018, h * 0.96, 0.018, metalMat, 0, 0, z);
+          leg2.rotation.z = -0.56; grp.add(leg2);
+        });
+        // Mittram & tvättribbor
+        [-d / 2 + 0.015, d / 2 - 0.015].forEach(rz => grp.add(makeBox(midW, 0.018, 0.018, metalMat, 0, deckY, rz)));
+        for (let r = -3; r <= 3; r++) {
+          grp.add(makeBox(midW, 0.008, 0.008, metalMat, 0, deckY + 0.004, r * (d * 0.125), false, false));
+        }
+        // Två utfällbara vingar som lutar lätt uppåt
+        [-1, 1].forEach(side => {
+          const wing = new THREE.Group();
+          wing.position.set(side * midW / 2, deckY, 0);
+          wing.rotation.z = side * 0.28;
+          [-d / 2 + 0.015, d / 2 - 0.015].forEach(rz => wing.add(makeBox(wingW, 0.016, 0.016, metalMat, side * wingW / 2, 0, rz)));
+          for (let r = -3; r <= 3; r++) {
+            wing.add(makeBox(wingW, 0.007, 0.007, metalMat, side * wingW / 2, 0.004, r * (d * 0.125), false, false));
+          }
+          grp.add(wing);
+        });
       } else {
         // Generisk / egen möbel med exakta yttermått
         grp.add(makeBox(w, h, d, mainMat, 0, 0, 0));

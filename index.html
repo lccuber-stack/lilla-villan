@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.27" />
+  <meta name="app-version" content="v1.29.28" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -427,7 +427,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.27</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.28</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -996,7 +996,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.27</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.28</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1017,7 +1017,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.27';
+    const APP_VERSION = 'v1.29.28';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1750,10 +1750,10 @@
         const ny = Math.abs(norm.getY(i)), nz = Math.abs(norm.getZ(i));
         if (mode === 'box-x') {
           if (ny > 0.5) uv.setXY(i, pz / tileU, (s * px) / tileV);
-          else uv.setXY(i, pz / tileU, py / tileV);
+          else uv.setXY(i, 0.02, py / tileV);
         } else if (mode === 'box-z') {
           if (ny > 0.5) uv.setXY(i, px / tileU, (s * pz) / tileV);
-          else uv.setXY(i, px / tileU, py / tileV);
+          else uv.setXY(i, 0.02, py / tileV);
         } else if (mode === 'ext-x') {
           if (nz > 0.5) uv.setXY(i, py / tileU, (s * px) / tileV);
           else uv.setXY(i, 0.02, pz / tileV);
@@ -4284,6 +4284,7 @@
               if (triCount <= 0) return false;
               const toWrap = new THREE.Matrix4().multiplyMatrices(invTeslaWrap, mesh.matrixWorld);
               const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), c = new THREE.Vector3();
+              const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3();
               const baseIdx = [], altIdx = [];
               for (let t = 0; t < triCount; t++) {
                 const i0 = idxAttr ? idxAttr.getX(t * 3) : t * 3;
@@ -4293,7 +4294,10 @@
                 v1.fromBufferAttribute(pos, i1).applyMatrix4(toWrap);
                 v2.fromBufferAttribute(pos, i2).applyMatrix4(toWrap);
                 c.set((v0.x + v1.x + v2.x) / 3, (v0.y + v1.y + v2.y) / 3, (v0.z + v1.z + v2.z) / 3);
-                if (predicate(c)) altIdx.push(i0, i1, i2);
+                e1.subVectors(v1, v0);
+                e2.subVectors(v2, v0);
+                n.crossVectors(e1, e2).normalize();
+                if (predicate(c, n)) altIdx.push(i0, i1, i2);
                 else baseIdx.push(i0, i1, i2);
               }
               if (altIdx.length === 0) return false;
@@ -4410,23 +4414,25 @@
                 }
               });
 
-              // Om flera rutor ligger i samma glas-mesh: dela vid B-stolpen (x = -0.14) & taket (y = 1.36) så bakre rutor + glastak blir 76% svarta
-              if (!Array.isArray(child.material) && (child.material === clearGlassMat || child.material === tint50BlackGlassMat) && mBox.max.x > 0.10 && mBox.min.x < -0.35) {
-                splitTeslaTriangles(child, clearGlassMat, tint50BlackGlassMat, (p) => {
-                  return p.y > 1.36 || p.x < -0.14;
+              // Måla baksidan av baksätet (mot bagageutrymmet) mattsvart
+              if (!Array.isArray(child.material) && child.material === ultraWhiteSeatMat && mBox.min.x < -0.55) {
+                splitTeslaTriangles(child, ultraWhiteSeatMat, trunkBlackMat, (p, n) => {
+                  return p.x < -0.78 && p.y < 1.18 && n.x < -0.42;
                 });
               }
 
-              // Måla både ytterkant och hela innerskärmen/hjulhuset mattsvart runt alla 4 hjulen (utan att någonsin röra däck/fälgar)
+              // Måla både ytterkant och hela innerskärmen/hjulhuset mattsvart runt alla 4 hjulen (utan att röra huv, stötfångare eller däck/fälgar)
               if (!isWheelOrGlass && !Array.isArray(child.material) && (child.material === pearlWhiteMat || (mBox.min.y < 0.88 && maxDim > 0.25)) && wheelCenters.length > 0) {
-                splitTeslaTriangles(child, child.material, matteBlackTrimMat, (p) => {
-                  if (p.y > 0.90 || Math.abs(p.z) < 0.18) return false;
+                splitTeslaTriangles(child, child.material, matteBlackTrimMat, (p, n) => {
+                  if (p.y > 0.82 || Math.abs(p.z) < 0.18 || n.y > 0.28) return false;
                   for (let i = 0; i < wheelCenters.length; i++) {
                     const wc = wheelCenters[i];
                     if (Math.sign(p.z) !== Math.sign(wc.z)) continue;
+                    const dx = Math.abs(p.x - wc.x);
+                    if (dx > wc.r + 0.10) continue;
                     const dist = Math.hypot(p.x - wc.x, p.y - wc.y);
-                    const isInnerWell = Math.abs(p.z) < 0.875 && dist < wc.r + 0.25 && p.y < 0.90;
-                    const isOuterArchLip = Math.abs(p.z) >= 0.875 && dist < wc.r + 0.065 && p.y > wc.y - 0.18;
+                    const isInnerWell = Math.abs(p.z) < 0.875 && dist < wc.r + 0.15 && p.y < wc.y + wc.r + 0.08 && !(p.x > wc.x + wc.r * 0.7 && n.x > 0.35);
+                    const isOuterArchLip = Math.abs(p.z) >= 0.875 && dist < wc.r + 0.055 && p.y > wc.y - 0.16;
                     if (isInnerWell || isOuterArchLip) return true;
                   }
                   return false;

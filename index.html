@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.25" />
+  <meta name="app-version" content="v1.29.26" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -427,7 +427,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.25</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.26</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -996,7 +996,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.25</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.26</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1017,7 +1017,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.25';
+    const APP_VERSION = 'v1.29.26';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1756,10 +1756,10 @@
           else uv.setXY(i, px / tileU, py / tileV);
         } else if (mode === 'ext-x') {
           if (nz > 0.5) uv.setXY(i, py / tileU, (s * px) / tileV);
-          else uv.setXY(i, px / tileU, pz / tileV);
+          else uv.setXY(i, 0.02, pz / tileV);
         } else if (mode === 'ext-y') {
           if (nz > 0.5) uv.setXY(i, px / tileU, (s * py) / tileV);
-          else uv.setXY(i, px / tileU, pz / tileV);
+          else uv.setXY(i, 0.02, pz / tileV);
         }
       }
       uv.needsUpdate = true;
@@ -3393,7 +3393,7 @@
             const finalCenter = finalBox.getCenter(new THREE.Vector3());
             root.position.x -= finalCenter.x;
             root.position.z -= finalCenter.z;
-            root.position.y -= finalBox.min.y + 0.048;
+            root.position.y -= finalBox.min.y + 0.008;
             wrapper.updateMatrixWorld(true);
 
             // Volvo EX40 Black Edition-styling: Crystal White kaross & vit helelektrisk grill, blanksvarta 20"-fälgar, emblem, speglar & tak, mörkröda bakljus
@@ -3539,7 +3539,7 @@
               const inMirrorZone = Math.abs(mCenter.z) > 0.72 && mCenter.y > 0.88 && mCenter.y < 1.30 && mCenter.x > 0.05 && mCenter.x < 1.15 && maxDim < 0.52;
               const inTailZone = mCenter.x < -1.55 && mCenter.y > 0.74 && mCenter.y < 1.52 && (Math.abs(mCenter.z) > 0.54 || mSize.z > 1.25) && mSize.x < 0.75 && maxDim > 0.16;
               const inHeadZone = mCenter.x > 1.72 && mCenter.y > 0.62 && mCenter.y < 1.05 && (Math.abs(mCenter.z) > 0.48 || mSize.z > 1.25) && maxDim < 0.72;
-              const inFrontGrilleRim = mCenter.x > 1.88 && mCenter.y > 0.63 && mCenter.y < 0.94 && Math.abs(mCenter.z) < 0.56 && mSize.y < 0.36 && mSize.x < 0.35;
+              const inFrontGrilleRim = mCenter.x > 1.80 && mCenter.y > 0.58 && mCenter.y < 0.98 && Math.abs(mCenter.z) < 0.62 && mSize.y < 0.42 && mSize.x < 0.42;
               const inLowerTrimZone = mBox.max.y < 0.46 && !inWheelZone;
               const inWiperZone = mCenter.x < -1.90 && mCenter.y > 0.96 && mCenter.y < 1.28 && Math.abs(mCenter.z) < 0.40 && maxDim < 0.52;
 
@@ -3618,9 +3618,9 @@
                 });
               }
               // B) Gör övre/sidoramen runt den vita grillen vit om den sitter ihop med svarta plastdetaljer i fronten
-              if (!Array.isArray(child.material) && (child.material === matteTrimMat || child.material === glossBlackMat) && mBox.max.x > 1.94 && !badgeRe.test(meshName)) {
+              if (!Array.isArray(child.material) && (child.material === matteTrimMat || child.material === glossBlackMat) && mBox.max.x > 1.84 && !badgeRe.test(meshName)) {
                 splitMeshTrianglesByZone(child, invWrapper, child.material, crystalWhiteMat, (p) => {
-                  const isUpperGrilleRing = p.x > 1.95 && p.y > 0.66 && p.y < 0.93 && Math.abs(p.z) < 0.54;
+                  const isUpperGrilleRing = p.x > 1.84 && p.y > 0.58 && p.y < 0.97 && Math.abs(p.z) < 0.60;
                   const isCenterEmblem = Math.hypot(p.y - 0.77, p.z) < 0.13;
                   return isUpperGrilleRing && !isCenterEmblem;
                 });
@@ -4148,16 +4148,16 @@
             pearlWhiteMat.userData.maxEnvIntensity = 0.55;
 
             const clearGlassMat = new THREE.MeshPhysicalMaterial({
-              color: 0x18232d,
+              color: 0x101820,
               transparent: true,
-              opacity: 0.28,
+              opacity: 0.48,
               roughness: 0.04,
-              metalness: 0.16,
+              metalness: 0.28,
               clearcoat: 1.0,
-              clearcoatRoughness: 0.03,
+              clearcoatRoughness: 0.02,
               depthWrite: false
             });
-            clearGlassMat.userData.maxEnvIntensity = 0.85;
+            clearGlassMat.userData.maxEnvIntensity = 1.0;
 
             const tint50BlackGlassMat = new THREE.MeshPhysicalMaterial({
               color: 0x050608,
@@ -4289,8 +4289,8 @@
               const meshName = child.name || '';
               const inRearLightCorner = mCenter.x < -1.80 && mCenter.y > 0.72 && mCenter.y < 1.08 && Math.abs(mCenter.z) > 0.58 && maxDim < 0.42;
               const inTrunkInterior = mCenter.x < -1.05 && mCenter.x > -2.25 && mCenter.y > 0.24 && mCenter.y < 1.02 && Math.abs(mCenter.z) < 0.72 && mSize.y < 0.55;
-              const inWheelWellLiner = mBox.max.y < 0.86 && Math.abs(mCenter.z) > 0.30 && Math.abs(mCenter.z) < 0.86 &&
-                wheelCenters.some(wc => Math.sign(mCenter.z) === Math.sign(wc.z) && Math.hypot(mCenter.x - wc.x, mCenter.y - wc.y) < wc.r + 0.16) &&
+              const inWheelWellLiner = mBox.max.y < 0.92 && Math.abs(mCenter.z) > 0.22 && Math.abs(mCenter.z) < 0.90 &&
+                wheelCenters.some(wc => Math.sign(mCenter.z) === Math.sign(wc.z) && Math.hypot(mCenter.x - wc.x, mCenter.y - wc.y) < wc.r + 0.24) &&
                 !/wheel|tire|tyre|rim|alloy|caliper|disc|brake/i.test(meshName);
 
               mats.forEach((mat, idx) => {
@@ -4353,15 +4353,15 @@
               }
 
               // Måla både ytterkant och hela innerskärmen/hjulhuset mattsvart runt alla 4 hjulen (även i sammanslagen kaross-mesh)
-              if (!Array.isArray(child.material) && child.material === pearlWhiteMat && wheelCenters.length > 0 && maxDim > 0.45) {
-                splitTeslaTriangles(child, pearlWhiteMat, matteBlackTrimMat, (p) => {
-                  if (p.y > 0.88 || Math.abs(p.z) < 0.24) return false;
+              if (!Array.isArray(child.material) && (child.material === pearlWhiteMat || (!/wheel|tire|tyre|rim|alloy|caliper|disc|brake|glass|window|light|lamp/i.test(meshName) && mBox.min.y < 0.85 && maxDim > 0.30)) && wheelCenters.length > 0) {
+                splitTeslaTriangles(child, child.material, matteBlackTrimMat, (p) => {
+                  if (p.y > 0.90 || Math.abs(p.z) < 0.20) return false;
                   for (let i = 0; i < wheelCenters.length; i++) {
                     const wc = wheelCenters[i];
                     if (Math.sign(p.z) !== Math.sign(wc.z)) continue;
                     const dist = Math.hypot(p.x - wc.x, p.y - wc.y);
-                    const isInnerWell = Math.abs(p.z) < 0.855 && dist < wc.r + 0.17 && p.y < 0.84;
-                    const isOuterArchLip = Math.abs(p.z) >= 0.855 && dist < wc.r + 0.058 && p.y > wc.y - 0.16;
+                    const isInnerWell = Math.abs(p.z) < 0.865 && dist < wc.r + 0.23 && p.y < 0.88;
+                    const isOuterArchLip = Math.abs(p.z) >= 0.865 && dist < wc.r + 0.062 && p.y > wc.y - 0.16;
                     if (isInnerWell || isOuterArchLip) return true;
                   }
                   return false;

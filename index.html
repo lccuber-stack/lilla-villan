@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.13" />
+  <meta name="app-version" content="v1.29.14" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -426,7 +426,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.13</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.14</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -995,7 +995,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.13</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.14</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1016,7 +1016,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.13';
+    const APP_VERSION = 'v1.29.14';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -3580,10 +3580,32 @@
       const configs = {
         frunk:  { axis: 'z', openAngle:  0.62 },
         trunk:  { axis: 'z', openAngle: -1.12 },
-        doorFL: { axis: 'y', openAngle: -1.02 },
-        doorFR: { axis: 'y', openAngle:  1.02 },
-        doorRL: { axis: 'y', openAngle: -1.02 },
-        doorRR: { axis: 'y', openAngle:  1.02 }
+        doorFL: { axis: 'y', openAngle: -0.95 },
+        doorFR: { axis: 'y', openAngle:  0.95 },
+        doorRL: { axis: 'y', openAngle: -0.95 },
+        doorRR: { axis: 'y', openAngle:  0.95 }
+      };
+
+      const isIgnoredForHinge = (obj, stopAt) => {
+        let cur = obj;
+        while (cur) {
+          if (/(mirror|spegel|glass|window|ruta)/i.test(cur.name || '')) return true;
+          if (cur === stopAt) break;
+          cur = cur.parent;
+        }
+        return false;
+      };
+
+      const getDoorPanelBox = (nodes, fallbackBox) => {
+        const pb = new THREE.Box3();
+        nodes.forEach(rootNode => {
+          rootNode.traverse(ch => {
+            if (!ch.isMesh || isIgnoredForHinge(ch, rootNode)) return;
+            const lb = getLocalBox(ch);
+            if (lb) pb.union(lb);
+          });
+        });
+        return pb.isEmpty() ? fallbackBox : pb;
       };
 
       TESLA_DOOR_KEYS.forEach(key => {
@@ -3595,7 +3617,8 @@
           if (lb) combined.union(lb);
         });
         if (combined.isEmpty()) return;
-        const center = combined.getCenter(new THREE.Vector3());
+        const panelBox = (key === 'frunk' || key === 'trunk') ? combined : getDoorPanelBox(nodes, combined);
+        const center = panelBox.getCenter(new THREE.Vector3());
         const pivot = new THREE.Group();
         pivot.name = 'tesla_pivot_' + key;
         if (key === 'frunk') {
@@ -3603,9 +3626,11 @@
         } else if (key === 'trunk') {
           pivot.position.set(combined.max.x - 0.04, combined.max.y - 0.02, center.z);
         } else if (key === 'doorFL' || key === 'doorRL') {
-          pivot.position.set(combined.max.x - 0.04, center.y, combined.min.z + 0.02);
+          const hingeZ = Math.max(panelBox.min.z + 0.06, -0.87);
+          pivot.position.set(panelBox.max.x - 0.065, center.y, hingeZ);
         } else {
-          pivot.position.set(combined.max.x - 0.04, center.y, combined.max.z - 0.02);
+          const hingeZ = Math.min(panelBox.max.z - 0.06, 0.87);
+          pivot.position.set(panelBox.max.x - 0.065, center.y, hingeZ);
         }
         clone.add(pivot);
         clone.updateMatrixWorld(true);

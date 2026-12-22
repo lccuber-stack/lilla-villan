@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.32" />
+  <meta name="app-version" content="v1.29.33" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -452,7 +452,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.32</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.33</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -1012,7 +1012,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.32</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.33</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1033,7 +1033,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.32';
+    const APP_VERSION = 'v1.29.33';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4058,12 +4058,13 @@
               const totalLen = tmpDir.length();
               if (totalLen < 0.02) return;
               const dirN = tmpDir.clone().divideScalar(totalLen);
-              const outerLen = Math.min(totalLen * 0.62, 0.34);
-              const innerLen = Math.max(0.02, totalLen - outerLen * 0.55);
+              const effectiveLen = Math.max(0.04, totalLen - 0.045);
+              const outerLen = Math.min(effectiveLen * 0.62, 0.34);
+              const innerLen = Math.max(0.02, effectiveLen - outerLen * 0.55);
               st.outerMesh.position.copy(st.bodyAnchor);
               st.outerMesh.quaternion.setFromUnitVectors(upVec, dirN);
               st.outerMesh.scale.set(1, outerLen, 1);
-              st.innerMesh.position.copy(st.bodyAnchor).addScaledVector(dirN, totalLen - innerLen);
+              st.innerMesh.position.copy(st.bodyAnchor).addScaledVector(dirN, effectiveLen - innerLen);
               st.innerMesh.quaternion.setFromUnitVectors(upVec, dirN);
               st.innerMesh.scale.set(1, innerLen, 1);
             });
@@ -5375,6 +5376,114 @@
       }
     }
 
+    let appleTreeGlbTemplate = null;
+    let appleTreeGlbStatus = 'idle'; // 'idle' | 'loading' | 'loaded' | 'failed'
+    const appleTreeGlbWaiters = [];
+
+    function applyAppleTreeGlb(grp, item) {
+      if (!appleTreeGlbTemplate || !grp) return;
+      while (grp.children.length > 0) grp.remove(grp.children[0]);
+      const clone = appleTreeGlbTemplate.clone(true);
+      const targetH = Math.max(0.5, (item && item.h ? item.h : 310) / 100);
+      clone.scale.setScalar(targetH);
+      // Sänk ned trädet 2,5 dm (25 cm) så rötter/stam sitter naturligt i marken
+      clone.position.y = -0.25;
+      const furnId = item ? item.id : (grp.userData && grp.userData.furnitureId);
+      clone.traverse(child => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          if (furnId) child.userData.furnitureId = furnId;
+        }
+      });
+      grp.add(clone);
+      rebuildSceneCaches();
+      updateEnvironmentBrightness(lastDayFactor);
+      updateSelectionRing();
+      requestShadowUpdate();
+    }
+
+    function requestAppleTreeGlb(grp, item) {
+      if (appleTreeGlbStatus === 'loaded') {
+        applyAppleTreeGlb(grp, item);
+        return;
+      }
+      if (appleTreeGlbStatus === 'failed') return;
+      appleTreeGlbWaiters.push({ grp, item });
+      if (appleTreeGlbStatus === 'loading') return;
+      if (typeof THREE.GLTFLoader !== 'function') {
+        appleTreeGlbStatus = 'failed';
+        appleTreeGlbWaiters.length = 0;
+        return;
+      }
+      appleTreeGlbStatus = 'loading';
+      try {
+        const loader = new THREE.GLTFLoader();
+        if (typeof THREE.DRACOLoader === 'function') {
+          const dracoLoader = new THREE.DRACOLoader();
+          dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/');
+          loader.setDRACOLoader(dracoLoader);
+        }
+        loader.load(
+          './apple_tree_low.glb?v=' + encodeURIComponent(APP_VERSION),
+          (gltf) => {
+            const root = gltf && gltf.scene;
+            if (!root) {
+              appleTreeGlbStatus = 'failed';
+              appleTreeGlbWaiters.length = 0;
+              return;
+            }
+            const wrapper = new THREE.Group();
+            wrapper.add(root);
+            wrapper.updateMatrixWorld(true);
+            const rawBox = new THREE.Box3().setFromObject(wrapper);
+            const rawSize = rawBox.getSize(new THREE.Vector3());
+            if (rawSize.y > 0.001) {
+              root.scale.multiplyScalar(1.0 / rawSize.y);
+              wrapper.updateMatrixWorld(true);
+            }
+            const normBox = new THREE.Box3().setFromObject(wrapper);
+            const normCenter = normBox.getCenter(new THREE.Vector3());
+            root.position.x -= normCenter.x;
+            root.position.z -= normCenter.z;
+            root.position.y -= normBox.min.y;
+            wrapper.updateMatrixWorld(true);
+
+            // Dölj ev. inbyggd rund skugg-/markskiva under trädet
+            root.traverse(ch => {
+              if (!ch.isMesh) return;
+              const nm = `${ch.name || ''} ${(ch.material && ch.material.name) || ''}`;
+              const mb = new THREE.Box3().setFromObject(ch);
+              const ms = mb.getSize(new THREE.Vector3());
+              const isFlatGroundDisc = ms.y < 0.06 && Math.max(ms.x, ms.z) > 0.30 && mb.max.y < 0.15;
+              if (/(shadow|ao.?plane|ground|disc|circle|baked)/i.test(nm) || isFlatGroundDisc) {
+                ch.visible = false;
+              }
+            });
+
+            appleTreeGlbTemplate = wrapper;
+            appleTreeGlbStatus = 'loaded';
+            while (appleTreeGlbWaiters.length > 0) {
+              const wItem = appleTreeGlbWaiters.shift();
+              if (wItem.grp && wItem.grp.parent) {
+                applyAppleTreeGlb(wItem.grp, wItem.item);
+              }
+            }
+          },
+          undefined,
+          (err) => {
+            console.warn('Kunde inte ladda apple_tree_low.glb (använder standardträd):', err);
+            appleTreeGlbStatus = 'failed';
+            appleTreeGlbWaiters.length = 0;
+          }
+        );
+      } catch (err) {
+        console.warn('Fel vid initiering av apple_tree_low.glb:', err);
+        appleTreeGlbStatus = 'failed';
+        appleTreeGlbWaiters.length = 0;
+      }
+    }
+
     function createFurnitureMesh(item) {
       const grp = new THREE.Group();
       grp.userData.furnitureId = item.id;
@@ -6611,6 +6720,9 @@
         requestCherryTreeGlb(grp, item);
         }
       } else if (item.type === 'appletree') {
+        if (appleTreeGlbStatus === 'loaded') {
+          applyAppleTreeGlb(grp, item);
+        } else {
         // Detaljerat äppelträd med knotig förgrenad stam, skiktad lövkrona och mogna röda äpplen
         const barkMat = new THREE.MeshStandardMaterial({ color: 0x573e2b, roughness: 0.94 });
         const leaf1 = new THREE.MeshStandardMaterial({ color: item.color || '#4a7d40', roughness: 0.85 });
@@ -6657,6 +6769,8 @@
           const apple = new THREE.Mesh(appleGeo, appleMat);
           apple.position.set(Math.cos(a) * ar, h * (0.55 + (i % 4) * 0.06), Math.sin(a) * ar);
           grp.add(apple);
+        }
+        requestAppleTreeGlb(grp, item);
         }
       } else if (item.type === 'birchtree') {
         // Nordisk björk med vit näverstam, mörka markeringar, slanka grenar & luftig ljusgrön krona

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.10" />
+  <meta name="app-version" content="v1.29.11" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -426,7 +426,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.10</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.11</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -980,7 +980,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.10</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.11</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1001,7 +1001,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.10';
+    const APP_VERSION = 'v1.29.11';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -3190,9 +3190,9 @@
       // Läge 1: Laddkabel kopplad till vald bil (laddport bak vänster på både Tesla Model Y & Volvo EX40)
       const L = (targetCar.w || 480) / 100;
       const W = (targetCar.d || 192) / 100;
-      const localPortX = targetCar.type === 'volvoex40' ? -L / 2 + 0.56 : -L / 2 + 0.24;
-      const localPortZ = -W / 2 + 0.02;
-      const portY = targetCar.type === 'volvoex40' ? 0.90 : 0.86;
+      const localPortX = targetCar.type === 'volvoex40' ? -L / 2 + 0.56 : -L / 2 + 0.42;
+      const localPortZ = targetCar.type === 'volvoex40' ? -W / 2 + 0.02 : -W / 2 + 0.18;
+      const portY = targetCar.type === 'volvoex40' ? 0.90 : 0.92;
       const rad = THREE.MathUtils.degToRad(targetCar.rot || 0);
       const cosR = Math.cos(rad), sinR = Math.sin(rad);
 
@@ -3200,10 +3200,10 @@
       const portZ = targetCar.z - localPortX * sinR + localPortZ * cosR;
       // Normal riktning ut från laddporten (lokalt -Z -> värld: (-sinR, -cosR))
       const outX = -sinR, outZ = -cosR;
-      const prePortX = portX + outX * 0.34;
-      const prePortZ = portZ + outZ * 0.34;
-      const dropX = portX + outX * 0.72;
-      const dropZ = portZ + outZ * 0.72;
+      const prePortX = portX + outX * 0.28;
+      const prePortZ = portZ + outZ * 0.28;
+      const dropX = portX + outX * 0.64;
+      const dropZ = portZ + outZ * 0.64;
 
       const midX = (x + dropX) * 0.5;
       const midZ = Math.max(z + 0.55, (z + 0.55 + dropZ) * 0.5);
@@ -3215,7 +3215,7 @@
         new THREE.Vector3(midX, 0.075, midZ),
         new THREE.Vector3(dropX, 0.09, dropZ),
         new THREE.Vector3(prePortX, portY * 0.55, prePortZ),
-        new THREE.Vector3(portX + outX * 0.06, portY, portZ + outZ * 0.06),
+        new THREE.Vector3(portX + outX * 0.04, portY, portZ + outZ * 0.04),
         new THREE.Vector3(portX, portY, portZ)
       ]);
       const clampedPts = rawCurve.getPoints(52).map(p => new THREE.Vector3(p.x, Math.max(p.y, 0.066), p.z));
@@ -3225,7 +3225,7 @@
       chargerCableGroup.add(cableMesh);
 
       // Laddhandtag i bilens laddport (roterat längs bilens riktning)
-      const plug = makeBox(0.06, 0.07, 0.12, cableMat, portX + outX * 0.03, portY - 0.03, portZ + outZ * 0.03);
+      const plug = makeBox(0.055, 0.065, 0.11, cableMat, portX + outX * 0.015, portY - 0.032, portZ + outZ * 0.015);
       plug.rotation.y = rad;
       chargerCableGroup.add(plug);
     }
@@ -3291,19 +3291,19 @@
 
       const L = (targetCar.w || 444) / 100;
       const W = (targetCar.d || 186) / 100;
-      const localPortX = targetCar.type === 'volvoex40' ? -L / 2 + 0.56 : -L / 2 + 0.24;
-      const localPortZ = -W / 2 + 0.02;
-      const portY = targetCar.type === 'volvoex40' ? 0.90 : 0.86;
+      const localPortX = targetCar.type === 'volvoex40' ? -L / 2 + 0.56 : -L / 2 + 0.42;
+      const localPortZ = targetCar.type === 'volvoex40' ? -W / 2 + 0.02 : -W / 2 + 0.18;
+      const portY = targetCar.type === 'volvoex40' ? 0.90 : 0.92;
       const rad = THREE.MathUtils.degToRad(targetCar.rot || 0);
       const cosR = Math.cos(rad), sinR = Math.sin(rad);
 
       const portX = targetCar.x + localPortX * cosR + localPortZ * sinR;
       const portZ = targetCar.z - localPortX * sinR + localPortZ * cosR;
       const outX = -sinR, outZ = -cosR;
-      const prePortX = portX + outX * 0.34;
-      const prePortZ = portZ + outZ * 0.34;
-      const dropX = portX + outX * 0.72;
-      const dropZ = portZ + outZ * 0.72;
+      const prePortX = portX + outX * 0.28;
+      const prePortZ = portZ + outZ * 0.28;
+      const dropX = portX + outX * 0.64;
+      const dropZ = portZ + outZ * 0.64;
 
       const midX = (pos.x + dropX) * 0.5;
       const midZ = Math.max(pos.z + 0.55, (pos.z + 0.55 + dropZ) * 0.5);
@@ -3337,7 +3337,7 @@
       outletCableGroup.add(makeBox(0.018, 0.006, 0.045, ledMat, pos.x, 0.095, pos.z + 0.62, false, false));
 
       // Smäckert typ 2-handtag i bilens laddport
-      const plug = makeBox(0.05, 0.06, 0.11, cableMat, portX + outX * 0.03, portY - 0.03, portZ + outZ * 0.03);
+      const plug = makeBox(0.05, 0.06, 0.10, cableMat, portX + outX * 0.015, portY - 0.03, portZ + outZ * 0.015);
       plug.rotation.y = rad;
       outletCableGroup.add(plug);
     }
@@ -3659,13 +3659,22 @@
 
       const L = 4.796, W = 1.920;
 
-      // Mjuk kontakt-skugga under bilen för jordad realism
+      // Mjuk, naturligt utsuddad oval kontaktskugga direkt under chassit (utan skarpa rektangulära kanter)
+      const shadowTex = createTexture((ctx, s) => {
+        ctx.clearRect(0, 0, s, s);
+        const g = ctx.createRadialGradient(s / 2, s / 2, s * 0.10, s / 2, s / 2, s * 0.48);
+        g.addColorStop(0.0, 'rgba(10, 14, 18, 0.48)');
+        g.addColorStop(0.55, 'rgba(10, 14, 18, 0.22)');
+        g.addColorStop(1.0, 'rgba(10, 14, 18, 0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, s, s);
+      }, 128, 1, 1, false);
       const shadowPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(L + 0.25, W + 0.25),
-        new THREE.MeshBasicMaterial({ color: 0x0b0e12, transparent: true, opacity: 0.38, depthWrite: false })
+        new THREE.PlaneGeometry(L * 0.94, W * 0.90),
+        new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
       );
       shadowPlane.rotation.x = -Math.PI / 2;
-      shadowPlane.position.y = 0.015;
+      shadowPlane.position.y = 0.008;
       shadowPlane.userData.isContactShadow = true;
       car.add(shadowPlane);
 

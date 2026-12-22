@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.22" />
+  <meta name="app-version" content="v1.29.23" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -427,7 +427,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.22</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.23</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -996,7 +996,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.22</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.23</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1017,7 +1017,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.22';
+    const APP_VERSION = 'v1.29.23';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -3602,13 +3602,13 @@
               });
 
               // Triangel-baserad uppdelning för sammanslagna meshar i ex40.glb:
-              // A) Gör kontrasttak, A-stolpar, bakspoiler, hajfena & utskjutande backspegelkåpor blanksvarta på kaross-meshen
+              // A) Gör kontrasttak, A-stolpar, bakspoiler, hajfena & helsvarta backspegelkåpor blanksvarta på kaross-meshen
               if (!Array.isArray(child.material) && child.material === crystalWhiteMat && maxDim > 0.45) {
                 splitMeshTrianglesByZone(child, invWrapper, crystalWhiteMat, glossBlackMat, (p) => {
                   const isRearSide = p.x < -1.05 && Math.abs(p.z) > 0.58;
-                  const isRoofAndSpoiler = p.x < 0.78 && (isRearSide ? p.y > 1.405 : p.y > 1.365);
-                  const isAPillar = p.x >= 0.28 && p.x <= 1.02 && p.y > 1.105 && Math.abs(p.z) > 0.50 && Math.abs(p.z) < 0.80;
-                  const isSideMirrorCap = Math.abs(p.z) > 0.855 && p.y > 1.055 && p.y < 1.26 && p.x > 0.28 && p.x < 0.80;
+                  const isRoofAndSpoiler = p.x < 0.78 && (isRearSide ? p.y > 1.358 : p.y > 1.365);
+                  const isAPillar = p.x >= 0.28 && p.x <= 1.18 && p.y > 1.015 && Math.abs(p.z) > 0.52 && Math.abs(p.z) < 0.84;
+                  const isSideMirrorCap = Math.abs(p.z) > 0.74 && p.y > 1.035 && p.y < 1.28 && p.x > 0.26 && p.x < 1.05;
                   return isRoofAndSpoiler || isAPillar || isSideMirrorCap;
                 });
               }
@@ -3976,76 +3976,79 @@
           const trunkW = combined.max.z - combined.min.z;
           const sideZ = Math.min(trunkW * 0.37, 0.55);
           const struts = [];
-          [-1, 1].forEach(side => {
-            const bodyPos = new THREE.Vector3(combined.max.x - 0.62, combined.max.y - 0.42, side * (sideZ + 0.02));
-            const lidLocal = new THREE.Vector3(combined.max.x - 0.42, combined.max.y - 0.26, side * (sideZ - 0.02)).sub(pivot.position);
-            const outer = new THREE.Mesh(outerGeo, outerMat);
-            const inner = new THREE.Mesh(innerGeo, innerMat);
-            clone.add(outer);
-            clone.add(inner);
-            struts.push({ bodyPos, lidLocal, outer, inner });
+          [-sideZ, sideZ].forEach(sz => {
+            const outerMesh = new THREE.Mesh(outerGeo, outerMat);
+            const innerMesh = new THREE.Mesh(innerGeo, innerMat);
+            outerMesh.visible = false;
+            innerMesh.visible = false;
+            clone.add(outerMesh);
+            clone.add(innerMesh);
+            const bodyAnchor = new THREE.Vector3(combined.min.x + 0.34, combined.max.y - 0.50, sz * 0.90);
+            const lidAnchorLocal = new THREE.Vector3(
+              (combined.min.x + 0.52) - pivot.position.x,
+              (combined.max.y - 0.34) - pivot.position.y,
+              sz * 0.90 - pivot.position.z
+            );
+            struts.push({ outerMesh, innerMesh, bodyAnchor, lidAnchorLocal });
           });
-          parts.trunk.struts = struts;
-          updateTeslaTrunkStruts(parts.trunk);
+          parts[key].struts = struts;
+          parts[key].cloneRoot = clone;
         }
       });
 
       parent.userData.teslaParts = parts;
     }
 
-    const _strutUp = new THREE.Vector3(0, 1, 0);
-    const _strutLidPos = new THREE.Vector3();
-    const _strutDir = new THREE.Vector3();
-    function updateTeslaTrunkStruts(trunkPart) {
-      if (!trunkPart || !trunkPart.struts) return;
-      const show = trunkPart.current > 0.025;
-      const ang = trunkPart.pivot.rotation.z;
-      const cosA = Math.cos(ang), sinA = Math.sin(ang);
-      const px = trunkPart.pivot.position.x, py = trunkPart.pivot.position.y, pz = trunkPart.pivot.position.z;
-      for (let i = 0; i < trunkPart.struts.length; i++) {
-        const s = trunkPart.struts[i];
-        s.outer.visible = show;
-        s.inner.visible = show;
-        if (!show) continue;
-        const lx = s.lidLocal.x, ly = s.lidLocal.y, lz = s.lidLocal.z;
-        _strutLidPos.set(px + lx * cosA - ly * sinA, py + lx * sinA + ly * cosA, pz + lz);
-        _strutDir.subVectors(_strutLidPos, s.bodyPos);
-        const dist = _strutDir.length();
-        if (dist < 0.02) continue;
-        _strutDir.divideScalar(dist);
-        s.outer.position.copy(s.bodyPos);
-        s.outer.quaternion.setFromUnitVectors(_strutUp, _strutDir);
-        s.outer.scale.set(1, Math.min(dist * 0.62, 0.36), 1);
-        s.inner.position.copy(s.bodyPos).addScaledVector(_strutDir, dist * 0.42);
-        s.inner.quaternion.setFromUnitVectors(_strutUp, _strutDir);
-        s.inner.scale.set(1, dist * 0.58, 1);
-      }
-    }
-
     function updateTeslaDoorsAnim(dt) {
-      let anyMoved = false;
+      const step = Math.min(1, dt * 6.5);
+      const upVec = new THREE.Vector3(0, 1, 0);
+      const tmpLid = new THREE.Vector3();
+      const tmpDir = new THREE.Vector3();
       state.furniture.forEach(item => {
         if (item.type !== 'teslay') return;
-        const mesh = furnitureMeshes.get(item.id);
-        const parts = mesh && mesh.userData && mesh.userData.teslaParts;
+        const grp = furnitureMeshes.get(item.id);
+        const parts = grp && grp.userData && grp.userData.teslaParts;
         if (!parts) return;
-        const doorsState = item.teslaDoors || {};
-        for (let i = 0; i < TESLA_DOOR_KEYS.length; i++) {
-          const key = TESLA_DOOR_KEYS[i];
+        const doors = item.teslaDoors || {};
+        TESLA_DOOR_KEYS.forEach(key => {
           const p = parts[key];
-          if (!p) continue;
-          const target = doorsState[key] ? 1 : 0;
-          const diff = target - p.current;
-          if (Math.abs(diff) > 0.002) {
-            p.current += diff * Math.min(1, dt * 6.5);
-            if (Math.abs(target - p.current) <= 0.003) p.current = target;
+          if (!p || !p.pivot) return;
+          const target = doors[key] ? 1 : 0;
+          if (Math.abs(p.current - target) > 0.001) {
+            p.current += (target - p.current) * step;
+            if (Math.abs(p.current - target) <= 0.001) p.current = target;
             p.pivot.rotation[p.axis] = p.openAngle * p.current;
-            if (key === 'trunk') updateTeslaTrunkStruts(p);
-            anyMoved = true;
           }
-        }
+          if (p.struts && p.struts.length > 0) {
+            const showStruts = p.current > 0.03;
+            p.struts.forEach(st => {
+              st.outerMesh.visible = showStruts;
+              st.innerMesh.visible = showStruts;
+              if (!showStruts) return;
+              const ang = p.pivot.rotation.z;
+              const cosA = Math.cos(ang), sinA = Math.sin(ang);
+              const lx = st.lidAnchorLocal.x, ly = st.lidAnchorLocal.y, lz = st.lidAnchorLocal.z;
+              tmpLid.set(
+                p.pivot.position.x + lx * cosA - ly * sinA,
+                p.pivot.position.y + lx * sinA + ly * cosA,
+                p.pivot.position.z + lz
+              );
+              tmpDir.subVectors(tmpLid, st.bodyAnchor);
+              const totalLen = tmpDir.length();
+              if (totalLen < 0.02) return;
+              const dirN = tmpDir.clone().divideScalar(totalLen);
+              const outerLen = Math.min(totalLen * 0.62, 0.34);
+              const innerLen = Math.max(0.02, totalLen - outerLen * 0.55);
+              st.outerMesh.position.copy(st.bodyAnchor);
+              st.outerMesh.quaternion.setFromUnitVectors(upVec, dirN);
+              st.outerMesh.scale.set(1, outerLen, 1);
+              st.innerMesh.position.copy(st.bodyAnchor).addScaledVector(dirN, totalLen - innerLen);
+              st.innerMesh.quaternion.setFromUnitVectors(upVec, dirN);
+              st.innerMesh.scale.set(1, innerLen, 1);
+            });
+          }
+        });
       });
-      if (anyMoved) requestShadowUpdate();
     }
 
     function applyTeslaGlbToCar(car, parent) {
@@ -4057,7 +4060,6 @@
       }
       const clone = teslaGlbTemplate.clone(true);
       const furnId = parent && parent.userData ? parent.userData.furnitureId : null;
-      const item = furnId ? state.furniture.find(f => f.id === furnId) : null;
       clone.traverse(child => {
         if (child.isMesh) {
           child.castShadow = true;
@@ -4066,6 +4068,7 @@
         }
       });
       car.add(clone);
+      const item = furnId ? state.furniture.find(f => f.id === furnId) : null;
       setupTeslaDoorPivots(clone, parent, item);
       rebuildSceneCaches();
       updateEnvironmentBrightness(lastDayFactor);
@@ -4103,7 +4106,6 @@
               teslaGlbWaiters.length = 0;
               return;
             }
-            // Normalisera riktning (längd längs X-axeln, front mot +X), skala till 4.796 m och placera hjulen exakt på y = 0
             const wrapper = new THREE.Group();
             wrapper.add(root);
             wrapper.updateMatrixWorld(true);
@@ -4130,7 +4132,7 @@
             root.position.y -= finalBox.min.y;
             wrapper.updateMatrixWorld(true);
 
-            // Standardlack: Teslas pärlemorvita (Pearl White Multi-Coat) – bevarar glas, däck, fälgar, lyktor & svarta lister
+            // Standardlack: Teslas pärlemorvita (Pearl White Multi-Coat) – klarglas fram/sida, svarta hjulhus, röda bromsok & vit interiör
             const pearlWhiteMat = new THREE.MeshPhysicalMaterial({
               color: 0xf4f6f9,
               roughness: 0.18,
@@ -4140,8 +4142,63 @@
             });
             pearlWhiteMat.userData.maxEnvIntensity = 0.55;
 
-            const excludeRe = /glass|window|windshield|windscreen|tire|tyre|rubber|wheel|rim|alloy|brake|caliper|disc|light|lamp|led|headlight|taillight|interior|seat|dash|leather|carpet|steering|screen|chrome|badge|logo|emblem|plate|license|grille|grill|vent|under|bottom|shadow|carbon|wiper|plastic|trim|black|dark|matte|mirror|handle|roof_glass|tail|rear.?lamp|reflector|lens/i;
-            const paintRe = /paint|carpaint|body|coat|exterior|hood|bonnet|fender|door|bumper|shell|chassis|primary|metallic|silver|white|grey|gray|blue|red|green|pearl|lack|kaross/i;
+            const clearGlassMat = new THREE.MeshPhysicalMaterial({
+              color: 0xdce9f2,
+              transparent: true,
+              opacity: 0.18,
+              roughness: 0.04,
+              metalness: 0.08,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.03,
+              depthWrite: false
+            });
+            clearGlassMat.userData.maxEnvIntensity = 0.65;
+
+            const lightRearGlassMat = new THREE.MeshPhysicalMaterial({
+              color: 0x26323e,
+              transparent: true,
+              opacity: 0.34,
+              roughness: 0.05,
+              metalness: 0.12,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.04,
+              depthWrite: false
+            });
+            lightRearGlassMat.userData.maxEnvIntensity = 0.65;
+
+            const darkRoofGlassMat = new THREE.MeshPhysicalMaterial({
+              color: 0x0b1016,
+              transparent: true,
+              opacity: 0.72,
+              roughness: 0.05,
+              metalness: 0.22,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.04
+            });
+            darkRoofGlassMat.userData.maxEnvIntensity = 0.72;
+
+            const matteBlackTrimMat = new THREE.MeshStandardMaterial({
+              color: 0x15171b,
+              roughness: 0.72,
+              metalness: 0.12
+            });
+            matteBlackTrimMat.userData.maxEnvIntensity = 0.22;
+
+            const perfCaliperRedMat = new THREE.MeshPhysicalMaterial({
+              color: 0xcc141d,
+              roughness: 0.26,
+              metalness: 0.25,
+              clearcoat: 0.9
+            });
+            perfCaliperRedMat.userData.maxEnvIntensity = 0.55;
+
+            const ultraWhiteSeatMat = new THREE.MeshStandardMaterial({
+              color: 0xf2f3f5,
+              roughness: 0.62,
+              metalness: 0.02
+            });
+            ultraWhiteSeatMat.userData.maxEnvIntensity = 0.18;
+
             const darkLampTrimMat = new THREE.MeshPhysicalMaterial({
               color: 0x101318,
               roughness: 0.14,
@@ -4150,6 +4207,64 @@
               clearcoatRoughness: 0.05
             });
             darkLampTrimMat.userData.maxEnvIntensity = 0.55;
+
+            const glassRe = /glass|window|windshield|windscreen|sunroof|pano|roof.?glass/i;
+            const archTrimRe = /arch|flare|cladding|wheel.?well|wheel.?house|liner|mud|sill|rocker|skirt|fender.?trim|wheel.?trim/i;
+            const caliperRe = /caliper|brake.?pad|brembo/i;
+            const seatWhiteRe = /seat|cushion|headrest|bolster|door.?insert|white.?leather/i;
+            const excludeRe = /glass|window|windshield|windscreen|tire|tyre|rubber|wheel|rim|alloy|brake|caliper|disc|light|lamp|led|headlight|taillight|interior|seat|dash|leather|carpet|steering|screen|chrome|badge|logo|emblem|plate|license|grille|grill|vent|under|bottom|shadow|carbon|wiper|plastic|trim|black|dark|matte|mirror|handle|roof_glass|tail|rear.?lamp|reflector|lens/i;
+            const paintRe = /paint|carpaint|body|coat|exterior|hood|bonnet|fender|door|bumper|shell|chassis|primary|metallic|silver|white|grey|gray|blue|red|green|pearl|lack|kaross/i;
+
+            // Samla exakta hjulcentrum i tesla.glb för att färga hjulhus & skärmkanter exakt svarta
+            const wheelCenters = [];
+            root.traverse(ch => {
+              if (!ch.isMesh) return;
+              const nm = `${ch.name || ''} ${(ch.material && ch.material.name) || ''}`;
+              if (/wheel|tire|tyre|rim/i.test(nm)) {
+                const wb = new THREE.Box3().setFromObject(ch);
+                const ws = wb.getSize(new THREE.Vector3());
+                const wc = wb.getCenter(new THREE.Vector3());
+                if (wb.max.y < 0.85 && Math.abs(wc.z) > 0.50 && Math.max(ws.x, ws.y) > 0.45 && Math.max(ws.x, ws.y) < 0.90) {
+                  wheelCenters.push({ x: wc.x, y: wc.y, z: wc.z, r: Math.max(ws.x, ws.y) * 0.5 });
+                }
+              }
+            });
+            const invTeslaWrap = new THREE.Matrix4().copy(wrapper.matrixWorld).invert();
+            const splitTeslaTriangles = (mesh, baseMat, altMat, predicate) => {
+              const geo = mesh.geometry;
+              if (!geo || !geo.attributes || !geo.attributes.position) return false;
+              const pos = geo.attributes.position;
+              const idxAttr = geo.index;
+              const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(pos.count / 3);
+              if (triCount <= 0) return false;
+              const toWrap = new THREE.Matrix4().multiplyMatrices(invTeslaWrap, mesh.matrixWorld);
+              const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), c = new THREE.Vector3();
+              const baseIdx = [], altIdx = [];
+              for (let t = 0; t < triCount; t++) {
+                const i0 = idxAttr ? idxAttr.getX(t * 3) : t * 3;
+                const i1 = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
+                const i2 = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
+                v0.fromBufferAttribute(pos, i0).applyMatrix4(toWrap);
+                v1.fromBufferAttribute(pos, i1).applyMatrix4(toWrap);
+                v2.fromBufferAttribute(pos, i2).applyMatrix4(toWrap);
+                c.set((v0.x + v1.x + v2.x) / 3, (v0.y + v1.y + v2.y) / 3, (v0.z + v1.z + v2.z) / 3);
+                if (predicate(c)) altIdx.push(i0, i1, i2);
+                else baseIdx.push(i0, i1, i2);
+              }
+              if (altIdx.length === 0) return false;
+              if (baseIdx.length === 0) {
+                mesh.material = altMat;
+                return true;
+              }
+              const newGeo = geo.clone();
+              newGeo.setIndex(baseIdx.concat(altIdx));
+              newGeo.clearGroups();
+              newGeo.addGroup(0, baseIdx.length, 0);
+              newGeo.addGroup(baseIdx.length, altIdx.length, 1);
+              mesh.geometry = newGeo;
+              mesh.material = [baseMat, altMat];
+              return true;
+            };
 
             root.traverse(child => {
               if (!child.isMesh || !child.material) return;
@@ -4167,9 +4282,37 @@
                 const combined = `${meshName} ${matName}`;
                 const isTransparent = !!mat.transparent || (typeof mat.opacity === 'number' && mat.opacity < 0.95);
                 const isEmissive = mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.15;
+                const assignMat = (target) => {
+                  if (Array.isArray(child.material)) child.material[idx] = target;
+                  else child.material = target;
+                };
+
                 if (inRearLightCorner && !isEmissive && !/red|amber|orange|yellow|led/i.test(combined)) {
-                  if (Array.isArray(child.material)) child.material[idx] = darkLampTrimMat;
-                  else child.material = darkLampTrimMat;
+                  assignMat(darkLampTrimMat);
+                  return;
+                }
+                // 1) Röda Performance-bromsok
+                if (caliperRe.test(combined)) {
+                  assignMat(perfCaliperRedMat);
+                  return;
+                }
+                // 2) Svarta hjulhus / skärmkanter / trösklar
+                if (archTrimRe.test(combined)) {
+                  assignMat(matteBlackTrimMat);
+                  return;
+                }
+                // 3) Klarglas på vindruta & sidorutor, mörkt panoramaglastak
+                if ((isTransparent || glassRe.test(combined)) && !/headlight|taillight|lamp|light|lens|mirror|screen/i.test(combined)) {
+                  const isRoofGlass = /roof|pano|sunroof/i.test(combined) || (mBox.min.y > 1.32 && Math.abs(mCenter.z) < 0.62 && mCenter.x < 0.45 && mCenter.x > -1.35);
+                  const isRearGlass = /rear.?wind|back.?glass|hatch.?glass|quarter/i.test(combined) || (mCenter.x < -0.55 && Math.abs(mCenter.z) < 0.65 && mCenter.y > 1.08);
+                  if (isRoofGlass) assignMat(darkRoofGlassMat);
+                  else if (isRearGlass) assignMat(lightRearGlassMat);
+                  else assignMat(clearGlassMat);
+                  return;
+                }
+                // 4) Vit interiör (säten & dörrinlägg enligt referensbild)
+                if (seatWhiteRe.test(combined) && !/belt|buckle|carpet|floor|dash|steering|black/i.test(combined)) {
+                  assignMat(ultraWhiteSeatMat);
                   return;
                 }
                 if (isTransparent || isEmissive || excludeRe.test(combined)) return;
@@ -4177,10 +4320,23 @@
                 const isNamedPaint = paintRe.test(combined);
                 const isGlossyBody = maxDim > 0.65 && typeof mat.metalness === 'number' && mat.metalness >= 0.35 && (mat.roughness === undefined || mat.roughness <= 0.45);
                 if (isNamedPaint || isGlossyBody) {
-                  if (Array.isArray(child.material)) child.material[idx] = pearlWhiteMat;
-                  else child.material = pearlWhiteMat;
+                  assignMat(pearlWhiteMat);
                 }
               });
+
+              // Måla själva hjulhuskanterna/hjulhusen mattsvarta om de sitter ihop med kaross-meshen
+              if (!Array.isArray(child.material) && child.material === pearlWhiteMat && wheelCenters.length > 0 && maxDim > 0.45) {
+                splitTeslaTriangles(child, pearlWhiteMat, matteBlackTrimMat, (p) => {
+                  if (p.y > 0.86 || Math.abs(p.z) < 0.52) return false;
+                  for (let i = 0; i < wheelCenters.length; i++) {
+                    const wc = wheelCenters[i];
+                    if (Math.sign(p.z) !== Math.sign(wc.z)) continue;
+                    const dist = Math.hypot(p.x - wc.x, p.y - wc.y);
+                    if (dist < wc.r + 0.055 && p.y > wc.y - 0.14) return true;
+                  }
+                  return false;
+                });
+              }
             });
 
             teslaGlbTemplate = wrapper;

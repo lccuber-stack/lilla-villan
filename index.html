@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.11" />
+  <meta name="app-version" content="v1.29.12" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -426,7 +426,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.11</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.12</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -729,6 +729,21 @@
           <button data-outlet="outlet2" class="car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Uttag 2</button>
         </div>
       </div>
+      <!-- Tesla-app-kontroller (visas när Tesla Model Y är markerad) -->
+      <div id="insp-tesla-app" class="hidden pt-2 border-t border-black/10 space-y-1.5">
+        <div class="flex items-center justify-between text-[11px] text-[#3b4742]">
+          <span class="font-semibold text-[#1c2421]">Tesla-kontroller</span>
+          <button id="btn-tesla-all" class="text-[10px] font-semibold text-[#2f3e36] hover:underline">Öppna alla</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1">
+          <button data-tpart="frunk" class="tesla-door-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Frunk</button>
+          <button data-tpart="trunk" class="tesla-door-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Bagage</button>
+          <button data-tpart="doorFL" class="tesla-door-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Förardörr (VF)</button>
+          <button data-tpart="doorFR" class="tesla-door-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Passagerare (HF)</button>
+          <button data-tpart="doorRL" class="tesla-door-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Bak vänster</button>
+          <button data-tpart="doorRR" class="tesla-door-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Bak höger</button>
+        </div>
+      </div>
     </div>
 
     <!-- Personanpassning (visas när en 3D-person är markerad) -->
@@ -980,7 +995,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.11</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.12</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1001,7 +1016,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.11';
+    const APP_VERSION = 'v1.29.12';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -3190,9 +3205,9 @@
       // Läge 1: Laddkabel kopplad till vald bil (laddport bak vänster på både Tesla Model Y & Volvo EX40)
       const L = (targetCar.w || 480) / 100;
       const W = (targetCar.d || 192) / 100;
-      const localPortX = targetCar.type === 'volvoex40' ? -L / 2 + 0.56 : -L / 2 + 0.42;
-      const localPortZ = targetCar.type === 'volvoex40' ? -W / 2 + 0.02 : -W / 2 + 0.18;
-      const portY = targetCar.type === 'volvoex40' ? 0.90 : 0.92;
+      const localPortX = targetCar.type === 'volvoex40' ? -L / 2 + 0.56 : -L / 2 + 0.37;
+      const localPortZ = targetCar.type === 'volvoex40' ? -W / 2 + 0.02 : -W / 2 + 0.20;
+      const portY = targetCar.type === 'volvoex40' ? 0.90 : 1.05;
       const rad = THREE.MathUtils.degToRad(targetCar.rot || 0);
       const cosR = Math.cos(rad), sinR = Math.sin(rad);
 
@@ -3291,9 +3306,9 @@
 
       const L = (targetCar.w || 444) / 100;
       const W = (targetCar.d || 186) / 100;
-      const localPortX = targetCar.type === 'volvoex40' ? -L / 2 + 0.56 : -L / 2 + 0.42;
-      const localPortZ = targetCar.type === 'volvoex40' ? -W / 2 + 0.02 : -W / 2 + 0.18;
-      const portY = targetCar.type === 'volvoex40' ? 0.90 : 0.92;
+      const localPortX = targetCar.type === 'volvoex40' ? -L / 2 + 0.56 : -L / 2 + 0.37;
+      const localPortZ = targetCar.type === 'volvoex40' ? -W / 2 + 0.02 : -W / 2 + 0.20;
+      const portY = targetCar.type === 'volvoex40' ? 0.90 : 1.05;
       const rad = THREE.MathUtils.degToRad(targetCar.rot || 0);
       const cosR = Math.cos(rad), sinR = Math.sin(rad);
 
@@ -3490,6 +3505,140 @@
     let teslaGlbTemplate = null;
     let teslaGlbStatus = 'idle'; // 'idle' | 'loading' | 'loaded' | 'failed'
     const teslaGlbWaiters = [];
+    const TESLA_DOOR_KEYS = ['frunk', 'trunk', 'doorFL', 'doorFR', 'doorRL', 'doorRR'];
+
+    function setupTeslaDoorPivots(clone, parent, item) {
+      if (!clone || !parent) return;
+      parent.updateMatrixWorld(true);
+      const invClone = new THREE.Matrix4().copy(clone.matrixWorld).invert();
+
+      const buckets = { frunk: [], trunk: [], doorFL: [], doorFR: [], doorRL: [], doorRR: [] };
+      const getLocalBox = (obj) => {
+        const wb = new THREE.Box3().setFromObject(obj);
+        if (wb.isEmpty()) return null;
+        const lb = new THREE.Box3();
+        const pts = [
+          new THREE.Vector3(wb.min.x, wb.min.y, wb.min.z),
+          new THREE.Vector3(wb.min.x, wb.min.y, wb.max.z),
+          new THREE.Vector3(wb.min.x, wb.max.y, wb.min.z),
+          new THREE.Vector3(wb.min.x, wb.max.y, wb.max.z),
+          new THREE.Vector3(wb.max.x, wb.min.y, wb.min.z),
+          new THREE.Vector3(wb.max.x, wb.min.y, wb.max.z),
+          new THREE.Vector3(wb.max.x, wb.max.y, wb.min.z),
+          new THREE.Vector3(wb.max.x, wb.max.y, wb.max.z)
+        ];
+        for (let i = 0; i < 8; i++) {
+          pts[i].applyMatrix4(invClone);
+          lb.expandByPoint(pts[i]);
+        }
+        return lb;
+      };
+
+      const classifyNode = (obj) => {
+        const n = (obj.name || '').toLowerCase();
+        if (!n) return null;
+        if (/(charge|charger|port|fuel|sill|jamb|frame|chassis|body_main|wheel|tire|tyre|seat|dash)/i.test(n) && !/(door|hood|bonnet|frunk|trunk|boot|tailgate|hatch)/i.test(n)) {
+          return null;
+        }
+        if (/(frunk|hood|bonnet|front.?trunk|f.?trunk|motorhuv)/i.test(n)) return 'frunk';
+        if (/(trunk|boot|tailgate|hatch|liftgate|rear.?lid|back.?lid|bagage)/i.test(n) && !/(frunk|front)/i.test(n)) return 'trunk';
+        if (/(door|dorr)/i.test(n)) {
+          if (/(fl|front.?l|left.?f|driver|lf|v.?fram|frontleft|leftfront)/i.test(n)) return 'doorFL';
+          if (/(fr|front.?r|right.?f|pass|rf|h.?fram|frontright|rightfront)/i.test(n)) return 'doorFR';
+          if (/(rl|rear.?l|back.?l|left.?r|lr|v.?bak|rearleft|leftrear|backleft)/i.test(n)) return 'doorRL';
+          if (/(rr|rear.?r|back.?r|right.?r|hb|h.?bak|rearright|rightrear|backright)/i.test(n)) return 'doorRR';
+          // Generiskt dörrnamn -> klassificera via lokal position i bilen (front = +X, vänster = -Z)
+          const lb = getLocalBox(obj);
+          if (lb) {
+            const c = lb.getCenter(new THREE.Vector3());
+            if (Math.abs(c.z) < 0.28 && c.x < -0.9) return 'trunk';
+            if (c.z < 0) return c.x >= -0.22 ? 'doorFL' : 'doorRL';
+            return c.x >= -0.22 ? 'doorFR' : 'doorRR';
+          }
+        }
+        return null;
+      };
+
+      const walk = (obj) => {
+        const key = obj !== clone ? classifyNode(obj) : null;
+        if (key) {
+          buckets[key].push(obj);
+          return; // Hela delträdet (panel + glas + handtag + spegel) följer med som en enhet
+        }
+        const ch = obj.children;
+        for (let i = 0; i < ch.length; i++) walk(ch[i]);
+      };
+      walk(clone);
+
+      const parts = {};
+      const configs = {
+        frunk:  { axis: 'z', openAngle:  0.62 },
+        trunk:  { axis: 'z', openAngle: -1.12 },
+        doorFL: { axis: 'y', openAngle: -1.02 },
+        doorFR: { axis: 'y', openAngle:  1.02 },
+        doorRL: { axis: 'y', openAngle: -1.02 },
+        doorRR: { axis: 'y', openAngle:  1.02 }
+      };
+
+      TESLA_DOOR_KEYS.forEach(key => {
+        const nodes = buckets[key];
+        if (!nodes || nodes.length === 0) return;
+        const combined = new THREE.Box3();
+        nodes.forEach(n => {
+          const lb = getLocalBox(n);
+          if (lb) combined.union(lb);
+        });
+        if (combined.isEmpty()) return;
+        const center = combined.getCenter(new THREE.Vector3());
+        const pivot = new THREE.Group();
+        pivot.name = 'tesla_pivot_' + key;
+        if (key === 'frunk') {
+          pivot.position.set(combined.min.x + 0.04, combined.max.y - 0.03, center.z);
+        } else if (key === 'trunk') {
+          pivot.position.set(combined.max.x - 0.04, combined.max.y - 0.02, center.z);
+        } else if (key === 'doorFL' || key === 'doorRL') {
+          pivot.position.set(combined.max.x - 0.04, center.y, combined.min.z + 0.02);
+        } else {
+          pivot.position.set(combined.max.x - 0.04, center.y, combined.max.z - 0.02);
+        }
+        clone.add(pivot);
+        clone.updateMatrixWorld(true);
+        nodes.forEach(n => pivot.attach(n));
+
+        const isOpen = !!(item && item.teslaDoors && item.teslaDoors[key]);
+        const cfg = configs[key];
+        const cur = isOpen ? 1 : 0;
+        pivot.rotation[cfg.axis] = cfg.openAngle * cur;
+        parts[key] = { pivot, axis: cfg.axis, openAngle: cfg.openAngle, current: cur };
+      });
+
+      parent.userData.teslaParts = parts;
+    }
+
+    function updateTeslaDoorsAnim(dt) {
+      let anyMoved = false;
+      state.furniture.forEach(item => {
+        if (item.type !== 'teslay') return;
+        const mesh = furnitureMeshes.get(item.id);
+        const parts = mesh && mesh.userData && mesh.userData.teslaParts;
+        if (!parts) return;
+        const doorsState = item.teslaDoors || {};
+        for (let i = 0; i < TESLA_DOOR_KEYS.length; i++) {
+          const key = TESLA_DOOR_KEYS[i];
+          const p = parts[key];
+          if (!p) continue;
+          const target = doorsState[key] ? 1 : 0;
+          const diff = target - p.current;
+          if (Math.abs(diff) > 0.002) {
+            p.current += diff * Math.min(1, dt * 6.5);
+            if (Math.abs(target - p.current) <= 0.003) p.current = target;
+            p.pivot.rotation[p.axis] = p.openAngle * p.current;
+            anyMoved = true;
+          }
+        }
+      });
+      if (anyMoved) requestShadowUpdate();
+    }
 
     function applyTeslaGlbToCar(car, parent) {
       if (!teslaGlbTemplate || !car) return;
@@ -3500,6 +3649,7 @@
       }
       const clone = teslaGlbTemplate.clone(true);
       const furnId = parent && parent.userData ? parent.userData.furnitureId : null;
+      const item = furnId ? state.furniture.find(f => f.id === furnId) : null;
       clone.traverse(child => {
         if (child.isMesh) {
           child.castShadow = true;
@@ -3508,6 +3658,7 @@
         }
       });
       car.add(clone);
+      setupTeslaDoorPivots(clone, parent, item);
       rebuildSceneCaches();
       updateEnvironmentBrightness(lastDayFactor);
       updateSelectionRing();
@@ -7632,6 +7783,15 @@
             ? 'car-outlet-btn pill-btn py-1.5 rounded-lg bg-[#2f3e36] text-[11px] font-medium text-white'
             : 'car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]';
         });
+        const teslaAppBox = document.getElementById('insp-tesla-app');
+        if (teslaAppBox) {
+          if (item.type === 'teslay') {
+            refreshTeslaDoorUI(item);
+            teslaAppBox.classList.remove('hidden');
+          } else {
+            teslaAppBox.classList.add('hidden');
+          }
+        }
         carBox.classList.remove('hidden');
       } else {
         carBox.classList.add('hidden');
@@ -7692,6 +7852,20 @@
 
       updateInspectorReadout();
       panel.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-3');
+    }
+
+    function refreshTeslaDoorUI(item) {
+      if (!item || item.type !== 'teslay') return;
+      const doors = item.teslaDoors || {};
+      const anyOpen = TESLA_DOOR_KEYS.some(k => !!doors[k]);
+      const allBtn = document.getElementById('btn-tesla-all');
+      if (allBtn) allBtn.textContent = anyOpen ? 'Stäng alla' : 'Öppna alla';
+      document.querySelectorAll('.tesla-door-btn').forEach(btn => {
+        const isOpen = !!doors[btn.dataset.tpart];
+        btn.className = isOpen
+          ? 'tesla-door-btn pill-btn py-1.5 rounded-lg bg-[#2f3e36] text-[11px] font-medium text-white'
+          : 'tesla-door-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]';
+      });
     }
 
     function swapFurnitureType(id, newType) {
@@ -8441,6 +8615,37 @@
         };
       });
 
+      // Tesla-app-kontroller (öppna/stäng frunk, bagage & dörrar i 3D)
+      document.querySelectorAll('.tesla-door-btn').forEach(btn => {
+        btn.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId);
+          if (!item || item.type !== 'teslay') return;
+          const partKey = btn.dataset.tpart;
+          if (!item.teslaDoors) item.teslaDoors = {};
+          item.teslaDoors[partKey] = !item.teslaDoors[partKey];
+          refreshTeslaDoorUI(item);
+          saveState();
+          const mesh = furnitureMeshes.get(item.id);
+          const parts = mesh && mesh.userData && mesh.userData.teslaParts;
+          if (parts && !parts[partKey]) {
+            showToast('Hittade ingen separat del för detta i tesla.glb', 2200);
+          }
+        };
+      });
+      const btnTeslaAll = document.getElementById('btn-tesla-all');
+      if (btnTeslaAll) {
+        btnTeslaAll.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId);
+          if (!item || item.type !== 'teslay') return;
+          if (!item.teslaDoors) item.teslaDoors = {};
+          const anyOpen = TESLA_DOOR_KEYS.some(k => !!item.teslaDoors[k]);
+          const nextState = !anyOpen;
+          TESLA_DOOR_KEYS.forEach(k => { item.teslaDoors[k] = nextState; });
+          refreshTeslaDoorUI(item);
+          saveState();
+        };
+      }
+
       // Personanpassning (namn-tag & längd i cm)
       document.getElementById('insp-person-name').oninput = (e) => {
         const item = state.furniture.find(f => f.id === state.selectedId);
@@ -9070,6 +9275,7 @@
         }
       }
       updateRoboticMower(dt);
+      updateTeslaDoorsAnim(dt);
       if (cloudsGroup) {
         cloudsGroup.children.forEach((cloud, idx) => {
           const speed = 0.22 + (idx % 3) * 0.08;

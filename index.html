@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.29" />
+  <meta name="app-version" content="v1.29.30" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -452,7 +452,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.29</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.30</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -1012,7 +1012,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.29</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.30</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1033,7 +1033,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.29';
+    const APP_VERSION = 'v1.29.30';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4802,9 +4802,12 @@
       // Robotgräsklippare + laddstation på din gräsmatta
       buildRoboticMower(scene);
 
-      // Gröna häckar runt yttergränserna på tomt 178 – tätt hörn i NV utan glipa eller överlapp
-      scene.add(makeBox(0.65, 1.15, 29.125, MATS.hedge, -2.2, 0, 1.8875));
-      scene.add(makeBox(17.775, 1.15, 0.65, MATS.hedge, 6.3625, 0, -13.0));
+      // Gröna häckar runt yttergränserna på tomt 178 – använder ./hedge.glb (med fallback-boxar om filen saknas)
+      const plotHedgeGroup = new THREE.Group();
+      plotHedgeGroup.add(makeBox(0.65, 1.15, 29.125, MATS.hedge, -2.2, 0, 1.8875));
+      plotHedgeGroup.add(makeBox(17.775, 1.15, 0.65, MATS.hedge, 6.3625, 0, -13.0));
+      scene.add(plotHedgeGroup);
+      loadPlotHedgeGlb(plotHedgeGroup);
 
       // Vitt trästaket mellan din tomt (178) och grannens tomt (177) – närmare hus 177 (X = 15.2)
       buildWhiteFence(scene, 15.2, -12.8, 17.8);
@@ -4857,7 +4860,6 @@
       lawn177.position.set(23.5, -0.44, 2.6);
       lawn177.receiveShadow = true;
       neighborsGroup.add(lawn177);
-      neighborsGroup.add(makeBox(16.4, 1.0, 0.6, MATS.hedge, 23.5, -0.45, 18.0));
       buildNeighborHouse(neighborsGroup, 17.6, -0.45, -10.5, Math.PI / 2, true);
       buildShed(neighborsGroup, 17.5, -0.45, 1.8, Math.PI / 2);
       neighborsGroup.add(makeBox(2.8, 0.04, 10.4, parkMat, 30.5, -0.44, 6.5, false, true));
@@ -4884,6 +4886,118 @@
       neighborsGroup.add(makeBox(2.7, 0.06, 10.0, parkMat, 30.5, -0.44, 63.5, false, true));
 
       scene.add(neighborsGroup);
+    }
+
+    // Laddar ./hedge.glb (med Draco-stöd) och repeterar sektionerna längs tomt 178 med InstancedMesh för hög FPS
+    function loadPlotHedgeGlb(hedgeGroup) {
+      if (!hedgeGroup || typeof THREE.GLTFLoader !== 'function') return;
+      try {
+        const loader = new THREE.GLTFLoader();
+        if (typeof THREE.DRACOLoader === 'function') {
+          const dracoLoader = new THREE.DRACOLoader();
+          dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/');
+          loader.setDRACOLoader(dracoLoader);
+        }
+        loader.load(
+          './hedge.glb?v=' + encodeURIComponent(APP_VERSION),
+          (gltf) => {
+            const root = gltf && gltf.scene;
+            if (!root) return;
+            const wrapper = new THREE.Group();
+            wrapper.add(root);
+            wrapper.updateMatrixWorld(true);
+
+            const rawBox = new THREE.Box3().setFromObject(wrapper);
+            const rawSize = rawBox.getSize(new THREE.Vector3());
+            if (rawSize.y < 0.001) return;
+
+            // Säkerställ att häcksektionens längsta horisontella sida ligger längs X
+            if (rawSize.z > rawSize.x) {
+              root.rotation.y += Math.PI / 2;
+              wrapper.updateMatrixWorld(true);
+            }
+
+            const rotBox = new THREE.Box3().setFromObject(wrapper);
+            const rotSize = rotBox.getSize(new THREE.Vector3());
+            const targetH = 1.15;
+            const scaleY = targetH / Math.max(0.001, rotSize.y);
+            root.scale.multiplyScalar(scaleY);
+            wrapper.updateMatrixWorld(true);
+
+            // Centrera sektionen i X/Z och ställ botten exakt på y = 0
+            const normBox = new THREE.Box3().setFromObject(wrapper);
+            const normCenter = normBox.getCenter(new THREE.Vector3());
+            const normSize = normBox.getSize(new THREE.Vector3());
+            root.position.x -= normCenter.x;
+            root.position.z -= normCenter.z;
+            root.position.y -= normBox.min.y;
+            wrapper.updateMatrixWorld(true);
+
+            const segLen = Math.max(0.35, normSize.x);
+            const depthScale = normSize.z > 0.95 ? (0.72 / normSize.z) : (normSize.z < 0.35 ? (0.55 / normSize.z) : 1.0);
+
+            // Samla alla placeringar längs västra och norra tomtgränsen (med lätt överlapp så inga glipor uppstår)
+            const placements = [];
+            const addHedgeRun = (x1, z1, x2, z2) => {
+              const dx = x2 - x1, dz = z2 - z1;
+              const totalLen = Math.hypot(dx, dz);
+              const baseAngle = -Math.atan2(dz, dx);
+              const count = Math.max(1, Math.round(totalLen / Math.max(0.35, segLen * 0.90)));
+              const step = totalLen / count;
+              const sx = (step / segLen) * 1.06;
+              const dummy = new THREE.Object3D();
+              for (let i = 0; i < count; i++) {
+                const t = (i + 0.5) / count;
+                dummy.position.set(x1 + dx * t, 0, z1 + dz * t);
+                // Vänd varannan sektion 180° för ett naturligt, mindre repetitivt uttryck
+                dummy.rotation.set(0, baseAngle + (i % 2 === 1 ? Math.PI : 0), 0);
+                dummy.scale.set(sx, 1, depthScale);
+                dummy.updateMatrix();
+                placements.push(dummy.matrix.clone());
+              }
+            };
+            // Västra tomtgränsen (Z: -12.675 .. 16.45, X = -2.2) & Norra tomtgränsen (X: -2.525 .. 15.25, Z = -13.0)
+            addHedgeRun(-2.2, -12.675, -2.2, 16.45);
+            addHedgeRun(-2.525, -13.0, 15.25, -13.0);
+
+            // Samla alla submeshar i hedge.glb och bygg en InstancedMesh per mesh
+            const invWrap = new THREE.Matrix4().copy(wrapper.matrixWorld).invert();
+            const subMeshes = [];
+            wrapper.traverse(ch => {
+              if (ch.isMesh && ch.geometry && ch.material) {
+                const localMat = new THREE.Matrix4().multiplyMatrices(invWrap, ch.matrixWorld);
+                subMeshes.push({ geo: ch.geometry, mat: ch.material, localMat });
+              }
+            });
+            if (subMeshes.length === 0) return;
+
+            while (hedgeGroup.children.length > 0) hedgeGroup.remove(hedgeGroup.children[0]);
+
+            const tmpMat = new THREE.Matrix4();
+            subMeshes.forEach(({ geo, mat, localMat }) => {
+              const inst = new THREE.InstancedMesh(geo, mat, placements.length);
+              inst.castShadow = true;
+              inst.receiveShadow = true;
+              for (let i = 0; i < placements.length; i++) {
+                tmpMat.multiplyMatrices(placements[i], localMat);
+                inst.setMatrixAt(i, tmpMat);
+              }
+              inst.instanceMatrix.needsUpdate = true;
+              hedgeGroup.add(inst);
+            });
+
+            rebuildSceneCaches();
+            updateEnvironmentBrightness(lastDayFactor);
+            requestShadowUpdate();
+          },
+          undefined,
+          (err) => {
+            console.warn('Kunde inte ladda hedge.glb (använder standardhäck):', err);
+          }
+        );
+      } catch (err) {
+        console.warn('Fel vid initiering av hedge.glb:', err);
+      }
     }
 
     // Vitt spjälstaket längs tomtgränsen mot 177
@@ -5153,6 +5267,101 @@
     /* =========================================================================
        5. 3D-MÖBELBYGGARE (Inkl. Yamaha CSP-170 Vit, IKEA-modeller, Ecoride & Ausom)
        ========================================================================= */
+    let cherryTreeGlbTemplate = null;
+    let cherryTreeGlbStatus = 'idle'; // 'idle' | 'loading' | 'loaded' | 'failed'
+    const cherryTreeGlbWaiters = [];
+
+    function applyCherryTreeGlb(grp, item) {
+      if (!cherryTreeGlbTemplate || !grp) return;
+      while (grp.children.length > 0) grp.remove(grp.children[0]);
+      const clone = cherryTreeGlbTemplate.clone(true);
+      const targetH = Math.max(0.5, (item && item.h ? item.h : 340) / 100);
+      clone.scale.setScalar(targetH);
+      const furnId = item ? item.id : (grp.userData && grp.userData.furnitureId);
+      clone.traverse(child => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          if (furnId) child.userData.furnitureId = furnId;
+        }
+      });
+      grp.add(clone);
+      rebuildSceneCaches();
+      updateEnvironmentBrightness(lastDayFactor);
+      updateSelectionRing();
+      requestShadowUpdate();
+    }
+
+    function requestCherryTreeGlb(grp, item) {
+      if (cherryTreeGlbStatus === 'loaded') {
+        applyCherryTreeGlb(grp, item);
+        return;
+      }
+      if (cherryTreeGlbStatus === 'failed') return;
+      cherryTreeGlbWaiters.push({ grp, item });
+      if (cherryTreeGlbStatus === 'loading') return;
+      if (typeof THREE.GLTFLoader !== 'function') {
+        cherryTreeGlbStatus = 'failed';
+        cherryTreeGlbWaiters.length = 0;
+        return;
+      }
+      cherryTreeGlbStatus = 'loading';
+      try {
+        const loader = new THREE.GLTFLoader();
+        if (typeof THREE.DRACOLoader === 'function') {
+          const dracoLoader = new THREE.DRACOLoader();
+          dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/');
+          loader.setDRACOLoader(dracoLoader);
+        }
+        loader.load(
+          './cherry_tree.glb?v=' + encodeURIComponent(APP_VERSION),
+          (gltf) => {
+            const root = gltf && gltf.scene;
+            if (!root) {
+              cherryTreeGlbStatus = 'failed';
+              cherryTreeGlbWaiters.length = 0;
+              return;
+            }
+            const wrapper = new THREE.Group();
+            wrapper.add(root);
+            wrapper.updateMatrixWorld(true);
+            const rawBox = new THREE.Box3().setFromObject(wrapper);
+            const rawSize = rawBox.getSize(new THREE.Vector3());
+            if (rawSize.y > 0.001) {
+              // Normalisera höjden till 1,0 m så varje instans kan skalas exakt efter item.h
+              root.scale.multiplyScalar(1.0 / rawSize.y);
+              wrapper.updateMatrixWorld(true);
+            }
+            const normBox = new THREE.Box3().setFromObject(wrapper);
+            const normCenter = normBox.getCenter(new THREE.Vector3());
+            root.position.x -= normCenter.x;
+            root.position.z -= normCenter.z;
+            root.position.y -= normBox.min.y;
+            wrapper.updateMatrixWorld(true);
+
+            cherryTreeGlbTemplate = wrapper;
+            cherryTreeGlbStatus = 'loaded';
+            while (cherryTreeGlbWaiters.length > 0) {
+              const wItem = cherryTreeGlbWaiters.shift();
+              if (wItem.grp && wItem.grp.parent) {
+                applyCherryTreeGlb(wItem.grp, wItem.item);
+              }
+            }
+          },
+          undefined,
+          (err) => {
+            console.warn('Kunde inte ladda cherry_tree.glb (använder standardträd):', err);
+            cherryTreeGlbStatus = 'failed';
+            cherryTreeGlbWaiters.length = 0;
+          }
+        );
+      } catch (err) {
+        console.warn('Fel vid initiering av cherry_tree.glb:', err);
+        cherryTreeGlbStatus = 'failed';
+        cherryTreeGlbWaiters.length = 0;
+      }
+    }
+
     function createFurnitureMesh(item) {
       const grp = new THREE.Group();
       grp.userData.furnitureId = item.id;
@@ -6338,7 +6547,10 @@
           }
         });
       } else if (item.type === 'cherrytree') {
-        // Detaljerat blommande körsbärsträd med rotutsvällning, grenkrona & fylliga blomklasar i 3 toner
+        if (cherryTreeGlbStatus === 'loaded') {
+          applyCherryTreeGlb(grp, item);
+        } else {
+        // Fallback-körsbärsträd tills ./cherry_tree.glb har laddats in
         const barkMat = new THREE.MeshStandardMaterial({ color: 0x523727, roughness: 0.94 });
         const rootFlare = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, h * 0.10, 10), barkMat);
         rootFlare.position.y = h * 0.05;
@@ -6383,6 +6595,8 @@
           sp.receiveShadow = true;
           grp.add(sp);
         });
+        requestCherryTreeGlb(grp, item);
+        }
       } else if (item.type === 'appletree') {
         // Detaljerat äppelträd med knotig förgrenad stam, skiktad lövkrona och mogna röda äpplen
         const barkMat = new THREE.MeshStandardMaterial({ color: 0x573e2b, roughness: 0.94 });

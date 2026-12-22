@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.6" />
+  <meta name="app-version" content="v1.29.7" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -425,7 +425,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.6</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.7</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -923,6 +923,20 @@
           </div>
           <input id="rng-wet-tile" type="range" min="20" max="30" step="1" value="20" class="w-full h-1.5 rounded-lg cursor-pointer" />
         </div>
+        <div class="pt-1.5">
+          <div class="flex items-center justify-between text-xs text-[#1c2421] mb-1">
+            <span>Golvklinker storlek</span>
+            <span id="klinker-size-val" class="font-semibold text-[#2f3e36]">20×20 cm</span>
+          </div>
+          <input id="rng-klinker-size" type="range" min="15" max="60" step="5" value="20" class="w-full h-1.5 rounded-lg cursor-pointer" />
+        </div>
+        <div class="pt-1.5 flex items-center justify-between gap-2">
+          <span class="text-xs text-[#1c2421]">Golvklinker färg</span>
+          <div class="flex items-center gap-2">
+            <span id="klinker-color-val" class="text-[11px] font-mono text-[#5c6b64]">#d2c2aa</span>
+            <input id="inp-klinker-color" type="color" value="#d2c2aa" class="w-9 h-7 rounded-lg border border-black/10 bg-white cursor-pointer p-0.5" />
+          </div>
+        </div>
       </div>
 
       <!-- Elbilsladdning: Tesla Wall Connector (2 lägen + bilval) -->
@@ -965,7 +979,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.6</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.7</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -986,7 +1000,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.6';
+    const APP_VERSION = 'v1.29.7';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1113,8 +1127,8 @@
     const CAR_TYPES = ['teslay', 'volvoex40'];
     const CHARGER_POS = { x: 7.60, y: H.FLOOR_Y + 1.15, z: 12.60 };
     const OUTLET_POSITIONS = {
-      outlet1: { x: 2.05, y: H.FLOOR_Y + 0.65, z: 13.00, label: 'Uttag 1 (Entré)' },
-      outlet2: { x: 10.20, y: H.FLOOR_Y + 0.65, z: 12.60, label: 'Uttag 2 (Söderfasad)' }
+      outlet1: { x: 7.25, y: H.FLOOR_Y + 1.25, z: 12.60, label: 'Uttag 1 (Vänster)' },
+      outlet2: { x: 7.35, y: H.FLOOR_Y + 1.25, z: 12.60, label: 'Uttag 2 (Höger)' }
     };
     const CUSTOM_COLORS = ['#7a847e', '#b89f82', '#d6c8b6', '#3a4240', '#c47d5b', '#e5e3dc', '#4b5d67', '#2f3e36'];
     const BED_TYPES = ['brimnesbed', 'storklintabed', 'hemnesbed', 'bed140', 'doublebed', 'singlebed'];
@@ -1200,6 +1214,8 @@
       invertFpResetV273: true,
       showFps: true,
       wetTileCm: 20,
+      klinkerTileCm: 20,
+      klinkerColor: '#d2c2aa',
       plantsV17Added: true,
       techV23Added: true,
       patioV24Added: true,
@@ -1457,21 +1473,21 @@
         }
       }, 512, 1, 1, true);
 
-      // Klinker 20x20 cm – enhetlig varm beige färg utan schackmönster (världsskalas per rum för 100% kvadratiska plattor)
+      // Klinker 20x20 cm – neutral ljus bas så valfri klinkerfärg & storlek återges helt rent
       const clayTex = createTexture((ctx, s) => {
-        ctx.fillStyle = '#b9ab96'; // Diskret sandbeige fog
+        ctx.fillStyle = '#c8c6c2'; // Diskret neutral fog
         ctx.fillRect(0, 0, s, s);
-        const step = s / 2; // 2x2 plattor per 40x40 cm -> varje platta blir exakt 20x20 cm
+        const step = s / 2; // 2x2 plattor per 40x40 cm -> varje platta blir exakt 20x20 cm vid repeat 1
         for (let y = 0; y < 2; y++) {
           for (let x = 0; x < 2; x++) {
-            ctx.fillStyle = '#d6c8b4';
+            ctx.fillStyle = '#f0efec';
             ctx.fillRect(x * step + 2, y * step + 2, step - 4, step - 4);
           }
         }
         // Mycket subtil naturtrogen stenkornighet (ingen färgskiftning mellan plattor)
         for (let i = 0; i < 900; i++) {
           const px = (i * 83) % s, py = (i * 149 + Math.floor(i / 5)) % s;
-          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,250,240,0.06)' : 'rgba(120,105,85,0.05)';
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(90,90,90,0.06)';
           ctx.fillRect(px, py, 2, 2);
         }
       }, 256, 1, 1, true);
@@ -1875,11 +1891,13 @@
           grp.add(makeBox(op.w, fw * 0.85, 0.07, MATS.frameIn, cx, topY - fw * 0.85, inZ, false, true));
           grp.add(makeBox(fw * 0.85, op.h, 0.07, MATS.frameIn, opStart + fw * 0.42, op.sill, inZ, false, true));
           grp.add(makeBox(fw * 0.85, op.h, 0.07, MATS.frameIn, opEnd - fw * 0.42, op.sill, inZ, false, true));
-          // Fönsterbänk – Trend Funkis 38 (Klarvit NCS S 0500-N, mjukt rundad framkant) på alla fönster
-          if (op.type === 'window' && op.sill > 0.15) {
-            const sillDepth = thickness * 0.48 + 0.10;
-            const sillCenterZ = inZ + (-outSign) * 0.04;
-            grp.add(makeRoundedBox(op.w + 0.12, 0.038, sillDepth, MATS.frameIn, cx, op.sill - 0.018, sillCenterZ, 0.010, false, true));
+          // Fönsterbänk – Trend Funkis 38: endast inåt (max 4,5 cm utstick in i rummet, 0 utstick utåt) och enbart på vanliga/höga fönster
+          if (op.type === 'window' && op.sill > 0.15 && op.h >= 1.0) {
+            const innerProtrusion = 0.045;
+            const backOffset = 0.025;
+            const sillDepth = thickness * 0.5 + innerProtrusion - backOffset;
+            const sillCenterZ = -outSign * ((backOffset + thickness * 0.5 + innerProtrusion) * 0.5);
+            grp.add(makeRoundedBox(op.w + 0.06, 0.036, sillDepth, MATS.frameIn, cx, op.sill - 0.018, sillCenterZ, 0.008, false, true));
           }
           // Mittpost för dubbel altandörr
           if (op.type === 'patio') {
@@ -2518,28 +2536,28 @@
       houseGroup.add(makeBox(0.025, 0.012, 0.50, kitchenLedMat, 0.56, fy + 1.474, 4.775, false, false));
       const addKitchenTiles = (w, h, x, y, z, rotY) => {
         const geo = new THREE.PlaneGeometry(w, h);
+        const pos = geo.attributes.position;
         const uv = geo.attributes.uv;
-        for (let i = 0; i < uv.count; i++) {
-          uv.setXY(i, uv.getX(i) * (w / 0.60), uv.getY(i) * (h / 0.60));
+        const tileSize = 0.60; // 2x6 plattor per 60x60 cm = 30x10 cm i halvförband
+        for (let i = 0; i < pos.count; i++) {
+          const lx = pos.getX(i);
+          const ly = pos.getY(i);
+          const worldY = (y + h / 2) + ly;
+          const worldAlong = Math.abs(rotY - Math.PI / 2) < 0.01
+            ? (z - lx - 4.50)
+            : (x - lx - 0.312);
+          uv.setXY(i, worldAlong / tileSize, (worldY - (fy + 0.90)) / tileSize);
         }
+        uv.needsUpdate = true;
         const m = new THREE.Mesh(geo, MATS.kitchenTile);
         m.position.set(x, y + h / 2, z);
         m.rotation.y = rotY;
         m.receiveShadow = true;
         houseGroup.add(m);
       };
-      addKitchenTiles(4.00, 0.585, 0.318, fy + 0.90, 6.50, Math.PI / 2);  // Västra väggen under överskåp
-      addKitchenTiles(0.90, 1.02, 0.318, fy + 1.48, 5.50, Math.PI / 2);   // Västra väggen bakom fläkten
-      addKitchenTiles(1.00, 0.585, 0.812, fy + 0.90, 8.494, Math.PI);     // Södra väggen vid L-hörnet
-
-      // 5) L-hörn bänkskåp & Fusion Grey-bänkskiva mellan västra raden och Kyl/Frys (X: 0.912..1.312, Z: 7.90..8.50)
-      houseGroup.add(makeBox(0.40, 0.12, 0.54, MATS.cabWhite, 1.112, fy, 8.23));
-      houseGroup.add(makeBox(0.40, 0.75, 0.60, MATS.cabWhite, 1.112, fy + 0.12, 8.20));
-      houseGroup.add(makeFusionCounter(0.40, 0.032, 0.62, 1.112, fy + 0.87, 8.19));
-      addShakerFront(0.39, 0.36, 1.112, fy + 0.50, 7.899, '-z', 'horiz-top');
-      addShakerFront(0.39, 0.36, 1.112, fy + 0.13, 7.899, '-z', 'horiz-top');
-
-      // 6) Rostfri Kyl & Frys (Siemens, X: 1.312..2.512, Z: 7.90..8.50) med rundade kanter, överskåp & takanslutning
+      addKitchenTiles(4.00, 0.58, 0.318, fy + 0.90, 6.50, Math.PI / 2);   // Västra väggen under överskåp
+      addKitchenTiles(0.90, 1.02, 0.318, fy + 1.48, 5.50, Math.PI / 2);   // Västra väggen bakom fläkten (synkat halvförband)
+      addKitchenTiles(1.00, 0.58, 0.812, fy + 0.90, 8.494, Math.PI);      // Södra väggen vid L-hörnet
       [1.612, 2.212].forEach((kx, idx) => {
         houseGroup.add(makeRoundedBox(0.585, 1.86, 0.59, MATS.steel, kx, fy, 8.20, 0.018));
         const hx = kx + (idx === 0 ? 0.23 : -0.23);
@@ -2710,48 +2728,91 @@
       houseGroup.add(makeBox(0.40, 0.62, 0.008, MATS.mirror, 3.92, fy + 1.14, 10.770, false, false));
       houseGroup.add(makeBox(0.32, 0.014, 0.020, ledWarm, 3.92, fy + 1.785, 10.768, false, false));
 
-      // Tvätt (X: 0.312..2.70, Z: 10.80..12.688): FTX/TP, rundad tvättbänk med försänkt ho, 2x Siemens tvätt/tork + väggskåp
-      houseGroup.add(makeRoundedBox(0.60, 2.10, 0.60, MATS.cabWhite, 0.62, fy, 11.12, 0.012)); // FTX/TP i NV hörnet
-      // Vit Ballingslöv tvättbänk (Z: 11.46..12.56) + 2 skåpluckor + försänkt tvättho & böjd blandare
-      houseGroup.add(makeRoundedBox(0.60, 0.86, 1.10, MATS.cabWhite, 0.62, fy, 12.01, 0.010));
-      addShakerFront(0.53, 0.72, 0.922, fy + 0.12, 11.74, '+x', 'vert-tr');
-      addShakerFront(0.53, 0.72, 0.922, fy + 0.12, 12.28, '+x', 'vert-tl');
-      houseGroup.add(makeRoundedBox(0.62, 0.030, 1.12, MATS.steel, 0.63, fy + 0.86, 12.01, 0.006));
-      houseGroup.add(makeBox(0.40, 0.008, 0.46, sinkInnerMat, 0.62, fy + 0.888, 11.86, false, true));
-      houseGroup.add(makeRoundedBox(0.42, 0.014, 0.024, MATS.steel, 0.62, fy + 0.886, 11.62, 0.004, false, true));
-      houseGroup.add(makeRoundedBox(0.42, 0.014, 0.024, MATS.steel, 0.62, fy + 0.886, 12.10, 0.004, false, true));
-      houseGroup.add(makeRoundedBox(0.024, 0.014, 0.46, MATS.steel, 0.42, fy + 0.886, 11.86, 0.004, false, true));
-      houseGroup.add(makeRoundedBox(0.024, 0.014, 0.46, MATS.steel, 0.82, fy + 0.886, 11.86, 0.004, false, true));
-      const tvDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.005, 12), MATS.chrome);
-      tvDrain.position.set(0.62, fy + 0.897, 11.86);
+      // Tvätt (X: 0.312..2.70, Z: 10.80..12.688): Tvättbänk + överskåp inkl. belysning med runda knoppar & staplad tvättpelare till höger
+      const addRoundKnob = (kx, ky, kz) => {
+        const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.018, 14), MATS.cabWhite);
+        knob.rotation.z = Math.PI / 2;
+        knob.position.set(kx, ky, kz);
+        houseGroup.add(knob);
+      };
+      // Vit Ballingslöv tvättbänk (Harmoni, 100 cm, Z: 11.48..12.48) på ben + släta luckor + runda knoppar upptill mot mitten
+      [[0.36, 11.53], [0.88, 11.53], [0.36, 11.98], [0.88, 11.98], [0.36, 12.43], [0.88, 12.43]].forEach(([lx, lz]) => {
+        houseGroup.add(makeBox(0.028, 0.12, 0.028, MATS.steel, lx, fy, lz, false, true));
+      });
+      houseGroup.add(makeRoundedBox(0.60, 0.74, 1.00, MATS.cabWhite, 0.62, fy + 0.12, 11.98, 0.008));
+      houseGroup.add(makeBox(0.016, 0.73, 0.492, MATS.cabWhite, 0.922, fy + 0.125, 11.732, false, true));
+      houseGroup.add(makeBox(0.016, 0.73, 0.492, MATS.cabWhite, 0.922, fy + 0.125, 12.228, false, true));
+      houseGroup.add(makeBox(0.006, 0.73, 0.006, MATS.cabSeam, 0.929, fy + 0.125, 11.98, false, false));
+      addRoundKnob(0.938, fy + 0.80, 11.92);
+      addRoundKnob(0.938, fy + 0.80, 12.04);
+      // Bänkskiva, försänkt tvättho på högra halvan & böjd kromblandare
+      houseGroup.add(makeRoundedBox(0.62, 0.030, 1.02, MATS.steel, 0.63, fy + 0.86, 11.98, 0.006));
+      houseGroup.add(makeBox(0.38, 0.008, 0.42, sinkInnerMat, 0.62, fy + 0.888, 11.82, false, true));
+      houseGroup.add(makeRoundedBox(0.40, 0.014, 0.024, MATS.steel, 0.62, fy + 0.886, 11.60, 0.004, false, true));
+      houseGroup.add(makeRoundedBox(0.40, 0.014, 0.024, MATS.steel, 0.62, fy + 0.886, 12.04, 0.004, false, true));
+      houseGroup.add(makeRoundedBox(0.024, 0.014, 0.42, MATS.steel, 0.43, fy + 0.886, 11.82, 0.004, false, true));
+      houseGroup.add(makeRoundedBox(0.024, 0.014, 0.42, MATS.steel, 0.81, fy + 0.886, 11.82, 0.004, false, true));
+      const tvDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.005, 12), MATS.chrome);
+      tvDrain.position.set(0.62, fy + 0.897, 11.82);
       houseGroup.add(tvDrain);
-      addCurvedFaucet(houseGroup, 0.38, fy + 0.89, 11.86, 0, 0.92);
-      // 2 st rundade Siemens tvättmaskin & torktumlare bredvid varandra (X = 1.48 & 2.10, Z = 11.12)
-      [1.48, 2.10].forEach((mx, idx) => {
-        houseGroup.add(makeRoundedBox(0.59, 0.85, 0.58, MATS.cabWhite, mx, fy, 11.12, 0.018));
-        houseGroup.add(makeRoundedBox(0.56, 0.13, 0.016, MATS.cabRecess, mx, fy + 0.70, 11.408, 0.005, false, true));
-        houseGroup.add(makeBox(0.18, 0.09, 0.014, MATS.cabWhite, mx - 0.17, fy + 0.72, 11.414, false, true));
-        houseGroup.add(makeBox(0.18, 0.055, 0.012, ovenGlass, mx + 0.16, fy + 0.74, 11.416, false, false));
-        houseGroup.add(makeBox(0.06, 0.010, 0.004, new THREE.MeshBasicMaterial({ color: idx === 0 ? 0x38bdf8 : 0xfbbf24 }), mx + 0.16, fy + 0.764, 11.423, false, false));
-        const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.022, 16), MATS.chrome);
+      addCurvedFaucet(houseGroup, 0.38, fy + 0.89, 11.82, 0, 0.92);
+
+      // Överskåp inkl. belysning (Lucka Harmoni, vit, 100 cm) ovanför tvättbänken + runda knoppar nedtill mot mitten + 2 spotlights
+      houseGroup.add(makeRoundedBox(0.35, 0.72, 1.00, MATS.cabWhite, 0.49, fy + 1.50, 11.98, 0.008));
+      houseGroup.add(makeBox(0.016, 0.71, 0.492, MATS.cabWhite, 0.668, fy + 1.505, 11.732, false, true));
+      houseGroup.add(makeBox(0.016, 0.71, 0.492, MATS.cabWhite, 0.668, fy + 1.505, 12.228, false, true));
+      houseGroup.add(makeBox(0.006, 0.71, 0.006, MATS.cabSeam, 0.675, fy + 1.505, 11.98, false, false));
+      addRoundKnob(0.684, fy + 1.56, 11.92);
+      addRoundKnob(0.684, fy + 1.56, 12.04);
+      [11.74, 12.22].forEach(sz => {
+        const spot = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.008, 14), ledWarm);
+        spot.position.set(0.54, fy + 1.498, sz);
+        houseGroup.add(spot);
+      });
+
+      // Staplad Siemens tvättpelare till höger om tvättbänken (X = 0.61, Z = 11.12, vänd mot +X in i rummet)
+      // 0 = Tvättmaskin nedtill, 1 = Torktumlare staplad ovanpå
+      [0, 1].forEach(idx => {
+        const by = fy + idx * 0.865;
+        const mGrp = new THREE.Group();
+        mGrp.position.set(0.61, by, 11.12);
+        mGrp.rotation.y = Math.PI / 2; // Lokal +Z pekar utåt (+X i världen)
+        mGrp.add(makeRoundedBox(0.59, 0.85, 0.58, MATS.cabWhite, 0, 0, 0, 0.016));
+        mGrp.add(makeRoundedBox(0.56, 0.13, 0.016, MATS.cabRecess, 0, 0.70, 0.288, 0.005, false, true));
+        mGrp.add(makeBox(0.18, 0.09, 0.014, MATS.cabWhite, -0.17, 0.72, 0.294, false, true));
+        mGrp.add(makeBox(0.18, 0.055, 0.012, ovenGlass, 0.16, 0.74, 0.296, false, false));
+        mGrp.add(makeBox(0.06, 0.010, 0.004, new THREE.MeshBasicMaterial({ color: idx === 0 ? 0x38bdf8 : 0xfbbf24 }), 0.16, 0.764, 0.303, false, false));
+        const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.022, 16), idx === 1 ? MATS.cabWhite : MATS.chrome);
         dial.rotation.x = Math.PI / 2;
-        dial.position.set(mx, fy + 0.765, 11.422);
-        houseGroup.add(dial);
-        // Rundad luckring i borstad krom + tonat trumglas + djup trumma
-        const drumRing = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.022, 10, 24), MATS.chrome);
-        drumRing.position.set(mx, fy + 0.42, 11.416);
-        houseGroup.add(drumRing);
+        dial.position.set(0, 0.765, 0.302);
+        mGrp.add(dial);
+        // Luckring (vit bred ring på torktumlare, borstad krom på tvättmaskin) + trumma
+        const ringMat = idx === 1 ? MATS.cabWhite : MATS.chrome;
+        const drumY = idx === 1 ? 0.45 : 0.42;
+        const drumRing = new THREE.Mesh(new THREE.TorusGeometry(idx === 1 ? 0.178 : 0.168, idx === 1 ? 0.030 : 0.022, 10, 24), ringMat);
+        drumRing.position.set(0, drumY, 0.298);
+        mGrp.add(drumRing);
         const drumRim = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.020, 20), MATS.trimDark);
         drumRim.rotation.x = Math.PI / 2;
-        drumRim.position.set(mx, fy + 0.42, 11.406);
-        houseGroup.add(drumRim);
+        drumRim.position.set(0, drumY, 0.286);
+        mGrp.add(drumRim);
         const drumGlass = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), ovenGlass);
         drumGlass.rotation.x = Math.PI / 2;
         drumGlass.scale.set(1, 0.22, 1);
-        drumGlass.position.set(mx, fy + 0.42, 11.404);
-        houseGroup.add(drumGlass);
+        drumGlass.position.set(0, drumY, 0.284);
+        mGrp.add(drumGlass);
+        // Ventilationsgaller längst ned till höger på torktumlaren (enligt bildreferens)
+        if (idx === 1) {
+          const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.010, 18), MATS.cabSeam);
+          vent.rotation.x = Math.PI / 2;
+          vent.position.set(0.17, 0.11, 0.292);
+          mGrp.add(vent);
+        }
+        houseGroup.add(mGrp);
       });
-      houseGroup.add(makeBox(0.60, 0.70, 0.34, MATS.cabWhite, 1.48, fy + 1.45, 10.98)); // V. SKÅP
+      // Mellanram (monteringssats) mellan tvättmaskin & torktumlare
+      houseGroup.add(makeBox(0.56, 0.018, 0.58, MATS.cabSeam, 0.61, fy + 0.848, 11.12, false, true));
+
       houseGroup.add(makeBox(0.52, 0.62, 0.14, MATS.cabWhite, 2.14, fy + 1.48, 10.88)); // GVF / ELC / MEDIA
       houseGroup.add(makeBox(0.60, 1.85, 0.56, MATS.cabWhite, 2.38, fy, 12.38));        // VVX i SÖ hörnet
 
@@ -2780,23 +2841,31 @@
         pl.position.set(lx, ceilY - 0.032, lz);
         houseGroup.add(pl);
       });
-      // Skiktad träfärgad pendellampa i vardagsrummet (enligt bild)
+      // IKEA DYKARKLOCKA / HAVSDJUP taklampa i vardagsrummet (Ø 40 cm, höjd 33 cm, vitlaserad ekfaner, svart takkopp & sladd)
       const lrX = 6.85, lrZ = 10.25;
-      const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 0.06, 16), lampCordMat);
-      canopy.position.set(lrX, ceilY - 0.03, lrZ);
+      const havsdjupBlack = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.42, metalness: 0.18 });
+      const dykOakA = new THREE.MeshStandardMaterial({ color: 0xd9be9c, roughness: 0.58, metalness: 0.02, side: THREE.DoubleSide });
+      const dykOakB = new THREE.MeshStandardMaterial({ color: 0xcfb18d, roughness: 0.60, metalness: 0.02, side: THREE.DoubleSide });
+      dykOakA.userData.maxEnvIntensity = 0.18;
+      dykOakB.userData.maxEnvIntensity = 0.18;
+      // Svart rundad takkopp (HAVSDJUP) & svart sladd
+      const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.058, 18, 12, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), havsdjupBlack);
+      canopy.scale.set(1, 1.15, 1);
+      canopy.position.set(lrX, ceilY, lrZ);
       houseGroup.add(canopy);
-      const lrCord = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.34, 6), lampCordMat);
-      lrCord.position.set(lrX, ceilY - 0.21, lrZ);
+      const lrCord = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.38, 8), havsdjupBlack);
+      lrCord.position.set(lrX, ceilY - 0.22, lrZ);
       houseGroup.add(lrCord);
-      lampWood.side = THREE.DoubleSide;
-      lampWoodWarm.side = THREE.DoubleSide;
+      // 6 skiktade, cylindriska ringar i vitlaserad ekfaner (total bredd 40 cm, total höjd 33 cm)
       [
-        [0.14, 0.21, 0.065, ceilY - 0.41, lampWood],
-        [0.20, 0.28, 0.070, ceilY - 0.47, lampWoodWarm],
-        [0.25, 0.32, 0.072, ceilY - 0.54, lampWood],
-        [0.18, 0.24, 0.062, ceilY - 0.61, lampWoodWarm]
+        [0.118, 0.122, 0.056, ceilY - 0.405, dykOakA],
+        [0.150, 0.155, 0.058, ceilY - 0.455, dykOakB],
+        [0.178, 0.182, 0.060, ceilY - 0.505, dykOakA],
+        [0.198, 0.200, 0.064, ceilY - 0.558, dykOakB],
+        [0.166, 0.162, 0.056, ceilY - 0.610, dykOakA],
+        [0.132, 0.128, 0.052, ceilY - 0.658, dykOakB]
       ].forEach(([rt, rb, sh, sy, sm]) => {
-        const tier = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, sh, 18, 1, true), sm);
+        const tier = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, sh, 28, 1, true), sm);
         tier.position.set(lrX, sy, lrZ);
         houseGroup.add(tier);
       });
@@ -3157,6 +3226,9 @@
       const lidMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.38, metalness: 0.22 });
       const socketInMat = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.7 });
       outletLids = {};
+
+      // Gemensam dubbelram för de två uttagen som sitter ihop direkt till vänster om Tesla Wall Connector
+      parent.add(makeBox(0.20, 0.115, 0.022, boxMat, 7.30, H.FLOOR_Y + 1.192, 12.611, false, true));
 
       Object.entries(OUTLET_POSITIONS).forEach(([key, pos]) => {
         const og = new THREE.Group();
@@ -6267,8 +6339,7 @@
     const STATIC_SURFACES = [
       [0.312, 4.50, 0.935, 8.50, 0.902],        // Västra köksbänkskivan (Fusion Grey)
       [0.912, 7.88, 1.315, 8.50, 0.902],        // L-hörn köksbänkskiva
-      [0.312, 11.46, 0.94, 12.56, 0.89],        // Tvättbänk (Tvätt)
-      [1.18, 10.83, 2.40, 11.41, 0.85],         // Tvättmaskin & torktumlare (Tvätt)
+      [0.312, 11.48, 0.94, 12.48, 0.89],        // Tvättbänk (Tvätt)
       [1.44, 10.22, 2.26, 10.69, 0.89]          // Badrumskommod (WC/Dusch)
     ];
 
@@ -7016,6 +7087,12 @@
           if (typeof data.settings.wetTileCm === 'number') {
             state.wetTileCm = THREE.MathUtils.clamp(Math.round(data.settings.wetTileCm), 20, 30);
           }
+          if (typeof data.settings.klinkerTileCm === 'number') {
+            state.klinkerTileCm = THREE.MathUtils.clamp(Math.round(data.settings.klinkerTileCm / 5) * 5, 15, 60);
+          }
+          if (typeof data.settings.klinkerColor === 'string' && data.settings.klinkerColor) {
+            state.klinkerColor = data.settings.klinkerColor;
+          }
           state.plantsV17Added = true;
           state.techV23Added = true;
           state.patioV24Added = true;
@@ -7069,6 +7146,8 @@
             invertFpResetV273: true,
             showFps: state.showFps,
             wetTileCm: state.wetTileCm,
+            klinkerTileCm: state.klinkerTileCm,
+            klinkerColor: state.klinkerColor,
             plantsV17Added: true,
             techV23Added: true,
             patioV24Added: true,
@@ -7612,6 +7691,29 @@
       if (valEl) valEl.textContent = `${clamped}×${clamped} cm`;
       const rngEl = document.getElementById('rng-wet-tile');
       if (rngEl) rngEl.value = clamped;
+    }
+
+    function updateKlinkerStyle(cm, hex) {
+      const clamped = THREE.MathUtils.clamp(Math.round((cm || 20) / 5) * 5, 15, 60);
+      const colHex = hex || state.klinkerColor || '#d2c2aa';
+      state.klinkerTileCm = clamped;
+      state.klinkerColor = colHex;
+      if (MATS.clay) {
+        MATS.clay.color.set(colHex);
+        if (MATS.clay.map) {
+          const rep = 20 / clamped; // 2x2 plattor per 40 cm vid repeat 1 -> exakt clamped × clamped cm
+          MATS.clay.map.repeat.set(rep, rep);
+          MATS.clay.map.needsUpdate = true;
+        }
+      }
+      const sizeVal = document.getElementById('klinker-size-val');
+      if (sizeVal) sizeVal.textContent = `${clamped}×${clamped} cm`;
+      const rngEl = document.getElementById('rng-klinker-size');
+      if (rngEl) rngEl.value = clamped;
+      const colVal = document.getElementById('klinker-color-val');
+      if (colVal) colVal.textContent = colHex.toLowerCase();
+      const colInp = document.getElementById('inp-klinker-color');
+      if (colInp) colInp.value = colHex;
     }
 
     function setActiveViewBtn(id) {
@@ -8336,6 +8438,22 @@
         updateWetTileSize(parseInt(e.target.value, 10));
         saveState();
       };
+
+      updateKlinkerStyle(state.klinkerTileCm, state.klinkerColor);
+      const rngKlinker = document.getElementById('rng-klinker-size');
+      if (rngKlinker) {
+        rngKlinker.oninput = (e) => {
+          updateKlinkerStyle(parseInt(e.target.value, 10), state.klinkerColor);
+          saveState();
+        };
+      }
+      const inpKlinkerCol = document.getElementById('inp-klinker-color');
+      if (inpKlinkerCol) {
+        inpKlinkerCol.oninput = (e) => {
+          updateKlinkerStyle(state.klinkerTileCm, e.target.value);
+          saveState();
+        };
+      }
 
       // Tesla Wall Connector i Inställningar
       document.getElementById('btn-charger-charging').onclick = () => {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.35" />
+  <meta name="app-version" content="v1.29.36" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1046,7 +1046,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.35';
+    const APP_VERSION = 'v1.29.36';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1292,7 +1292,7 @@
     };
 
     // Three.js-objekt
-    let scene, camera, renderer, raycaster;
+    let scene, camera, perspCamera, orthoCamera, renderer, raycaster;
     let sunLight, hemiLight, entryLight;
     let entryDownlightMat = null;
     let kitchenLedMat = null;
@@ -1841,6 +1841,10 @@
       }
 
       rotateBy(dx, dy) {
+        if (this.camera && this.camera.isOrthographicCamera) {
+          this.panScreen(dx, dy);
+          return;
+        }
         this.desiredTheta -= dx * 0.0034;
         this.desiredPhi = THREE.MathUtils.clamp(this.desiredPhi - dy * 0.0034, 0.04, 1.48);
       }
@@ -1850,6 +1854,12 @@
       }
 
       panScreen(dx, dy) {
+        if (this.camera && this.camera.isOrthographicCamera) {
+          const panSpeed = this.desiredRadius * 0.0011;
+          this.desiredTarget.x = THREE.MathUtils.clamp(this.desiredTarget.x - dx * panSpeed, -30, 55);
+          this.desiredTarget.z = THREE.MathUtils.clamp(this.desiredTarget.z - dy * panSpeed, -35, 75);
+          return;
+        }
         const panSpeed = this.desiredRadius * 0.00072; // Lugn, exakt panorering med högerklick/tvåfingrar
         const forward = new THREE.Vector3();
         this.camera.getWorldDirection(forward);
@@ -1869,6 +1879,19 @@
         this.radius += (this.desiredRadius - this.radius) * damp;
         this.theta += (this.desiredTheta - this.theta) * damp;
         this.phi += (this.desiredPhi - this.phi) * damp;
+
+        if (this.camera && this.camera.isOrthographicCamera) {
+          const halfH = Math.max(1.5, this.radius * 0.48);
+          const aspect = this.camera.userData.aspect || (window.innerWidth / Math.max(1, window.innerHeight));
+          this.camera.left = -halfH * aspect;
+          this.camera.right = halfH * aspect;
+          this.camera.top = halfH;
+          this.camera.bottom = -halfH;
+          this.camera.updateProjectionMatrix();
+          this.camera.position.set(this.target.x, this.target.y + 42, this.target.z + 0.001);
+          this.camera.lookAt(this.target);
+          return;
+        }
 
         const sinP = Math.sin(this.phi);
         const x = this.target.x + this.radius * sinP * Math.sin(this.theta);
@@ -7937,6 +7960,7 @@
 
     function enterFirstPerson() {
       if (state.firstPerson) return;
+      setOrthoMode(false);
       state.firstPerson = true;
       selectFurniture(null);
       closeAllDrawers();
@@ -9365,6 +9389,7 @@
       document.getElementById('btn-zoom-in').onclick = () => camCtrl.zoomBy(0.80);
       document.getElementById('btn-zoom-out').onclick = () => camCtrl.zoomBy(1.25);
       document.getElementById('btn-reset-cam').onclick = () => {
+        setOrthoMode(false);
         setRoofVisible(true);
         setActiveViewBtn('view-ext');
         const o = getFocusOrigin();
@@ -9374,6 +9399,7 @@
       // Vylägen
       document.getElementById('view-ext').onclick = () => {
         exitFirstPerson();
+        setOrthoMode(false);
         setRoofVisible(true);
         setActiveViewBtn('view-ext');
         const o = getFocusOrigin();
@@ -9381,6 +9407,7 @@
       };
       document.getElementById('view-plan').onclick = () => {
         exitFirstPerson();
+        setOrthoMode(false);
         setRoofVisible(false);
         setActiveViewBtn('view-plan');
         const o = getFocusOrigin();
@@ -9391,10 +9418,13 @@
         setRoofVisible(false);
         setActiveViewBtn('view-top');
         const o = getFocusOrigin();
-        camCtrl.setView(o.x, 0.2, o.z, 18.5, 0.001, 0.05);
+        setOrthoMode(true);
+        camCtrl.setView(o.x, 0.2, o.z, 18.5, 0, 0.05);
+        camCtrl.update(1);
       };
       document.getElementById('view-area').onclick = () => {
         exitFirstPerson();
+        setOrthoMode(false);
         setRoofVisible(true);
         setActiveViewBtn('view-area');
         if (!state.showNeighbors) {
@@ -9486,6 +9516,7 @@
           `;
           btn.onclick = () => {
             exitFirstPerson();
+            setOrthoMode(false);
             const isOutdoor = r.id === 'tradgard' || r.id === 'altan';
             setRoofVisible(isOutdoor);
             setActiveViewBtn(isOutdoor ? 'view-ext' : 'view-plan');
@@ -10505,15 +10536,29 @@
     function getOptimalPixelRatio() {
       const dpr = window.devicePixelRatio || 1;
       const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints > 0);
-      return Math.min(dpr, isTouch ? 1.25 : 1.5);
+      return Math.min(dpr, isTouch ? 1.5 : 2);
+    }
+
+    function setOrthoMode(enabled) {
+      if (!perspCamera || !orthoCamera) return;
+      camera = enabled ? orthoCamera : perspCamera;
+      if (camCtrl) camCtrl.camera = camera;
+      lastLabelStateKey = '';
     }
 
     function onResize() {
       const wrap = document.getElementById('canvas-wrap');
       const w = Math.max(1, (wrap && wrap.clientWidth) || window.innerWidth, document.documentElement.clientWidth || 0);
       const h = Math.max(1, (wrap && wrap.clientHeight) || window.innerHeight, document.documentElement.clientHeight || 0);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      const aspect = w / h;
+      if (perspCamera) {
+        perspCamera.aspect = aspect;
+        perspCamera.updateProjectionMatrix();
+      }
+      if (orthoCamera) {
+        orthoCamera.userData.aspect = aspect;
+        if (camera === orthoCamera && camCtrl) camCtrl.update(1);
+      }
       renderer.setPixelRatio(getOptimalPixelRatio());
       renderer.setSize(w, h, false);
       lastLabelStateKey = '';
@@ -10956,13 +11001,20 @@
     function initApp() {
       setupPWAAndAppIcon();
       loadState();
+      const vb = document.getElementById('version-badge');
+      if (vb) vb.textContent = APP_VERSION;
+      const sv = document.getElementById('settings-version');
+      if (sv) sv.textContent = APP_VERSION;
 
       const wrap = document.getElementById('canvas-wrap');
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x8db4d8);
       const initW = Math.max(1, wrap.clientWidth || window.innerWidth);
       const initH = Math.max(1, wrap.clientHeight || window.innerHeight);
-      camera = new THREE.PerspectiveCamera(44, initW / initH, 0.1, 260);
+      perspCamera = new THREE.PerspectiveCamera(44, initW / initH, 0.1, 260);
+      orthoCamera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 260);
+      orthoCamera.userData.aspect = initW / initH;
+      camera = perspCamera;
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(getOptimalPixelRatio());
       renderer.setSize(initW, initH, false);

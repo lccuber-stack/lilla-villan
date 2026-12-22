@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.40" />
+  <meta name="app-version" content="v1.29.41" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1046,7 +1046,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.40';
+    const APP_VERSION = 'v1.29.41';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -2349,11 +2349,11 @@
         houseGroup.add(m);
       };
       // 20x20 cm varm beige klinker i WC/Dusch, Tvätt, Lilla WC & Entré (slutar vid klinkergränsen strax innan Lilla WC)
-      addFloor(2.55, 2.07, 1.586, 9.585, MATS.clay);   // WC / Dusch
-      addFloor(2.55, 2.07, 1.586, 11.654, MATS.clay);  // Tvätt
-      addFloor(1.32, 1.12, 4.84, 10.06, MATS.clay);    // Lilla WC
-      addFloor(1.33, 2.07, 3.524, 11.654, MATS.clay);  // Entré huvuddel (Z: 10.62..12.69)
-      addFloor(1.31, 1.67, 4.844, 11.454, MATS.clay);  // Entré under ST & hatthylla (Z: 10.62..12.29)
+      addFloor(2.30, 2.22, 1.461, 9.66, MATS.clay);    // WC / Dusch
+      addFloor(2.30, 1.92, 1.461, 11.729, MATS.clay);  // Tvätt
+      addFloor(1.65, 0.97, 4.755, 9.985, MATS.clay);   // Lilla WC
+      addFloor(1.32, 2.22, 3.27, 11.579, MATS.clay);   // Entré huvuddel (Z: 10.47..12.69)
+      addFloor(1.65, 1.82, 4.755, 11.379, MATS.clay);  // Entré under ST & hatthylla (Z: 10.47..12.29)
 
       // 3) YTTERVÄGGAR (312 mm tjocka, exakt enligt 23127-1 – 0 överlapp i hörnen = 0 Z-fighting, täta L- & entréhörn)
       const wt = H.WT, wh = H.WALL_H, fy = H.FLOOR_Y;
@@ -2428,31 +2428,31 @@
       // 4) INNERVÄGGAR (100 mm tjocka, vitmålade S 0500-N, exakt enligt 23127-1 – 2 cm överlapp mot ytterväggar för 100% täta hörn)
       const iwt = H.IWT;
       const seal = 0.02;
-      // Sovrum 1 södra vägg (Z = 3.85, dörröppning vid X = 3.18..4.08, 9x21V inåt)
-      buildWallWithOpenings(houseGroup, wt - seal, 3.85, 4.50 - wt + seal, 3.85, iwt, wh, fy, MATS.intWall, [
+      // Sovrum 1 södra vägg (Z = 3.95, dörröppning vid X = 3.18..4.08, 9x21V inåt)
+      buildWallWithOpenings(houseGroup, wt - seal, 3.95, 4.50 - wt + seal, 3.95, iwt, wh, fy, MATS.intWall, [
         { type: 'door', pos: 3.63 - (wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-sovrum1', doorName: 'Innerdörr Sovrum 1' }
       ]);
-      // WC / Dusch norra vägg (Z = 8.55) & skiljevägg mot Tvätt (Z = 10.62)
-      buildWallWithOpenings(houseGroup, wt - seal, 8.55, 2.86 + iwt / 2, 8.55, iwt, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, wt - seal, 10.62, 2.86 + seal, 10.62, iwt, wh, fy, MATS.intWall, []);
-      // Östra väggen längs WC / Dusch & Tvätt (X = 2.86, båda 9x21V utåt i hallen)
-      buildWallWithOpenings(houseGroup, 2.86, 8.55 - seal, 2.86, 13.00 - wt + seal, iwt, wh, fy, MATS.intWall, [
-        { type: 'door', pos: 9.62 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-bad', doorName: 'Innerdörr WC / Dusch' },
-        { type: 'door', pos: 11.65 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-tvatt', doorName: 'Innerdörr Tvätt' }
+      // WC / Dusch norra vägg (Z = 8.55) & skiljevägg mot Tvätt (Z = 10.77)
+      buildWallWithOpenings(houseGroup, wt - seal, 8.55, 2.61 + iwt / 2, 8.55, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, wt - seal, 10.77, 2.61 + seal, 10.77, iwt, wh, fy, MATS.intWall, []);
+      // Östra väggen längs WC / Dusch & Tvätt (X = 2.61, båda 9x21V utåt i hallen)
+      buildWallWithOpenings(houseGroup, 2.61, 8.55 - seal, 2.61, 13.00 - wt + seal, iwt, wh, fy, MATS.intWall, [
+        { type: 'door', pos: 9.68 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-bad', doorName: 'Innerdörr WC / Dusch' },
+        { type: 'door', pos: 11.75 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-tvatt', doorName: 'Innerdörr Tvätt' }
       ]);
-      // Lilla WC (X: 4.18..5.50, Z: 9.50..10.62) + TV-vägg/entrévägg (X = 5.50 ned till Z = 12.288)
-      buildWallWithOpenings(houseGroup, 4.18 - iwt / 2, 9.50, 5.50 + iwt / 2, 9.50, iwt, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, 4.18 - iwt / 2, 10.62, 5.50 + iwt / 2, 10.62, iwt, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, 5.50, 9.50 - seal, 5.50, 12.60 - wt + seal, iwt, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, 4.18, 9.50 - seal, 4.18, 10.62 + seal, iwt, wh, fy, MATS.intWall, [
-        { type: 'door', pos: 10.06 - (9.50 - seal), w: 0.80, h: 2.10, sill: 0, hinge: 'start', swing: -1, doorId: 'door-wc', doorName: 'Innerdörr Lilla WC' }
+      // Lilla WC (X: 3.93..5.58, Z: 9.50..10.47) + TV-vägg/entrévägg (X = 5.58 ned till Z = 12.288)
+      buildWallWithOpenings(houseGroup, 3.93 - iwt / 2, 9.50, 5.58 + iwt / 2, 9.50, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, 3.93 - iwt / 2, 10.47, 5.58 + iwt / 2, 10.47, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, 5.58, 9.50 - seal, 5.58, 12.60 - wt + seal, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, 3.93, 9.50 - seal, 3.93, 10.47 + seal, iwt, wh, fy, MATS.intWall, [
+        { type: 'door', pos: 9.985 - (9.50 - seal), w: 0.80, h: 2.10, sill: 0, hinge: 'start', swing: -1, doorId: 'door-wc', doorName: 'Innerdörr Lilla WC' }
       ]);
       // 1/2-Rum 1 (9x21V inåt) & 1/2-Rum 2 (9x21H inåt)
-      buildWallWithOpenings(houseGroup, 9.65, 7.50 + wt - seal, 9.65, 12.60 - wt + seal, iwt, wh, fy, MATS.intWall, [
+      buildWallWithOpenings(houseGroup, 9.55, 7.50 + wt - seal, 9.55, 12.60 - wt + seal, iwt, wh, fy, MATS.intWall, [
         { type: 'door', pos: 9.35 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: 1, doorId: 'door-rum1', doorName: 'Innerdörr 1/2-Rum 1' },
         { type: 'door', pos: 10.75 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'start', swing: -1, doorId: 'door-rum2', doorName: 'Innerdörr 1/2-Rum 2' }
       ]);
-      buildWallWithOpenings(houseGroup, 9.65 - seal, 10.05, 12.50 - wt + seal, 10.05, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, 9.55 - seal, 10.05, 12.50 - wt + seal, 10.05, iwt, wh, fy, MATS.intWall, []);
 
       // 4b) KVADRATISKA VITA KAKELPLATTOR I BADRUMMET (WC/Dusch – justerbart 20x20 till 30x30 cm; Lilla WC har helvita målade väggar)
       const addTilePlane = (w, h, x, y, z, rotY) => {
@@ -2468,13 +2468,13 @@
         m.receiveShadow = true;
         houseGroup.add(m);
       };
-      // WC / Dusch (X: 0.312..2.81, Z: 8.60..10.57)
-      addTilePlane(1.97, wh, 0.318, fy, 9.585, Math.PI / 2);    // Västra väggen
-      addTilePlane(2.49, wh, 1.563, fy, 8.605, 0);              // Norra väggen
-      addTilePlane(2.49, wh, 1.563, fy, 10.565, Math.PI);       // Södra väggen
-      addTilePlane(0.57, wh, 2.805, fy, 8.885, -Math.PI / 2);   // Östra väggen norr om dörr
-      addTilePlane(0.50, wh, 2.805, fy, 10.32, -Math.PI / 2);   // Östra väggen söder om dörr
-      addTilePlane(0.90, wh - 2.10, 2.805, fy + 2.10, 9.62, -Math.PI / 2); // Överstycke dörr
+      // WC / Dusch (X: 0.312..2.56, Z: 8.60..10.72)
+      addTilePlane(2.12, wh, 0.318, fy, 9.66, Math.PI / 2);     // Västra väggen
+      addTilePlane(2.25, wh, 1.436, fy, 8.605, 0);              // Norra väggen
+      addTilePlane(2.25, wh, 1.436, fy, 10.715, Math.PI);       // Södra väggen
+      addTilePlane(0.63, wh, 2.555, fy, 8.915, -Math.PI / 2);   // Östra väggen norr om dörr
+      addTilePlane(0.59, wh, 2.555, fy, 10.425, -Math.PI / 2);  // Östra väggen söder om dörr
+      addTilePlane(0.90, wh - 2.10, 2.555, fy + 2.10, 9.68, -Math.PI / 2); // Överstycke dörr
 
       // 5) FAST INREDNING ENLIGT TILLVALSLISTA 178 & PLANRITNING 23127-1
       // Garderober Ballingslöv Harmoni vit (60x60x228 cm): 4x i Sovrum 1, 1x i 1/2-Rum 1, 1x i 1/2-Rum 2, ST i Entré

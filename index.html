@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.15" />
+  <meta name="app-version" content="v1.29.16" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -426,7 +426,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.15</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.16</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -995,7 +995,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.15</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.16</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1016,7 +1016,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.15';
+    const APP_VERSION = 'v1.29.16';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -3175,80 +3175,77 @@
       parent.add(chargerCableGroup);
     }
 
-    // Uppdatera laddkabeln dynamiskt: antingen upphängd på väggen eller inkopplad i vald bils laddport
+    // Beräkna laddportens exakta världskoordinat på markerad elbil (Tesla / Volvo EX40)
+    function getCarChargePortWorld(car) {
+      const rot = THREE.MathUtils.degToRad(car.rot || 0);
+      const cosR = Math.cos(rot), sinR = Math.sin(rot);
+      const isTesla = car.type === 'teslay';
+      const lx = isTesla ? -2.06 : -1.62;
+      const ly = isTesla ? 1.03 : 0.96;
+      const lz = isTesla ? -0.82 : -0.88;
+      const baseY = getGroundHeightAt(car.x, car.z) + 0.015;
+      return {
+        x: car.x + lx * cosR + lz * sinR,
+        y: baseY + ly,
+        z: car.z - lx * sinR + lz * cosR,
+        outX: -sinR,
+        outZ: -cosR,
+        rot
+      };
+    }
+
     function updateChargerCable() {
       if (!chargerCableGroup) return;
-      while (chargerCableGroup.children.length > 0) {
-        chargerCableGroup.remove(chargerCableGroup.children[0]);
-      }
+      while (chargerCableGroup.children.length > 0) chargerCableGroup.remove(chargerCableGroup.children[0]);
 
-      const cableMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.65 });
-      const { x, y, z } = CHARGER_POS;
-      const targetCar = state.chargerMode === 'charging'
-        ? state.furniture.find(f => f.id === state.chargingCarId && CAR_TYPES.includes(f.type))
+      const cableMat = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.62, metalness: 0.12 });
+      const handleMat = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.35, metalness: 0.35 });
+      const sx = CHARGER_POS.x, sy = CHARGER_POS.y, sz = CHARGER_POS.z + 0.07;
+
+      const car = state.chargerMode === 'charging'
+        ? (state.furniture.find(f => f.id === state.chargingCarId && CAR_TYPES.includes(f.type))
+          || state.furniture.find(f => CAR_TYPES.includes(f.type)))
         : null;
 
-      if (!targetCar) {
-        // Läge 2: Kabel snyggt upprullad och upphängd på Tesla Wall Connector
-        for (let i = 0; i < 3; i++) {
-          const loop = new THREE.Mesh(new THREE.TorusGeometry(0.16 + i * 0.012, 0.013, 10, 28), cableMat);
-          loop.scale.set(0.75, 1.28, 1);
-          loop.position.set(x, y - 0.04, z + 0.065 + i * 0.014);
-          loop.castShadow = true;
-          chargerCableGroup.add(loop);
-        }
-        // Laddhandtag i hållaren på höger sida om boxen
-        chargerCableGroup.add(makeBox(0.05, 0.12, 0.07, cableMat, x + 0.105, y + 0.08, z + 0.08));
+      if (!car) {
+        // Upphängd kabel i snygg spole på Wall Connector
+        const coil = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.011, 8, 24), cableMat);
+        coil.position.set(sx, sy - 0.14, sz + 0.025);
+        chargerCableGroup.add(coil);
+        const coil2 = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.010, 8, 22), cableMat);
+        coil2.position.set(sx, sy - 0.15, sz + 0.042);
+        chargerCableGroup.add(coil2);
+        const holsterHandle = makeBox(0.036, 0.13, 0.045, handleMat, sx + 0.095, sy + 0.05, sz + 0.015, false, false);
+        chargerCableGroup.add(holsterHandle);
         return;
       }
 
-      // Läge 1: Laddkabel kopplad till vald bil (laddport bak vänster på både Tesla Model Y & Volvo EX40)
-      const L = (targetCar.w || 480) / 100;
-      const W = (targetCar.d || 192) / 100;
-      const localPortX = targetCar.type === 'volvoex40' ? -L / 2 + 0.56 : -L / 2 + 0.37;
-      const localPortZ = targetCar.type === 'volvoex40' ? -W / 2 + 0.02 : -W / 2 + 0.20;
-      const portY = targetCar.type === 'volvoex40' ? 0.90 : 1.05;
-      const rad = THREE.MathUtils.degToRad(targetCar.rot || 0);
-      const cosR = Math.cos(rad), sinR = Math.sin(rad);
-
-      const portX = targetCar.x + localPortX * cosR + localPortZ * sinR;
-      const portZ = targetCar.z - localPortX * sinR + localPortZ * cosR;
-      // Normal riktning ut från laddporten (lokalt -Z -> värld: (-sinR, -cosR))
-      const outX = -sinR, outZ = -cosR;
-      const prePortX = portX + outX * 0.28;
-      const prePortZ = portZ + outZ * 0.28;
-      const dropX = portX + outX * 0.64;
-      const dropZ = portZ + outZ * 0.64;
-
-      const midX = (x + dropX) * 0.5;
-      const midZ = Math.max(z + 0.55, (z + 0.55 + dropZ) * 0.5);
-
-      const rawCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(x, y, z + 0.06),
-        new THREE.Vector3(x, y - 0.65, z + 0.18),
-        new THREE.Vector3(x, 0.12, z + 0.52),
-        new THREE.Vector3(midX, 0.075, midZ),
-        new THREE.Vector3(dropX, 0.09, dropZ),
-        new THREE.Vector3(prePortX, portY * 0.55, prePortZ),
-        new THREE.Vector3(portX + outX * 0.04, portY, portZ + outZ * 0.04),
-        new THREE.Vector3(portX, portY, portZ)
+      const port = getCarChargePortWorld(car);
+      const groundY = Math.min(getGroundHeightAt(sx, sz + 1.2), getGroundHeightAt(port.x, port.z)) + 0.03;
+      const midX = (sx + port.x) * 0.5;
+      const midZ = (sz + port.z) * 0.5;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx, sy, sz),
+        new THREE.Vector3(sx, sy - 0.52, sz + 0.22),
+        new THREE.Vector3(THREE.MathUtils.lerp(sx, midX, 0.55), groundY + 0.08, THREE.MathUtils.lerp(sz + 0.4, midZ, 0.55)),
+        new THREE.Vector3(THREE.MathUtils.lerp(midX, port.x + port.outX * 0.28, 0.65), groundY + 0.14, THREE.MathUtils.lerp(midZ, port.z + port.outZ * 0.28, 0.65)),
+        new THREE.Vector3(port.x + port.outX * 0.18, port.y - 0.16, port.z + port.outZ * 0.18),
+        new THREE.Vector3(port.x + port.outX * 0.04, port.y, port.z + port.outZ * 0.04)
       ]);
-      const clampedPts = rawCurve.getPoints(52).map(p => new THREE.Vector3(p.x, Math.max(p.y, 0.066), p.z));
-      const cableGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(clampedPts), 52, 0.014, 10, false);
-      const cableMesh = new THREE.Mesh(cableGeo, cableMat);
-      cableMesh.castShadow = true;
-      chargerCableGroup.add(cableMesh);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.011, 7, false), cableMat);
+      tube.castShadow = true;
+      chargerCableGroup.add(tube);
 
-      // Laddhandtag i bilens laddport (roterat längs bilens riktning)
-      const plug = makeBox(0.055, 0.065, 0.11, cableMat, portX + outX * 0.015, portY - 0.032, portZ + outZ * 0.015);
-      plug.rotation.y = rad;
-      chargerCableGroup.add(plug);
+      const handle = new THREE.Group();
+      handle.position.set(port.x + port.outX * 0.035, port.y, port.z + port.outZ * 0.035);
+      handle.rotation.y = port.rot;
+      handle.add(makeBox(0.042, 0.058, 0.11, handleMat, 0, -0.025, -0.02, false, false));
+      chargerCableGroup.add(handle);
     }
 
-    // 2 st väderskyddade utomhus-strömuttag (230V) med fjädrande lock på södra fasaden
     function buildOutdoorOutlets(parent) {
-      const boxMat = new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.45, metalness: 0.25 });
-      const lidMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.38, metalness: 0.22 });
+      const boxMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.55, metalness: 0.22 });
+      const lidMat = new THREE.MeshStandardMaterial({ color: 0x4b515b, roughness: 0.48, metalness: 0.25 });
       const socketInMat = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.7 });
       outletLids = {};
 
@@ -3258,17 +3255,14 @@
       Object.entries(OUTLET_POSITIONS).forEach(([key, pos]) => {
         const og = new THREE.Group();
         og.position.set(pos.x, pos.y, pos.z);
-        // Själva uttagshuset + försänkt uttagsbrunn
-        og.add(makeBox(0.085, 0.105, 0.055, boxMat, 0, -0.052, 0.028, false, true));
-        const well = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.012, 14), socketInMat);
-        well.rotation.x = Math.PI / 2;
-        well.position.set(0, -0.005, 0.054);
-        og.add(well);
-        // Gångjärnslock upptill (öppnas när sladd är inkopplad, stängt när av)
+        og.add(makeBox(0.082, 0.092, 0.048, boxMat, 0, -0.046, 0.024, false, true));
+        const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.012, 14), socketInMat);
+        sock.rotation.x = Math.PI / 2;
+        sock.position.set(0, 0, 0.046);
+        og.add(sock);
         const lidPivot = new THREE.Group();
-        lidPivot.position.set(0, 0.038, 0.056);
-        const lid = makeBox(0.076, 0.082, 0.012, lidMat, 0, -0.082, 0.006, false, false);
-        lidPivot.add(lid);
+        lidPivot.position.set(0, 0.042, 0.048);
+        lidPivot.add(makeBox(0.078, 0.086, 0.010, lidMat, 0, -0.086, 0.005, false, false));
         og.add(lidPivot);
         outletLids[key] = lidPivot;
         parent.add(og);
@@ -3278,86 +3272,215 @@
       parent.add(outletCableGroup);
     }
 
-    // Smal 230V-laddsladd från valt utomhusuttag till EX40 eller Tesla (förvaras i bilen när av, ligger helt ovanpå marksten/asfalt)
     function updateOutletCable() {
-      if (!outletCableGroup) return;
-      while (outletCableGroup.children.length > 0) {
-        outletCableGroup.remove(outletCableGroup.children[0]);
-      }
-
-      const activeKey = (state.outletMode === 'outlet1' || state.outletMode === 'outlet2') ? state.outletMode : null;
-      const targetCar = activeKey
-        ? state.furniture.find(f => f.id === state.outletCarId && CAR_TYPES.includes(f.type))
-        : null;
-
-      // Öppna lock på aktivt uttag, stäng övriga
-      Object.keys(outletLids).forEach(k => {
-        if (outletLids[k]) {
-          outletLids[k].rotation.x = (targetCar && activeKey === k) ? -1.45 : 0;
-        }
+      Object.entries(outletLids).forEach(([key, lid]) => {
+        if (lid) lid.rotation.x = (state.outletMode === key) ? -1.45 : 0;
       });
+      if (!outletCableGroup) return;
+      while (outletCableGroup.children.length > 0) outletCableGroup.remove(outletCableGroup.children[0]);
+      if (state.outletMode === 'off') return;
 
-      if (!activeKey || !targetCar) return;
+      const outPos = OUTLET_POSITIONS[state.outletMode];
+      const car = state.furniture.find(f => f.id === state.outletCarId && CAR_TYPES.includes(f.type))
+        || state.furniture.find(f => CAR_TYPES.includes(f.type));
+      if (!outPos || !car) return;
 
-      const pos = OUTLET_POSITIONS[activeKey];
-      const cableMat = new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.62 });
-      const boxMat = new THREE.MeshStandardMaterial({ color: 0x262a31, roughness: 0.42, metalness: 0.25 });
-      const ledMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+      const slimCableMat = new THREE.MeshStandardMaterial({ color: 0x1d2026, roughness: 0.65 });
+      const plugMat = new THREE.MeshStandardMaterial({ color: 0x2c3038, roughness: 0.45 });
+      const port = getCarChargePortWorld(car);
+      const sx = outPos.x, sy = outPos.y, sz = outPos.z + 0.055;
+      const groundY = Math.min(getGroundHeightAt(sx, sz + 1.2), getGroundHeightAt(port.x, port.z)) + 0.025;
+      const midX = (sx + port.x) * 0.5;
+      const midZ = (sz + port.z) * 0.5;
 
-      const L = (targetCar.w || 444) / 100;
-      const W = (targetCar.d || 186) / 100;
-      const localPortX = targetCar.type === 'volvoex40' ? -L / 2 + 0.56 : -L / 2 + 0.37;
-      const localPortZ = targetCar.type === 'volvoex40' ? -W / 2 + 0.02 : -W / 2 + 0.20;
-      const portY = targetCar.type === 'volvoex40' ? 0.90 : 1.05;
-      const rad = THREE.MathUtils.degToRad(targetCar.rot || 0);
-      const cosR = Math.cos(rad), sinR = Math.sin(rad);
-
-      const portX = targetCar.x + localPortX * cosR + localPortZ * sinR;
-      const portZ = targetCar.z - localPortX * sinR + localPortZ * cosR;
-      const outX = -sinR, outZ = -cosR;
-      const prePortX = portX + outX * 0.28;
-      const prePortZ = portZ + outZ * 0.28;
-      const dropX = portX + outX * 0.64;
-      const dropZ = portZ + outZ * 0.64;
-
-      const midX = (pos.x + dropX) * 0.5;
-      const midZ = Math.max(pos.z + 0.55, (pos.z + 0.55 + dropZ) * 0.5);
-
-      // Schuko-stickpropp i uttaget
-      const schuko = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.055, 12), cableMat);
-      schuko.rotation.x = Math.PI / 2;
-      schuko.position.set(pos.x, pos.y - 0.005, pos.z + 0.072);
-      outletCableGroup.add(schuko);
-
-      // Smalare laddsladd (radie 8.5 mm) clamped ovanpå marksten & asfalt (y >= 0.066)
-      const rawCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(pos.x, pos.y - 0.005, pos.z + 0.095),
-        new THREE.Vector3(pos.x, pos.y - 0.32, pos.z + 0.18),
-        new THREE.Vector3(pos.x, 0.085, pos.z + 0.52),
-        new THREE.Vector3(midX, 0.072, midZ),
-        new THREE.Vector3(dropX, 0.082, dropZ),
-        new THREE.Vector3(prePortX, portY * 0.55, prePortZ),
-        new THREE.Vector3(portX + outX * 0.06, portY, portZ + outZ * 0.06),
-        new THREE.Vector3(portX, portY, portZ)
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx, sy, sz),
+        new THREE.Vector3(sx, sy - 0.35, sz + 0.16),
+        new THREE.Vector3(THREE.MathUtils.lerp(sx, midX, 0.55), groundY + 0.05, THREE.MathUtils.lerp(sz + 0.35, midZ, 0.55)),
+        new THREE.Vector3(THREE.MathUtils.lerp(midX, port.x + port.outX * 0.24, 0.65), groundY + 0.10, THREE.MathUtils.lerp(midZ, port.z + port.outZ * 0.24, 0.65)),
+        new THREE.Vector3(port.x + port.outX * 0.14, port.y - 0.14, port.z + port.outZ * 0.14),
+        new THREE.Vector3(port.x + port.outX * 0.04, port.y, port.z + port.outZ * 0.04)
       ]);
-      const clampedPts = rawCurve.getPoints(52).map(p => new THREE.Vector3(p.x, Math.max(p.y, 0.066), p.z));
-      const cableGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(clampedPts), 52, 0.0085, 8, false);
-      const cableMesh = new THREE.Mesh(cableGeo, cableMat);
-      cableMesh.castShadow = true;
-      outletCableGroup.add(cableMesh);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 26, 0.007, 6, false), slimCableMat);
+      tube.castShadow = true;
+      outletCableGroup.add(tube);
 
-      // Liten 230V laddklump (ICCB) som vilar på markstenen strax efter uttaget
-      const iccb = makeBox(0.075, 0.042, 0.17, boxMat, pos.x, 0.052, pos.z + 0.62, true, true);
-      outletCableGroup.add(iccb);
-      outletCableGroup.add(makeBox(0.018, 0.006, 0.045, ledMat, pos.x, 0.095, pos.z + 0.62, false, false));
-
-      // Smäckert typ 2-handtag i bilens laddport
-      const plug = makeBox(0.05, 0.06, 0.10, cableMat, portX + outX * 0.015, portY - 0.03, portZ + outZ * 0.015);
-      plug.rotation.y = rad;
-      outletCableGroup.add(plug);
+      outletCableGroup.add(makeBox(0.038, 0.038, 0.055, plugMat, sx, sy - 0.019, sz + 0.015, false, false));
+      const handle = new THREE.Group();
+      handle.position.set(port.x + port.outX * 0.035, port.y, port.z + port.outZ * 0.035);
+      handle.rotation.y = port.rot;
+      handle.add(makeBox(0.036, 0.050, 0.095, plugMat, 0, -0.022, -0.018, false, false));
+      outletCableGroup.add(handle);
     }
 
-    // Vit 2026 Volvo EX40 – skulpterad el-SUV (4440 x 1863 x 1630 mm) med Crystal White-lack, svart kontrasttak, Thors hammare & vertikala bakljus
+    // Vit 2026 Volvo EX40 – skulpterad el-SUV (4440 x 1863 x 1630 mm) med Crystal White-lack, svart kontrasttak, vit helelektrisk frontgrill & stöd för ./ex40.glb
+    let ex40GlbTemplate = null;
+    let ex40GlbStatus = 'idle'; // 'idle' | 'loading' | 'loaded' | 'failed'
+    const ex40GlbWaiters = [];
+
+    function applyEx40GlbToCar(car, parent) {
+      if (!ex40GlbTemplate || !car) return;
+      for (let i = car.children.length - 1; i >= 0; i--) {
+        const ch = car.children[i];
+        if (ch.userData && ch.userData.isContactShadow) continue;
+        car.remove(ch);
+      }
+      const clone = ex40GlbTemplate.clone(true);
+      const furnId = parent && parent.userData ? parent.userData.furnitureId : null;
+      clone.traverse(child => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          if (furnId) child.userData.furnitureId = furnId;
+        }
+      });
+      car.add(clone);
+      rebuildSceneCaches();
+      updateEnvironmentBrightness(lastDayFactor);
+      updateSelectionRing();
+      requestShadowUpdate();
+    }
+
+    function requestEx40Glb(car, parent) {
+      if (ex40GlbStatus === 'loaded') {
+        applyEx40GlbToCar(car, parent);
+        return;
+      }
+      if (ex40GlbStatus === 'failed') return;
+      ex40GlbWaiters.push({ car, parent });
+      if (ex40GlbStatus === 'loading') return;
+      if (typeof THREE.GLTFLoader !== 'function') {
+        ex40GlbStatus = 'failed';
+        ex40GlbWaiters.length = 0;
+        return;
+      }
+      ex40GlbStatus = 'loading';
+      try {
+        const loader = new THREE.GLTFLoader();
+        loader.load(
+          './ex40.glb',
+          (gltf) => {
+            const root = gltf && gltf.scene;
+            if (!root) {
+              ex40GlbStatus = 'failed';
+              ex40GlbWaiters.length = 0;
+              return;
+            }
+            const wrapper = new THREE.Group();
+            wrapper.add(root);
+            wrapper.updateMatrixWorld(true);
+            const rawBox = new THREE.Box3().setFromObject(wrapper);
+            const rawSize = rawBox.getSize(new THREE.Vector3());
+            if (rawSize.z > rawSize.x) {
+              root.rotation.y += Math.PI / 2;
+              wrapper.updateMatrixWorld(true);
+            }
+            root.rotation.y += Math.PI;
+            wrapper.updateMatrixWorld(true);
+
+            const rotBox = new THREE.Box3().setFromObject(wrapper);
+            const rotSize = rotBox.getSize(new THREE.Vector3());
+            if (rotSize.x > 0.001) {
+              const scale = 4.44 / rotSize.x;
+              root.scale.multiplyScalar(scale);
+              wrapper.updateMatrixWorld(true);
+            }
+            const finalBox = new THREE.Box3().setFromObject(wrapper);
+            const finalCenter = finalBox.getCenter(new THREE.Vector3());
+            root.position.x -= finalCenter.x;
+            root.position.z -= finalCenter.z;
+            root.position.y -= finalBox.min.y;
+            wrapper.updateMatrixWorld(true);
+
+            // Crystal White kaross & helelektrisk vit grill + blanksvart tak
+            const crystalWhiteMat = new THREE.MeshPhysicalMaterial({
+              color: 0xf5f6f8,
+              roughness: 0.18,
+              metalness: 0.08,
+              clearcoat: 0.92,
+              clearcoatRoughness: 0.06
+            });
+            crystalWhiteMat.userData.maxEnvIntensity = 0.55;
+
+            const glossBlackRoofMat = new THREE.MeshPhysicalMaterial({
+              color: 0x13161a,
+              roughness: 0.14,
+              metalness: 0.18,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.05
+            });
+            glossBlackRoofMat.userData.maxEnvIntensity = 0.65;
+
+            const excludeBaseRe = /glass|window|windshield|windscreen|tire|tyre|rubber|wheel|rim|alloy|brake|caliper|disc|light|lamp|led|headlight|taillight|interior|seat|dash|leather|carpet|steering|screen|chrome|badge|logo|emblem|iron.?mark|volvo|plate|license|under|bottom|shadow|carbon|wiper|mirror.?glass/i;
+            const grilleRe = /grill|grille|radiator|front.?mesh|front.?panel|intake.?upper/i;
+            const roofRe = /roof|top.?panel|a.?pillar|b.?pillar|c.?pillar|pillar|roof.?arch/i;
+            const paintRe = /paint|carpaint|body|coat|exterior|panel|hood|bonnet|fender|door|bumper|shell|chassis|primary|metallic|silver|white|grey|gray|blue|red|green|pearl|lack|kaross/i;
+            const trimRe = /plastic|trim|black|dark|matte|arch|cladding|skid|rail|rack|lower|vent/i;
+
+            root.traverse(child => {
+              if (!child.isMesh || !child.material) return;
+              const mats = Array.isArray(child.material) ? child.material : [child.material];
+              const mBox = new THREE.Box3().setFromObject(child);
+              const mSize = mBox.getSize(new THREE.Vector3());
+              const mCenter = mBox.getCenter(new THREE.Vector3());
+              const maxDim = Math.max(mSize.x, mSize.y, mSize.z);
+              const meshName = child.name || '';
+
+              mats.forEach((mat, idx) => {
+                if (!mat) return;
+                const matName = mat.name || '';
+                const combined = `${meshName} ${matName}`;
+                const isTransparent = !!mat.transparent || (typeof mat.opacity === 'number' && mat.opacity < 0.95);
+                const isEmissive = mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.15;
+                if (isTransparent || isEmissive || excludeBaseRe.test(combined)) return;
+
+                // 1) Frontgrill -> vit (helelektrisk EX40-front istället för äldre Recharge-grill)
+                if (grilleRe.test(combined) && mCenter.y > 0.42) {
+                  if (Array.isArray(child.material)) child.material[idx] = crystalWhiteMat;
+                  else child.material = crystalWhiteMat;
+                  return;
+                }
+
+                // 2) Tak & stolpar -> blanksvart kontrasttak
+                const isHighRoofPanel = mBox.min.y > 1.36 && mSize.y < 0.34 && mSize.x > 0.55 && !/rail|rack|antenna|fin/i.test(combined);
+                if ((roofRe.test(combined) && !/rail|rack|headliner|sunroof|pano/i.test(combined)) || isHighRoofPanel) {
+                  if (Array.isArray(child.material)) child.material[idx] = glossBlackRoofMat;
+                  else child.material = glossBlackRoofMat;
+                  return;
+                }
+
+                // 3) Karosslack -> Crystal White (bevara svart hjulhus-/nedre plasttrim)
+                if (trimRe.test(combined) && !paintRe.test(combined)) return;
+                const isNamedPaint = paintRe.test(combined);
+                const isGlossyBody = maxDim > 0.55 && typeof mat.metalness === 'number' && mat.metalness >= 0.30 && (mat.roughness === undefined || mat.roughness <= 0.48);
+                if (isNamedPaint || isGlossyBody) {
+                  if (Array.isArray(child.material)) child.material[idx] = crystalWhiteMat;
+                  else child.material = crystalWhiteMat;
+                }
+              });
+            });
+
+            ex40GlbTemplate = wrapper;
+            ex40GlbStatus = 'loaded';
+            while (ex40GlbWaiters.length > 0) {
+              const wItem = ex40GlbWaiters.shift();
+              if (wItem.car && wItem.car.parent) {
+                applyEx40GlbToCar(wItem.car, wItem.parent);
+              }
+            }
+          },
+          undefined,
+          () => {
+            ex40GlbStatus = 'failed';
+            ex40GlbWaiters.length = 0;
+          }
+        );
+      } catch (err) {
+        ex40GlbStatus = 'failed';
+        ex40GlbWaiters.length = 0;
+      }
+    }
+
     function buildVolvoEX40(parent, x, y, z, rotY) {
       const car = new THREE.Group();
       car.position.set(x, y, z);
@@ -3384,14 +3507,31 @@
 
       const L = 4.44, W = 1.86;
 
-      // Kontakt-skugga under bilen
+      // Mjuk, naturligt utsuddad oval kontaktskugga direkt under chassit
+      const shadowTex = createTexture((ctx, s) => {
+        ctx.clearRect(0, 0, s, s);
+        const g = ctx.createRadialGradient(s / 2, s / 2, s * 0.10, s / 2, s / 2, s * 0.48);
+        g.addColorStop(0.0, 'rgba(10, 14, 18, 0.46)');
+        g.addColorStop(0.55, 'rgba(10, 14, 18, 0.20)');
+        g.addColorStop(1.0, 'rgba(10, 14, 18, 0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, s, s);
+      }, 128, 1, 1, false);
       const shadowPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(L + 0.24, W + 0.24),
-        new THREE.MeshBasicMaterial({ color: 0x0b0e12, transparent: true, opacity: 0.36, depthWrite: false })
+        new THREE.PlaneGeometry(L * 0.94, W * 0.90),
+        new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
       );
       shadowPlane.rotation.x = -Math.PI / 2;
-      shadowPlane.position.y = 0.015;
+      shadowPlane.position.y = 0.008;
+      shadowPlane.userData.isContactShadow = true;
       car.add(shadowPlane);
+
+      // Om din externa 3D-modell ex40.glb redan är laddad, använd den direkt
+      if (ex40GlbStatus === 'loaded') {
+        parent.add(car);
+        applyEx40GlbToCar(car, parent);
+        return;
+      }
 
       // 1) Karossens nedre SUV-profil (rakare, skarpare Volvo-linjer & hög midjelinje)
       const bodyProfile = new THREE.Shape();
@@ -3499,6 +3639,7 @@
       });
 
       parent.add(car);
+      requestEx40Glb(car, parent);
     }
 
     // Vit Tesla Model Y Performance 2026 ("Juniper") – skulpterad 3D-modell med pärlemorlack & 21" ekerfälgar (4796 x 1920 x 1611 mm)
@@ -3655,25 +3796,25 @@
         pivot.rotation[cfg.axis] = cfg.openAngle * cur;
         parts[key] = { pivot, axis: cfg.axis, openAngle: cfg.openAngle, current: cur };
 
-        // Teleskopiska gasfjäderarmar på bagageluckan som följer öppningsvinkeln dynamiskt
+        // Teleskopiska gasfjäderarmar på bagageluckan som följer öppningsvinkeln dynamiskt (helsvarta & helt på insidan)
         if (key === 'trunk') {
           clone.traverse(ch => {
             if (ch.isMesh && /(strut|damper|piston|hydraulic|gas.?spring|lifter|trunk.?arm|trunk.?rod|tailgate.?arm)/i.test(ch.name || '')) {
               ch.visible = false;
             }
           });
-          const outerGeo = new THREE.CylinderGeometry(0.011, 0.011, 1, 10);
+          const outerGeo = new THREE.CylinderGeometry(0.010, 0.010, 1, 10);
           outerGeo.translate(0, 0.5, 0);
           const innerGeo = new THREE.CylinderGeometry(0.006, 0.006, 1, 10);
           innerGeo.translate(0, 0.5, 0);
-          const outerMat = new THREE.MeshStandardMaterial({ color: 0x181a1e, roughness: 0.45, metalness: 0.35 });
-          const innerMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.22, metalness: 0.85 });
+          const outerMat = new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.48, metalness: 0.25 });
+          const innerMat = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.36, metalness: 0.35 });
           const trunkW = combined.max.z - combined.min.z;
-          const sideZ = Math.min(trunkW * 0.41, 0.62);
+          const sideZ = Math.min(trunkW * 0.37, 0.55);
           const struts = [];
           [-1, 1].forEach(side => {
-            const bodyPos = new THREE.Vector3(combined.max.x - 0.64, combined.max.y - 0.36, side * sideZ);
-            const lidLocal = new THREE.Vector3(combined.max.x - 0.44, combined.max.y - 0.14, side * (sideZ - 0.02)).sub(pivot.position);
+            const bodyPos = new THREE.Vector3(combined.max.x - 0.62, combined.max.y - 0.42, side * (sideZ + 0.02));
+            const lidLocal = new THREE.Vector3(combined.max.x - 0.42, combined.max.y - 0.26, side * (sideZ - 0.02)).sub(pivot.position);
             const outer = new THREE.Mesh(outerGeo, outerMat);
             const inner = new THREE.Mesh(innerGeo, innerMat);
             clone.add(outer);

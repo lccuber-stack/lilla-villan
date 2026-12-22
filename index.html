@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.18" />
+  <meta name="app-version" content="v1.29.19" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -427,7 +427,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.18</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.19</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -996,7 +996,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.18</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.19</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1017,7 +1017,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.18';
+    const APP_VERSION = 'v1.29.19';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -3396,7 +3396,7 @@
             root.position.y -= finalBox.min.y;
             wrapper.updateMatrixWorld(true);
 
-            // Volvos EX40-färger: Crystal White kaross & helelektrisk vit grill, blanksvart tak, mörka rutor, SUV-trim, röda bakljus & hjul
+            // Volvo EX40 Black Edition-styling: Crystal White kaross & vit helelektrisk grill, blanksvarta 20"-fälgar, emblem, speglar & tak, mörkröda bakljus
             const crystalWhiteMat = new THREE.MeshPhysicalMaterial({
               color: 0xf5f6f8,
               roughness: 0.18,
@@ -3406,81 +3406,77 @@
             });
             crystalWhiteMat.userData.maxEnvIntensity = 0.55;
 
-            const glossBlackRoofMat = new THREE.MeshPhysicalMaterial({
-              color: 0x111418,
-              roughness: 0.14,
-              metalness: 0.18,
+            const glossBlackMat = new THREE.MeshPhysicalMaterial({
+              color: 0x0e1014,
+              roughness: 0.13,
+              metalness: 0.24,
               clearcoat: 1.0,
-              clearcoatRoughness: 0.05
+              clearcoatRoughness: 0.04
             });
-            glossBlackRoofMat.userData.maxEnvIntensity = 0.62;
+            glossBlackMat.userData.maxEnvIntensity = 0.65;
+
+            const blackRimMat = new THREE.MeshPhysicalMaterial({
+              color: 0x111318,
+              roughness: 0.18,
+              metalness: 0.52,
+              clearcoat: 0.95,
+              clearcoatRoughness: 0.06
+            });
+            blackRimMat.userData.maxEnvIntensity = 0.68;
 
             const matteTrimMat = new THREE.MeshStandardMaterial({
-              color: 0x1a1d22,
-              roughness: 0.68,
-              metalness: 0.14
+              color: 0x16181d,
+              roughness: 0.64,
+              metalness: 0.16
             });
             matteTrimMat.userData.maxEnvIntensity = 0.25;
 
             const tireRubberMat = new THREE.MeshStandardMaterial({
-              color: 0x16181c,
+              color: 0x14161a,
               roughness: 0.88,
               metalness: 0.04
             });
             tireRubberMat.userData.maxEnvIntensity = 0.18;
 
-            const alloyRimMat = new THREE.MeshStandardMaterial({
-              color: 0x8f98a2,
-              roughness: 0.26,
-              metalness: 0.82
-            });
-            alloyRimMat.userData.maxEnvIntensity = 0.65;
-
             const tintedGlassMat = new THREE.MeshPhysicalMaterial({
-              color: 0x0d141c,
+              color: 0x090e14,
               transparent: true,
-              opacity: 0.62,
-              roughness: 0.06,
-              metalness: 0.18,
+              opacity: 0.68,
+              roughness: 0.05,
+              metalness: 0.20,
               clearcoat: 1.0,
               clearcoatRoughness: 0.04
             });
             tintedGlassMat.userData.maxEnvIntensity = 0.72;
 
             const rearRedMat = new THREE.MeshPhysicalMaterial({
-              color: 0xc8141c,
-              emissive: 0x4a0508,
-              emissiveIntensity: 0.35,
-              roughness: 0.16,
-              metalness: 0.10,
+              color: 0xa80f18,
+              emissive: 0x420408,
+              emissiveIntensity: 0.38,
+              roughness: 0.14,
+              metalness: 0.12,
               clearcoat: 1.0
             });
             rearRedMat.userData.maxEnvIntensity = 0.55;
 
             const headLightMat = new THREE.MeshPhysicalMaterial({
-              color: 0xeaf2fa,
+              color: 0xe6eff8,
               emissive: 0xdbeafe,
-              emissiveIntensity: 0.25,
+              emissiveIntensity: 0.24,
               roughness: 0.12,
               metalness: 0.15,
               clearcoat: 1.0
             });
 
-            const chromeMat = new THREE.MeshStandardMaterial({
-              color: 0xd8dfe6,
-              roughness: 0.16,
-              metalness: 0.90
-            });
-
             const glassRe = /glass|window|windshield|windscreen|sunroof|pano|mirror.?glass/i;
             const tireRe = /tire|tyre|rubber/i;
             const rimRe = /rim|alloy|spoke|wheel|hub|disc|brake|caliper/i;
-            const tailRe = /tail|rear.?light|rear.?lamp|brake.?light|stop.?light/i;
+            const tailRe = /tail|rear.?light|rear.?lamp|brake.?light|stop.?light|bakljus/i;
             const headRe = /headlight|head.?lamp|front.?light|drl|fog/i;
-            const chromeRe = /chrome|badge|logo|emblem|iron.?mark|volvo|letter/i;
+            const badgeRe = /chrome|badge|logo|emblem|iron.?mark|volvo|letter|text|script/i;
             const grilleRe = /grill|grille|radiator|front.?mesh|front.?panel|intake.?upper/i;
-            const roofRe = /roof|top.?panel|a.?pillar|b.?pillar|c.?pillar|pillar|mirror|antenna|fin|spoiler/i;
-            const trimRe = /plastic|trim|black|dark|matte|arch|cladding|skid|rail|rack|lower|vent|wiper|diffuser|under|bottom|shadow|mud|fender.?flare|sill|rocker|interior|seat|dash|carpet|steering/i;
+            const roofRe = /roof|top.?panel|a.?pillar|b.?pillar|c.?pillar|pillar|mirror|antenna|fin|spoiler|rail|rack|window.?trim|frame/i;
+            const trimRe = /plastic|trim|black|dark|matte|arch|cladding|skid|lower|vent|wiper|diffuser|under|bottom|shadow|mud|fender.?flare|sill|rocker|interior|seat|dash|carpet|steering/i;
 
             root.traverse(child => {
               if (!child.isMesh || !child.material) return;
@@ -3491,13 +3487,14 @@
               const maxDim = Math.max(mSize.x, mSize.y, mSize.z);
               const meshName = child.name || '';
 
-              const inWheelZone = mBox.max.y < 0.78 && Math.abs(mCenter.z) > 0.52 && (Math.abs(mCenter.x - 1.35) < 0.48 || Math.abs(mCenter.x + 1.35) < 0.48);
-              const inRoofZone = mBox.min.y > 1.30 && mSize.y < 0.42 && mSize.x > 0.35;
-              const inMirrorZone = Math.abs(mCenter.z) > 0.84 && mCenter.y > 0.85 && mCenter.y < 1.28 && mCenter.x > 0.15 && mCenter.x < 1.15 && maxDim < 0.45;
-              const inTailZone = mCenter.x < -1.72 && mCenter.y > 0.74 && mCenter.y < 1.48 && Math.abs(mCenter.z) > 0.56 && maxDim < 0.82;
-              const inHeadZone = mCenter.x > 1.78 && mCenter.y > 0.62 && mCenter.y < 1.02 && Math.abs(mCenter.z) > 0.52 && maxDim < 0.65;
+              const inWheelZone = mBox.max.y < 0.78 && Math.abs(mCenter.z) > 0.48 && (Math.abs(mCenter.x - 1.35) < 0.50 || Math.abs(mCenter.x + 1.35) < 0.50);
+              const inRoofZone = mBox.min.y > 1.26 && mSize.y < 0.46 && Math.max(mSize.x, mSize.z) > 0.25;
+              const inSpoilerZone = mCenter.x < -1.35 && mBox.min.y > 1.26 && mSize.z > 0.70 && mSize.y < 0.38;
+              const inMirrorZone = Math.abs(mCenter.z) > 0.72 && mCenter.y > 0.85 && mCenter.y < 1.30 && mCenter.x > 0.05 && mCenter.x < 1.25 && maxDim < 0.50;
+              const inTailZone = mCenter.x < -1.55 && mCenter.y > 0.72 && mCenter.y < 1.52 && (Math.abs(mCenter.z) > 0.48 || mSize.z > 1.25) && mSize.x < 0.75;
+              const inHeadZone = mCenter.x > 1.72 && mCenter.y > 0.62 && mCenter.y < 1.05 && (Math.abs(mCenter.z) > 0.48 || mSize.z > 1.25) && maxDim < 0.72;
               const inLowerTrimZone = mBox.max.y < 0.46 && !inWheelZone;
-              const inWiperZone = mCenter.x < -1.92 && mCenter.y > 0.98 && mCenter.y < 1.28 && Math.abs(mCenter.z) < 0.38 && maxDim < 0.50;
+              const inWiperZone = mCenter.x < -1.90 && mCenter.y > 0.96 && mCenter.y < 1.28 && Math.abs(mCenter.z) < 0.40 && maxDim < 0.52;
 
               mats.forEach((mat, idx) => {
                 if (!mat) return;
@@ -3510,34 +3507,33 @@
                   else child.material = target;
                 };
 
-                // 1) Glasrutor -> mörktonat Volvo-glas
+                // 1) Bakljus & framlyktor först (även om linsen är transparent/glas)
+                if (tailRe.test(combined) || (inTailZone && !/bumper|trunk|door|body|glass.?rear|rear.?window/i.test(combined))) {
+                  assignMat(rearRedMat);
+                  return;
+                }
+                if (headRe.test(combined) || (inHeadZone && isTransparent)) {
+                  assignMat(headLightMat);
+                  return;
+                }
+                // 2) Övriga glasrutor -> mörktonat Black Edition-glas
                 if (isTransparent || glassRe.test(combined)) {
                   assignMat(tintedGlassMat);
                   return;
                 }
-                // 2) Däck & fälgar (namn eller hjulhusposition)
+                // 3) Däck & blanksvarta 20" Black Edition-fälgar
                 if (tireRe.test(combined)) {
                   assignMat(tireRubberMat);
                   return;
                 }
                 if (rimRe.test(combined) || inWheelZone) {
-                  // Skilj däck (större diameter ~0.68 m) från fälgcentrum
                   const isOuterTire = maxDim > 0.60 && mSize.z < 0.36;
-                  assignMat(isOuterTire ? tireRubberMat : alloyRimMat);
+                  assignMat(isOuterTire ? tireRubberMat : blackRimMat);
                   return;
                 }
-                // 3) Bakljus & framlyktor
-                if (tailRe.test(combined) || inTailZone) {
-                  assignMat(rearRedMat);
-                  return;
-                }
-                if (headRe.test(combined) || inHeadZone) {
-                  assignMat(headLightMat);
-                  return;
-                }
-                // 4) Volvo-emblem & kromdetaljer
-                if (chromeRe.test(combined)) {
-                  assignMat(chromeMat);
+                // 4) Black Edition-emblem, Volvo-järnmärke & bokstäver -> blanksvart
+                if (badgeRe.test(combined)) {
+                  assignMat(glossBlackMat);
                   return;
                 }
                 // 5) Frontgrill -> vit (helelektrisk EX40-look)
@@ -3545,12 +3541,12 @@
                   assignMat(crystalWhiteMat);
                   return;
                 }
-                // 6) Blanksvart tak, stolpar, sidospeglar & bakspoiler
-                if (roofRe.test(combined) || inRoofZone || inMirrorZone) {
-                  assignMat(glossBlackRoofMat);
+                // 6) Blanksvart tak, stolpar, sidospeglar, rails & bakspoiler
+                if (roofRe.test(combined) || inRoofZone || inSpoilerZone || inMirrorZone) {
+                  assignMat(glossBlackMat);
                   return;
                 }
-                // 7) Mattsvart SUV-plasttrim, skärmkanter, torkare & redan mörka delar (t.ex. takrails)
+                // 7) Mattsvart SUV-trim, skärmkanter, torkare & mörka detaljer
                 if (trimRe.test(combined) || inLowerTrimZone || inWiperZone || hasDarkColor) {
                   assignMat(matteTrimMat);
                   return;
@@ -4063,6 +4059,21 @@
             }
             const finalBox = new THREE.Box3().setFromObject(wrapper);
             const finalCenter = finalBox.getCenter(new THREE.Vector3());
+            root.position.x -= finalCenter.x;
+            root.position.z -= finalCenter.z;
+            root.position.y -= finalBox.min.y;
+            wrapper.updateMatrixWorld(true);
+
+            // Standardlack: Teslas pärlemorvita (Pearl White Multi-Coat) – bevarar glas, däck, fälgar, lyktor & svarta lister
+            const pearlWhiteMat = new THREE.MeshPhysicalMaterial({
+              color: 0xf4f6f9,
+              roughness: 0.18,
+              metalness: 0.08,
+              clearcoat: 0.92,
+              clearcoatRoughness: 0.06
+            });
+            pearlWhiteMat.userData.maxEnvIntensity = 0.55;
+
             const excludeRe = /glass|window|windshield|windscreen|tire|tyre|rubber|wheel|rim|alloy|brake|caliper|disc|light|lamp|led|headlight|taillight|interior|seat|dash|leather|carpet|steering|screen|chrome|badge|logo|emblem|plate|license|grille|grill|vent|under|bottom|shadow|carbon|wiper|plastic|trim|black|dark|matte|mirror|handle|roof_glass|tail|rear.?lamp|reflector|lens/i;
             const paintRe = /paint|carpaint|body|coat|exterior|hood|bonnet|fender|door|bumper|shell|chassis|primary|metallic|silver|white|grey|gray|blue|red|green|pearl|lack|kaross/i;
             const darkLampTrimMat = new THREE.MeshPhysicalMaterial({

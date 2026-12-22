@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.7" />
+  <meta name="app-version" content="v1.29.8" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -425,7 +425,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.7</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.8</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -979,7 +979,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.7</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.8</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1000,7 +1000,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.7';
+    const APP_VERSION = 'v1.29.8';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -2558,6 +2558,15 @@
       addKitchenTiles(4.00, 0.58, 0.318, fy + 0.90, 6.50, Math.PI / 2);   // Västra väggen under överskåp
       addKitchenTiles(0.90, 1.02, 0.318, fy + 1.48, 5.50, Math.PI / 2);   // Västra väggen bakom fläkten (synkat halvförband)
       addKitchenTiles(1.00, 0.58, 0.812, fy + 0.90, 8.494, Math.PI);      // Södra väggen vid L-hörnet
+
+      // 5) L-hörn bänkskåp & Fusion Grey-bänkskiva mellan västra raden och Kyl/Frys (X: 0.912..1.312, Z: 7.90..8.50)
+      houseGroup.add(makeBox(0.40, 0.12, 0.54, MATS.cabWhite, 1.112, fy, 8.23));
+      houseGroup.add(makeBox(0.40, 0.75, 0.60, MATS.cabWhite, 1.112, fy + 0.12, 8.20));
+      houseGroup.add(makeFusionCounter(0.40, 0.032, 0.62, 1.112, fy + 0.87, 8.19));
+      addShakerFront(0.39, 0.36, 1.112, fy + 0.50, 7.899, '-z', 'horiz-top');
+      addShakerFront(0.39, 0.36, 1.112, fy + 0.13, 7.899, '-z', 'horiz-top');
+
+      // 6) Rostfri Kyl & Frys (Siemens, X: 1.312..2.512, Z: 7.90..8.50) med rundade kanter, överskåp & takanslutning
       [1.612, 2.212].forEach((kx, idx) => {
         houseGroup.add(makeRoundedBox(0.585, 1.86, 0.59, MATS.steel, kx, fy, 8.20, 0.018));
         const hx = kx + (idx === 0 ? 0.23 : -0.23);

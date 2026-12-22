@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.12" />
+  <meta name="app-version" content="v1.29.13" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -426,7 +426,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.12</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.13</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -995,7 +995,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.12</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.13</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1016,7 +1016,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.12';
+    const APP_VERSION = 'v1.29.13';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -3537,18 +3537,24 @@
       const classifyNode = (obj) => {
         const n = (obj.name || '').toLowerCase();
         if (!n) return null;
-        if (/(charge|charger|port|fuel|sill|jamb|frame|chassis|body_main|wheel|tire|tyre|seat|dash)/i.test(n) && !/(door|hood|bonnet|frunk|trunk|boot|tailgate|hatch)/i.test(n)) {
+        // Exkludera karossram, tröskel, dörröppning, lister & stolpar även om namnet innehåller "door"
+        if (/(charge|charger|port|fuel|sill|jamb|frame|aperture|opening|rocker|pillar|seal|weatherstrip|molding|moulding|chassis|body_main|wheel|tire|tyre|seat|dash|floor|roof|fender|quarter|bumper)/i.test(n)) {
           return null;
         }
         if (/(frunk|hood|bonnet|front.?trunk|f.?trunk|motorhuv)/i.test(n)) return 'frunk';
         if (/(trunk|boot|tailgate|hatch|liftgate|rear.?lid|back.?lid|bagage)/i.test(n) && !/(frunk|front)/i.test(n)) return 'trunk';
         if (/(door|dorr)/i.test(n)) {
+          const lb = getLocalBox(obj);
+          if (lb) {
+            const sz = lb.getSize(new THREE.Vector3());
+            // En enskild sidodörr på Model Y är ~1,0–1,25 m lång; längre delar (> 1,60 m) är tröskel/karossram
+            if (sz.x > 1.60) return null;
+          }
           if (/(fl|front.?l|left.?f|driver|lf|v.?fram|frontleft|leftfront)/i.test(n)) return 'doorFL';
           if (/(fr|front.?r|right.?f|pass|rf|h.?fram|frontright|rightfront)/i.test(n)) return 'doorFR';
           if (/(rl|rear.?l|back.?l|left.?r|lr|v.?bak|rearleft|leftrear|backleft)/i.test(n)) return 'doorRL';
           if (/(rr|rear.?r|back.?r|right.?r|hb|h.?bak|rearright|rightrear|backright)/i.test(n)) return 'doorRR';
           // Generiskt dörrnamn -> klassificera via lokal position i bilen (front = +X, vänster = -Z)
-          const lb = getLocalBox(obj);
           if (lb) {
             const c = lb.getCenter(new THREE.Vector3());
             if (Math.abs(c.z) < 0.28 && c.x < -0.9) return 'trunk';
@@ -6525,7 +6531,9 @@
       }
 
       // Placering i världen
-      const baseY = item.outdoor ? 0.02 : (item.shed ? 0.145 : H.FLOOR_Y + (item.y || 0));
+      const baseY = CAR_TYPES.includes(item.type)
+        ? getGroundHeightAt(item.x, item.z)
+        : (item.outdoor ? 0.02 : (item.shed ? 0.145 : H.FLOOR_Y + (item.y || 0)));
       grp.position.set(item.x, baseY, item.z);
       grp.rotation.y = THREE.MathUtils.degToRad(item.rot || 0);
       grp.traverse(child => {
@@ -6588,7 +6596,10 @@
       }
       const r = Math.max(item.w, item.d) / 200 + 0.18;
       selectionRing.scale.set(r, 1, r);
-      selectionRing.position.set(item.x, (item.outdoor ? 0.04 : (item.shed ? 0.16 : H.FLOOR_Y + 0.025)), item.z);
+      const ringY = CAR_TYPES.includes(item.type)
+        ? getGroundHeightAt(item.x, item.z) + 0.03
+        : (item.outdoor ? 0.04 : (item.shed ? 0.16 : H.FLOOR_Y + 0.025));
+      selectionRing.position.set(item.x, ringY, item.z);
       selectionRing.visible = true;
       if (selectionBox) {
         const mesh = furnitureMeshes.get(item.id);
@@ -7095,8 +7106,9 @@
               nx = Math.round(nx / 0.05) * 0.05;
               nz = Math.round(nz / 0.05) * 0.05;
             }
-            nx = THREE.MathUtils.clamp(nx, -2.0, 14.8);
-            nz = THREE.MathUtils.clamp(nz, -12.5, 17.8);
+            const isCarItem = CAR_TYPES.includes(item.type);
+            nx = THREE.MathUtils.clamp(nx, isCarItem ? -26.0 : -2.0, isCarItem ? 40.0 : 14.8);
+            nz = THREE.MathUtils.clamp(nz, isCarItem ? -22.0 : -12.5, isCarItem ? 72.0 : 17.8);
 
             // Smart yt-snappning: små bords- & bänkobjekt fastnar automatiskt på köksbänk, skrivbord, byrå eller bord
             const isSurfaceObj = SURFACE_OBJECT_TYPES.includes(item.type);
@@ -7148,7 +7160,9 @@
             if (mesh) {
               mesh.position.x = item.x;
               mesh.position.z = item.z;
-              if (isSurfaceObj) {
+              if (isCarItem) {
+                mesh.position.y = getGroundHeightAt(item.x, item.z);
+              } else if (isSurfaceObj) {
                 mesh.position.y = item.outdoor ? 0.02 : (item.shed ? 0.145 : H.FLOOR_Y + (item.y || 0));
               }
             }
@@ -8716,8 +8730,9 @@
         pushUndo();
         const clone = JSON.parse(JSON.stringify(item));
         clone.id = 'f-' + Date.now() + '-' + Math.floor(Math.random() * 999);
-        clone.x = THREE.MathUtils.clamp(item.x + 0.35, -2.0, 14.8);
-        clone.z = THREE.MathUtils.clamp(item.z + 0.35, -12.5, 17.8);
+        const isCarClone = CAR_TYPES.includes(item.type);
+        clone.x = THREE.MathUtils.clamp(item.x + (isCarClone ? 2.6 : 0.35), isCarClone ? -26.0 : -2.0, isCarClone ? 40.0 : 14.8);
+        clone.z = THREE.MathUtils.clamp(item.z + (isCarClone ? 0.0 : 0.35), isCarClone ? -22.0 : -12.5, isCarClone ? 72.0 : 17.8);
         state.furniture.push(clone);
         syncAllFurniture();
         selectFurniture(clone.id);
@@ -8980,8 +8995,8 @@
       }
       if (isCar) {
         return {
-          x: THREE.MathUtils.clamp(fx, 1.8, 11.4),
-          z: THREE.MathUtils.clamp(fz, 15.6, 18.0)
+          x: THREE.MathUtils.clamp(fx, -26.0, 40.0),
+          z: THREE.MathUtils.clamp(fz, -22.0, 72.0)
         };
       }
       if (isShed) {

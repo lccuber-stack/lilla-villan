@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.36" />
+  <meta name="app-version" content="v1.29.37" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1046,7 +1046,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.36';
+    const APP_VERSION = 'v1.29.37';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -2348,11 +2348,11 @@
         houseGroup.add(m);
       };
       // 20x20 cm varm beige klinker i WC/Dusch, Tvätt, Lilla WC & Entré (slutar vid klinkergränsen strax innan Lilla WC)
-      addFloor(2.44, 2.20, 1.53, 9.65, MATS.clay);   // WC / Dusch
-      addFloor(2.44, 1.94, 1.53, 11.72, MATS.clay);  // Tvätt
-      addFloor(1.30, 1.40, 4.20, 10.15, MATS.clay);  // Lilla WC
-      addFloor(1.39, 1.79, 3.495, 11.795, MATS.clay); // Entré huvuddel (Z: 10.90..12.69)
-      addFloor(0.61, 1.39, 4.495, 11.595, MATS.clay); // Entré under ST & hatthylla (Z: 10.90..12.29)
+      addFloor(2.55, 2.07, 1.586, 9.585, MATS.clay);   // WC / Dusch
+      addFloor(2.55, 2.07, 1.586, 11.654, MATS.clay);  // Tvätt
+      addFloor(1.32, 1.12, 4.84, 10.06, MATS.clay);    // Lilla WC
+      addFloor(1.33, 2.07, 3.524, 11.654, MATS.clay);  // Entré huvuddel (Z: 10.62..12.69)
+      addFloor(1.31, 1.67, 4.844, 11.454, MATS.clay);  // Entré under ST & hatthylla (Z: 10.62..12.29)
 
       // 3) YTTERVÄGGAR (312 mm tjocka, exakt enligt 23127-1 – 0 överlapp i hörnen = 0 Z-fighting, täta L- & entréhörn)
       const wt = H.WT, wh = H.WALL_H, fy = H.FLOOR_Y;
@@ -2431,20 +2431,20 @@
       buildWallWithOpenings(houseGroup, wt - seal, 3.85, 4.50 - wt + seal, 3.85, iwt, wh, fy, MATS.intWall, [
         { type: 'door', pos: 3.63 - (wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-sovrum1', doorName: 'Innerdörr Sovrum 1' }
       ]);
-      // WC / Dusch norra vägg (Z = 8.55) & skiljevägg mot Tvätt (Z = 10.75)
-      buildWallWithOpenings(houseGroup, wt - seal, 8.55, 2.75 + iwt / 2, 8.55, iwt, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, wt - seal, 10.75, 2.75 + seal, 10.75, iwt, wh, fy, MATS.intWall, []);
-      // Östra väggen längs WC / Dusch & Tvätt (X = 2.75, båda 9x21V utåt i hallen)
-      buildWallWithOpenings(houseGroup, 2.75, 8.55 - seal, 2.75, 13.00 - wt + seal, iwt, wh, fy, MATS.intWall, [
-        { type: 'door', pos: 9.70 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-bad', doorName: 'Innerdörr WC / Dusch' },
-        { type: 'door', pos: 11.70 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-tvatt', doorName: 'Innerdörr Tvätt' }
+      // WC / Dusch norra vägg (Z = 8.55) & skiljevägg mot Tvätt (Z = 10.62)
+      buildWallWithOpenings(houseGroup, wt - seal, 8.55, 2.86 + iwt / 2, 8.55, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, wt - seal, 10.62, 2.86 + seal, 10.62, iwt, wh, fy, MATS.intWall, []);
+      // Östra väggen längs WC / Dusch & Tvätt (X = 2.86, båda 9x21V utåt i hallen)
+      buildWallWithOpenings(houseGroup, 2.86, 8.55 - seal, 2.86, 13.00 - wt + seal, iwt, wh, fy, MATS.intWall, [
+        { type: 'door', pos: 9.62 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-bad', doorName: 'Innerdörr WC / Dusch' },
+        { type: 'door', pos: 11.65 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-tvatt', doorName: 'Innerdörr Tvätt' }
       ]);
-      // Lilla WC (X: 3.55..4.85, Z: 9.45..10.85) + TV-vägg/entrévägg (X = 4.85 ned till Z = 12.288)
-      buildWallWithOpenings(houseGroup, 3.55 - iwt / 2, 9.45, 4.85 + iwt / 2, 9.45, iwt, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, 3.55 - iwt / 2, 10.85, 4.85 + iwt / 2, 10.85, iwt, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, 4.85, 9.45 - seal, 4.85, 12.60 - wt + seal, iwt, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, 3.55, 9.45 - seal, 3.55, 10.85 + seal, iwt, wh, fy, MATS.intWall, [
-        { type: 'door', pos: 10.15 - (9.45 - seal), w: 0.80, h: 2.10, sill: 0, hinge: 'start', swing: -1, doorId: 'door-wc', doorName: 'Innerdörr Lilla WC' }
+      // Lilla WC (X: 4.18..5.50, Z: 9.50..10.62) + TV-vägg/entrévägg (X = 5.50 ned till Z = 12.288)
+      buildWallWithOpenings(houseGroup, 4.18 - iwt / 2, 9.50, 5.50 + iwt / 2, 9.50, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, 4.18 - iwt / 2, 10.62, 5.50 + iwt / 2, 10.62, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, 5.50, 9.50 - seal, 5.50, 12.60 - wt + seal, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, 4.18, 9.50 - seal, 4.18, 10.62 + seal, iwt, wh, fy, MATS.intWall, [
+        { type: 'door', pos: 10.06 - (9.50 - seal), w: 0.80, h: 2.10, sill: 0, hinge: 'start', swing: -1, doorId: 'door-wc', doorName: 'Innerdörr Lilla WC' }
       ]);
       // 1/2-Rum 1 (9x21V inåt) & 1/2-Rum 2 (9x21H inåt)
       buildWallWithOpenings(houseGroup, 9.65, 7.50 + wt - seal, 9.65, 12.60 - wt + seal, iwt, wh, fy, MATS.intWall, [
@@ -2467,13 +2467,13 @@
         m.receiveShadow = true;
         houseGroup.add(m);
       };
-      // WC / Dusch (X: 0.312..2.70, Z: 8.60..10.70)
-      addTilePlane(2.10, wh, 0.318, fy, 9.65, Math.PI / 2);     // Västra väggen
-      addTilePlane(2.38, wh, 1.51, fy, 8.605, 0);               // Norra väggen
-      addTilePlane(2.38, wh, 1.51, fy, 10.695, Math.PI);        // Södra väggen
-      addTilePlane(0.65, wh, 2.695, fy, 8.925, -Math.PI / 2);   // Östra väggen norr om dörr
-      addTilePlane(0.55, wh, 2.695, fy, 10.425, -Math.PI / 2);  // Östra väggen söder om dörr
-      addTilePlane(0.90, wh - 2.10, 2.695, fy + 2.10, 9.70, -Math.PI / 2); // Överstycke dörr
+      // WC / Dusch (X: 0.312..2.81, Z: 8.60..10.57)
+      addTilePlane(1.97, wh, 0.318, fy, 9.585, Math.PI / 2);    // Västra väggen
+      addTilePlane(2.49, wh, 1.563, fy, 8.605, 0);              // Norra väggen
+      addTilePlane(2.49, wh, 1.563, fy, 10.565, Math.PI);       // Södra väggen
+      addTilePlane(0.57, wh, 2.805, fy, 8.885, -Math.PI / 2);   // Östra väggen norr om dörr
+      addTilePlane(0.50, wh, 2.805, fy, 10.32, -Math.PI / 2);   // Östra väggen söder om dörr
+      addTilePlane(0.90, wh - 2.10, 2.805, fy + 2.10, 9.62, -Math.PI / 2); // Överstycke dörr
 
       // 5) FAST INREDNING ENLIGT TILLVALSLISTA 178 & PLANRITNING 23127-1
       // Garderober Ballingslöv Harmoni vit (60x60x228 cm): 4x i Sovrum 1, 1x i 1/2-Rum 1, 1x i 1/2-Rum 2, ST i Entré

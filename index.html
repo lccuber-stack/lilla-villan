@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.20" />
+  <meta name="app-version" content="v1.29.21" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -427,7 +427,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.20</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.21</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -996,7 +996,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.20</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.21</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1017,7 +1017,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.20';
+    const APP_VERSION = 'v1.29.21';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -3393,7 +3393,7 @@
             const finalCenter = finalBox.getCenter(new THREE.Vector3());
             root.position.x -= finalCenter.x;
             root.position.z -= finalCenter.z;
-            root.position.y -= finalBox.min.y;
+            root.position.y -= finalBox.min.y + 0.022;
             wrapper.updateMatrixWorld(true);
 
             // Volvo EX40 Black Edition-styling: Crystal White kaross & vit helelektrisk grill, blanksvarta 20"-fälgar, emblem, speglar & tak, mörkröda bakljus
@@ -3605,9 +3605,9 @@
               // A) Gör kontrasttak, A-stolpar, bakspoiler, hajfena & utskjutande backspegelkåpor blanksvarta på kaross-meshen
               if (!Array.isArray(child.material) && child.material === crystalWhiteMat && maxDim > 0.45) {
                 splitMeshTrianglesByZone(child, invWrapper, crystalWhiteMat, glossBlackMat, (p) => {
-                  const isRoofAndSpoiler = p.y > 1.335 && p.x < 0.72;
-                  const isAPillar = p.x >= 0.28 && p.x <= 1.06 && p.y > 1.06 && Math.abs(p.z) > 0.52;
-                  const isSideMirrorCap = Math.abs(p.z) > 0.865 && p.y > 0.94 && p.y < 1.25 && p.x > 0.14 && p.x < 0.84;
+                  const isRoofAndSpoiler = p.y > 1.365 && p.x < 0.78;
+                  const isAPillar = p.x >= 0.28 && p.x <= 0.92 && p.y > 1.145 && Math.abs(p.z) > 0.52 && Math.abs(p.z) < 0.80;
+                  const isSideMirrorCap = Math.abs(p.z) > 0.935 && p.y > 1.00 && p.y < 1.24 && p.x > 0.25 && p.x < 0.80;
                   return isRoofAndSpoiler || isAPillar || isSideMirrorCap;
                 });
               }

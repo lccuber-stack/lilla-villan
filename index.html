@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.8" />
+  <meta name="app-version" content="v1.29.9" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -129,6 +129,7 @@
 
   <!-- Three.js (r128) för snabb, stabil 3D på desktop, iPad och iPhone -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 
   <style>
     :root {
@@ -425,7 +426,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.8</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.9</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -979,7 +980,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.8</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.9</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1000,7 +1001,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.8';
+    const APP_VERSION = 'v1.29.9';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -3486,6 +3487,99 @@
     }
 
     // Vit Tesla Model Y Performance 2026 ("Juniper") – skulpterad 3D-modell med pärlemorlack & 21" ekerfälgar (4796 x 1920 x 1611 mm)
+    let teslaGlbTemplate = null;
+    let teslaGlbStatus = 'idle'; // 'idle' | 'loading' | 'loaded' | 'failed'
+    const teslaGlbWaiters = [];
+
+    function applyTeslaGlbToCar(car, parent) {
+      if (!teslaGlbTemplate || !car) return;
+      // Rensa fallback-karossen men behåll den mjuka kontakt-skuggan under bilen
+      for (let i = car.children.length - 1; i >= 0; i--) {
+        if (!car.children[i].userData.isContactShadow) {
+          car.remove(car.children[i]);
+        }
+      }
+      const model = teslaGlbTemplate.clone(true);
+      const furnId = parent && parent.userData ? parent.userData.furnitureId : null;
+      model.traverse(child => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          if (furnId) child.userData.furnitureId = furnId;
+        }
+      });
+      car.add(model);
+      rebuildSceneCaches();
+      updateEnvironmentBrightness(lastDayFactor);
+      updateSelectionRing();
+      requestShadowUpdate();
+    }
+
+    function requestTeslaGlb(car, parent) {
+      if (teslaGlbStatus === 'loaded') {
+        applyTeslaGlbToCar(car, parent);
+        return;
+      }
+      if (teslaGlbStatus === 'failed' || typeof THREE.GLTFLoader !== 'function') return;
+      teslaGlbWaiters.push({ car, parent });
+      if (teslaGlbStatus === 'loading') return;
+
+      teslaGlbStatus = 'loading';
+      try {
+        const loader = new THREE.GLTFLoader();
+        loader.load(
+          './tesla.glb',
+          (gltf) => {
+            const root = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+            if (!root) {
+              teslaGlbStatus = 'failed';
+              return;
+            }
+            // Normalisera riktning (längd längs X-axeln), skala till 4.796 m och placera hjulen exakt på y = 0
+            const wrapper = new THREE.Group();
+            wrapper.add(root);
+            wrapper.updateMatrixWorld(true);
+            const rawBox = new THREE.Box3().setFromObject(wrapper);
+            const rawSize = rawBox.getSize(new THREE.Vector3());
+            if (rawSize.z > rawSize.x) {
+              root.rotation.y += Math.PI / 2;
+              wrapper.updateMatrixWorld(true);
+            }
+            const rotBox = new THREE.Box3().setFromObject(wrapper);
+            const rotSize = rotBox.getSize(new THREE.Vector3());
+            if (rotSize.x > 0.001) {
+              const scale = 4.796 / rotSize.x;
+              root.scale.multiplyScalar(scale);
+              wrapper.updateMatrixWorld(true);
+            }
+            const finalBox = new THREE.Box3().setFromObject(wrapper);
+            const finalCenter = finalBox.getCenter(new THREE.Vector3());
+            root.position.x -= finalCenter.x;
+            root.position.z -= finalCenter.z;
+            root.position.y -= finalBox.min.y;
+
+            teslaGlbTemplate = wrapper;
+            teslaGlbStatus = 'loaded';
+            while (teslaGlbWaiters.length > 0) {
+              const wItem = teslaGlbWaiters.shift();
+              if (wItem.car && wItem.car.parent) {
+                applyTeslaGlbToCar(wItem.car, wItem.parent);
+              }
+            }
+          },
+          undefined,
+          () => {
+            // Tyst fallback till inbyggd modell om tesla.glb inte finns (t.ex. lokalt/Canvas)
+            teslaGlbStatus = 'failed';
+            teslaGlbWaiters.length = 0;
+          }
+        );
+      } catch (err) {
+        teslaGlbStatus = 'failed';
+        teslaGlbWaiters.length = 0;
+      }
+    }
+
     function buildTeslaModelY(parent, x, y, z, rotY) {
       const car = new THREE.Group();
       car.position.set(x, y, z);
@@ -3526,7 +3620,15 @@
       );
       shadowPlane.rotation.x = -Math.PI / 2;
       shadowPlane.position.y = 0.015;
+      shadowPlane.userData.isContactShadow = true;
       car.add(shadowPlane);
+
+      // Om din externa 3D-modell tesla.glb redan är laddad, använd den direkt
+      if (teslaGlbStatus === 'loaded') {
+        parent.add(car);
+        applyTeslaGlbToCar(car, parent);
+        return;
+      }
 
       // 1) NEDRE KAROSS / SKÄRMAR (bred, sportig midja med mjuka fasningar)
       const lowerProfile = new THREE.Shape();
@@ -3711,6 +3813,7 @@
       });
 
       parent.add(car);
+      requestTeslaGlb(car, parent);
     }
 
     /* =========================================================================

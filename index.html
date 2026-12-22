@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.23" />
+  <meta name="app-version" content="v1.29.24" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -427,7 +427,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.23</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.24</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -996,7 +996,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.23</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.24</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1017,7 +1017,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.23';
+    const APP_VERSION = 'v1.29.24';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -3605,9 +3605,9 @@
               // A) Gör kontrasttak, A-stolpar, bakspoiler, hajfena & helsvarta backspegelkåpor blanksvarta på kaross-meshen
               if (!Array.isArray(child.material) && child.material === crystalWhiteMat && maxDim > 0.45) {
                 splitMeshTrianglesByZone(child, invWrapper, crystalWhiteMat, glossBlackMat, (p) => {
-                  const isRearSide = p.x < -1.05 && Math.abs(p.z) > 0.58;
-                  const isRoofAndSpoiler = p.x < 0.78 && (isRearSide ? p.y > 1.358 : p.y > 1.365);
-                  const isAPillar = p.x >= 0.28 && p.x <= 1.18 && p.y > 1.015 && Math.abs(p.z) > 0.52 && Math.abs(p.z) < 0.84;
+                  const isRearSide = p.x < -1.05 && Math.abs(p.z) > 0.56;
+                  const isRoofAndSpoiler = p.x < 0.76 && (isRearSide ? p.y > 1.392 : p.y > 1.375);
+                  const isAPillar = p.x >= 0.26 && p.x <= 1.02 && p.y > 1.055 && Math.abs(p.z) > 0.54 && Math.abs(p.z) < 0.80;
                   const isSideMirrorCap = Math.abs(p.z) > 0.74 && p.y > 1.035 && p.y < 1.28 && p.x > 0.26 && p.x < 1.05;
                   return isRoofAndSpoiler || isAPillar || isSideMirrorCap;
                 });
@@ -4145,37 +4145,26 @@
             const clearGlassMat = new THREE.MeshPhysicalMaterial({
               color: 0xdce9f2,
               transparent: true,
-              opacity: 0.18,
+              opacity: 0.14,
               roughness: 0.04,
               metalness: 0.08,
               clearcoat: 1.0,
               clearcoatRoughness: 0.03,
               depthWrite: false
             });
-            clearGlassMat.userData.maxEnvIntensity = 0.65;
+            clearGlassMat.userData.maxEnvIntensity = 0.55;
 
-            const lightRearGlassMat = new THREE.MeshPhysicalMaterial({
-              color: 0x26323e,
+            const tint50BlackGlassMat = new THREE.MeshPhysicalMaterial({
+              color: 0x050608,
               transparent: true,
-              opacity: 0.34,
+              opacity: 0.50,
               roughness: 0.05,
               metalness: 0.12,
               clearcoat: 1.0,
               clearcoatRoughness: 0.04,
               depthWrite: false
             });
-            lightRearGlassMat.userData.maxEnvIntensity = 0.65;
-
-            const darkRoofGlassMat = new THREE.MeshPhysicalMaterial({
-              color: 0x0b1016,
-              transparent: true,
-              opacity: 0.72,
-              roughness: 0.05,
-              metalness: 0.22,
-              clearcoat: 1.0,
-              clearcoatRoughness: 0.04
-            });
-            darkRoofGlassMat.userData.maxEnvIntensity = 0.72;
+            tint50BlackGlassMat.userData.maxEnvIntensity = 0.35;
 
             const matteBlackTrimMat = new THREE.MeshStandardMaterial({
               color: 0x15171b,
@@ -4183,6 +4172,13 @@
               metalness: 0.12
             });
             matteBlackTrimMat.userData.maxEnvIntensity = 0.22;
+
+            const trunkBlackMat = new THREE.MeshStandardMaterial({
+              color: 0x0f1114,
+              roughness: 0.95,
+              metalness: 0.02
+            });
+            trunkBlackMat.userData.maxEnvIntensity = 0.08;
 
             const perfCaliperRedMat = new THREE.MeshPhysicalMaterial({
               color: 0xcc141d,
@@ -4210,13 +4206,14 @@
 
             const glassRe = /glass|window|windshield|windscreen|sunroof|pano|roof.?glass/i;
             const archTrimRe = /arch|flare|cladding|wheel.?well|wheel.?house|liner|mud|sill|rocker|skirt|fender.?trim|wheel.?trim/i;
+            const trunkIntRe = /trunk.?floor|cargo|luggage|boot.?floor|boot.?mat|trunk.?mat|parcel|carpet/i;
             const caliperRe = /caliper|brake.?pad|brembo/i;
             const seatWhiteRe = /seat|cushion|headrest|bolster|door.?insert|white.?leather/i;
             const excludeRe = /glass|window|windshield|windscreen|tire|tyre|rubber|wheel|rim|alloy|brake|caliper|disc|light|lamp|led|headlight|taillight|interior|seat|dash|leather|carpet|steering|screen|chrome|badge|logo|emblem|plate|license|grille|grill|vent|under|bottom|shadow|carbon|wiper|plastic|trim|black|dark|matte|mirror|handle|roof_glass|tail|rear.?lamp|reflector|lens/i;
             const paintRe = /paint|carpaint|body|coat|exterior|hood|bonnet|fender|door|bumper|shell|chassis|primary|metallic|silver|white|grey|gray|blue|red|green|pearl|lack|kaross/i;
 
-            // Samla exakta hjulcentrum i tesla.glb för att färga hjulhus & skärmkanter exakt svarta
-            const wheelCenters = [];
+            // Samla exakta hjulcentrum (FL, FR, RL, RR) med korrekt däckradie så alla 4 hjulhus blir helsvarta
+            const wheelSlots = {};
             root.traverse(ch => {
               if (!ch.isMesh) return;
               const nm = `${ch.name || ''} ${(ch.material && ch.material.name) || ''}`;
@@ -4224,11 +4221,22 @@
                 const wb = new THREE.Box3().setFromObject(ch);
                 const ws = wb.getSize(new THREE.Vector3());
                 const wc = wb.getCenter(new THREE.Vector3());
-                if (wb.max.y < 0.85 && Math.abs(wc.z) > 0.50 && Math.max(ws.x, ws.y) > 0.45 && Math.max(ws.x, ws.y) < 0.90) {
-                  wheelCenters.push({ x: wc.x, y: wc.y, z: wc.z, r: Math.max(ws.x, ws.y) * 0.5 });
+                if (wb.max.y < 0.88 && Math.abs(wc.z) > 0.45 && Math.max(ws.x, ws.y) > 0.40 && Math.max(ws.x, ws.y) < 0.92) {
+                  const slotKey = (wc.x >= 0 ? 'F' : 'R') + (wc.z >= 0 ? 'R' : 'L');
+                  const rad = Math.max(0.365, Math.max(ws.x, ws.y) * 0.5);
+                  if (!wheelSlots[slotKey] || rad > wheelSlots[slotKey].r) {
+                    wheelSlots[slotKey] = { x: wc.x, y: Math.max(0.35, wc.y), z: wc.z, r: rad };
+                  }
                 }
               }
             });
+            const defaultWheels = {
+              FL: { x:  1.445, y: 0.365, z: -0.85, r: 0.365 },
+              FR: { x:  1.445, y: 0.365, z:  0.85, r: 0.365 },
+              RL: { x: -1.445, y: 0.365, z: -0.85, r: 0.365 },
+              RR: { x: -1.445, y: 0.365, z:  0.85, r: 0.365 }
+            };
+            const wheelCenters = ['FL', 'FR', 'RL', 'RR'].map(k => wheelSlots[k] || defaultWheels[k]);
             const invTeslaWrap = new THREE.Matrix4().copy(wrapper.matrixWorld).invert();
             const splitTeslaTriangles = (mesh, baseMat, altMat, predicate) => {
               const geo = mesh.geometry;
@@ -4275,6 +4283,7 @@
               const maxDim = Math.max(mSize.x, mSize.y, mSize.z);
               const meshName = child.name || '';
               const inRearLightCorner = mCenter.x < -1.80 && mCenter.y > 0.72 && mCenter.y < 1.08 && Math.abs(mCenter.z) > 0.58 && maxDim < 0.42;
+              const inTrunkInterior = mCenter.x < -1.05 && mCenter.x > -2.25 && mCenter.y > 0.24 && mCenter.y < 1.02 && Math.abs(mCenter.z) < 0.72 && mSize.y < 0.55;
 
               mats.forEach((mat, idx) => {
                 if (!mat) return;
@@ -4296,21 +4305,25 @@
                   assignMat(perfCaliperRedMat);
                   return;
                 }
-                // 2) Svarta hjulhus / skärmkanter / trösklar
+                // 2) Svart bagageutrymme (golv, sidor & matta)
+                if (trunkIntRe.test(combined) || (inTrunkInterior && !glassRe.test(combined) && !isTransparent && !/tail|lamp|light|bumper|body|paint|exterior/i.test(combined))) {
+                  assignMat(trunkBlackMat);
+                  return;
+                }
+                // 3) Svarta hjulhus / skärmkanter / trösklar
                 if (archTrimRe.test(combined)) {
                   assignMat(matteBlackTrimMat);
                   return;
                 }
-                // 3) Klarglas på vindruta & sidorutor, mörkt panoramaglastak
+                // 4) Glas: 50% svart toning på glastak, bakruta & bakre passagerarrutor; klarglas på framruta & främre sidorutor
                 if ((isTransparent || glassRe.test(combined)) && !/headlight|taillight|lamp|light|lens|mirror|screen/i.test(combined)) {
-                  const isRoofGlass = /roof|pano|sunroof/i.test(combined) || (mBox.min.y > 1.32 && Math.abs(mCenter.z) < 0.62 && mCenter.x < 0.45 && mCenter.x > -1.35);
-                  const isRearGlass = /rear.?wind|back.?glass|hatch.?glass|quarter/i.test(combined) || (mCenter.x < -0.55 && Math.abs(mCenter.z) < 0.65 && mCenter.y > 1.08);
-                  if (isRoofGlass) assignMat(darkRoofGlassMat);
-                  else if (isRearGlass) assignMat(lightRearGlassMat);
+                  const isRoofGlass = /roof|pano|sunroof/i.test(combined) || (mBox.min.y > 1.32 && Math.abs(mCenter.z) < 0.65 && mCenter.x < 0.45 && mCenter.x > -1.35);
+                  const isRearOrBackSideGlass = /rear.?wind|back.?glass|hatch.?glass|quarter|rear.?door|door.?rl|door.?rr|back.?door/i.test(combined) || (mCenter.x < -0.28 && mCenter.y > 0.85);
+                  if (isRoofGlass || isRearOrBackSideGlass) assignMat(tint50BlackGlassMat);
                   else assignMat(clearGlassMat);
                   return;
                 }
-                // 4) Vit interiör (säten & dörrinlägg enligt referensbild)
+                // 5) Vit interiör (säten & dörrinlägg enligt referensbild)
                 if (seatWhiteRe.test(combined) && !/belt|buckle|carpet|floor|dash|steering|black/i.test(combined)) {
                   assignMat(ultraWhiteSeatMat);
                   return;
@@ -4324,15 +4337,15 @@
                 }
               });
 
-              // Måla själva hjulhuskanterna/hjulhusen mattsvarta om de sitter ihop med kaross-meshen
+              // Måla hjulhuskanter & inre hjulhus mattsvarta runt alla 4 hjulen (även om de sitter i samma kaross-mesh)
               if (!Array.isArray(child.material) && child.material === pearlWhiteMat && wheelCenters.length > 0 && maxDim > 0.45) {
                 splitTeslaTriangles(child, pearlWhiteMat, matteBlackTrimMat, (p) => {
-                  if (p.y > 0.86 || Math.abs(p.z) < 0.52) return false;
+                  if (p.y > 0.88 || Math.abs(p.z) < 0.42) return false;
                   for (let i = 0; i < wheelCenters.length; i++) {
                     const wc = wheelCenters[i];
                     if (Math.sign(p.z) !== Math.sign(wc.z)) continue;
                     const dist = Math.hypot(p.x - wc.x, p.y - wc.y);
-                    if (dist < wc.r + 0.055 && p.y > wc.y - 0.14) return true;
+                    if (dist < wc.r + 0.062 && p.y > wc.y - 0.16) return true;
                   }
                   return false;
                 });

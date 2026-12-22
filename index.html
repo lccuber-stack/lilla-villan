@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.34" />
+  <meta name="app-version" content="v1.29.35" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -452,7 +452,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.34</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.35</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -1025,7 +1025,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.34</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.35</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1046,7 +1046,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.34';
+    const APP_VERSION = 'v1.29.35';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -2370,14 +2370,6 @@
         { type: 'window',    pos: 1.35 - wt, w: 0.50, h: 0.50, sill: 1.65 },
         { type: 'sidelight', pos: 2.95 - wt, w: 0.40, h: 2.10, sill: 0.02 },
         { type: 'extdoor',   pos: 3.65 - wt, w: 1.00, h: 2.10, sill: 0.02, swing: 1, doorId: 'door-entre', doorName: 'Ytterdörr' }
-      ], true, -1);
-      // Entréutstickets östra kortvägg (X = 4.344, Z 12.60-wt..13.00 – täcker även hörnet vid entrén!)
-      buildWallWithOpenings(houseGroup, 4.50 - wt / 2, 12.60 - wt, 4.50 - wt / 2, 13.00, wt, wh, fy, MATS.extWall, [], true, 1);
-      // Södra entréväggen (Z = 12.844, X wt..4.50-wt – insida åt -Z lokalt)
-      buildWallWithOpenings(houseGroup, wt, 13.00 - wt / 2, 4.50 - wt, 13.00 - wt / 2, wt, wh, fy, MATS.extWall, [
-        { type: 'window',    pos: 1.35 - wt, w: 0.50, h: 0.50, sill: 1.65 },
-        { type: 'sidelight', pos: 2.95 - wt, w: 0.40, h: 2.10, sill: 0.02 },
-        { type: 'extdoor',   pos: 3.65 - wt, w: 1.00, h: 2.10, sill: 0.02 }
       ], true, -1);
 
       // Vitmålad innerväggsfinish på invändiga hörnkanter vid entrén (Z = 12.288)

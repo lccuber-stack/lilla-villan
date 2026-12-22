@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.9" />
+  <meta name="app-version" content="v1.29.10" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -426,7 +426,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.9</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.10</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -980,7 +980,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.9</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.10</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1001,7 +1001,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.9';
+    const APP_VERSION = 'v1.29.10';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -3493,22 +3493,21 @@
 
     function applyTeslaGlbToCar(car, parent) {
       if (!teslaGlbTemplate || !car) return;
-      // Rensa fallback-karossen men behåll den mjuka kontakt-skuggan under bilen
       for (let i = car.children.length - 1; i >= 0; i--) {
-        if (!car.children[i].userData.isContactShadow) {
-          car.remove(car.children[i]);
-        }
+        const ch = car.children[i];
+        if (ch.userData && ch.userData.isContactShadow) continue;
+        car.remove(ch);
       }
-      const model = teslaGlbTemplate.clone(true);
+      const clone = teslaGlbTemplate.clone(true);
       const furnId = parent && parent.userData ? parent.userData.furnitureId : null;
-      model.traverse(child => {
+      clone.traverse(child => {
         if (child.isMesh) {
           child.castShadow = true;
           child.receiveShadow = true;
           if (furnId) child.userData.furnitureId = furnId;
         }
       });
-      car.add(model);
+      car.add(clone);
       rebuildSceneCaches();
       updateEnvironmentBrightness(lastDayFactor);
       updateSelectionRing();
@@ -3520,22 +3519,27 @@
         applyTeslaGlbToCar(car, parent);
         return;
       }
-      if (teslaGlbStatus === 'failed' || typeof THREE.GLTFLoader !== 'function') return;
+      if (teslaGlbStatus === 'failed') return;
       teslaGlbWaiters.push({ car, parent });
       if (teslaGlbStatus === 'loading') return;
-
+      if (typeof THREE.GLTFLoader !== 'function') {
+        teslaGlbStatus = 'failed';
+        teslaGlbWaiters.length = 0;
+        return;
+      }
       teslaGlbStatus = 'loading';
       try {
         const loader = new THREE.GLTFLoader();
         loader.load(
           './tesla.glb',
           (gltf) => {
-            const root = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+            const root = gltf && gltf.scene;
             if (!root) {
               teslaGlbStatus = 'failed';
+              teslaGlbWaiters.length = 0;
               return;
             }
-            // Normalisera riktning (längd längs X-axeln), skala till 4.796 m och placera hjulen exakt på y = 0
+            // Normalisera riktning (längd längs X-axeln, front mot +X), skala till 4.796 m och placera hjulen exakt på y = 0
             const wrapper = new THREE.Group();
             wrapper.add(root);
             wrapper.updateMatrixWorld(true);
@@ -3545,6 +3549,9 @@
               root.rotation.y += Math.PI / 2;
               wrapper.updateMatrixWorld(true);
             }
+            root.rotation.y += Math.PI;
+            wrapper.updateMatrixWorld(true);
+
             const rotBox = new THREE.Box3().setFromObject(wrapper);
             const rotSize = rotBox.getSize(new THREE.Vector3());
             if (rotSize.x > 0.001) {
@@ -3557,6 +3564,45 @@
             root.position.x -= finalCenter.x;
             root.position.z -= finalCenter.z;
             root.position.y -= finalBox.min.y;
+            wrapper.updateMatrixWorld(true);
+
+            // Sätt Teslas Pearl White Multi-Coat på karosslacken (utan att påverka glas, däck, fälgar, lyktor eller svart trim)
+            const pearlWhiteMat = new THREE.MeshPhysicalMaterial({
+              color: 0xf4f6f9,
+              roughness: 0.20,
+              metalness: 0.08,
+              clearcoat: 0.90,
+              clearcoatRoughness: 0.07
+            });
+            pearlWhiteMat.userData.maxEnvIntensity = 0.55;
+
+            const excludeRe = /glass|window|windshield|windscreen|tire|tyre|rubber|wheel|rim|alloy|brake|caliper|disc|light|lamp|led|headlight|taillight|interior|seat|dash|leather|carpet|steering|screen|chrome|badge|logo|emblem|plate|license|grille|grill|vent|under|bottom|shadow|carbon|wiper|plastic|trim|black|dark|matte|mirror|handle|roof_glass/i;
+            const paintRe = /paint|carpaint|body|coat|exterior|panel|hood|bonnet|fender|door|bumper|shell|chassis|primary|metallic|silver|white|grey|gray|blue|red|green|pearl|lack|kaross/i;
+
+            root.traverse(child => {
+              if (!child.isMesh || !child.material) return;
+              const mats = Array.isArray(child.material) ? child.material : [child.material];
+              const mBox = new THREE.Box3().setFromObject(child);
+              const mSize = mBox.getSize(new THREE.Vector3());
+              const maxDim = Math.max(mSize.x, mSize.y, mSize.z);
+              const meshName = child.name || '';
+
+              mats.forEach((mat, idx) => {
+                if (!mat) return;
+                const matName = mat.name || '';
+                const combined = `${meshName} ${matName}`;
+                const isTransparent = !!mat.transparent || (typeof mat.opacity === 'number' && mat.opacity < 0.95);
+                const isEmissive = mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.15;
+                if (isTransparent || isEmissive || excludeRe.test(combined)) return;
+
+                const isNamedPaint = paintRe.test(combined);
+                const isGlossyBody = maxDim > 0.65 && typeof mat.metalness === 'number' && mat.metalness >= 0.35 && (mat.roughness === undefined || mat.roughness <= 0.45);
+                if (isNamedPaint || isGlossyBody) {
+                  if (Array.isArray(child.material)) child.material[idx] = pearlWhiteMat;
+                  else child.material = pearlWhiteMat;
+                }
+              });
+            });
 
             teslaGlbTemplate = wrapper;
             teslaGlbStatus = 'loaded';

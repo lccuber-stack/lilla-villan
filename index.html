@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.14" />
+  <meta name="app-version" content="v1.29.15" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -426,7 +426,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.14</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.15</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -995,7 +995,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.14</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.15</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1016,7 +1016,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.14';
+    const APP_VERSION = 'v1.29.15';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -3608,6 +3608,8 @@
         return pb.isEmpty() ? fallbackBox : pb;
       };
 
+      // Förberäkna boxar för alla delar så vänster bakdörr (VB) kan spegla höger bakdörr (HB) exakt symmetriskt
+      const computedBoxes = {};
       TESLA_DOOR_KEYS.forEach(key => {
         const nodes = buckets[key];
         if (!nodes || nodes.length === 0) return;
@@ -3618,13 +3620,24 @@
         });
         if (combined.isEmpty()) return;
         const panelBox = (key === 'frunk' || key === 'trunk') ? combined : getDoorPanelBox(nodes, combined);
-        const center = panelBox.getCenter(new THREE.Vector3());
+        computedBoxes[key] = { combined, panelBox, center: panelBox.getCenter(new THREE.Vector3()) };
+      });
+
+      TESLA_DOOR_KEYS.forEach(key => {
+        const nodes = buckets[key];
+        const info = computedBoxes[key];
+        if (!nodes || !info) return;
+        const { combined, panelBox, center } = info;
         const pivot = new THREE.Group();
         pivot.name = 'tesla_pivot_' + key;
         if (key === 'frunk') {
           pivot.position.set(combined.min.x + 0.04, combined.max.y - 0.03, center.z);
         } else if (key === 'trunk') {
           pivot.position.set(combined.max.x - 0.04, combined.max.y - 0.02, center.z);
+        } else if (key === 'doorRL' && computedBoxes.doorRR) {
+          const rr = computedBoxes.doorRR;
+          const hingeZ = -Math.min(rr.panelBox.max.z - 0.06, 0.87);
+          pivot.position.set(rr.panelBox.max.x - 0.065, rr.center.y, hingeZ);
         } else if (key === 'doorFL' || key === 'doorRL') {
           const hingeZ = Math.max(panelBox.min.z + 0.06, -0.87);
           pivot.position.set(panelBox.max.x - 0.065, center.y, hingeZ);
@@ -3641,9 +3654,67 @@
         const cur = isOpen ? 1 : 0;
         pivot.rotation[cfg.axis] = cfg.openAngle * cur;
         parts[key] = { pivot, axis: cfg.axis, openAngle: cfg.openAngle, current: cur };
+
+        // Teleskopiska gasfjäderarmar på bagageluckan som följer öppningsvinkeln dynamiskt
+        if (key === 'trunk') {
+          clone.traverse(ch => {
+            if (ch.isMesh && /(strut|damper|piston|hydraulic|gas.?spring|lifter|trunk.?arm|trunk.?rod|tailgate.?arm)/i.test(ch.name || '')) {
+              ch.visible = false;
+            }
+          });
+          const outerGeo = new THREE.CylinderGeometry(0.011, 0.011, 1, 10);
+          outerGeo.translate(0, 0.5, 0);
+          const innerGeo = new THREE.CylinderGeometry(0.006, 0.006, 1, 10);
+          innerGeo.translate(0, 0.5, 0);
+          const outerMat = new THREE.MeshStandardMaterial({ color: 0x181a1e, roughness: 0.45, metalness: 0.35 });
+          const innerMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.22, metalness: 0.85 });
+          const trunkW = combined.max.z - combined.min.z;
+          const sideZ = Math.min(trunkW * 0.41, 0.62);
+          const struts = [];
+          [-1, 1].forEach(side => {
+            const bodyPos = new THREE.Vector3(combined.max.x - 0.64, combined.max.y - 0.36, side * sideZ);
+            const lidLocal = new THREE.Vector3(combined.max.x - 0.44, combined.max.y - 0.14, side * (sideZ - 0.02)).sub(pivot.position);
+            const outer = new THREE.Mesh(outerGeo, outerMat);
+            const inner = new THREE.Mesh(innerGeo, innerMat);
+            clone.add(outer);
+            clone.add(inner);
+            struts.push({ bodyPos, lidLocal, outer, inner });
+          });
+          parts.trunk.struts = struts;
+          updateTeslaTrunkStruts(parts.trunk);
+        }
       });
 
       parent.userData.teslaParts = parts;
+    }
+
+    const _strutUp = new THREE.Vector3(0, 1, 0);
+    const _strutLidPos = new THREE.Vector3();
+    const _strutDir = new THREE.Vector3();
+    function updateTeslaTrunkStruts(trunkPart) {
+      if (!trunkPart || !trunkPart.struts) return;
+      const show = trunkPart.current > 0.025;
+      const ang = trunkPart.pivot.rotation.z;
+      const cosA = Math.cos(ang), sinA = Math.sin(ang);
+      const px = trunkPart.pivot.position.x, py = trunkPart.pivot.position.y, pz = trunkPart.pivot.position.z;
+      for (let i = 0; i < trunkPart.struts.length; i++) {
+        const s = trunkPart.struts[i];
+        s.outer.visible = show;
+        s.inner.visible = show;
+        if (!show) continue;
+        const lx = s.lidLocal.x, ly = s.lidLocal.y, lz = s.lidLocal.z;
+        _strutLidPos.set(px + lx * cosA - ly * sinA, py + lx * sinA + ly * cosA, pz + lz);
+        _strutDir.subVectors(_strutLidPos, s.bodyPos);
+        const dist = _strutDir.length();
+        if (dist < 0.02) continue;
+        _strutDir.divideScalar(dist);
+        s.outer.position.copy(s.bodyPos);
+        s.outer.quaternion.setFromUnitVectors(_strutUp, _strutDir);
+        s.outer.scale.set(1, Math.min(dist * 0.62, 0.36), 1);
+        s.inner.position.copy(s.bodyPos).addScaledVector(_strutDir, dist * 0.42);
+        s.inner.quaternion.setFromUnitVectors(_strutUp, _strutDir);
+        s.inner.scale.set(1, dist * 0.58, 1);
+      }
     }
 
     function updateTeslaDoorsAnim(dt) {
@@ -3664,6 +3735,7 @@
             p.current += diff * Math.min(1, dt * 6.5);
             if (Math.abs(target - p.current) <= 0.003) p.current = target;
             p.pivot.rotation[p.axis] = p.openAngle * p.current;
+            if (key === 'trunk') updateTeslaTrunkStruts(p);
             anyMoved = true;
           }
         }

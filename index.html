@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.19" />
+  <meta name="app-version" content="v1.29.20" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -427,7 +427,7 @@
       <div class="leading-tight">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.19</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.20</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -996,7 +996,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.19</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.20</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1017,7 +1017,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.19';
+    const APP_VERSION = 'v1.29.20';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -3450,14 +3450,15 @@
             tintedGlassMat.userData.maxEnvIntensity = 0.72;
 
             const rearRedMat = new THREE.MeshPhysicalMaterial({
-              color: 0xa80f18,
-              emissive: 0x420408,
-              emissiveIntensity: 0.38,
-              roughness: 0.14,
-              metalness: 0.12,
-              clearcoat: 1.0
+              color: 0x62050a,
+              emissive: 0x160102,
+              emissiveIntensity: 0.16,
+              roughness: 0.08,
+              metalness: 0.18,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.03
             });
-            rearRedMat.userData.maxEnvIntensity = 0.55;
+            rearRedMat.userData.maxEnvIntensity = 0.62;
 
             const headLightMat = new THREE.MeshPhysicalMaterial({
               color: 0xe6eff8,
@@ -3478,6 +3479,50 @@
             const roofRe = /roof|top.?panel|a.?pillar|b.?pillar|c.?pillar|pillar|mirror|antenna|fin|spoiler|rail|rack|window.?trim|frame/i;
             const trimRe = /plastic|trim|black|dark|matte|arch|cladding|skid|lower|vent|wiper|diffuser|under|bottom|shadow|mud|fender.?flare|sill|rocker|interior|seat|dash|carpet|steering/i;
 
+            // Hjälpare för att dela upp enskilda meshar per triangel i bilens lokala koordinatsystem (t.ex. svart kontrasttak, A-stolpar, speglar & vit grillram)
+            const splitMeshTrianglesByZone = (mesh, invWrapper, baseMat, altMat, predicate) => {
+              const geo = mesh.geometry;
+              if (!geo || !geo.attributes || !geo.attributes.position) return false;
+              const pos = geo.attributes.position;
+              const idxAttr = geo.index;
+              const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(pos.count / 3);
+              if (triCount <= 0) return false;
+              const toWrap = new THREE.Matrix4().multiplyMatrices(invWrapper, mesh.matrixWorld);
+              const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), c = new THREE.Vector3();
+              const baseIdx = [];
+              const altIdx = [];
+              for (let t = 0; t < triCount; t++) {
+                const i0 = idxAttr ? idxAttr.getX(t * 3) : t * 3;
+                const i1 = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
+                const i2 = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
+                v0.fromBufferAttribute(pos, i0).applyMatrix4(toWrap);
+                v1.fromBufferAttribute(pos, i1).applyMatrix4(toWrap);
+                v2.fromBufferAttribute(pos, i2).applyMatrix4(toWrap);
+                c.set((v0.x + v1.x + v2.x) / 3, (v0.y + v1.y + v2.y) / 3, (v0.z + v1.z + v2.z) / 3);
+                if (predicate(c)) {
+                  altIdx.push(i0, i1, i2);
+                } else {
+                  baseIdx.push(i0, i1, i2);
+                }
+              }
+              if (altIdx.length === 0) return false;
+              if (baseIdx.length === 0) {
+                mesh.material = altMat;
+                return true;
+              }
+              const newGeo = geo.clone();
+              const combinedIdx = baseIdx.concat(altIdx);
+              newGeo.setIndex(combinedIdx);
+              newGeo.clearGroups();
+              newGeo.addGroup(0, baseIdx.length, 0);
+              newGeo.addGroup(baseIdx.length, altIdx.length, 1);
+              mesh.geometry = newGeo;
+              mesh.material = [baseMat, altMat];
+              return true;
+            };
+
+            const invWrapper = new THREE.Matrix4().copy(wrapper.matrixWorld).invert();
+
             root.traverse(child => {
               if (!child.isMesh || !child.material) return;
               const mats = Array.isArray(child.material) ? child.material : [child.material];
@@ -3488,11 +3533,12 @@
               const meshName = child.name || '';
 
               const inWheelZone = mBox.max.y < 0.78 && Math.abs(mCenter.z) > 0.48 && (Math.abs(mCenter.x - 1.35) < 0.50 || Math.abs(mCenter.x + 1.35) < 0.50);
-              const inRoofZone = mBox.min.y > 1.26 && mSize.y < 0.46 && Math.max(mSize.x, mSize.z) > 0.25;
-              const inSpoilerZone = mCenter.x < -1.35 && mBox.min.y > 1.26 && mSize.z > 0.70 && mSize.y < 0.38;
-              const inMirrorZone = Math.abs(mCenter.z) > 0.72 && mCenter.y > 0.85 && mCenter.y < 1.30 && mCenter.x > 0.05 && mCenter.x < 1.25 && maxDim < 0.50;
-              const inTailZone = mCenter.x < -1.55 && mCenter.y > 0.72 && mCenter.y < 1.52 && (Math.abs(mCenter.z) > 0.48 || mSize.z > 1.25) && mSize.x < 0.75;
+              const inRoofZone = mBox.min.y > 1.28 && mSize.y < 0.46 && Math.max(mSize.x, mSize.z) > 0.20;
+              const inSpoilerZone = mCenter.x < -1.30 && mBox.min.y > 1.28 && mSize.z > 0.65 && mSize.y < 0.40;
+              const inMirrorZone = Math.abs(mCenter.z) > 0.72 && mCenter.y > 0.88 && mCenter.y < 1.30 && mCenter.x > 0.05 && mCenter.x < 1.15 && maxDim < 0.52;
+              const inTailZone = mCenter.x < -1.55 && mCenter.y > 0.74 && mCenter.y < 1.52 && (Math.abs(mCenter.z) > 0.54 || mSize.z > 1.25) && mSize.x < 0.75 && maxDim > 0.16;
               const inHeadZone = mCenter.x > 1.72 && mCenter.y > 0.62 && mCenter.y < 1.05 && (Math.abs(mCenter.z) > 0.48 || mSize.z > 1.25) && maxDim < 0.72;
+              const inFrontGrilleRim = mCenter.x > 1.88 && mCenter.y > 0.63 && mCenter.y < 0.94 && Math.abs(mCenter.z) < 0.56 && mSize.y < 0.36 && mSize.x < 0.35;
               const inLowerTrimZone = mBox.max.y < 0.46 && !inWheelZone;
               const inWiperZone = mCenter.x < -1.90 && mCenter.y > 0.96 && mCenter.y < 1.28 && Math.abs(mCenter.z) < 0.40 && maxDim < 0.52;
 
@@ -3507,8 +3553,8 @@
                   else child.material = target;
                 };
 
-                // 1) Bakljus & framlyktor först (även om linsen är transparent/glas)
-                if (tailRe.test(combined) || (inTailZone && !/bumper|trunk|door|body|glass.?rear|rear.?window/i.test(combined))) {
+                // 1) Bakljus & framlyktor först (exkluderar små emblem på bakluckan)
+                if ((tailRe.test(combined) && !badgeRe.test(combined)) || (inTailZone && !/bumper|trunk|door|body|glass.?rear|rear.?window|badge|emblem|logo/i.test(combined))) {
                   assignMat(rearRedMat);
                   return;
                 }
@@ -3536,8 +3582,8 @@
                   assignMat(glossBlackMat);
                   return;
                 }
-                // 5) Frontgrill -> vit (helelektrisk EX40-look)
-                if (grilleRe.test(combined) && mCenter.y > 0.42) {
+                // 5) Frontgrill & övre grillram -> vit (ren helelektrisk EX40-look utan tjock svart ram)
+                if ((grilleRe.test(combined) && mCenter.y > 0.46) || inFrontGrilleRim) {
                   assignMat(crystalWhiteMat);
                   return;
                 }
@@ -3554,6 +3600,25 @@
                 // 8) Övrig kaross -> Volvo Crystal White
                 assignMat(crystalWhiteMat);
               });
+
+              // Triangel-baserad uppdelning för sammanslagna meshar i ex40.glb:
+              // A) Gör kontrasttak, A-stolpar, bakspoiler, hajfena & utskjutande backspegelkåpor blanksvarta på kaross-meshen
+              if (!Array.isArray(child.material) && child.material === crystalWhiteMat && maxDim > 0.45) {
+                splitMeshTrianglesByZone(child, invWrapper, crystalWhiteMat, glossBlackMat, (p) => {
+                  const isRoofAndSpoiler = p.y > 1.335 && p.x < 0.72;
+                  const isAPillar = p.x >= 0.28 && p.x <= 1.06 && p.y > 1.06 && Math.abs(p.z) > 0.52;
+                  const isSideMirrorCap = Math.abs(p.z) > 0.865 && p.y > 0.94 && p.y < 1.25 && p.x > 0.14 && p.x < 0.84;
+                  return isRoofAndSpoiler || isAPillar || isSideMirrorCap;
+                });
+              }
+              // B) Gör övre/sidoramen runt den vita grillen vit om den sitter ihop med svarta plastdetaljer i fronten
+              if (!Array.isArray(child.material) && (child.material === matteTrimMat || child.material === glossBlackMat) && mBox.max.x > 1.94 && !badgeRe.test(meshName)) {
+                splitMeshTrianglesByZone(child, invWrapper, child.material, crystalWhiteMat, (p) => {
+                  const isUpperGrilleRing = p.x > 1.95 && p.y > 0.66 && p.y < 0.93 && Math.abs(p.z) < 0.54;
+                  const isCenterEmblem = Math.hypot(p.y - 0.77, p.z) < 0.13;
+                  return isUpperGrilleRing && !isCenterEmblem;
+                });
+              }
             });
 
             ex40GlbTemplate = wrapper;

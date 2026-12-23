@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.75" />
+  <meta name="app-version" content="v1.30.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1293,7 +1293,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.75';
+    const APP_VERSION = 'v1.30.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4339,70 +4339,74 @@
     const teslaGlbWaiters = [];
     const TESLA_DOOR_KEYS = ['frunk', 'trunk', 'doorFL', 'doorFR', 'doorRL', 'doorRR'];
     let teslaScreenTexCache = null;
+    let teslaScreenImgStatus = 'idle'; // 'idle' | 'loading' | 'loaded' | 'failed'
+    const teslaScreenMaterials = new Set();
 
-    function createTeslaInteriorScreenMesh(carId) {
+    function ensureTeslaScreenTexture() {
       if (!teslaScreenTexCache) {
+        // Diskret reservtextur medan tesla_screen.png laddas (eller i förhandsvisning utan GitHub-filer)
         teslaScreenTexCache = createTexture((ctx, s) => {
-          ctx.fillStyle = '#eceef1';
+          ctx.fillStyle = '#0c0e12';
           ctx.fillRect(0, 0, s, s);
-          // Karta till höger
-          ctx.fillStyle = '#e2e6eb';
-          ctx.fillRect(s * 0.68, 0, s * 0.32, s);
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 6;
+          ctx.fillStyle = '#f3f4f6';
           ctx.beginPath();
-          ctx.moveTo(s * 0.72, 0); ctx.lineTo(s * 0.85, s);
-          ctx.moveTo(s * 0.68, s * 0.42); ctx.lineTo(s, s * 0.36);
-          ctx.stroke();
-          // Topprad (P R N D + batteri + klocka)
+          ctx.roundRect(14, 14, s - 28, s - 28, 16);
+          ctx.fill();
+          ctx.fillStyle = '#0b0d11';
+          ctx.fillRect(14, s * 0.86, s - 28, s * 0.14 - 14);
           ctx.fillStyle = '#374151';
           ctx.font = 'bold 18px Inter, sans-serif';
-          ctx.fillText('P R N D   CHILL   82%', 22, 34);
-          // Bilsiluett i mitten
-          ctx.fillStyle = '#cfd5dc';
-          ctx.beginPath();
-          ctx.ellipse(s * 0.44, s * 0.56, s * 0.24, s * 0.08, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#f8fafc';
-          ctx.beginPath();
-          ctx.roundRect(s * 0.23, s * 0.40, s * 0.42, s * 0.16, 26);
-          ctx.fill();
-          ctx.fillStyle = '#1f2937';
-          ctx.beginPath();
-          ctx.roundRect(s * 0.32, s * 0.35, s * 0.22, s * 0.08, 14);
-          ctx.fill();
-          // Etiketter för Open Frunk / Open Trunk
-          ctx.fillStyle = '#4b5563';
-          ctx.font = '600 16px Inter, sans-serif';
-          ctx.fillText('Open Frunk', s * 0.18, s * 0.30);
-          ctx.fillText('Open Trunk', s * 0.60, s * 0.30);
-          // Svart docka längst ned med röd YouTube-ikon
-          ctx.fillStyle = '#0d1015';
-          ctx.fillRect(0, s * 0.84, s, s * 0.16);
-          ctx.fillStyle = '#ef4444';
-          ctx.beginPath();
-          ctx.arc(s * 0.46, s * 0.92, 16, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.moveTo(s * 0.445, s * 0.895);
-          ctx.lineTo(s * 0.445, s * 0.945);
-          ctx.lineTo(s * 0.49, s * 0.92);
-          ctx.closePath();
-          ctx.fill();
+          ctx.fillText('P R N D   90%   Easy Entry', 34, 48);
         }, 512, 1, 1, true);
       }
+
+      if (teslaScreenImgStatus === 'idle') {
+        teslaScreenImgStatus = 'loading';
+        const loader = new THREE.TextureLoader();
+        const applyLoadedTex = (tex) => {
+          tex.encoding = THREE.sRGBEncoding;
+          tex.anisotropy = renderer && renderer.capabilities ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+          tex.needsUpdate = true;
+          teslaScreenTexCache = tex;
+          teslaScreenImgStatus = 'loaded';
+          teslaScreenMaterials.forEach(mat => {
+            mat.map = tex;
+            mat.needsUpdate = true;
+          });
+        };
+        loader.load(
+          './tesla_screen.png?v=' + encodeURIComponent(APP_VERSION),
+          applyLoadedTex,
+          undefined,
+          () => {
+            loader.load(
+              './tesla_screen.jpg?v=' + encodeURIComponent(APP_VERSION),
+              applyLoadedTex,
+              undefined,
+              () => { teslaScreenImgStatus = 'failed'; }
+            );
+          }
+        );
+      }
+      return teslaScreenTexCache;
+    }
+
+    function createTeslaInteriorScreenMesh(carId) {
+      const scrTex = ensureTeslaScreenTexture();
       const scrGrp = new THREE.Group();
-      scrGrp.position.set(0.46, 1.07, 0.0);
+      // Flyttad 2 cm åt vänster (mot förarsidan -Z) för exakt linjering mot mittkonsolen
+      scrGrp.position.set(0.46, 1.07, -0.02);
       scrGrp.rotation.z = -0.16;
-      const bezel = makeBox(0.016, 0.235, 0.375, new THREE.MeshStandardMaterial({ color: 0x0b0d11, roughness: 0.25 }), 0, -0.117, 0, false, false);
-      const face = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.355, 0.215),
-        new THREE.MeshBasicMaterial({ map: teslaScreenTexCache })
-      );
+
+      // Tunn svart baksida/chassi bakom 16:10-skärmen (tesla_screen.png har redan egen svart ram)
+      const backing = makeBox(0.012, 0.236, 0.376, new THREE.MeshStandardMaterial({ color: 0x0b0d11, roughness: 0.28, metalness: 0.2 }), 0.002, -0.118, 0, false, false);
+      const faceMat = new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false });
+      teslaScreenMaterials.add(faceMat);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.376, 0.236), faceMat);
       face.rotation.y = -Math.PI / 2;
-      face.position.set(-0.010, 0, 0);
-      scrGrp.add(bezel);
+      face.position.set(-0.006, 0, 0);
+
+      scrGrp.add(backing);
       scrGrp.add(face);
       scrGrp.traverse(ch => {
         if (ch.isMesh) {

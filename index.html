@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.55" />
+  <meta name="app-version" content="v1.29.56" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1046,7 +1046,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.55';
+    const APP_VERSION = 'v1.29.56';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -2473,10 +2473,10 @@
       buildWallWithOpenings(houseGroup, 3.98, 9.40 - seal, 3.98, 10.47 + seal, iwt, wh, fy, MATS.intWall, [
         { type: 'door', pos: 9.935 - (9.40 - seal), w: 0.80, h: 2.10, sill: 0, hinge: 'start', swing: -1, doorId: 'door-wc', doorName: 'Innerdörr Lilla WC' }
       ]);
-      // 1/2-Rum 1 (9x21V inåt) & 1/2-Rum 2 (9x21H inåt)
+      // 1/2-Rum 1 (9x21V inåt) & 1/2-Rum 2 (9x21H inåt) – 20 cm närmare varandra
       buildWallWithOpenings(houseGroup, 9.55, 7.50 + wt - seal, 9.55, 12.60 - wt + seal, iwt, wh, fy, MATS.intWall, [
-        { type: 'door', pos: 9.35 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-rum1', doorName: 'Innerdörr 1/2-Rum 1' },
-        { type: 'door', pos: 10.75 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'start', swing: 1, doorId: 'door-rum2', doorName: 'Innerdörr 1/2-Rum 2' }
+        { type: 'door', pos: 9.45 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-rum1', doorName: 'Innerdörr 1/2-Rum 1' },
+        { type: 'door', pos: 10.65 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'start', swing: 1, doorId: 'door-rum2', doorName: 'Innerdörr 1/2-Rum 2' }
       ]);
       buildWallWithOpenings(houseGroup, 9.55 - seal, 10.05, 12.50 - wt + seal, 10.05, iwt, wh, fy, MATS.intWall, []);
 
@@ -3134,8 +3134,8 @@
       addDoorSwingArc(doorsGroup, 2.61, 10.13, 0.90, 0, Math.PI / 2);             // WC/Dusch (9x21V utåt i hallen)
       addDoorSwingArc(doorsGroup, 2.61, 12.20, 0.90, 0, Math.PI / 2);             // Tvätt (9x21V utåt i hallen)
       addDoorSwingArc(doorsGroup, 3.98, 9.535, 0.80, Math.PI, Math.PI * 1.5);     // Lilla WC (8x21V utåt i hallen)
-      addDoorSwingArc(doorsGroup, 9.55, 9.80, 0.90, 0, Math.PI / 2);              // 1/2-Rum 1 (inåt)
-      addDoorSwingArc(doorsGroup, 9.55, 10.30, 0.90, -Math.PI / 2, 0);            // 1/2-Rum 2 (inåt)
+      addDoorSwingArc(doorsGroup, 9.55, 9.90, 0.90, 0, Math.PI / 2);              // 1/2-Rum 1 (inåt)
+      addDoorSwingArc(doorsGroup, 9.55, 10.20, 0.90, -Math.PI / 2, 0);            // 1/2-Rum 2 (inåt)
       addDoorSwingArc(doorsGroup, 4.15, 13.00, 1.00, Math.PI, Math.PI * 1.5);     // Ytterdörr (10x21/H utåt)
 
       // 7) Sadeltak + osynligt skuggtak (när taket är dolt, så solen aldrig överexponerar insidan) + mjuka osynliga taklampor i alla rum
@@ -3286,6 +3286,19 @@
       addSphericalOrb('sovrum1', sr1X, sr1ShadeY, sr1Z, 0.048, 0.12, 0.30, true);
 
       // 4) Övriga rum utan takarmatur + uteförråd: egen sfärisk ljuskälla med rumsbegränsad räckvidd
+      [
+        ['bad',    1.44,  ceilY - 0.14,  9.66, 0.88, 3.0],
+        ['wc',     4.78,  ceilY - 0.14,  9.94, 0.68, 2.3],
+        ['tvatt',  1.44,  ceilY - 0.14, 11.75, 0.88, 3.0],
+        ['entre',  3.65,  ceilY - 0.14, 11.62, 0.88, 3.3],
+        ['rum1',  10.95,  ceilY - 0.14,  8.92, 0.92, 3.5],
+        ['rum2',  10.95,  ceilY - 0.14, 11.18, 0.92, 3.5],
+        ['forrad',13.05,  2.05,         -0.10, 0.85, 3.2]
+      ].forEach(([lid, lx, ly, lz, inten, dist]) => {
+        addRoomPointLight(lid, lx, ly, lz, inten, dist, false);
+        addSphericalOrb(lid, lx, ly, lz, 0.085, 0.22, 0.34, false);
+      });
+
       // Rendera alla yttre fönsterspröjs i en enda InstancedMesh för skarp detaljrikedom & hög FPS
       const outMuntins = houseGroup.userData.muntins && houseGroup.userData.muntins.out;
       if (outMuntins && outMuntins.length > 0) {
@@ -4952,24 +4965,30 @@
         curb.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
         scene.add(curb);
       });
-
-      // Hus 178:s eget uteförråd (4,9 m² – Ritning 23127-5) med ihålig insida, avtagbart tak & öppningsbar dörr
-      shedRoofGroup = new THREE.Group();
-      buildOwnShed(houseGroup, shedRoofGroup, 13.05, 0, -0.10, -Math.PI / 2);
-      scene.add(shedRoofGroup);
-
-      // Robotgräsklippare + laddstation på din gräsmatta
-      buildRoboticMower(scene);
-
-      // Gröna häckar ca 50 cm innanför tomtgränserna på tomt 178 – använder ./hedge.glb (med fallback-boxar om filen saknas)
+      // Gröna häckar ca 50 cm innanför tomtgränserna på tomt 178 med rundat NV-hörn – använder ./hedge.glb (med fallback-boxar om filen saknas)
       const plotHedgeGroup = new THREE.Group();
-      plotHedgeGroup.add(makeBox(0.65, 1.15, 28.55, MATS.hedge, -1.40, 0, 2.175));
-      plotHedgeGroup.add(makeBox(16.10, 1.15, 0.65, MATS.hedge, 6.65, 0, -12.10));
+      const hCornerR = 0.85;
+      plotHedgeGroup.add(makeBox(0.65, 1.15, 27.70, MATS.hedge, -1.40, 0, 2.60));
+      plotHedgeGroup.add(makeBox(15.25, 1.15, 0.65, MATS.hedge, 7.075, 0, -12.10));
+      for (let i = 0; i < 4; i++) {
+        const a = Math.PI + ((i + 0.5) / 4) * (Math.PI / 2);
+        const cx = -1.40 + hCornerR + Math.cos(a) * hCornerR;
+        const cz = -12.10 + hCornerR + Math.sin(a) * hCornerR;
+        const seg = makeBox(0.50, 1.15, 0.65, MATS.hedge, cx, 0, cz);
+        seg.rotation.y = -(a + Math.PI / 2);
+        plotHedgeGroup.add(seg);
+      }
       scene.add(plotHedgeGroup);
       loadPlotHedgeGlb(plotHedgeGroup);
 
       // Vitt trästaket mellan din tomt (178) och grannens tomt (177) – närmare hus 177 (X = 15.2)
       buildWhiteFence(scene, 15.2, -12.8, 17.8);
+
+      // Hus 178:s eget uteförråd (öppningsbar dörr + avtagbart tak) & robotgräsklippare med laddstation
+      shedRoofGroup = new THREE.Group();
+      buildOwnShed(scene, shedRoofGroup, 13.05, 0, -0.10, -Math.PI / 2);
+      scene.add(shedRoofGroup);
+      buildRoboticMower(scene);
 
       // --- KVARTERET: GATOR & GRANNAR (Exakt enligt Situationsplan 1_2.pdf) ---
       neighborsGroup = new THREE.Group();
@@ -5119,24 +5138,39 @@
             const addHedgeRun = (x1, z1, x2, z2) => {
               const dx = x2 - x1, dz = z2 - z1;
               const totalLen = Math.hypot(dx, dz);
-              const baseAngle = -Math.atan2(dz, dx);
-              const count = Math.max(1, Math.round(totalLen / Math.max(0.30, segLen * 0.72)));
-              const step = totalLen / count;
-              const sx = (step / segLen) * 1.24;
+              if (totalLen < 0.05) return;
+              const count = Math.max(1, Math.ceil(totalLen / (segLen * 0.88)));
+              const stepLen = totalLen / count;
+              const sx = (stepLen / segLen) * 1.14;
+              const rotY = -Math.atan2(dz, dx);
               const dummy = new THREE.Object3D();
               for (let i = 0; i < count; i++) {
                 const t = (i + 0.5) / count;
                 dummy.position.set(x1 + dx * t, -0.02, z1 + dz * t);
-                // Vänd varannan sektion 180° för ett naturligt, mindre repetitivt uttryck
-                dummy.rotation.set(0, baseAngle + (i % 2 === 1 ? Math.PI : 0), 0);
+                dummy.rotation.set(0, rotY, 0);
                 dummy.scale.set(sx, 1, depthScale);
                 dummy.updateMatrix();
                 placements.push(dummy.matrix.clone());
               }
             };
-            // Västra & norra häcken ca 50 cm innanför tomtgränsen (X = -1.40, Z = -12.10)
-            addHedgeRun(-1.40, -12.10, -1.40, 16.45);
-            addHedgeRun(-1.40, -12.10, 14.70, -12.10);
+            // Västra & norra häcken ca 50 cm innanför tomtgränsen (X = -1.40, Z = -12.10) med rundat NV-hörn
+            const hRad = 0.85;
+            addHedgeRun(-1.40, -12.10 + hRad, -1.40, 16.45);
+            addHedgeRun(-1.40 + hRad, -12.10, 14.70, -12.10);
+            const cornerDummy = new THREE.Object3D();
+            const cornerSteps = 4;
+            const arcStepLen = (Math.PI * 0.5 * hRad) / cornerSteps;
+            const cornerSx = (arcStepLen / segLen) * 1.38;
+            for (let i = 0; i < cornerSteps; i++) {
+              const a = Math.PI + ((i + 0.5) / cornerSteps) * (Math.PI / 2);
+              const cx = -1.40 + hRad + Math.cos(a) * hRad;
+              const cz = -12.10 + hRad + Math.sin(a) * hRad;
+              cornerDummy.position.set(cx, -0.02, cz);
+              cornerDummy.rotation.set(0, -(a + Math.PI / 2), 0);
+              cornerDummy.scale.set(cornerSx, 1, depthScale);
+              cornerDummy.updateMatrix();
+              placements.push(cornerDummy.matrix.clone());
+            }
 
             // Samla alla submeshar i hedge.glb och bygg en InstancedMesh per mesh
             const invWrap = new THREE.Matrix4().copy(wrapper.matrixWorld).invert();
@@ -7866,9 +7900,9 @@
       [5.53, 9.40, 5.63, 12.288, 0, 2.6],       // TV-vägg / entrévägg
       [3.93, 9.40, 4.03, 9.535, 0, 2.6],        // Lilla WC väst N
       [3.93, 10.335, 4.03, 10.47, 0, 2.6],      // Lilla WC väst S
-      [9.50, 7.812, 9.60, 8.90, 0, 2.6],        // 1/2-Rum 1 vägg N
-      [9.50, 9.80, 9.60, 10.30, 0, 2.6],        // 1/2-Rum 1/2 mittpelare
-      [9.50, 11.20, 9.60, 12.288, 0, 2.6],      // 1/2-Rum 2 vägg S
+      [9.50, 7.812, 9.60, 9.00, 0, 2.6],        // 1/2-Rum 1 vägg N
+      [9.50, 9.90, 9.60, 10.20, 0, 2.6],        // 1/2-Rum 1/2 mittpelare
+      [9.50, 11.10, 9.60, 12.288, 0, 2.6],      // 1/2-Rum 2 vägg S
       [9.55, 10.00, 12.188, 10.10, 0, 2.6],     // Skiljevägg 1/2-Rum 1 & 2
       // Fast inredning: Kök (öppet ovanför bänkskivan vid 0.90 m), garderober & våtrum
       [0.312, 4.00, 0.92, 4.50, 0, 2.5],        // Högskåp Ugn/Mikro

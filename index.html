@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.69" />
+  <meta name="app-version" content="v1.29.70" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1096,7 +1096,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.69';
+    const APP_VERSION = 'v1.29.70';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -3076,7 +3076,7 @@
         houseGroup.add(pl);
       });
       // IKEA DYKARKLOCKA / HAVSDJUP taklampa i vardagsrummet (Ø 40 cm, höjd 33 cm, vitlaserad ekfaner, svart takkopp & sladd)
-      const lrX = 6.85, lrZ = 10.25;
+      const lrX = 7.55, lrZ = 10.05;
       const havsdjupBlack = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.42, metalness: 0.18 });
       const dykOakA = new THREE.MeshStandardMaterial({ color: 0xd9be9c, roughness: 0.58, metalness: 0.02, side: THREE.DoubleSide });
       const dykOakB = new THREE.MeshStandardMaterial({ color: 0xcfb18d, roughness: 0.60, metalness: 0.02, side: THREE.DoubleSide });
@@ -3435,39 +3435,72 @@
       scene.add(doorsGroup);
     }
 
-    // Tesla Wall Connector Gen 3 (345 x 155 x 110 mm) – laddbox på väggen + separat dynamisk kabelgrupp
+    // Tesla Wall Connector Gen 3 monterad på södra fasaden vid parkeringen
     function buildTeslaWallConnector(parent, x, y, z) {
-      const grp = new THREE.Group();
-      const whiteGlass = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.14, metalness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.06 });
-      const backBody   = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.5 });
-      const greenLED   = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-
-      grp.add(makeBox(0.145, 0.335, 0.075, backBody, x, y, z + 0.04));
-      grp.add(makeBox(0.155, 0.345, 0.032, whiteGlass, x, y - 0.005, z + 0.095));
-      grp.add(makeBox(0.014, 0.085, 0.008, greenLED, x, y + 0.09, z + 0.114, false, false));
-      parent.add(grp);
+      const wg = new THREE.Group();
+      wg.position.set(x, y, z);
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.45, metalness: 0.2 });
+      const frontMat = new THREE.MeshPhysicalMaterial({ color: 0xf7f8fa, roughness: 0.12, metalness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.04 });
+      const ledMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+      wg.add(makeRoundedBox(0.155, 0.345, 0.082, bodyMat, 0, -0.172, 0.042, 0.016));
+      wg.add(makeRoundedBox(0.150, 0.335, 0.018, frontMat, 0, -0.168, 0.084, 0.012));
+      wg.add(makeBox(0.012, 0.055, 0.008, ledMat, 0, 0.055, 0.094, false, false));
+      parent.add(wg);
 
       chargerCableGroup = new THREE.Group();
       parent.add(chargerCableGroup);
     }
 
-    // Beräkna laddportens exakta världskoordinat på markerad elbil (Tesla / Volvo EX40)
+    // Beräkna elbilens laddport i världskoordinater (vänster bakskärm)
     function getCarChargePortWorld(car) {
       const rot = THREE.MathUtils.degToRad(car.rot || 0);
+      const isVolvo = car.type === 'volvoex40';
+      const lx = isVolvo ? -1.58 : -1.78;
+      const ly = isVolvo ? 0.88 : 0.86;
+      const lz = isVolvo ? -0.91 : -0.94;
       const cosR = Math.cos(rot), sinR = Math.sin(rot);
-      const isTesla = car.type === 'teslay';
-      const lx = isTesla ? -2.06 : -1.62;
-      const ly = isTesla ? 1.03 : 0.96;
-      const lz = isTesla ? -0.82 : -0.88;
-      const baseY = getGroundHeightAt(car.x, car.z) + 0.015;
       return {
         x: car.x + lx * cosR + lz * sinR,
-        y: baseY + ly,
+        y: getGroundHeightAt(car.x, car.z) + ly,
         z: car.z - lx * sinR + lz * cosR,
         outX: -sinR,
         outZ: -cosR,
         rot
       };
+    }
+
+    // Beräkna lokal markyta för laddsladdar så kablar aldrig skär igenom marksten, asfalt eller gräs
+    function getCableGroundY(x, z) {
+      const base = getGroundHeightAt(x, z);
+      if (x >= -1.2 && x <= 15.2 && z >= 12.5 && z <= 18.9) {
+        return Math.max(base, 0.052);
+      }
+      return Math.max(base, 0.025);
+    }
+
+    // Bygg en markkollisionssäker laddkabel vars mittlinje och geometri aldrig går under marknivån
+    function buildGroundSafeCableTube(rawPts, radius, mat) {
+      const prelim = new THREE.CatmullRomCurve3(rawPts, false, 'centripetal', 0.5);
+      const samples = prelim.getPoints(28);
+      for (let i = 1; i < samples.length - 1; i++) {
+        const pt = samples[i];
+        const minY = getCableGroundY(pt.x, pt.z) + radius + 0.010;
+        if (pt.y < minY) pt.y = minY;
+      }
+      const safeCurve = new THREE.CatmullRomCurve3(samples, false, 'centripetal', 0.5);
+      const geo = new THREE.TubeGeometry(safeCurve, 34, radius, 7, false);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const minVertY = getCableGroundY(vx, vz) + 0.004;
+        if (vy < minVertY) pos.setY(i, minVertY);
+      }
+      pos.needsUpdate = true;
+      const tube = new THREE.Mesh(geo, mat);
+      tube.castShadow = true;
+      return tube;
     }
 
     function updateChargerCable() {
@@ -3497,19 +3530,20 @@
       }
 
       const port = getCarChargePortWorld(car);
-      const groundY = Math.min(getGroundHeightAt(sx, sz + 1.2), getGroundHeightAt(port.x, port.z)) + 0.03;
       const midX = (sx + port.x) * 0.5;
       const midZ = (sz + port.z) * 0.5;
-      const curve = new THREE.CatmullRomCurve3([
+      const p2x = THREE.MathUtils.lerp(sx, midX, 0.55);
+      const p2z = THREE.MathUtils.lerp(sz + 0.4, midZ, 0.55);
+      const p3x = THREE.MathUtils.lerp(midX, port.x + port.outX * 0.28, 0.65);
+      const p3z = THREE.MathUtils.lerp(midZ, port.z + port.outZ * 0.28, 0.65);
+      const tube = buildGroundSafeCableTube([
         new THREE.Vector3(sx, sy, sz),
-        new THREE.Vector3(sx, sy - 0.52, sz + 0.22),
-        new THREE.Vector3(THREE.MathUtils.lerp(sx, midX, 0.55), groundY + 0.08, THREE.MathUtils.lerp(sz + 0.4, midZ, 0.55)),
-        new THREE.Vector3(THREE.MathUtils.lerp(midX, port.x + port.outX * 0.28, 0.65), groundY + 0.14, THREE.MathUtils.lerp(midZ, port.z + port.outZ * 0.28, 0.65)),
+        new THREE.Vector3(sx, Math.max(getCableGroundY(sx, sz + 0.22) + 0.06, sy - 0.52), sz + 0.22),
+        new THREE.Vector3(p2x, getCableGroundY(p2x, p2z) + 0.04, p2z),
+        new THREE.Vector3(p3x, getCableGroundY(p3x, p3z) + 0.06, p3z),
         new THREE.Vector3(port.x + port.outX * 0.18, port.y - 0.16, port.z + port.outZ * 0.18),
         new THREE.Vector3(port.x + port.outX * 0.04, port.y, port.z + port.outZ * 0.04)
-      ]);
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.011, 7, false), cableMat);
-      tube.castShadow = true;
+      ], 0.011, cableMat);
       chargerCableGroup.add(tube);
 
       const handle = new THREE.Group();
@@ -3565,20 +3599,21 @@
       const plugMat = new THREE.MeshStandardMaterial({ color: 0x2c3038, roughness: 0.45 });
       const port = getCarChargePortWorld(car);
       const sx = outPos.x, sy = outPos.y, sz = outPos.z + 0.055;
-      const groundY = Math.min(getGroundHeightAt(sx, sz + 1.2), getGroundHeightAt(port.x, port.z)) + 0.025;
       const midX = (sx + port.x) * 0.5;
       const midZ = (sz + port.z) * 0.5;
+      const p2x = THREE.MathUtils.lerp(sx, midX, 0.55);
+      const p2z = THREE.MathUtils.lerp(sz + 0.35, midZ, 0.55);
+      const p3x = THREE.MathUtils.lerp(midX, port.x + port.outX * 0.24, 0.65);
+      const p3z = THREE.MathUtils.lerp(midZ, port.z + port.outZ * 0.24, 0.65);
 
-      const curve = new THREE.CatmullRomCurve3([
+      const tube = buildGroundSafeCableTube([
         new THREE.Vector3(sx, sy, sz),
-        new THREE.Vector3(sx, sy - 0.35, sz + 0.16),
-        new THREE.Vector3(THREE.MathUtils.lerp(sx, midX, 0.55), groundY + 0.05, THREE.MathUtils.lerp(sz + 0.35, midZ, 0.55)),
-        new THREE.Vector3(THREE.MathUtils.lerp(midX, port.x + port.outX * 0.24, 0.65), groundY + 0.10, THREE.MathUtils.lerp(midZ, port.z + port.outZ * 0.24, 0.65)),
+        new THREE.Vector3(sx, Math.max(getCableGroundY(sx, sz + 0.16) + 0.05, sy - 0.35), sz + 0.16),
+        new THREE.Vector3(p2x, getCableGroundY(p2x, p2z) + 0.03, p2z),
+        new THREE.Vector3(p3x, getCableGroundY(p3x, p3z) + 0.05, p3z),
         new THREE.Vector3(port.x + port.outX * 0.14, port.y - 0.14, port.z + port.outZ * 0.14),
         new THREE.Vector3(port.x + port.outX * 0.04, port.y, port.z + port.outZ * 0.04)
-      ]);
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 26, 0.007, 6, false), slimCableMat);
-      tube.castShadow = true;
+      ], 0.007, slimCableMat);
       outletCableGroup.add(tube);
 
       outletCableGroup.add(makeBox(0.038, 0.038, 0.055, plugMat, sx, sy - 0.019, sz + 0.015, false, false));
@@ -4985,8 +5020,8 @@
 
     // Gemensam GLB-laddare för kombibilarna Volvo V60 (./v60_low.glb) och Mercedes Benz (./mercedes_low.glb)
     const customCarGlbCache = {
-      volvov60: { file: './v60_low.glb', targetLen: 4.76, template: null, status: 'idle', waiters: [] },
-      mercedes: { file: './mercedes_low.glb', targetLen: 4.82, template: null, status: 'idle', waiters: [] }
+      volvov60: { file: './v60_low.glb', targetLen: 4.76, rotYOffset: Math.PI, template: null, status: 'idle', waiters: [] },
+      mercedes: { file: './mercedes_low.glb', targetLen: 4.82, rotYOffset: 0, template: null, status: 'idle', waiters: [] }
     };
 
     function applyCustomCarGlb(type, car, parent) {
@@ -5052,6 +5087,10 @@
             const rawSize = rawBox.getSize(new THREE.Vector3());
             if (rawSize.z > rawSize.x) {
               root.rotation.y += Math.PI / 2;
+              wrapper.updateMatrixWorld(true);
+            }
+            if (entry.rotYOffset) {
+              root.rotation.y += entry.rotYOffset;
               wrapper.updateMatrixWorld(true);
             }
             const rotBox = new THREE.Box3().setFromObject(wrapper);
@@ -5608,32 +5647,36 @@
             root.position.y -= normBox.min.y;
             wrapper.updateMatrixWorld(true);
 
-            const segLen = Math.max(0.35, normSize.x);
-            const depthScale = normSize.z > 0.95 ? (0.72 / normSize.z) : (normSize.z < 0.35 ? (0.55 / normSize.z) : 1.0);
+            const segLen = Math.max(0.25, normSize.x);
+            const targetDepth = 0.65;
+            const depthScale = targetDepth / Math.max(0.15, normSize.z);
 
-            // Samla alla placeringar längs västra och norra tomtgränsen (tätt överlapp så inga mellanrum syns)
+            // Samla alla placeringar längs västra och norra tomtgränsen (tätt överlapp utan utstick i 90°-hörnet)
             const placements = [];
             const addHedgeRun = (x1, z1, x2, z2) => {
               const dx = x2 - x1, dz = z2 - z1;
               const totalLen = Math.hypot(dx, dz);
               if (totalLen < 0.05) return;
-              const count = Math.max(1, Math.ceil(totalLen / (segLen * 0.68)));
-              const stepLen = totalLen / count;
-              const sx = (stepLen / segLen) * 1.48;
+              const visualLen = Math.min(totalLen, segLen);
+              const innerSpan = Math.max(0, totalLen - visualLen);
+              const intervals = innerSpan > 0.01 ? Math.max(1, Math.ceil(innerSpan / (visualLen * 0.62))) : 0;
+              const count = intervals + 1;
+              const sx = visualLen / segLen;
               const rotY = -Math.atan2(dz, dx);
+              const ux = dx / totalLen, uz = dz / totalLen;
               const dummy = new THREE.Object3D();
               for (let i = 0; i < count; i++) {
-                const t = (i + 0.5) / count;
-                dummy.position.set(x1 + dx * t, -0.02, z1 + dz * t);
+                const dist = visualLen * 0.5 + (intervals > 0 ? (i / intervals) * innerSpan : 0);
+                dummy.position.set(x1 + ux * dist, -0.02, z1 + uz * dist);
                 dummy.rotation.set(0, rotY, 0);
                 dummy.scale.set(sx, 1, depthScale);
                 dummy.updateMatrix();
                 placements.push(dummy.matrix.clone());
               }
             };
-            // Västra & norra häcken ca 50 cm innanför tomtgränsen (X = -1.40, Z = -12.10) med helt tätt 90°-hörn
-            addHedgeRun(-1.40, -12.425, -1.40, 16.45);
-            addHedgeRun(-1.725, -12.10, 14.70, -12.10);
+            // Västra & norra häcken ca 50 cm innanför tomtgränsen (X = -1.40, Z = -12.10) med helt rent 90°-hörn
+            addHedgeRun(-1.40, -12.38, -1.40, 16.45);
+            addHedgeRun(-1.68, -12.10, 14.70, -12.10);
 
             // Samla alla submeshar i hedge.glb och cacha för snabb växling mellan Kvalitet och Prestanda
             const invWrap = new THREE.Matrix4().copy(wrapper.matrixWorld).invert();

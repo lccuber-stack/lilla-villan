@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.50" />
+  <meta name="app-version" content="v1.29.51" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1046,7 +1046,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.50';
+    const APP_VERSION = 'v1.29.51';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1074,7 +1074,7 @@
       { id: 'tvatt',      name: 'Tvätt',           area: '3,9 m²',  cx: 1.44,  cz: 11.75, camDist: 5.0, theta: 0.40, phi: 0.62 },
       { id: 'entre',      name: 'Entré',           area: '5,9 m²',  cx: 3.75,  cz: 11.62, camDist: 5.5, theta: 0.30, phi: 0.68 },
       { id: 'altan',      name: 'Uteplats',        area: 'Altan',   cx: 6.72,  cz: 5.32,  camDist: 9.0, theta: 0.70, phi: 0.85 },
-      { id: 'forrad',     name: 'Uteförråd',       area: '4,9 m²',  cx: 12.00, cz: -1.80, camDist: 5.5, theta: -0.65,phi: 0.62 },
+      { id: 'forrad',     name: 'Uteförråd',       area: '4,9 m²',  cx: 13.05, cz: -0.10, camDist: 5.5, theta: -0.65,phi: 0.62 },
       { id: 'tradgard',   name: 'Trädgård',        area: '498 m²',  cx: 7.50,  cz: -4.50, camDist: 16.0,theta: 0.65, phi: 0.90 }
     ];
 
@@ -4947,16 +4947,16 @@
 
       // Hus 178:s eget uteförråd (4,9 m² – Ritning 23127-5) med ihålig insida, avtagbart tak & ingen takklippning
       shedRoofGroup = new THREE.Group();
-      buildOwnShed(scene, shedRoofGroup, 12.0, 0, -1.8, -Math.PI / 2);
+      buildOwnShed(scene, shedRoofGroup, 13.05, 0, -0.10, -Math.PI / 2);
       scene.add(shedRoofGroup);
 
       // Robotgräsklippare + laddstation på din gräsmatta
       buildRoboticMower(scene);
 
-      // Gröna häckar runt yttergränserna på tomt 178 – använder ./hedge.glb (med fallback-boxar om filen saknas)
+      // Gröna häckar ca 50 cm innanför tomtgränserna på tomt 178 – använder ./hedge.glb (med fallback-boxar om filen saknas)
       const plotHedgeGroup = new THREE.Group();
-      plotHedgeGroup.add(makeBox(0.65, 1.15, 29.125, MATS.hedge, -2.2, 0, 1.8875));
-      plotHedgeGroup.add(makeBox(17.775, 1.15, 0.65, MATS.hedge, 6.3625, 0, -13.0));
+      plotHedgeGroup.add(makeBox(0.65, 1.15, 28.55, MATS.hedge, -1.40, 0, 2.175));
+      plotHedgeGroup.add(makeBox(16.10, 1.15, 0.65, MATS.hedge, 6.65, 0, -12.10));
       scene.add(plotHedgeGroup);
       loadPlotHedgeGlb(plotHedgeGroup);
 
@@ -5107,9 +5107,9 @@
                 placements.push(dummy.matrix.clone());
               }
             };
-            // Västra tomtgränsen (Z: -13.0 .. 16.45, X = -2.2) & Norra tomtgränsen (X: -2.2 .. 15.25, Z = -13.0)
-            addHedgeRun(-2.2, -13.0, -2.2, 16.45);
-            addHedgeRun(-2.2, -13.0, 15.25, -13.0);
+            // Västra & norra häcken ca 50 cm innanför tomtgränsen (X = -1.40, Z = -12.10)
+            addHedgeRun(-1.40, -12.10, -1.40, 16.45);
+            addHedgeRun(-1.40, -12.10, 14.70, -12.10);
 
             // Samla alla submeshar i hedge.glb och bygg en InstancedMesh per mesh
             const invWrap = new THREE.Matrix4().copy(wrapper.matrixWorld).invert();
@@ -5297,8 +5297,8 @@
     // Robotgräsklippare + laddstation monterad vid uteförrådets norra yttervägg (vinkelrätt mot vita staketet, närmast häcken)
     function buildRoboticMower(parent) {
       const dock = new THREE.Group();
-      // Uteförrådet har sin norra yttervägg vid Z = -3.376, X = 12.0 (vinkelrätt mot staketet vid X = 15.2)
-      dock.position.set(12.0, 0.02, -3.76);
+      // Uteförrådet har sin norra yttervägg vid Z = -1.676, X = 13.05 (vinkelrätt mot staketet vid X = 15.2)
+      dock.position.set(13.05, 0.02, -2.06);
       dock.rotation.y = Math.PI; // Vänd ut mot övre gräsmattan / häcken (-Z)
       const dockMat = new THREE.MeshStandardMaterial({ color: 0x262a2f, roughness: 0.45, metalness: 0.2 });
       dock.add(makeBox(0.64, 0.03, 0.74, dockMat, 0, 0, 0));
@@ -5345,11 +5345,11 @@
     }
 
     function isPointOnMowableLawn(x, z) {
-      if (x < -1.45 || x > 14.35 || z < -11.95 || z > 11.70) return false;
+      if (x < -0.95 || x > 14.35 || z < -11.45 || z > 11.70) return false;
       if (x > -0.45 && x < 4.95 && z > -0.45 && z < 13.40) return false;
       if (x > 4.10 && x < 12.95 && z > 7.05 && z < 13.00) return false;
       if (x > 4.20 && x < 9.30 && z > 2.80 && z < 7.80) return false;
-      if (x > 10.50 && x < 13.50 && z > -4.35 && z < 0.10) return false; // Inkl. laddstationen på norra sidan
+      if (x > 11.55 && x < 14.55 && z > -2.65 && z < 1.80) return false; // Inkl. laddstationen på norra sidan
       if (state.furniture.some(f => TREE_TYPES.includes(f.type) && Math.hypot(x - f.x, z - f.z) < 0.85)) return false;
       if (state.furniture.some(f => f.type === 'greenhouse' && Math.abs(x - f.x) < (f.w / 200 + 0.45) && Math.abs(z - f.z) < (f.d / 200 + 0.45))) return false;
       return true;
@@ -7995,7 +7995,7 @@
       const inShortWing = x >= 4.50 && x <= 12.50 && z >= 7.50 && z <= 12.60;
       const onPatio = x >= 4.50 && x <= 8.95 && z >= 3.15 && z <= 7.50;
       if (inLongWing || inShortWing || onPatio) return H.FLOOR_Y;
-      const inShed = x >= 10.60 && x <= 13.40 && z >= -3.40 && z <= -0.20;
+      const inShed = x >= 11.85 && x <= 14.25 && z >= -1.75 && z <= 1.55;
       if (inShed) return 0.145;
       const onPlot178 = x >= -2.20 && x <= 15.20 && z >= -13.00 && z <= 18.20;
       if (onPlot178) return 0.02;
@@ -10367,8 +10367,8 @@
       }
       if (isShed) {
         return {
-          x: THREE.MathUtils.clamp(fx, 10.8, 13.2),
-          z: THREE.MathUtils.clamp(fz, -3.1, -0.5)
+          x: THREE.MathUtils.clamp(fx, 11.9, 14.1),
+          z: THREE.MathUtils.clamp(fz, -1.5, 1.3)
         };
       }
       if (isOutdoor) {

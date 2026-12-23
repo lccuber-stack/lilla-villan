@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.0" />
+  <meta name="app-version" content="v1.31.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1348,7 +1348,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.0';
+    const APP_VERSION = 'v1.31.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -9206,9 +9206,288 @@
     }
 
     /* =========================================================================
-       5b. AUTOPARKERING FÖR ALLA BILAR (~5 km/h)
+       5b. AUTOPARKERING FÖR ALLA BILAR (~5 km/h) MED KOLLISIONSDETEKTERING & A*
        Prioritet: 1) Höger 1P-ruta, 2) Vänster 1P-ruta, 3) Längs häcken (50 cm)
        ========================================================================= */
+    // Fasta hinder på Tomt 178 & kvarteret (staket, häckar, hus, förråd, altan & grannhus)
+    const AUTOPARK_STATIC_OBSTACLES = [
+      { minX: 0.00,  maxX: 4.50,  minZ: 0.00,   maxZ: 13.00 }, // Hus 178 långa flygeln
+      { minX: 4.50,  maxX: 12.50, minZ: 7.50,   maxZ: 12.60 }, // Hus 178 korta flygeln
+      { minX: 2.53,  maxX: 4.33,  minZ: 13.00,  maxZ: 14.40 }, // Entrétrappa
+      { minX: 4.50,  maxX: 8.95,  minZ: 3.15,   maxZ: 7.50  }, // Altan
+      { minX: 11.90, maxX: 14.20, minZ: -1.70,  maxZ: 1.50  }, // Eget uteförråd
+      { minX: 15.05, maxX: 15.35, minZ: -12.85, maxZ: 17.85 }, // Vitt staket mot Hus 177
+      { minX: -1.75, maxX: -1.05, minZ: -12.40, maxZ: 16.50 }, // Västra häcken
+      { minX: -1.75, maxX: 14.75, minZ: -12.45, maxZ: -11.75 },// Norra häcken
+      { minX: 16.70, maxX: 29.85, minZ: -9.50,  maxZ: 3.10  }, // Grannhus 177
+      { minX: 16.00, maxX: 18.45, minZ: 3.10,   maxZ: 6.40  }, // Förråd 177
+      { minX: -2.00, maxX: 11.50, minZ: 30.00,  maxZ: 48.00 }, // Grannhus 176 + förråd
+      { minX: 13.50, maxX: 28.00, minZ: 27.50,  maxZ: 41.50 }, // Grannhus 175 + förråd
+      { minX: 8.00,  maxX: 28.50, minZ: 42.00,  maxZ: 55.50 }, // Grannhus 174 + förråd
+      { minX: 11.50, maxX: 28.50, minZ: 56.50,  maxZ: 70.50 }  // Grannhus 65 + förråd
+    ];
+
+    function makeCarObb(x, z, rotDeg, wCm, dCm, pad = 0) {
+      const r = THREE.MathUtils.degToRad(rotDeg || 0);
+      const cosR = Math.cos(r), sinR = Math.sin(r);
+      return {
+        x, z,
+        axX: cosR, axZ: -sinR, // Lokal +X (längdriktning)
+        azX: sinR, azZ:  cosR, // Lokal +Z (breddriktning)
+        hx: (wCm || 475) / 200 + pad,
+        hz: (dCm || 190) / 200 + pad
+      };
+    }
+
+    function makeAabbObb(minX, maxX, minZ, maxZ, pad = 0) {
+      return {
+        x: (minX + maxX) * 0.5,
+        z: (minZ + maxZ) * 0.5,
+        axX: 1, axZ: 0,
+        azX: 0, azZ: 1,
+        hx: (maxX - minX) * 0.5 + pad,
+        hz: (maxZ - minZ) * 0.5 + pad
+      };
+    }
+
+    // Exakt 2D Separating Axis Theorem (SAT) mellan två roterade rektanglar (OBB)
+    function obbIntersects(a, b) {
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const axes = [
+        [a.axX, a.axZ], [a.azX, a.azZ],
+        [b.axX, b.axZ], [b.azX, b.azZ]
+      ];
+      for (let i = 0; i < 4; i++) {
+        const ux = axes[i][0], uz = axes[i][1];
+        const dist = Math.abs(dx * ux + dz * uz);
+        const ra = a.hx * Math.abs(a.axX * ux + a.axZ * uz) + a.hz * Math.abs(a.azX * ux + a.azZ * uz);
+        const rb = b.hx * Math.abs(b.axX * ux + b.axZ * uz) + b.hz * Math.abs(b.azX * ux + b.azZ * uz);
+        if (dist > ra + rb) return false;
+      }
+      return true;
+    }
+
+    function getAutoparkDynamicObstacles(excludeCarId, pad = 0) {
+      const list = [];
+      for (let i = 0; i < state.furniture.length; i++) {
+        const f = state.furniture[i];
+        if (!f || f.id === excludeCarId) continue;
+        if (CAR_TYPES.includes(f.type)) {
+          list.push(makeCarObb(f.x, f.z, f.rot || 0, f.w, f.d, pad));
+        } else if (f.outdoor || TREE_TYPES.includes(f.type) || f.type === 'greenhouse' || f.type === 'grill') {
+          const isTree = TREE_TYPES.includes(f.type);
+          const fw = isTree ? 90 : (f.w || 100);
+          const fd = isTree ? 90 : (f.d || 100);
+          list.push(makeCarObb(f.x, f.z, f.rot || 0, fw, fd, pad));
+        }
+      }
+      return list;
+    }
+
+    function isCarPoseBlocked(car, x, z, rotDeg, margin = 0.08, dynList = null) {
+      const carObb = makeCarObb(x, z, rotDeg, car.w, car.d, margin);
+      for (let i = 0; i < AUTOPARK_STATIC_OBSTACLES.length; i++) {
+        const s = AUTOPARK_STATIC_OBSTACLES[i];
+        if (obbIntersects(carObb, makeAabbObb(s.minX, s.maxX, s.minZ, s.maxZ, 0))) return true;
+      }
+      const dyns = dynList || getAutoparkDynamicObstacles(car.id, 0.04);
+      for (let i = 0; i < dyns.length; i++) {
+        if (obbIntersects(carObb, dyns[i])) return true;
+      }
+      return false;
+    }
+
+    // Punkt-mot-hinder-kontroll för A*-rutnätet (med bilens halvbredd + säkerhetsmarginal)
+    function isAutoparkPointBlocked(x, z, clearance, dynList) {
+      for (let i = 0; i < AUTOPARK_STATIC_OBSTACLES.length; i++) {
+        const s = AUTOPARK_STATIC_OBSTACLES[i];
+        if (x >= s.minX - clearance && x <= s.maxX + clearance && z >= s.minZ - clearance && z <= s.maxZ + clearance) {
+          return true;
+        }
+      }
+      for (let i = 0; i < dynList.length; i++) {
+        const d = dynList[i];
+        const dx = x - d.x, dz = z - d.z;
+        const lx = dx * d.axX + dz * d.axZ;
+        const lz = dx * d.azX + dz * d.azZ;
+        if (Math.abs(lx) <= d.hx + clearance && Math.abs(lz) <= d.hz + clearance) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function isAutoparkSegmentFree(ax, az, bx, bz, clearance, dynList) {
+      const dist = Math.hypot(bx - ax, bz - az);
+      const steps = Math.max(2, Math.ceil(dist / 0.45));
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        if (isAutoparkPointBlocked(ax + (bx - ax) * t, az + (bz - az) * t, clearance, dynList)) return false;
+      }
+      return true;
+    }
+
+    // Beräkna hinderfri körväg med A* över tomt & kvarter (prioriterar Gotö Allé, Gotö Långgata & uppfart)
+    function findAutoparkPath(car, startX, startZ, goalX, goalZ) {
+      const minX = -26, maxX = 41, minZ = -18, maxZ = 72;
+      const step = 1.0;
+      const cols = Math.round((maxX - minX) / step) + 1;
+      const rows = Math.round((maxZ - minZ) / step) + 1;
+      const total = cols * rows;
+
+      const clearance = Math.max(1.02, (car.d || 190) / 200 + 0.16);
+      const dynList = getAutoparkDynamicObstacles(car.id, 0.08);
+
+      const toCol = (x) => THREE.MathUtils.clamp(Math.round((x - minX) / step), 0, cols - 1);
+      const toRow = (z) => THREE.MathUtils.clamp(Math.round((z - minZ) / step), 0, rows - 1);
+      const toX = (c) => minX + c * step;
+      const toZ = (r) => minZ + r * step;
+
+      const sCol = toCol(startX), sRow = toRow(startZ);
+      const gCol = toCol(goalX), gRow = toRow(goalZ);
+      const sIdx = sRow * cols + sCol;
+      const gIdx = gRow * cols + gCol;
+
+      const blocked = new Uint8Array(total);
+      const cellCost = new Float32Array(total);
+      for (let r = 0; r < rows; r++) {
+        const wz = toZ(r);
+        for (let c = 0; c < cols; c++) {
+          const wx = toX(c);
+          const idx = r * cols + c;
+          const nearStart = Math.hypot(wx - startX, wz - startZ) < 1.85;
+          const nearGoal = Math.hypot(wx - goalX, wz - goalZ) < 1.55;
+          if (!nearStart && !nearGoal && isAutoparkPointBlocked(wx, wz, clearance, dynList)) {
+            blocked[idx] = 1;
+          } else {
+            // Låg kostnad på gator (Gotö Allé / Gotö Långgata) & uppfart så bilen kör realistiskt
+            const onAlle = wz >= 18.2 && wz <= 24.4 && wx <= 39.5;
+            const onLanggata = wx >= 34.0 && wx <= 40.5;
+            const onDriveway = wx >= -0.8 && wx <= 14.4 && wz >= 14.2 && wz <= 19.0;
+            let cost = (onAlle || onLanggata) ? 1.0 : (onDriveway ? 1.15 : 2.6);
+            if (!nearStart && !nearGoal && isAutoparkPointBlocked(wx, wz, clearance + 0.65, dynList)) {
+              cost += 0.9; // Mjuk avståndsmarginal bort från staket, häckar & väggar
+            }
+            cellCost[idx] = cost;
+          }
+        }
+      }
+      blocked[sIdx] = 0;
+      blocked[gIdx] = 0;
+
+      const gScore = new Float32Array(total);
+      const fScore = new Float32Array(total);
+      const cameFrom = new Int32Array(total);
+      const closed = new Uint8Array(total);
+      const inOpen = new Uint8Array(total);
+      gScore.fill(1e9);
+      fScore.fill(1e9);
+      cameFrom.fill(-1);
+
+      const openHeap = [sIdx];
+      gScore[sIdx] = 0;
+      fScore[sIdx] = Math.hypot(gCol - sCol, gRow - sRow);
+      inOpen[sIdx] = 1;
+
+      const heapPush = (node) => {
+        openHeap.push(node);
+        let i = openHeap.length - 1;
+        while (i > 0) {
+          const p = (i - 1) >> 1;
+          if (fScore[openHeap[i]] >= fScore[openHeap[p]]) break;
+          const tmp = openHeap[i]; openHeap[i] = openHeap[p]; openHeap[p] = tmp;
+          i = p;
+        }
+      };
+      const heapPop = () => {
+        const top = openHeap[0];
+        const last = openHeap.pop();
+        if (openHeap.length > 0) {
+          openHeap[0] = last;
+          let i = 0;
+          const n = openHeap.length;
+          while (true) {
+            let best = i;
+            const l = (i << 1) + 1, r = l + 1;
+            if (l < n && fScore[openHeap[l]] < fScore[openHeap[best]]) best = l;
+            if (r < n && fScore[openHeap[r]] < fScore[openHeap[best]]) best = r;
+            if (best === i) break;
+            const tmp = openHeap[i]; openHeap[i] = openHeap[best]; openHeap[best] = tmp;
+            i = best;
+          }
+        }
+        return top;
+      };
+
+      const dirs = [
+        [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+        [1, 1, 1.414], [-1, 1, 1.414], [1, -1, 1.414], [-1, -1, 1.414]
+      ];
+      let found = false;
+      let iter = 0;
+
+      while (openHeap.length > 0 && iter < 8500) {
+        iter++;
+        const cur = heapPop();
+        if (closed[cur]) continue;
+        if (cur === gIdx) { found = true; break; }
+        closed[cur] = 1;
+        const cc = cur % cols;
+        const cr = (cur - cc) / cols;
+
+        for (let d = 0; d < 8; d++) {
+          const nc = cc + dirs[d][0];
+          const nr = cr + dirs[d][1];
+          if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+          const nIdx = nr * cols + nc;
+          if (closed[nIdx] || blocked[nIdx]) continue;
+          // Hindra diagonal klippning genom hörn på staket/häck
+          if (d >= 4 && (blocked[cr * cols + nc] || blocked[nr * cols + cc])) continue;
+
+          const tentative = gScore[cur] + dirs[d][2] * cellCost[nIdx];
+          if (tentative < gScore[nIdx]) {
+            cameFrom[nIdx] = cur;
+            gScore[nIdx] = tentative;
+            fScore[nIdx] = tentative + Math.hypot(gCol - nc, gRow - nr);
+            heapPush(nIdx);
+            inOpen[nIdx] = 1;
+          }
+        }
+      }
+
+      if (!found) return null;
+
+      // Rekonstruera väg och förenkla (line-of-sight pruning) för mjuk körlinje utan zick-zack
+      const rawPts = [];
+      let cur = gIdx;
+      while (cur !== -1) {
+        const cc = cur % cols;
+        const cr = (cur - cc) / cols;
+        rawPts.push({ x: toX(cc), z: toZ(cr) });
+        cur = cameFrom[cur];
+      }
+      rawPts.reverse();
+      rawPts[0] = { x: startX, z: startZ };
+      rawPts[rawPts.length - 1] = { x: goalX, z: goalZ };
+
+      const smoothPts = [rawPts[0]];
+      let anchor = 0;
+      while (anchor < rawPts.length - 1) {
+        let furthest = anchor + 1;
+        for (let j = rawPts.length - 1; j > anchor + 1; j--) {
+          if (isAutoparkSegmentFree(rawPts[anchor].x, rawPts[anchor].z, rawPts[j].x, rawPts[j].z, clearance * 0.92, dynList)) {
+            furthest = j;
+            break;
+          }
+        }
+        smoothPts.push(rawPts[furthest]);
+        anchor = furthest;
+      }
+
+      return smoothPts.map(p => new THREE.Vector3(p.x, 0, p.z));
+    }
+
     function getAutoParkSpot(car) {
       const rightSpot = { id: 'right', x: 10.11, z: 16.10, rot: 5.5, label: 'höger 1P-ruta', reverseIn: false };
       const leftSpot  = { id: 'left',  x: 5.14,  z: 16.58, rot: 5.5, label: 'vänster 1P-ruta', reverseIn: false };
@@ -9233,7 +9512,7 @@
           const oz = anim ? anim.target.z : other.z;
           if (Math.hypot(ox - spot.x, oz - spot.z) < 2.25) return true;
         }
-        return false;
+        return isCarPoseBlocked(car, spot.x, spot.z, spot.rot, 0.04);
       };
 
       if (!isSpotOccupied(rightSpot)) return rightSpot;
@@ -9269,6 +9548,43 @@
       if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
     }
 
+    function buildAutoparkRouteCurve(car, spot) {
+      const dist = Math.hypot(car.x - spot.x, car.z - spot.z);
+      // Hitta naturlig infartspunkt på Gotö Allé / uppfart så bilen kommer in snyggt i parkeringsrutan
+      const approachPt = spot.id === 'hedge'
+        ? { x: spot.x + 0.10, z: 19.6 }
+        : { x: spot.x - 1.15, z: Math.max(19.3, spot.z + 2.55) };
+
+      let pts = null;
+      if (dist > 2.4) {
+        const toApproach = findAutoparkPath(car, car.x, car.z, approachPt.x, approachPt.z);
+        if (toApproach && toApproach.length >= 2) {
+          pts = toApproach;
+          if (spot.id === 'hedge') {
+            pts.push(new THREE.Vector3(spot.x, 0, 17.5));
+          } else {
+            pts.push(new THREE.Vector3(spot.x - 0.45, 0, spot.z + 0.95));
+          }
+          pts.push(new THREE.Vector3(spot.x, 0, spot.z));
+        }
+      }
+
+      if (!pts) {
+        pts = findAutoparkPath(car, car.x, car.z, spot.x, spot.z);
+      }
+      if (!pts || pts.length < 2) return null;
+
+      // Filtrera bort extremt täta dublettpunkter innan kurvan byggs
+      const clean = [pts[0]];
+      for (let i = 1; i < pts.length; i++) {
+        if (pts[i].distanceTo(clean[clean.length - 1]) > 0.18) clean.push(pts[i]);
+      }
+      if (clean.length < 2) clean.push(new THREE.Vector3(spot.x, 0, spot.z));
+
+      const curve = new THREE.CatmullRomCurve3(clean, false, 'centripetal', 0.25);
+      return { curve, totalLen: Math.max(0.25, curve.getLength()) };
+    }
+
     function startCarAutopark(carId) {
       const car = state.furniture.find(f => f.id === carId);
       if (!car || !CAR_TYPES.includes(car.type)) return;
@@ -9300,41 +9616,21 @@
         return;
       }
 
-      pushUndo();
-      const startPt = new THREE.Vector3(car.x, 0, car.z);
-      const endPt = new THREE.Vector3(spot.x, 0, spot.z);
-      const pts = [startPt];
-
-      if (spot.id === 'hedge') {
-        // Kör ut framför uppfarten vid Gotö Allé och backa in rakt längs häcken (baken mot huset)
-        if (car.z < 18.4 && dist > 1.8) {
-          pts.push(new THREE.Vector3(THREE.MathUtils.clamp(car.x, -0.5, 12.0), 0, 19.8));
-        }
-        pts.push(new THREE.Vector3(spot.x + 0.12, 0, 19.6));
-        pts.push(new THREE.Vector3(spot.x, 0, 17.5));
-      } else if (dist > 2.8) {
-        const entryX = spot.x - 1.4;
-        const entryZ = spot.z + 2.4;
-        if (car.z < 17.5 && Math.abs(car.x - spot.x) > 2.6) {
-          pts.push(new THREE.Vector3(car.x, 0, 19.8));
-        }
-        pts.push(new THREE.Vector3(entryX, 0, Math.max(19.2, entryZ)));
-        pts.push(new THREE.Vector3(spot.x - 0.55, 0, spot.z + 0.85));
-      } else {
-        pts.push(new THREE.Vector3((car.x + spot.x) * 0.5, 0, (car.z + spot.z) * 0.5));
+      const route = buildAutoparkRouteCurve(car, spot);
+      if (!route) {
+        showToast(`Kunde inte hitta hinderfri väg till ${spot.label}`, 2400);
+        return;
       }
-      pts.push(endPt);
 
-      const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.4);
-      const totalLen = Math.max(0.25, curve.getLength());
-
+      pushUndo();
       autoParkAnims.set(carId, {
-        curve,
-        totalLen,
+        curve: route.curve,
+        totalLen: route.totalLen,
         traveled: 0,
         speed: 5 / 3.6, // ~5 km/h (1,39 m/s)
         target: spot,
-        startRot: normalizeAngleDeg(car.rot || 0)
+        startRot: normalizeAngleDeg(car.rot || 0),
+        reroutes: 0
       });
 
       updateAutoParkButtonUI(car);
@@ -9358,18 +9654,15 @@
         const startRamp = THREE.MathUtils.clamp(anim.traveled / 0.45, 0.35, 1.0);
         const endRamp = THREE.MathUtils.clamp(rem / 0.65, 0.25, 1.0);
         const curSpeed = anim.speed * Math.min(startRamp, endRamp);
-        anim.traveled = Math.min(anim.totalLen, anim.traveled + curSpeed * dt);
+        const nextTraveled = Math.min(anim.totalLen, anim.traveled + curSpeed * dt);
 
-        const u = THREE.MathUtils.clamp(anim.traveled / anim.totalLen, 0, 1);
+        const u = THREE.MathUtils.clamp(nextTraveled / anim.totalLen, 0, 1);
         const pos = anim.curve.getPointAt(u);
         const tan = anim.curve.getTangentAt(u);
 
-        car.x = pos.x;
-        car.z = pos.z;
-
         // Räkna ut körriktningens vinkel (om bilen backar in mot häcken i sista fasen, vänd 180°)
         let driveRot = THREE.MathUtils.radToDeg(Math.atan2(-tan.z, tan.x));
-        if (anim.target.reverseIn && u > 0.42) {
+        if (anim.target.reverseIn && u > 0.72) {
           driveRot = normalizeAngleDeg(driveRot + 180);
         } else {
           // Välj närmaste färdriktning (framåt eller bakåt) om vi bara gör en kort korrigering
@@ -9380,12 +9673,41 @@
           }
         }
 
-        // Blanda mjukt in mot exakt parkeringsvinkel under sista 35% av sträckan
-        const blendFinal = THREE.MathUtils.smoothstep(u, 0.65, 1.0);
+        // Blanda mjukt in mot exakt parkeringsvinkel under sista 30% av sträckan
+        const blendFinal = THREE.MathUtils.smoothstep(u, 0.70, 1.0);
         const desiredRot = normalizeAngleDeg(driveRot + shortestAngleDiffDeg(driveRot, anim.target.rot) * blendFinal);
         const curRot = normalizeAngleDeg(car.rot || 0);
         const rotStep = Math.min(1, dt * 5.5);
-        car.rot = normalizeAngleDeg(curRot + shortestAngleDiffDeg(curRot, desiredRot) * rotStep);
+        const nextRot = normalizeAngleDeg(curRot + shortestAngleDiffDeg(curRot, desiredRot) * rotStep);
+
+        // Realtidskollisionskontroll längs bilens faktiska karossyta (OBB/SAT)
+        // Tillåter att bilen kör ut om den startade precis intill ett hinder, men stoppar/väjer om den närmar sig nytt hinder
+        const currentlyClear = !isCarPoseBlocked(car, car.x, car.z, curRot, 0.04);
+        const nextBlocked = currentlyClear && isCarPoseBlocked(car, pos.x, pos.z, nextRot, 0.06);
+        if (nextBlocked) {
+          if (anim.reroutes < 2) {
+            const newSpot = getAutoParkSpot(car);
+            const newRoute = buildAutoparkRouteCurve(car, newSpot);
+            if (newRoute) {
+              anim.curve = newRoute.curve;
+              anim.totalLen = newRoute.totalLen;
+              anim.traveled = 0;
+              anim.target = newSpot;
+              anim.reroutes += 1;
+              showToast('Hinder upptäckt – beräknar ny fri rutt...', 1800);
+              return;
+            }
+          }
+          cancelCarAutopark(carId);
+          saveState();
+          showToast(`${car.name} stannade – hinder i vägen`, 2200);
+          return;
+        }
+
+        anim.traveled = nextTraveled;
+        car.x = pos.x;
+        car.z = pos.z;
+        car.rot = nextRot;
 
         const mesh = furnitureMeshes.get(carId);
         if (mesh) {

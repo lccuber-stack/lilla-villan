@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.71" />
+  <meta name="app-version" content="v1.29.72" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -784,9 +784,14 @@
 
     <!-- Elbilsladdning i inspektören (visas när en bil är markerad) -->
     <div id="insp-car-controls" class="hidden mb-3 pt-2 border-t border-black/10 space-y-2">
-      <button id="btn-car-align-1p" class="w-full py-1.5 rounded-xl bg-black/5 hover:bg-black/10 text-xs font-medium text-[#1c2421] pill-btn">
-        Linjera med 1P-ruta (5,5°)
-      </button>
+      <div class="grid grid-cols-1 gap-1.5">
+        <button id="btn-car-autopark" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
+          Autoparkera (5 km/h)
+        </button>
+        <button id="btn-car-align-1p" class="w-full py-1.5 rounded-xl bg-black/5 hover:bg-black/10 text-xs font-medium text-[#1c2421] pill-btn">
+          Linjera med 1P-ruta (5,5°)
+        </button>
+      </div>
       <div id="insp-ev-charging" class="space-y-2">
         <div>
           <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
@@ -1096,7 +1101,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.71';
+    const APP_VERSION = 'v1.29.72';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1393,6 +1398,7 @@
     };
     const furnitureMeshes = new Map();
     const interactiveDoors = new Map();
+    const autoParkAnims = new Map();
     const DOOR_STATE_ANGLES = [0, THREE.MathUtils.degToRad(30), THREE.MathUtils.degToRad(80)];
     const DOOR_STATE_LABELS = ['Stängd (0°)', 'Halvöppen (30°)', 'Max öppen (80°)'];
     const labelElements = new Map();
@@ -8390,92 +8396,275 @@
     }
 
     /* =========================================================================
-       6. KOLLISIONSDETEKTERING & INTERAKTION (Peka, Markera, Dra-och-släpp, Orbit, Pan & Zoom)
+       5b. AUTOPARKERING FÖR ALLA BILAR (~5 km/h)
+       Prioritet: 1) Höger 1P-ruta, 2) Vänster 1P-ruta, 3) Längs häcken (50 cm)
        ========================================================================= */
-    // Fasta väggar & fast inredning som axelparallella kollisionsboxar [x1, z1, x2, z2, yMin, yMax]
-    const STATIC_COLLIDERS = [
-      // Ytterväggar (med fönster/altandörrar stängda för möbler)
-      [0.00, 0.00, 0.312, 13.00, 0, 2.6],       // Västra ytterväggen
-      [0.00, 0.00, 4.50, 0.312, 0, 2.6],        // Norra gaveln
-      [4.188, 0.00, 4.50, 7.812, 0, 2.6],       // Östra innergårdsväggen långa flygeln
-      [4.188, 7.50, 12.50, 7.812, 0, 2.6],      // Norra innergårdsväggen korta flygeln
-      [12.188, 7.50, 12.50, 12.60, 0, 2.6],     // Östra gaveln korta flygeln
-      [4.188, 12.288, 12.50, 12.60, 0, 2.6],    // Södra fasaden korta flygeln
-      [4.188, 12.288, 4.50, 13.00, 0, 2.6],     // Entréutstick östra kortvägg
-      [0.00, 12.688, 4.50, 13.00, 0, 2.6],      // Södra entréväggen
-      // Innerväggar (öppna i dörrhålen så möbler kan flyttas mellan rum om de får plats)
-      [0.312, 3.90, 3.18, 4.00, 0, 2.6],        // Sovrum 1 vägg V om dörr
-      [4.08, 3.90, 4.188, 4.00, 0, 2.6],        // Sovrum 1 vägg Ö om dörr
-      [0.312, 8.50, 2.66, 8.60, 0, 2.6],        // WC/Dusch norra vägg
-      [0.312, 10.72, 2.61, 10.82, 0, 2.6],      // Skiljevägg WC/Dusch & Tvätt
-      [2.56, 8.55, 2.66, 9.23, 0, 2.6],         // WC/Dusch östra N
-      [2.56, 10.13, 2.66, 11.30, 0, 2.6],       // Hall/Tvätt vägg mitt
-      [2.56, 12.20, 2.66, 12.688, 0, 2.6],      // Tvätt östra S
-      [3.93, 9.35, 5.63, 9.45, 0, 2.6],         // Lilla WC norr
-      [3.93, 10.42, 5.63, 10.52, 0, 2.6],       // Lilla WC syd
-      [5.53, 9.40, 5.63, 12.288, 0, 2.6],       // TV-vägg / entrévägg
-      [3.93, 9.40, 4.03, 9.535, 0, 2.6],        // Lilla WC väst N
-      [3.93, 10.335, 4.03, 10.47, 0, 2.6],      // Lilla WC väst S
-      [9.50, 7.812, 9.60, 9.00, 0, 2.6],        // 1/2-Rum 1 vägg N
-      [9.50, 9.90, 9.60, 10.20, 0, 2.6],        // 1/2-Rum 1/2 mittpelare
-      [9.50, 11.10, 9.60, 12.288, 0, 2.6],      // 1/2-Rum 2 vägg S
-      [9.55, 10.00, 12.188, 10.10, 0, 2.6],     // Skiljevägg 1/2-Rum 1 & 2
-      // Fast inredning: Kök (öppet ovanför bänkskivan vid 0.90 m), garderober & våtrum
-      [0.312, 4.00, 0.92, 4.50, 0, 2.5],        // Högskåp Ugn/Mikro
-      [0.312, 4.50, 0.92, 8.50, 0, 0.90],       // Västra köksbänkskåpen (under bänkskivan)
-      [0.92, 7.88, 1.312, 8.50, 0, 0.90],       // L-hörn bänkskåp (under bänkskivan)
-      [1.312, 7.88, 2.52, 8.50, 0, 2.5],        // Kyl & Frys (fullhöjd)
-      [0.35, 3.31, 2.75, 3.90, 0, 2.3],         // 4 garderober i Sovrum 1
-      [9.60, 7.812, 10.20, 8.412, 0, 2.3],      // Garderob i 1/2-Rum 1 (i hörnet)
-      [9.60, 11.688, 10.20, 12.288, 0, 2.3],    // Garderob i 1/2-Rum 2 (i hörnet)
-      [4.93, 10.52, 5.53, 11.12, 0, 2.3]        // Städskåp (ST) i Entré
-    ];
+    function getAutoParkSpot(car) {
+      const rightSpot = { id: 'right', x: 10.11, z: 16.10, rot: 5.5, label: 'höger 1P-ruta', reverseIn: false };
+      const leftSpot  = { id: 'left',  x: 5.14,  z: 16.58, rot: 5.5, label: 'vänster 1P-ruta', reverseIn: false };
+      const halfW = (car.d || 190) / 200;
+      const halfL = (car.w || 475) / 200;
+      // Inre häckkant vid X = -1.075 -> 50 cm marginal till passagerarsidan (-X vid rot 270°)
+      const hedgeSpot = {
+        id: 'hedge',
+        x: Math.round((-1.075 + 0.50 + halfW) * 100) / 100,
+        z: Math.round((13.15 + halfL) * 100) / 100,
+        rot: 270,
+        label: 'vid häcken',
+        reverseIn: true
+      };
 
-    // Bords- & bänkobjekt som automatiskt snappar upp på bänkskivor, skrivbord, byråer och bord
-    const SURFACE_OBJECT_TYPES = [
-      'ricecooker', 'airfryer', 'toaster', 'knifeblock',
-      'mbp16', 'imac27', 'homepod', 'ps5', 'ps5dock',
-      'speedcube', 'bambulab', 'pilea', 'terracottaplant', 'airpurifier'
-    ];
-    const SURFACE_CARRIER_TYPES = [
-      'besta', 'tvbench', 'alexdesk', 'alexdesk_clean',
-      'hemneschest', 'alhult', 'dining', 'coffeetable', 'patioset'
-    ];
-    // Fasta bänkytor i huset [x1, z1, x2, z2, topY]
-    const STATIC_SURFACES = [
-      [0.312, 4.50, 0.935, 8.50, 0.902],        // Västra köksbänkskivan (Fusion Grey)
-      [0.912, 7.88, 1.315, 8.50, 0.902],        // L-hörn köksbänkskiva
-      [0.312, 11.48, 0.94, 12.48, 0.89],        // Tvättbänk (Tvätt)
-      [1.38, 10.25, 2.18, 10.71, 0.89]          // Badrumskommod (WC/Dusch)
-    ];
+      const isSpotOccupied = (spot) => {
+        for (let i = 0; i < state.furniture.length; i++) {
+          const other = state.furniture[i];
+          if (other.id === car.id || !CAR_TYPES.includes(other.type)) continue;
+          const anim = autoParkAnims.get(other.id);
+          const ox = anim ? anim.target.x : other.x;
+          const oz = anim ? anim.target.z : other.z;
+          if (Math.hypot(ox - spot.x, oz - spot.z) < 2.25) return true;
+        }
+        return false;
+      };
 
-    function isPointInFootprint(px, pz, item, pad = 0.02) {
-      const dx = px - item.x;
-      const dz = pz - item.z;
-      const rad = THREE.MathUtils.degToRad(item.rot || 0);
-      const c = Math.cos(rad), s = Math.sin(rad);
-      const localX = dx * c - dz * s;
-      const localZ = dx * s + dz * c;
-      const hw = (item.w || 50) / 200 + pad;
-      const hd = (item.d || 50) / 200 + pad;
-      return Math.abs(localX) <= hw && Math.abs(localZ) <= hd;
+      if (!isSpotOccupied(rightSpot)) return rightSpot;
+      if (!isSpotOccupied(leftSpot)) return leftSpot;
+      return hedgeSpot;
     }
 
-    function getSupportSurfaceY(item, nx, nz) {
-      if (!item || item.outdoor || item.shed) return 0;
-      let bestY = 0;
-      // 1) Fasta bänkskivor i huset (kök, tvätt, badrum)
-      for (let i = 0; i < STATIC_SURFACES.length; i++) {
-        const s = STATIC_SURFACES[i];
-        if (nx >= s[0] - 0.03 && nx <= s[2] + 0.03 && nz >= s[1] - 0.03 && nz <= s[3] + 0.03) {
-          if (s[4] > bestY) bestY = s[4];
-        }
+    function normalizeAngleDeg(deg) {
+      return ((deg % 360) + 360) % 360;
+    }
+
+    function shortestAngleDiffDeg(fromDeg, toDeg) {
+      let diff = normalizeAngleDeg(toDeg - fromDeg);
+      if (diff > 180) diff -= 360;
+      return diff;
+    }
+
+    function updateAutoParkButtonUI(item) {
+      const btn = document.getElementById('btn-car-autopark');
+      if (!btn || !item) return;
+      const running = autoParkAnims.has(item.id);
+      btn.textContent = running ? 'Avbryt autoparkering' : 'Autoparkera (5 km/h)';
+      btn.className = running
+        ? 'w-full py-2 rounded-xl bg-amber-600 text-white text-xs font-medium pill-btn'
+        : 'w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn';
+    }
+
+    function cancelCarAutopark(carId) {
+      if (!autoParkAnims.has(carId)) return;
+      autoParkAnims.delete(carId);
+      const item = state.furniture.find(f => f.id === carId);
+      if (item && state.selectedId === carId) updateAutoParkButtonUI(item);
+    }
+
+    function startCarAutopark(carId) {
+      const car = state.furniture.find(f => f.id === carId);
+      if (!car || !CAR_TYPES.includes(car.type)) return;
+
+      if (autoParkAnims.has(carId)) {
+        cancelCarAutopark(carId);
+        saveState();
+        showToast('Autoparkering avbruten', 1500);
+        return;
       }
-      // 2) Möbler med tydlig toppyta (skrivbord, BESTÅ, TV-bänk, byrå, bord)
+
+      const spot = getAutoParkSpot(car);
+      const dist = Math.hypot(car.x - spot.x, car.z - spot.z);
+      const angDiff = Math.abs(shortestAngleDiffDeg(car.rot || 0, spot.rot));
+      if (dist < 0.14 && angDiff < 2.5) {
+        car.x = spot.x;
+        car.z = spot.z;
+        car.rot = spot.rot;
+        const m = furnitureMeshes.get(car.id);
+        if (m) {
+          m.position.set(car.x, getGroundHeightAt(car.x, car.z), car.z);
+          m.rotation.y = THREE.MathUtils.degToRad(car.rot);
+        }
+        updateSelectionRing();
+        updateInspectorReadout();
+        requestShadowUpdate();
+        saveState();
+        showToast(`${car.name} står redan parkerad i ${spot.label}`, 1800);
+        return;
+      }
+
+      pushUndo();
+      const startPt = new THREE.Vector3(car.x, 0, car.z);
+      const endPt = new THREE.Vector3(spot.x, 0, spot.z);
+      const pts = [startPt];
+
+      if (spot.id === 'hedge') {
+        // Kör ut framför uppfarten vid Gotö Allé och backa in rakt längs häcken (baken mot huset)
+        if (car.z < 18.4 && dist > 1.8) {
+          pts.push(new THREE.Vector3(THREE.MathUtils.clamp(car.x, -0.5, 12.0), 0, 19.8));
+        }
+        pts.push(new THREE.Vector3(spot.x + 0.12, 0, 19.6));
+        pts.push(new THREE.Vector3(spot.x, 0, 17.5));
+      } else if (dist > 2.8) {
+        const entryX = spot.x - 1.4;
+        const entryZ = spot.z + 2.4;
+        if (car.z < 17.5 && Math.abs(car.x - spot.x) > 2.6) {
+          pts.push(new THREE.Vector3(car.x, 0, 19.8));
+        }
+        pts.push(new THREE.Vector3(entryX, 0, Math.max(19.2, entryZ)));
+        pts.push(new THREE.Vector3(spot.x - 0.55, 0, spot.z + 0.85));
+      } else {
+        pts.push(new THREE.Vector3((car.x + spot.x) * 0.5, 0, (car.z + spot.z) * 0.5));
+      }
+      pts.push(endPt);
+
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.4);
+      const totalLen = Math.max(0.25, curve.getLength());
+
+      autoParkAnims.set(carId, {
+        curve,
+        totalLen,
+        traveled: 0,
+        speed: 5 / 3.6, // ~5 km/h (1,39 m/s)
+        target: spot,
+        startRot: normalizeAngleDeg(car.rot || 0)
+      });
+
+      updateAutoParkButtonUI(car);
+      showToast(`Autoparkerar ${car.name} i ${spot.label} (5 km/h)...`, 2400);
+    }
+
+    function updateCarAutopark(dt) {
+      if (autoParkAnims.size === 0) return;
+      let anyMoved = false;
+
+      autoParkAnims.forEach((anim, carId) => {
+        const car = state.furniture.find(f => f.id === carId);
+        if (!car) {
+          autoParkAnims.delete(carId);
+          return;
+        }
+
+        // Mjuk acceleration i början och inbromsning sista 0,6 m
+        const rem = Math.max(0, anim.totalLen - anim.traveled);
+        const startRamp = THREE.MathUtils.clamp(anim.traveled / 0.45, 0.35, 1.0);
+        const endRamp = THREE.MathUtils.clamp(rem / 0.65, 0.25, 1.0);
+        const curSpeed = anim.speed * Math.min(startRamp, endRamp);
+        anim.traveled = Math.min(anim.totalLen, anim.traveled + curSpeed * dt);
+
+        const u = THREE.MathUtils.clamp(anim.traveled / anim.totalLen, 0, 1);
+        const pos = anim.curve.getPointAt(u);
+        const tan = anim.curve.getTangentAt(u);
+
+        car.x = pos.x;
+        car.z = pos.z;
+
+        // Räkna ut körriktningens vinkel (om bilen backar in mot häcken i sista fasen, vänd 180°)
+        let driveRot = THREE.MathUtils.radToDeg(Math.atan2(-tan.z, tan.x));
+        if (anim.target.reverseIn && u > 0.42) {
+          driveRot = normalizeAngleDeg(driveRot + 180);
+        } else {
+          // Välj närmaste färdriktning (framåt eller bakåt) om vi bara gör en kort korrigering
+          const diffFwd = Math.abs(shortestAngleDiffDeg(car.rot || 0, driveRot));
+          const diffRev = Math.abs(shortestAngleDiffDeg(car.rot || 0, driveRot + 180));
+          if (anim.totalLen < 3.2 && diffRev + 25 < diffFwd) {
+            driveRot = normalizeAngleDeg(driveRot + 180);
+          }
+        }
+
+        // Blanda mjukt in mot exakt parkeringsvinkel under sista 35% av sträckan
+        const blendFinal = THREE.MathUtils.smoothstep(u, 0.65, 1.0);
+        const desiredRot = normalizeAngleDeg(driveRot + shortestAngleDiffDeg(driveRot, anim.target.rot) * blendFinal);
+        const curRot = normalizeAngleDeg(car.rot || 0);
+        const rotStep = Math.min(1, dt * 5.5);
+        car.rot = normalizeAngleDeg(curRot + shortestAngleDiffDeg(curRot, desiredRot) * rotStep);
+
+        const mesh = furnitureMeshes.get(carId);
+        if (mesh) {
+          mesh.position.set(car.x, getGroundHeightAt(car.x, car.z), car.z);
+          mesh.rotation.y = THREE.MathUtils.degToRad(car.rot);
+        }
+        if (state.chargingCarId === carId) updateChargerCable();
+        if (state.outletCarId === carId) updateOutletCable();
+        if (state.selectedId === carId) {
+          updateSelectionRing();
+          updateInspectorReadout();
+        }
+        anyMoved = true;
+
+        if (u >= 0.999) {
+          car.x = anim.target.x;
+          car.z = anim.target.z;
+          car.rot = anim.target.rot;
+          if (mesh) {
+            mesh.position.set(car.x, getGroundHeightAt(car.x, car.z), car.z);
+            mesh.rotation.y = THREE.MathUtils.degToRad(car.rot);
+          }
+          autoParkAnims.delete(carId);
+          if (state.chargingCarId === carId) updateChargerCable();
+          if (state.outletCarId === carId) updateOutletCable();
+          if (state.selectedId === carId) {
+            updateSelectionRing();
+            updateInspectorReadout();
+            updateAutoParkButtonUI(car);
+          }
+          requestShadowUpdate();
+          saveState();
+          showToast(`${car.name} parkerad i ${anim.target.label}`, 2000);
+        }
+      });
+
+      if (anyMoved && (frameCounter & 3) === 0) requestShadowUpdate();
+    }
+
+    /* =========================================================================
+       6. MARKHÖJD, YT-SNAPPNING, KOLLISION & FÖRSTAPERSONSLÄGE (1ST PERSON)
+       ========================================================================= */
+    const SURFACE_OBJECT_TYPES = [
+      'ricecooker', 'airfryer', 'toaster', 'knifeblock', 'mbp16', 'imac27',
+      'ps5', 'ps5dock', 'speedcube', 'homepod', 'pilea', 'terracottaplant',
+      'bambulab', 'airpurifier'
+    ];
+
+    const SUPPORT_FURNITURE_TYPES = [
+      'alexdesk', 'alexdesk_clean', 'besta', 'hemneschest', 'tvbench',
+      'alhult', 'dining', 'coffeetable', 'patioset', 'bookshelf'
+    ];
+
+    function getGroundHeightAt(x, z) {
+      // Inne i Hus 178 (långa flygeln, korta flygeln, altan & entrétrappa)
+      if ((x >= 0 && x <= 4.50 && z >= 0 && z <= 13.00) || (x >= 4.50 && x <= 12.50 && z >= 7.50 && z <= 12.60)) {
+        return H.FLOOR_Y;
+      }
+      if (x >= 4.50 && x <= 8.95 && z >= 3.15 && z <= 7.50) return 0.15;
+      if (x >= 2.53 && x <= 4.33 && z >= 13.00 && z <= 14.40) return 0.15;
+      // Inne i eget uteförråd
+      if (x >= 11.92 && x <= 14.18 && z >= -1.68 && z <= 1.48) return 0.145;
+      // Marksten & uppfart / gata
+      if (x >= -0.90 && x <= 14.15 && z >= 12.60 && z <= 15.48) return 0.047;
+      if (z >= 15.0 || x >= 33.2) return 0.036;
+      return 0.015;
+    }
+
+    function isPointInFootprint(px, pz, furn, pad = 0) {
+      if (!furn) return false;
+      const dx = px - furn.x;
+      const dz = pz - furn.z;
+      const rad = -THREE.MathUtils.degToRad(furn.rot || 0);
+      const cosR = Math.cos(rad), sinR = Math.sin(rad);
+      const lx = dx * cosR - dz * sinR;
+      const lz = dx * sinR + dz * cosR;
+      return Math.abs(lx) <= (furn.w / 200 + pad) && Math.abs(lz) <= (furn.d / 200 + pad);
+    }
+
+    function getSupportSurfaceY(item, x, z) {
+      if (item && (item.outdoor || item.shed)) return 0;
+      let bestY = 0;
+      // Köksbänk (västra bänkraden & L-hörnet)
+      if ((x >= 0.30 && x <= 0.94 && z >= 4.48 && z <= 8.52) || (x >= 0.90 && x <= 1.33 && z >= 7.86 && z <= 8.52)) {
+        bestY = Math.max(bestY, 0.902);
+      }
       for (let i = 0; i < state.furniture.length; i++) {
         const other = state.furniture[i];
-        if (other.id === item.id || !SURFACE_CARRIER_TYPES.includes(other.type)) continue;
-        if (isPointInFootprint(nx, nz, other, 0.02)) {
+        if (!other || (item && other.id === item.id)) continue;
+        if (!SUPPORT_FURNITURE_TYPES.includes(other.type)) continue;
+        if (isPointInFootprint(x, z, other, 0.02)) {
           const topY = (other.y || 0) + (other.h || 75) / 100;
           if (topY > bestY) bestY = topY;
         }
@@ -8483,127 +8672,41 @@
       return bestY;
     }
 
-    function getItemFootprint(item, cx, cz, rotDeg) {
-      const hw = Math.max(0.05, (item.w || 50) / 200 - 0.015);
-      const hd = Math.max(0.05, (item.d || 50) / 200 - 0.015);
-      const rad = THREE.MathUtils.degToRad(rotDeg || 0);
-      const c = Math.cos(rad), s = Math.sin(rad);
-      const ux = c, uz = -s;
-      const vx = s, vz = c;
-      return {
-        cx, cz, ux, uz, vx, vz, hw, hd,
-        corners: [
-          [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
-          [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
-          [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
-          [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd]
-        ]
-      };
-    }
-
-    function satRectsOverlap(a, b) {
-      const axes = [[a.ux, a.uz], [a.vx, a.vz], [b.ux, b.uz], [b.vx, b.vz]];
-      for (let i = 0; i < 4; i++) {
-        const ax = axes[i][0], az = axes[i][1];
-        let minA = Infinity, maxA = -Infinity, minB = Infinity, maxB = -Infinity;
-        for (let k = 0; k < 4; k++) {
-          const pA = a.corners[k][0] * ax + a.corners[k][1] * az;
-          const pB = b.corners[k][0] * ax + b.corners[k][1] * az;
-          if (pA < minA) minA = pA;
-          if (pA > maxA) maxA = pA;
-          if (pB < minB) minB = pB;
-          if (pB > maxB) maxB = pB;
-        }
-        if (maxA <= minB + 0.002 || maxB <= minA + 0.002) return false;
-      }
-      return true;
-    }
-
-    function makeAABBPoly(x1, z1, x2, z2) {
-      const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
-      const hw = (x2 - x1) / 2, hd = (z2 - z1) / 2;
-      return {
-        cx, cz, ux: 1, uz: 0, vx: 0, vz: 1, hw, hd,
-        corners: [[x2, z2], [x1, z2], [x1, z1], [x2, z1]]
-      };
-    }
-
-    function checkFurnitureCollision(item, nx, nz, nrot) {
-      if (!state.collisionEnabled) return false;
-      // Mattor ligger under möbler och blockeras aldrig av andra möbler
-      const isRug = item.type === 'rug';
-      const yMin = (item.y || 0);
-      const yMax = yMin + (item.h || 50) / 100;
-      const fp = getItemFootprint(item, nx, nz, nrot);
-
-      // 1) Kontrollera mot husets väggar & fasta skåp (gäller inomhusmöbler)
-      if (!item.outdoor && !item.shed) {
-        for (let i = 0; i < STATIC_COLLIDERS.length; i++) {
-          const c = STATIC_COLLIDERS[i];
-          if (yMax <= c[4] + 0.02 || yMin >= c[5] - 0.02) continue;
-          // Tillåt väggmonterad TV & smala väggobjekt att ligga tätt mot vägg (4 cm marginal)
-          const pad = (item.type === 'tv' || item.type === 'tv65' || item.type === 'tv55') ? 0.04 : 0;
-          if (satRectsOverlap(fp, makeAABBPoly(c[0] + pad, c[1] + pad, c[2] - pad, c[3] - pad))) {
-            return true;
-          }
-        }
-      }
-
-      // 2) Kontrollera mot övriga möbler på överlappande höjd (så växter ovanpå byråer fungerar fritt!)
-      if (!isRug) {
-        for (let i = 0; i < state.furniture.length; i++) {
-          const other = state.furniture[i];
-          if (other.id === item.id || other.type === 'rug') continue;
-          if (!!other.outdoor !== !!item.outdoor || !!other.shed !== !!item.shed) continue;
-          const oMin = (other.y || 0);
-          const oMax = oMin + (other.h || 50) / 100;
-          if (yMax <= oMin + 0.025 || yMin >= oMax - 0.025) continue;
-          if (satRectsOverlap(fp, getItemFootprint(other, other.x, other.z, other.rot))) {
-            return true;
-          }
-        }
+    function checkFurnitureCollision(item, nx, nz, rot) {
+      if (!state.collisionEnabled || !item) return false;
+      if (item.outdoor || item.shed || CAR_TYPES.includes(item.type) || SURFACE_OBJECT_TYPES.includes(item.type)) return false;
+      if (item.type === 'rug' || item.type === 'curtains' || (item.y || 0) > 0.45) return false;
+      // Håll inomhusmöbler innanför husets ytterväggar vid mjuk dragning
+      const rad = THREE.MathUtils.degToRad(rot || 0);
+      const hw = (Math.abs(Math.cos(rad)) * item.w + Math.abs(Math.sin(rad)) * item.d) / 200 - 0.04;
+      const hd = (Math.abs(Math.sin(rad)) * item.w + Math.abs(Math.cos(rad)) * item.d) / 200 - 0.04;
+      const minX = nx - hw, maxX = nx + hw, minZ = nz - hd, maxZ = nz + hd;
+      const wallBoxes = [
+        [0, 0.312, 0, 13.0],
+        [0, 4.5, 0, 0.312],
+        [4.188, 4.5, 0, 7.5],
+        [4.5, 12.5, 7.5, 7.812],
+        [12.188, 12.5, 7.5, 12.6],
+        [4.5, 12.5, 12.288, 12.6],
+        [0, 4.5, 12.688, 13.0]
+      ];
+      for (let i = 0; i < wallBoxes.length; i++) {
+        const [wx0, wx1, wz0, wz1] = wallBoxes[i];
+        if (maxX > wx0 && minX < wx1 && maxZ > wz0 && minZ < wz1) return true;
       }
       return false;
     }
 
-    // Kollisionskontroll för förstapersonsläget (släpper igenom alla innerdörrar samt ytterdörr & altandörr)
-    function isInsideFPDoorway(x, z) {
-      // Ytterdörr (södra entréväggen)
-      if (x >= 3.12 && x <= 4.18 && z >= 12.42 && z <= 13.22) return true;
-      // Dubbel altandörr (norra innergårdsväggen korta flygeln)
-      if (x >= 6.68 && x <= 8.22 && z >= 7.25 && z <= 8.05) return true;
-      return false;
-    }
-
-    function checkFPCollision(nx, nz) {
-      // I 1st Person kan du gå rakt igenom alla väggar och dörrar (endast yttre världskant stoppar)
-      if (nx < -24 || nx > 42 || nz < -24 || nz > 74) return true;
-      return false;
-    }
-
-    function getGroundHeightAt(x, z) {
-      const inLongWing = x >= 0.0 && x <= 4.50 && z >= 0.0 && z <= 13.00;
-      const inShortWing = x >= 4.50 && x <= 12.50 && z >= 7.50 && z <= 12.60;
-      const onPatio = x >= 4.50 && x <= 8.95 && z >= 3.15 && z <= 7.50;
-      if (inLongWing || inShortWing || onPatio) return H.FLOOR_Y;
-      const inShed = x >= 11.85 && x <= 14.25 && z >= -1.75 && z <= 1.55;
-      if (inShed) return 0.145;
-      const onPlot178 = x >= -2.20 && x <= 15.20 && z >= -13.00 && z <= 18.20;
-      const onPlot177 = x >= 15.20 && x <= 33.80 && z >= -13.00 && z <= 17.35;
-      if (onPlot178 || onPlot177) return 0.02;
-      const onRoads = (z >= 17.00 && z <= 26.20) || (x >= 32.60 && x <= 41.40);
-      if (onRoads) return 0.01;
-      return -0.44;
+    function checkFPCollision(x, z) {
+      return x < -30 || x > 55 || z < -35 || z > 75;
     }
 
     function enterFirstPerson() {
       if (state.firstPerson) return;
       setOrthoMode(false);
       state.firstPerson = true;
-      selectFurniture(null);
-      closeAllDrawers();
-      setRoofVisible(true);
       setActiveViewBtn('view-fp');
+      setRoofVisible(true);
 
       // Starta i vardagsrummet i ögonhöjd vänd mot kök, piano & altandörr (eller vid nuvarande fria kameramål)
       let sx = 6.65, sz = 9.75;
@@ -8931,6 +9034,7 @@
           const fl = intersectFloor(e.clientX, e.clientY);
           const item = state.furniture.find(f => f.id === state.selectedId);
           if (fl && item && (!state.firstPerson || Math.hypot(fl.x - fpState.pos.x, fl.z - fpState.pos.z) < 14)) {
+            if (autoParkAnims.has(item.id)) cancelCarAutopark(item.id);
             if (!dragSnapshotPushed) { pushUndo(); dragSnapshotPushed = true; }
             const inspPanel = document.getElementById('inspector-panel');
             if (inspPanel) inspPanel.classList.add('insp-dragging');
@@ -9751,11 +9855,11 @@
           rackBox.classList.add('hidden');
         }
       }
-
-      // Visa bilkontroller (Linjera med 1P för alla bilar, laddning enbart för elbilar)
+      // Visa bilkontroller (Autoparkera & Linjera med 1P för alla bilar, laddning enbart för elbilar)
       const carBox = document.getElementById('insp-car-controls');
       const evChargeBox = document.getElementById('insp-ev-charging');
       if (CAR_TYPES.includes(item.type)) {
+        updateAutoParkButtonUI(item);
         const isEv = EV_CAR_TYPES.includes(item.type);
         if (evChargeBox) evChargeBox.classList.toggle('hidden', !isEv);
         if (isEv) {
@@ -9861,6 +9965,7 @@
       const item = state.furniture.find(f => f.id === id);
       const def = FURNITURE_CATALOG.find(c => c.type === newType);
       if (!item || !def || item.type === newType) return;
+      cancelCarAutopark(id);
       pushUndo();
       const prevName = item.name;
       const wasCustomPersonTag = PERSON_TYPES.includes(item.type) && item.personTag && item.personTag.trim() !== prevName;
@@ -10440,6 +10545,7 @@
       });
 
       const applyItemRotation = (item, nextRotDeg) => {
+        cancelCarAutopark(item.id);
         item.rot = ((nextRotDeg % 360) + 360) % 360;
         const mesh = furnitureMeshes.get(item.id);
         if (mesh) mesh.rotation.y = THREE.MathUtils.degToRad(item.rot);
@@ -10484,7 +10590,14 @@
           pushUndo();
           applyItemRotation(item, 0);
           saveState();
-          showToast('Rotation återställd till 0°', 1400);
+        };
+      }
+
+      const btnCarAutoPark = document.getElementById('btn-car-autopark');
+      if (btnCarAutoPark) {
+        btnCarAutoPark.onclick = () => {
+          if (!state.selectedId) return;
+          startCarAutopark(state.selectedId);
         };
       }
 
@@ -10837,6 +10950,7 @@
       document.getElementById('btn-del-item').onclick = () => {
         const item = state.furniture.find(f => f.id === state.selectedId);
         if (!item) return;
+        cancelCarAutopark(item.id);
         pushUndo();
         state.furniture = state.furniture.filter(f => f.id !== item.id);
         selectFurniture(null);
@@ -11437,6 +11551,7 @@
       updateRoboticMower(dt);
       updateTeslaDoorsAnim(dt);
       updateInteractiveDoorsAnim(dt);
+      updateCarAutopark(dt);
       if (cloudsGroup) {
         cloudsGroup.children.forEach((cloud, idx) => {
           const speed = 0.22 + (idx % 3) * 0.08;

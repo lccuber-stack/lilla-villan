@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.75" />
+  <meta name="app-version" content="v1.29.76" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1293,7 +1293,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.75';
+    const APP_VERSION = 'v1.29.76';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1592,10 +1592,11 @@
     const teslaSeatState = {
       active: false,
       carId: null,
-      yaw: 0.26,
+      yaw: 0.24,
       pitch: -0.14,
-      targetYaw: 0.26,
+      targetYaw: 0.24,
       targetPitch: -0.14,
+      hoveredPart: null,
       screenOpen: false,
       screenTab: 'car',
       ytVideoId: 'jfKfPfyJRdk'
@@ -4333,332 +4334,212 @@
       requestEx40Glb(car, parent);
     }
 
-    // Vit Tesla Model Y Performance 2026 ("Juniper") – skulpterad 3D-modell med pärlemorlack & 21" ekerfälgar (4796 x 1920 x 1611 mm)
-    let teslaGlbTemplate = null;
-    let teslaGlbStatus = 'idle'; // 'idle' | 'loading' | 'loaded' | 'failed'
-    const teslaGlbWaiters = [];
+    // Tesla Model Y (2026 Juniper) – stöd för ./tesla.glb, animerade dörrar/frunk/trunk & 16"-skärm med ./tesla_screen.png
     const TESLA_DOOR_KEYS = ['frunk', 'trunk', 'doorFL', 'doorFR', 'doorRL', 'doorRR'];
-    let teslaScreenTexCache = null;
+    let teslaGlbTemplate = null;
+    let teslaGlbStatus = 'idle';
+    const teslaGlbWaiters = [];
+    let teslaScreenBgTex = null;
 
-    function createTeslaInteriorScreenMesh(carId) {
-      if (!teslaScreenTexCache) {
-        teslaScreenTexCache = createTexture((ctx, s) => {
-          ctx.fillStyle = '#eceef1';
-          ctx.fillRect(0, 0, s, s);
-          // Karta till höger
-          ctx.fillStyle = '#e2e6eb';
-          ctx.fillRect(s * 0.68, 0, s * 0.32, s);
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 6;
+    function createTeslaScreenFallbackTex() {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 640;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f4f5f6';
+      ctx.fillRect(0, 0, 1024, 640);
+      ctx.fillStyle = '#0b0d11';
+      ctx.fillRect(0, 560, 1024, 80);
+      ctx.fillStyle = '#1f2937';
+      ctx.font = '600 18px Inter, -apple-system, sans-serif';
+      ctx.fillText('P R N D   90%', 32, 36);
+      ctx.fillText('Easy Entry', 460, 36);
+      ctx.fillText('12:00 pm', 830, 36);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(470, 600, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(576, 600, 16, 0, Math.PI * 2); ctx.fill();
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function getTeslaScreenBgTex() {
+      if (teslaScreenBgTex) return teslaScreenBgTex;
+      teslaScreenBgTex = createTeslaScreenFallbackTex();
+      const loader = new THREE.TextureLoader();
+      const applyLoadedTex = (tex) => {
+        tex.encoding = THREE.sRGBEncoding;
+        tex.anisotropy = 4;
+        teslaScreenBgTex = tex;
+        furnitureMeshes.forEach(mesh => {
+          const scr = mesh && mesh.userData && mesh.userData.teslaScreen;
+          if (scr && scr.baseFace && scr.baseFace.material) {
+            scr.baseFace.material.map = tex;
+            scr.baseFace.material.needsUpdate = true;
+          }
+        });
+      };
+      loader.load(
+        './tesla_screen.png?v=' + encodeURIComponent(APP_VERSION),
+        applyLoadedTex,
+        undefined,
+        () => {
+          loader.load('./tesla_screen.jpg?v=' + encodeURIComponent(APP_VERSION), applyLoadedTex, undefined, () => {});
+        }
+      );
+      return teslaScreenBgTex;
+    }
+
+    function updateTeslaScreenOverlay(carId, hoveredPart = null) {
+      const mesh = furnitureMeshes.get(carId);
+      const scr = mesh && mesh.userData && mesh.userData.teslaScreen;
+      if (!scr || !scr.overlayCtx) return;
+      const car = state.furniture.find(f => f.id === carId);
+      const doors = (car && car.teslaDoors) || {};
+      const frunkOpen = !!doors.frunk;
+      const trunkOpen = !!doors.trunk;
+      const ctx = scr.overlayCtx;
+      ctx.clearRect(0, 0, 1024, 640);
+
+      // Hjälpare för skarp Tesla-etikett med peklinje och generös hover-markering
+      const drawHotspot = (cx, cy, lineEndY, topWord, botWord, isOpen, isHovered) => {
+        ctx.save();
+        // Tunn peklinje ned mot frunk/trunk
+        ctx.strokeStyle = 'rgba(75, 85, 99, 0.34)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 42, cy - 18);
+        ctx.lineTo(cx - 42, lineEndY);
+        ctx.stroke();
+
+        // Diskret klickbar ruta vid hover eller öppet läge
+        if (isHovered || isOpen) {
+          ctx.fillStyle = isHovered ? 'rgba(47, 62, 54, 0.14)' : 'rgba(47, 62, 54, 0.08)';
+          ctx.strokeStyle = isHovered ? 'rgba(47, 62, 54, 0.45)' : 'rgba(47, 62, 54, 0.22)';
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.moveTo(s * 0.72, 0); ctx.lineTo(s * 0.85, s);
-          ctx.moveTo(s * 0.68, s * 0.42); ctx.lineTo(s, s * 0.36);
-          ctx.stroke();
-          // Topprad (P R N D + batteri + klocka)
-          ctx.fillStyle = '#374151';
-          ctx.font = 'bold 18px Inter, sans-serif';
-          ctx.fillText('P R N D   CHILL   82%', 22, 34);
-          // Bilsiluett i mitten
-          ctx.fillStyle = '#cfd5dc';
-          ctx.beginPath();
-          ctx.ellipse(s * 0.44, s * 0.56, s * 0.24, s * 0.08, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#f8fafc';
-          ctx.beginPath();
-          ctx.roundRect(s * 0.23, s * 0.40, s * 0.42, s * 0.16, 26);
-          ctx.fill();
-          ctx.fillStyle = '#1f2937';
-          ctx.beginPath();
-          ctx.roundRect(s * 0.32, s * 0.35, s * 0.22, s * 0.08, 14);
-          ctx.fill();
-          // Etiketter för Open Frunk / Open Trunk
-          ctx.fillStyle = '#4b5563';
-          ctx.font = '600 16px Inter, sans-serif';
-          ctx.fillText('Open Frunk', s * 0.18, s * 0.30);
-          ctx.fillText('Open Trunk', s * 0.60, s * 0.30);
-          // Svart docka längst ned med röd YouTube-ikon
-          ctx.fillStyle = '#0d1015';
-          ctx.fillRect(0, s * 0.84, s, s * 0.16);
-          ctx.fillStyle = '#ef4444';
-          ctx.beginPath();
-          ctx.arc(s * 0.46, s * 0.92, 16, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.moveTo(s * 0.445, s * 0.895);
-          ctx.lineTo(s * 0.445, s * 0.945);
-          ctx.lineTo(s * 0.49, s * 0.92);
+          const rx = cx - 54, ry = cy - 42, rw = 136, rh = 68, rad = 14;
+          ctx.moveTo(rx + rad, ry);
+          ctx.lineTo(rx + rw - rad, ry);
+          ctx.quadraticCurveTo(rx + rw, ry, rx + rw, ry + rad);
+          ctx.lineTo(rx + rw, ry + rh - rad);
+          ctx.quadraticCurveTo(rx + rw, ry + rh, rx + rw - rad, ry + rh);
+          ctx.lineTo(rx + rad, ry + rh);
+          ctx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - rad);
+          ctx.lineTo(rx, ry + rad);
+          ctx.quadraticCurveTo(rx, ry, rx + rad, ry);
           ctx.closePath();
           ctx.fill();
-        }, 512, 1, 1, true);
-      }
-      const scrGrp = new THREE.Group();
-      scrGrp.position.set(0.46, 1.07, 0.0);
-      scrGrp.rotation.z = -0.16;
-      const bezel = makeBox(0.016, 0.235, 0.375, new THREE.MeshStandardMaterial({ color: 0x0b0d11, roughness: 0.25 }), 0, -0.117, 0, false, false);
-      const face = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.355, 0.215),
-        new THREE.MeshBasicMaterial({ map: teslaScreenTexCache })
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '500 22px Inter, -apple-system, sans-serif';
+        ctx.fillText(topWord, cx - 32, cy - 12);
+        ctx.fillStyle = '#111827';
+        ctx.font = '700 23px Inter, -apple-system, sans-serif';
+        ctx.fillText(botWord, cx - 32, cy + 16);
+        ctx.restore();
+      };
+
+      drawHotspot(345, 200, 325, frunkOpen ? 'Close' : 'Open', 'Frunk', frunkOpen, hoveredPart === 'frunk');
+      drawHotspot(705, 174, 296, trunkOpen ? 'Close' : 'Open', 'Trunk', trunkOpen, hoveredPart === 'trunk');
+
+      // Diskret olåst hänglås ovanför taket & blixtsymbol vid laddluckan (enligt referensbild)
+      ctx.save();
+      ctx.strokeStyle = 'rgba(75, 85, 99, 0.30)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(516, 174); ctx.lineTo(516, 232); ctx.stroke();
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(507, 146, 18, 14);
+      ctx.strokeStyle = '#1f2937';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(511, 146, 6, Math.PI, 0, false); ctx.stroke();
+      ctx.fillStyle = '#1f2937';
+      ctx.font = '700 22px Inter, -apple-system, sans-serif';
+      ctx.fillText('⚡', 744, 304);
+      ctx.restore();
+
+      scr.overlayTex.needsUpdate = true;
+    }
+
+    function attachTeslaCabinScreen(car, parent) {
+      if (!car) return;
+      const furnId = parent && parent.userData ? parent.userData.furnitureId : null;
+      const screenGrp = new THREE.Group();
+      // Flyttad 2 cm åt vänster (z = -0.02 mot förarsidan) enligt önskemål
+      screenGrp.position.set(0.42, 1.05, -0.02);
+      screenGrp.rotation.order = 'YXZ';
+      screenGrp.rotation.y = -Math.PI / 2;
+      screenGrp.rotation.x = -0.10;
+      screenGrp.userData.isTeslaCabinScreen = true;
+
+      const scrW = 0.365, scrH = 0.228;
+      // Ultratunn mattsvart baksida så ramen i tesla_screen.png syns exakt som på referensbilden
+      const backBody = new THREE.Mesh(
+        new THREE.BoxGeometry(scrW + 0.004, scrH + 0.004, 0.008),
+        new THREE.MeshStandardMaterial({ color: 0x0c0e12, roughness: 0.45, metalness: 0.3 })
       );
-      face.rotation.y = -Math.PI / 2;
-      face.position.set(-0.010, 0, 0);
-      scrGrp.add(bezel);
-      scrGrp.add(face);
-      scrGrp.traverse(ch => {
-        if (ch.isMesh) {
-          ch.userData.isTeslaScreen = true;
-          ch.userData.teslaCarId = carId || null;
-          if (carId) ch.userData.furnitureId = carId;
-        }
-      });
-      return scrGrp;
+      backBody.position.z = -0.005;
+      screenGrp.add(backBody);
+
+      const baseFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(scrW, scrH),
+        new THREE.MeshBasicMaterial({ map: getTeslaScreenBgTex(), toneMapped: false })
+      );
+      baseFace.position.z = 0.0005;
+      baseFace.userData.isTeslaScreen = true;
+      if (furnId) baseFace.userData.furnitureId = furnId;
+      screenGrp.add(baseFace);
+
+      const overlayCanvas = document.createElement('canvas');
+      overlayCanvas.width = 1024;
+      overlayCanvas.height = 640;
+      const overlayCtx = overlayCanvas.getContext('2d');
+      const overlayTex = new THREE.CanvasTexture(overlayCanvas);
+      overlayTex.encoding = THREE.sRGBEncoding;
+      overlayTex.anisotropy = 4;
+
+      const overlayFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(scrW, scrH),
+        new THREE.MeshBasicMaterial({ map: overlayTex, transparent: true, depthWrite: false, toneMapped: false })
+      );
+      overlayFace.position.z = 0.0020;
+      overlayFace.renderOrder = 3;
+      overlayFace.userData.isTeslaScreen = true;
+      if (furnId) overlayFace.userData.furnitureId = furnId;
+      screenGrp.add(overlayFace);
+
+      car.add(screenGrp);
+      const scrData = { screenGrp, baseFace, overlayFace, overlayCanvas, overlayCtx, overlayTex };
+      car.userData.teslaScreen = scrData;
+      if (parent && parent.userData) {
+        parent.userData.teslaScreen = scrData;
+        if (furnId) setTimeout(() => updateTeslaScreenOverlay(furnId, null), 0);
+      }
     }
 
-    function setupTeslaDoorPivots(clone, parent, item) {
-      if (!clone || !parent) return;
-      parent.updateMatrixWorld(true);
-      const invClone = new THREE.Matrix4().copy(clone.matrixWorld).invert();
-
-      const buckets = { frunk: [], trunk: [], doorFL: [], doorFR: [], doorRL: [], doorRR: [] };
-      const getLocalBox = (obj) => {
-        const wb = new THREE.Box3().setFromObject(obj);
-        if (wb.isEmpty()) return null;
-        const lb = new THREE.Box3();
-        const pts = [
-          new THREE.Vector3(wb.min.x, wb.min.y, wb.min.z),
-          new THREE.Vector3(wb.min.x, wb.min.y, wb.max.z),
-          new THREE.Vector3(wb.min.x, wb.max.y, wb.min.z),
-          new THREE.Vector3(wb.min.x, wb.max.y, wb.max.z),
-          new THREE.Vector3(wb.max.x, wb.min.y, wb.min.z),
-          new THREE.Vector3(wb.max.x, wb.min.y, wb.max.z),
-          new THREE.Vector3(wb.max.x, wb.max.y, wb.min.z),
-          new THREE.Vector3(wb.max.x, wb.max.y, wb.max.z)
-        ];
-        for (let i = 0; i < 8; i++) {
-          pts[i].applyMatrix4(invClone);
-          lb.expandByPoint(pts[i]);
-        }
-        return lb;
-      };
-
-      const classifyNode = (obj) => {
+    function bindTeslaMovableParts(root, parent) {
+      const parts = { frunk: null, trunk: null, doorFL: null, doorFR: null, doorRL: null, doorRR: null };
+      if (!root) return parts;
+      root.traverse(obj => {
         const n = (obj.name || '').toLowerCase();
-        if (!n) return null;
-        // Exkludera karossram, tröskel, dörröppning, lister & stolpar även om namnet innehåller "door"
-        if (/(charge|charger|port|fuel|sill|jamb|frame|aperture|opening|rocker|pillar|seal|weatherstrip|molding|moulding|chassis|body_main|wheel|tire|tyre|seat|dash|floor|roof|fender|quarter|bumper)/i.test(n)) {
-          return null;
-        }
-        if (/(frunk|hood|bonnet|front.?trunk|f.?trunk|motorhuv)/i.test(n)) return 'frunk';
-        if (/(trunk|boot|tailgate|hatch|liftgate|rear.?lid|back.?lid|bagage)/i.test(n) && !/(frunk|front)/i.test(n)) return 'trunk';
-        if (/(door|dorr)/i.test(n)) {
-          const lb = getLocalBox(obj);
-          if (lb) {
-            const sz = lb.getSize(new THREE.Vector3());
-            // En enskild sidodörr på Model Y är ~1,0–1,25 m lång; längre delar (> 1,60 m) är tröskel/karossram
-            if (sz.x > 1.60) return null;
-          }
-          if (/(fl|front.?l|left.?f|driver|lf|v.?fram|frontleft|leftfront)/i.test(n)) return 'doorFL';
-          if (/(fr|front.?r|right.?f|pass|rf|h.?fram|frontright|rightfront)/i.test(n)) return 'doorFR';
-          if (/(rl|rear.?l|back.?l|left.?r|lr|v.?bak|rearleft|leftrear|backleft)/i.test(n)) return 'doorRL';
-          if (/(rr|rear.?r|back.?r|right.?r|hb|h.?bak|rearright|rightrear|backright)/i.test(n)) return 'doorRR';
-          // Generiskt dörrnamn -> klassificera via lokal position i bilen (front = +X, vänster = -Z)
-          if (lb) {
-            const c = lb.getCenter(new THREE.Vector3());
-            if (Math.abs(c.z) < 0.28 && c.x < -0.9) return 'trunk';
-            if (c.z < 0) return c.x >= -0.22 ? 'doorFL' : 'doorRL';
-            return c.x >= -0.22 ? 'doorFR' : 'doorRR';
-          }
-        }
-        return null;
-      };
-
-      const walk = (obj) => {
-        const key = obj !== clone ? classifyNode(obj) : null;
-        if (key) {
-          buckets[key].push(obj);
-          return; // Hela delträdet (panel + glas + handtag + spegel) följer med som en enhet
-        }
-        const ch = obj.children;
-        for (let i = 0; i < ch.length; i++) walk(ch[i]);
-      };
-      walk(clone);
-
-      const parts = {};
-      const configs = {
-        frunk:  { axis: 'z', openAngle:  0.62 },
-        trunk:  { axis: 'z', openAngle: -1.12 },
-        doorFL: { axis: 'y', openAngle: -0.95 },
-        doorFR: { axis: 'y', openAngle:  0.95 },
-        doorRL: { axis: 'y', openAngle: -0.95 },
-        doorRR: { axis: 'y', openAngle:  0.95 }
-      };
-
-      const isIgnoredForHinge = (obj, stopAt) => {
-        let cur = obj;
-        while (cur) {
-          if (/(mirror|spegel|glass|window|ruta)/i.test(cur.name || '')) return true;
-          if (cur === stopAt) break;
-          cur = cur.parent;
-        }
-        return false;
-      };
-
-      const getDoorPanelBox = (nodes, fallbackBox) => {
-        const pb = new THREE.Box3();
-        nodes.forEach(rootNode => {
-          rootNode.traverse(ch => {
-            if (!ch.isMesh || isIgnoredForHinge(ch, rootNode)) return;
-            const lb = getLocalBox(ch);
-            if (lb) pb.union(lb);
-          });
-        });
-        return pb.isEmpty() ? fallbackBox : pb;
-      };
-
-      // Förberäkna boxar för alla delar så vänster bakdörr (VB) kan spegla höger bakdörr (HB) exakt symmetriskt
-      const computedBoxes = {};
-      TESLA_DOOR_KEYS.forEach(key => {
-        const nodes = buckets[key];
-        if (!nodes || nodes.length === 0) return;
-        const combined = new THREE.Box3();
-        nodes.forEach(n => {
-          const lb = getLocalBox(n);
-          if (lb) combined.union(lb);
-        });
-        if (combined.isEmpty()) return;
-        const panelBox = (key === 'frunk' || key === 'trunk') ? combined : getDoorPanelBox(nodes, combined);
-        computedBoxes[key] = { combined, panelBox, center: panelBox.getCenter(new THREE.Vector3()) };
+        if (!n) return;
+        if (!parts.frunk && /(frunk|hood|bonnet)/.test(n)) parts.frunk = { obj, baseRot: obj.rotation.clone(), axis: 'z', angle: 0.72, cur: 0 };
+        else if (!parts.trunk && /(trunk|boot|tailgate|hatch)/.test(n)) parts.trunk = { obj, baseRot: obj.rotation.clone(), axis: 'z', angle: -0.95, cur: 0 };
+        else if (!parts.doorFL && /door.*(fl|front.?l|lf)|front.?left.?door/.test(n)) parts.doorFL = { obj, baseRot: obj.rotation.clone(), axis: 'y', angle: 0.95, cur: 0 };
+        else if (!parts.doorFR && /door.*(fr|front.?r|rf)|front.?right.?door/.test(n)) parts.doorFR = { obj, baseRot: obj.rotation.clone(), axis: 'y', angle: -0.95, cur: 0 };
+        else if (!parts.doorRL && /door.*(rl|rear.?l|lr)|rear.?left.?door/.test(n)) parts.doorRL = { obj, baseRot: obj.rotation.clone(), axis: 'y', angle: 0.90, cur: 0 };
+        else if (!parts.doorRR && /door.*(rr|rear.?r)|rear.?right.?door/.test(n)) parts.doorRR = { obj, baseRot: obj.rotation.clone(), axis: 'y', angle: -0.90, cur: 0 };
       });
-
-      TESLA_DOOR_KEYS.forEach(key => {
-        const nodes = buckets[key];
-        const info = computedBoxes[key];
-        if (!nodes || !info) return;
-        const { combined, panelBox, center } = info;
-        const pivot = new THREE.Group();
-        pivot.name = 'tesla_pivot_' + key;
-        if (key === 'frunk') {
-          pivot.position.set(combined.min.x + 0.04, combined.max.y - 0.03, center.z);
-        } else if (key === 'trunk') {
-          pivot.position.set(combined.max.x - 0.04, combined.max.y - 0.02, center.z);
-        } else if (key === 'doorRL' && computedBoxes.doorRR) {
-          const rr = computedBoxes.doorRR;
-          const hingeZ = -Math.min(rr.panelBox.max.z - 0.06, 0.87);
-          pivot.position.set(rr.panelBox.max.x - 0.065, rr.center.y, hingeZ);
-        } else if (key === 'doorFL' || key === 'doorRL') {
-          const hingeZ = Math.max(panelBox.min.z + 0.06, -0.87);
-          pivot.position.set(panelBox.max.x - 0.065, center.y, hingeZ);
-        } else {
-          const hingeZ = Math.min(panelBox.max.z - 0.06, 0.87);
-          pivot.position.set(panelBox.max.x - 0.065, center.y, hingeZ);
-        }
-        clone.add(pivot);
-        clone.updateMatrixWorld(true);
-        nodes.forEach(n => pivot.attach(n));
-
-        const isOpen = !!(item && item.teslaDoors && item.teslaDoors[key]);
-        const cfg = configs[key];
-        const cur = isOpen ? 1 : 0;
-        pivot.rotation[cfg.axis] = cfg.openAngle * cur;
-        parts[key] = { pivot, axis: cfg.axis, openAngle: cfg.openAngle, current: cur };
-
-        // Teleskopiska gasfjäderarmar på bagageluckan som följer öppningsvinkeln dynamiskt (helsvarta & helt på insidan)
-        if (key === 'trunk') {
-          clone.traverse(ch => {
-            if (ch.isMesh && /(strut|damper|piston|hydraulic|gas.?spring|lifter|trunk.?arm|trunk.?rod|tailgate.?arm)/i.test(ch.name || '')) {
-              ch.visible = false;
-            }
-          });
-          const outerGeo = new THREE.CylinderGeometry(0.010, 0.010, 1, 10);
-          outerGeo.translate(0, 0.5, 0);
-          const innerGeo = new THREE.CylinderGeometry(0.006, 0.006, 1, 10);
-          innerGeo.translate(0, 0.5, 0);
-          const outerMat = new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.48, metalness: 0.25 });
-          const innerMat = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.36, metalness: 0.35 });
-          const trunkW = combined.max.z - combined.min.z;
-          const sideZ = Math.min(trunkW * 0.44, 0.58);
-          const struts = [];
-          [-sideZ, sideZ].forEach(sz => {
-            const outerMesh = new THREE.Mesh(outerGeo, outerMat);
-            const innerMesh = new THREE.Mesh(innerGeo, innerMat);
-            outerMesh.visible = false;
-            innerMesh.visible = false;
-            clone.add(outerMesh);
-            clone.add(innerMesh);
-            const bodyAnchor = new THREE.Vector3(combined.min.x + 0.48, combined.max.y - 0.34, sz);
-            const lidAnchorLocal = new THREE.Vector3(
-              (combined.max.x - 0.54) - pivot.position.x,
-              (combined.max.y - 0.17) - pivot.position.y,
-              sz - pivot.position.z
-            );
-            struts.push({ outerMesh, innerMesh, bodyAnchor, lidAnchorLocal });
-          });
-          parts[key].struts = struts;
-          parts[key].cloneRoot = clone;
-        }
-      });
-
-      parent.userData.teslaParts = parts;
-    }
-
-    function updateTeslaDoorsAnim(dt) {
-      const step = Math.min(1, dt * 6.5);
-      const upVec = new THREE.Vector3(0, 1, 0);
-      const tmpLid = new THREE.Vector3();
-      const tmpDir = new THREE.Vector3();
-      state.furniture.forEach(item => {
-        if (item.type !== 'teslay') return;
-        const grp = furnitureMeshes.get(item.id);
-        const parts = grp && grp.userData && grp.userData.teslaParts;
-        if (!parts) return;
-        const doors = item.teslaDoors || {};
-        TESLA_DOOR_KEYS.forEach(key => {
-          const p = parts[key];
-          if (!p || !p.pivot) return;
-          const target = doors[key] ? 1 : 0;
-          if (Math.abs(p.current - target) > 0.001) {
-            p.current += (target - p.current) * step;
-            if (Math.abs(p.current - target) <= 0.001) p.current = target;
-            p.pivot.rotation[p.axis] = p.openAngle * p.current;
-          }
-          if (p.struts && p.struts.length > 0) {
-            const showStruts = p.current > 0.03;
-            p.struts.forEach(st => {
-              st.outerMesh.visible = showStruts;
-              st.innerMesh.visible = showStruts;
-              if (!showStruts) return;
-              const ang = p.pivot.rotation.z;
-              const cosA = Math.cos(ang), sinA = Math.sin(ang);
-              const lx = st.lidAnchorLocal.x, ly = st.lidAnchorLocal.y, lz = st.lidAnchorLocal.z;
-              tmpLid.set(
-                p.pivot.position.x + lx * cosA - ly * sinA,
-                p.pivot.position.y + lx * sinA + ly * cosA,
-                p.pivot.position.z + lz
-              );
-              tmpDir.subVectors(tmpLid, st.bodyAnchor);
-              const totalLen = tmpDir.length();
-              if (totalLen < 0.02) return;
-              const dirN = tmpDir.clone().divideScalar(totalLen);
-              const effectiveLen = Math.max(0.04, totalLen - 0.045);
-              const outerLen = Math.min(effectiveLen * 0.62, 0.34);
-              const innerLen = Math.max(0.02, effectiveLen - outerLen * 0.55);
-              st.outerMesh.position.copy(st.bodyAnchor);
-              st.outerMesh.quaternion.setFromUnitVectors(upVec, dirN);
-              st.outerMesh.scale.set(1, outerLen, 1);
-              st.innerMesh.position.copy(st.bodyAnchor).addScaledVector(dirN, effectiveLen - innerLen);
-              st.innerMesh.quaternion.setFromUnitVectors(upVec, dirN);
-              st.innerMesh.scale.set(1, innerLen, 1);
-            });
-          }
-        });
-      });
+      if (parent && parent.userData) parent.userData.teslaParts = parts;
+      return parts;
     }
 
     function applyTeslaGlbToCar(car, parent) {
       if (!teslaGlbTemplate || !car) return;
       for (let i = car.children.length - 1; i >= 0; i--) {
         const ch = car.children[i];
-        if (ch.userData && ch.userData.isContactShadow) continue;
+        if (ch.userData && (ch.userData.isContactShadow || ch.userData.isTeslaCabinScreen)) continue;
         car.remove(ch);
       }
       const clone = teslaGlbTemplate.clone(true);
@@ -4671,9 +4552,7 @@
         }
       });
       car.add(clone);
-      const item = furnId ? state.furniture.find(f => f.id === furnId) : null;
-      setupTeslaDoorPivots(clone, parent, item);
-      car.add(createTeslaInteriorScreenMesh(furnId));
+      bindTeslaMovableParts(clone, parent);
       rebuildSceneCaches();
       updateEnvironmentBrightness(lastDayFactor);
       updateSelectionRing();
@@ -4719,325 +4598,18 @@
               root.rotation.y += Math.PI / 2;
               wrapper.updateMatrixWorld(true);
             }
-            root.rotation.y += Math.PI;
-            wrapper.updateMatrixWorld(true);
-
             const rotBox = new THREE.Box3().setFromObject(wrapper);
             const rotSize = rotBox.getSize(new THREE.Vector3());
             if (rotSize.x > 0.001) {
-              const scale = 4.796 / rotSize.x;
-              root.scale.multiplyScalar(scale);
+              root.scale.multiplyScalar(4.80 / rotSize.x);
               wrapper.updateMatrixWorld(true);
             }
             const finalBox = new THREE.Box3().setFromObject(wrapper);
             const finalCenter = finalBox.getCenter(new THREE.Vector3());
             root.position.x -= finalCenter.x;
             root.position.z -= finalCenter.z;
-            root.position.y -= finalBox.min.y;
+            root.position.y -= finalBox.min.y + 0.006;
             wrapper.updateMatrixWorld(true);
-
-            // Standardlack: Teslas pärlemorvita (Pearl White Multi-Coat) – klarglas fram/sida, svarta hjulhus, röda bromsok & vit interiör
-            const pearlWhiteMat = new THREE.MeshPhysicalMaterial({
-              color: 0xf4f6f9,
-              roughness: 0.18,
-              metalness: 0.08,
-              clearcoat: 0.92,
-              clearcoatRoughness: 0.06
-            });
-            pearlWhiteMat.userData.maxEnvIntensity = 0.55;
-
-            const clearGlassMat = new THREE.MeshPhysicalMaterial({
-              color: 0x101820,
-              transparent: true,
-              opacity: 0.48,
-              roughness: 0.04,
-              metalness: 0.28,
-              clearcoat: 1.0,
-              clearcoatRoughness: 0.02,
-              depthWrite: false
-            });
-            clearGlassMat.userData.maxEnvIntensity = 1.0;
-
-            const tint50BlackGlassMat = new THREE.MeshPhysicalMaterial({
-              color: 0x050608,
-              transparent: true,
-              opacity: 0.76,
-              roughness: 0.04,
-              metalness: 0.16,
-              clearcoat: 1.0,
-              clearcoatRoughness: 0.03,
-              depthWrite: false
-            });
-            tint50BlackGlassMat.userData.maxEnvIntensity = 0.45;
-
-            const matteBlackTrimMat = new THREE.MeshStandardMaterial({
-              color: 0x15171b,
-              roughness: 0.72,
-              metalness: 0.12
-            });
-            matteBlackTrimMat.userData.maxEnvIntensity = 0.22;
-
-            const glossBlackTeslaMat = new THREE.MeshPhysicalMaterial({
-              color: 0x0a0c10,
-              roughness: 0.08,
-              metalness: 0.24,
-              clearcoat: 1.0,
-              clearcoatRoughness: 0.03
-            });
-            glossBlackTeslaMat.userData.maxEnvIntensity = 0.85;
-
-            const tireRubberMat = new THREE.MeshStandardMaterial({
-              color: 0x0e1013,
-              roughness: 0.88,
-              metalness: 0.03
-            });
-            tireRubberMat.userData.maxEnvIntensity = 0.14;
-
-            const rimGlossMat = new THREE.MeshPhysicalMaterial({
-              color: 0x22262d,
-              roughness: 0.18,
-              metalness: 0.76,
-              clearcoat: 0.80,
-              clearcoatRoughness: 0.10
-            });
-            rimGlossMat.userData.maxEnvIntensity = 0.78;
-
-            const wheelInsertMat = new THREE.MeshStandardMaterial({
-              color: 0x0d0f13,
-              roughness: 0.64,
-              metalness: 0.14
-            });
-            wheelInsertMat.userData.maxEnvIntensity = 0.20;
-
-            const trunkBlackMat = new THREE.MeshStandardMaterial({
-              color: 0x0f1114,
-              roughness: 0.95,
-              metalness: 0.02
-            });
-            trunkBlackMat.userData.maxEnvIntensity = 0.08;
-
-            const perfCaliperRedMat = new THREE.MeshPhysicalMaterial({
-              color: 0xcc141d,
-              roughness: 0.26,
-              metalness: 0.25,
-              clearcoat: 0.9
-            });
-            perfCaliperRedMat.userData.maxEnvIntensity = 0.55;
-
-            const ultraWhiteSeatMat = new THREE.MeshStandardMaterial({
-              color: 0xf2f3f5,
-              roughness: 0.62,
-              metalness: 0.02
-            });
-            ultraWhiteSeatMat.userData.maxEnvIntensity = 0.18;
-
-            const darkLampTrimMat = new THREE.MeshPhysicalMaterial({
-              color: 0x101318,
-              roughness: 0.14,
-              metalness: 0.22,
-              clearcoat: 1.0,
-              clearcoatRoughness: 0.05
-            });
-            darkLampTrimMat.userData.maxEnvIntensity = 0.55;
-
-            const glassRe = /glass|window|windshield|windscreen|sunroof|pano|roof.?glass/i;
-            const archTrimRe = /arch|flare|cladding|wheel.?well|wheel.?house|liner|mud|sill|rocker|skirt|fender.?trim|wheel.?trim/i;
-            const trunkIntRe = /trunk.?floor|cargo|luggage|boot.?floor|boot.?mat|trunk.?mat|parcel|carpet/i;
-            const caliperRe = /caliper|brake.?pad|brembo/i;
-            const seatWhiteRe = /seat|cushion|headrest|bolster|door.?insert|white.?leather/i;
-            const excludeRe = /glass|window|windshield|windscreen|tire|tyre|rubber|wheel|rim|alloy|brake|caliper|disc|light|lamp|led|headlight|taillight|interior|seat|dash|leather|carpet|steering|screen|chrome|badge|logo|emblem|plate|license|grille|grill|vent|under|bottom|shadow|carbon|wiper|plastic|trim|black|dark|matte|mirror|handle|roof_glass|tail|rear.?lamp|reflector|lens/i;
-            const paintRe = /paint|carpaint|body|coat|exterior|hood|bonnet|fender|door|bumper|shell|chassis|primary|metallic|silver|white|grey|gray|blue|red|green|pearl|lack|kaross/i;
-
-            // Samla exakta hjulcentrum (FL, FR, RL, RR) med korrekt däckradie så alla 4 hjulhus blir helsvarta
-            const wheelSlots = {};
-            root.traverse(ch => {
-              if (!ch.isMesh) return;
-              const nm = `${ch.name || ''} ${(ch.material && ch.material.name) || ''}`;
-              if (/wheel|tire|tyre|rim/i.test(nm)) {
-                const wb = new THREE.Box3().setFromObject(ch);
-                const ws = wb.getSize(new THREE.Vector3());
-                const wc = wb.getCenter(new THREE.Vector3());
-                if (wb.max.y < 0.88 && Math.abs(wc.z) > 0.45 && Math.max(ws.x, ws.y) > 0.40 && Math.max(ws.x, ws.y) < 0.92) {
-                  const slotKey = (wc.x >= 0 ? 'F' : 'R') + (wc.z >= 0 ? 'R' : 'L');
-                  const rad = Math.max(0.365, Math.max(ws.x, ws.y) * 0.5);
-                  if (!wheelSlots[slotKey] || rad > wheelSlots[slotKey].r) {
-                    wheelSlots[slotKey] = { x: wc.x, y: Math.max(0.35, wc.y), z: wc.z, r: rad };
-                  }
-                }
-              }
-            });
-            const defaultWheels = {
-              FL: { x:  1.445, y: 0.365, z: -0.85, r: 0.365 },
-              FR: { x:  1.445, y: 0.365, z:  0.85, r: 0.365 },
-              RL: { x: -1.445, y: 0.365, z: -0.85, r: 0.365 },
-              RR: { x: -1.445, y: 0.365, z:  0.85, r: 0.365 }
-            };
-            const wheelCenters = ['FL', 'FR', 'RL', 'RR'].map(k => wheelSlots[k] || defaultWheels[k]);
-            const invTeslaWrap = new THREE.Matrix4().copy(wrapper.matrixWorld).invert();
-            const splitTeslaTriangles = (mesh, baseMat, altMat, predicate) => {
-              const geo = mesh.geometry;
-              if (!geo || !geo.attributes || !geo.attributes.position) return false;
-              const pos = geo.attributes.position;
-              const idxAttr = geo.index;
-              const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(pos.count / 3);
-              if (triCount <= 0) return false;
-              const toWrap = new THREE.Matrix4().multiplyMatrices(invTeslaWrap, mesh.matrixWorld);
-              const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), c = new THREE.Vector3();
-              const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3();
-              const baseIdx = [], altIdx = [];
-              for (let t = 0; t < triCount; t++) {
-                const i0 = idxAttr ? idxAttr.getX(t * 3) : t * 3;
-                const i1 = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
-                const i2 = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
-                v0.fromBufferAttribute(pos, i0).applyMatrix4(toWrap);
-                v1.fromBufferAttribute(pos, i1).applyMatrix4(toWrap);
-                v2.fromBufferAttribute(pos, i2).applyMatrix4(toWrap);
-                c.set((v0.x + v1.x + v2.x) / 3, (v0.y + v1.y + v2.y) / 3, (v0.z + v1.z + v2.z) / 3);
-                e1.subVectors(v1, v0);
-                e2.subVectors(v2, v0);
-                n.crossVectors(e1, e2).normalize();
-                if (predicate(c, n)) altIdx.push(i0, i1, i2);
-                else baseIdx.push(i0, i1, i2);
-              }
-              if (altIdx.length === 0) return false;
-              if (baseIdx.length === 0) {
-                mesh.material = altMat;
-                return true;
-              }
-              const newGeo = geo.clone();
-              newGeo.setIndex(baseIdx.concat(altIdx));
-              newGeo.clearGroups();
-              newGeo.addGroup(0, baseIdx.length, 0);
-              newGeo.addGroup(baseIdx.length, altIdx.length, 1);
-              mesh.geometry = newGeo;
-              mesh.material = [baseMat, altMat];
-              return true;
-            };
-
-            root.traverse(child => {
-              if (!child.isMesh || !child.material) return;
-              const mats = Array.isArray(child.material) ? child.material : [child.material];
-              const origMatNames = mats.map(m => (m && m.name) || '').join(' ');
-              const mBox = new THREE.Box3().setFromObject(child);
-              const mSize = mBox.getSize(new THREE.Vector3());
-              const mCenter = mBox.getCenter(new THREE.Vector3());
-              const maxDim = Math.max(mSize.x, mSize.y, mSize.z);
-              const meshName = child.name || '';
-              const fullName = `${meshName} ${origMatNames}`;
-              const inRearLightCorner = mCenter.x < -1.80 && mCenter.y > 0.72 && mCenter.y < 1.08 && Math.abs(mCenter.z) > 0.58 && maxDim < 0.42;
-              const inMirrorZone = Math.abs(mCenter.z) > 0.76 && mCenter.y > 0.86 && mCenter.y < 1.24 && mCenter.x > 0.25 && mCenter.x < 1.08 && maxDim < 0.48;
-              const inFrontBlackZone = mCenter.x > 1.72 && mCenter.y < 0.66 && mSize.x < 0.75;
-              const inWheelZone = mBox.max.y < 0.86 && Math.abs(mCenter.z) > 0.45 &&
-                wheelCenters.some(wc => Math.sign(mCenter.z) === Math.sign(wc.z) && Math.hypot(mCenter.x - wc.x, mCenter.y - wc.y) < wc.r + 0.10);
-              const isWheelOrGlass = /wheel|tire|tyre|rim|alloy|spoke|caliper|disc|rotor|brake|hub|insert|aero|glass|window|light|lamp|mirror/i.test(fullName) || inWheelZone;
-              const inTrunkInterior = mCenter.x < -1.05 && mCenter.x > -2.25 && mCenter.y > 0.24 && mCenter.y < 1.02 && Math.abs(mCenter.z) < 0.72 && mSize.y < 0.55;
-              const inWheelWellLiner = !isWheelOrGlass && mBox.max.y < 0.92 && Math.abs(mCenter.z) > 0.20 && Math.abs(mCenter.z) < 0.90 &&
-                wheelCenters.some(wc => Math.sign(mCenter.z) === Math.sign(wc.z) && Math.hypot(mCenter.x - wc.x, mCenter.y - wc.y) < wc.r + 0.25);
-
-              mats.forEach((mat, idx) => {
-                if (!mat) return;
-                const matName = mat.name || '';
-                const combined = `${meshName} ${matName}`;
-                const isTransparent = !!mat.transparent || (typeof mat.opacity === 'number' && mat.opacity < 0.95);
-                const isEmissive = mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.15;
-                const assignMat = (target) => {
-                  if (Array.isArray(child.material)) child.material[idx] = target;
-                  else child.material = target;
-                };
-
-                if (inRearLightCorner && !isEmissive && !/red|amber|orange|yellow|led/i.test(combined)) {
-                  assignMat(darkLampTrimMat);
-                  return;
-                }
-                // 1) Röda Performance-bromsok
-                if (caliperRe.test(combined)) {
-                  assignMat(perfCaliperRedMat);
-                  return;
-                }
-                // 1b) Däck (djupt mattsvart gummi), fälgar (blankare mörk metallic) & aero-inlägg (mörkare satin/matt)
-                if (/tire|tyre|rubber|tread|sidewall/i.test(combined)) {
-                  assignMat(tireRubberMat);
-                  return;
-                }
-                if (/disc|rotor/i.test(combined)) {
-                  return;
-                }
-                if (/rim|alloy|spoke|wheel|hub|insert|aero/i.test(combined) || (inWheelZone && !/body|paint|fender|liner|arch|mud|bumper/i.test(combined))) {
-                  if (!/rim|alloy|spoke|insert|aero/i.test(combined) && maxDim > 0.62 && mSize.z < 0.34 && (mat.roughness === undefined || mat.roughness > 0.52)) {
-                    assignMat(tireRubberMat);
-                  } else if (/insert|aero|plastic|matte|cover/i.test(combined) || (typeof mat.roughness === 'number' && mat.roughness > 0.45 && (mat.metalness === undefined || mat.metalness < 0.35))) {
-                    assignMat(wheelInsertMat);
-                  } else {
-                    assignMat(rimGlossMat);
-                  }
-                  return;
-                }
-                // 1c) Blanksvarta (glossy) backspeglar & svarta frontdetaljer (splitter, luftintag, nedre grill)
-                if ((/mirror/i.test(combined) || inMirrorZone) && !/mirror.?glass|reflect|lens/i.test(combined)) {
-                  assignMat(glossBlackTeslaMat);
-                  return;
-                }
-                if ((inFrontBlackZone || (/grille|grill|vent|intake|splitter|lip|front.?trim/i.test(combined) && mCenter.x > 1.35)) && !isTransparent && !isEmissive && !/paint|carpaint|body|pearl|white|headlight|drl|light|lamp/i.test(combined)) {
-                  assignMat(glossBlackTeslaMat);
-                  return;
-                }
-                // 2) Svart bagageutrymme (golv, sidor & matta)
-                if (trunkIntRe.test(combined) || (inTrunkInterior && !glassRe.test(combined) && !isTransparent && !/tail|lamp|light|bumper|body|paint|exterior/i.test(combined))) {
-                  assignMat(trunkBlackMat);
-                  return;
-                }
-                // 3) Svarta hjulhus / innerskärmar / skärmkanter / trösklar
-                if (archTrimRe.test(combined) || inWheelWellLiner) {
-                  assignMat(matteBlackTrimMat);
-                  return;
-                }
-                // 4) Glas: 76% svart toning på glastak, bakruta & bakre sidorutor; lätt 28% toning på framruta & främre sidorutor
-                if ((isTransparent || glassRe.test(combined)) && !/headlight|taillight|lamp|light|lens|mirror|screen/i.test(combined)) {
-                  const isRoofGlass = /roof|pano|sunroof/i.test(combined) || (mBox.min.y > 1.32 && Math.abs(mCenter.z) < 0.65 && mCenter.x < 0.45 && mCenter.x > -1.35);
-                  const isRearOrBackSideGlass = /rear.?wind|back.?glass|hatch.?glass|quarter|rear.?door|door.?rl|door.?rr|back.?door/i.test(combined) || (mCenter.x < -0.15 && mCenter.y > 0.85);
-                  if (isRoofGlass || isRearOrBackSideGlass) assignMat(tint50BlackGlassMat);
-                  else assignMat(clearGlassMat);
-                  return;
-                }
-                // 5) Vit interiör (säten & dörrinlägg enligt referensbild)
-                if (seatWhiteRe.test(combined) && !/belt|buckle|carpet|floor|dash|steering|black/i.test(combined)) {
-                  assignMat(ultraWhiteSeatMat);
-                  return;
-                }
-                if (isTransparent || isEmissive || excludeRe.test(combined)) return;
-
-                const isNamedPaint = paintRe.test(combined);
-                const isGlossyBody = maxDim > 0.65 && typeof mat.metalness === 'number' && mat.metalness >= 0.35 && (mat.roughness === undefined || mat.roughness <= 0.45);
-                if (isNamedPaint || isGlossyBody) {
-                  assignMat(pearlWhiteMat);
-                }
-              });
-
-              // Måla baksidan av baksätet (mot bagageutrymmet) mattsvart
-              if (!Array.isArray(child.material) && child.material === ultraWhiteSeatMat && mBox.min.x < -0.55) {
-                splitTeslaTriangles(child, ultraWhiteSeatMat, trunkBlackMat, (p, n) => {
-                  return p.x < -0.78 && p.y < 1.18 && n.x < -0.42;
-                });
-              }
-
-              // Måla både ytterkant och hela innerskärmen/hjulhuset mattsvart runt alla 4 hjulen (utan att röra huv, stötfångare eller däck/fälgar)
-              if (!isWheelOrGlass && !Array.isArray(child.material) && (child.material === pearlWhiteMat || (mBox.min.y < 0.88 && maxDim > 0.25)) && wheelCenters.length > 0) {
-                splitTeslaTriangles(child, child.material, matteBlackTrimMat, (p, n) => {
-                  if (p.y > 0.82 || Math.abs(p.z) < 0.18 || n.y > 0.28) return false;
-                  for (let i = 0; i < wheelCenters.length; i++) {
-                    const wc = wheelCenters[i];
-                    if (Math.sign(p.z) !== Math.sign(wc.z)) continue;
-                    const dx = Math.abs(p.x - wc.x);
-                    if (dx > wc.r + 0.10) continue;
-                    const dist = Math.hypot(p.x - wc.x, p.y - wc.y);
-                    const isInnerWell = Math.abs(p.z) < 0.875 && dist < wc.r + 0.15 && p.y < wc.y + wc.r + 0.08 && !(p.x > wc.x + wc.r * 0.7 && n.x > 0.35);
-                    const isOuterArchLip = Math.abs(p.z) >= 0.875 && dist < wc.r + 0.055 && p.y > wc.y - 0.16;
-                    if (isInnerWell || isOuterArchLip) return true;
-                  }
-                  return false;
-                });
-              }
-            });
 
             teslaGlbTemplate = wrapper;
             teslaGlbStatus = 'loaded';
@@ -5049,16 +4621,41 @@
             }
           },
           undefined,
-          () => {
-            // Tyst fallback till inbyggd modell om tesla.glb inte finns (t.ex. lokalt/Canvas)
+          (err) => {
+            console.warn('Kunde inte ladda tesla.glb (använder standard-Tesla):', err);
             teslaGlbStatus = 'failed';
             teslaGlbWaiters.length = 0;
           }
         );
       } catch (err) {
+        console.warn('Fel vid initiering av tesla.glb:', err);
         teslaGlbStatus = 'failed';
         teslaGlbWaiters.length = 0;
       }
+    }
+
+    function updateTeslaDoorsAnim(dt) {
+      const step = Math.min(1, dt * 6.5);
+      let anyMoved = false;
+      state.furniture.forEach(item => {
+        if (item.type !== 'teslay') return;
+        const mesh = furnitureMeshes.get(item.id);
+        const parts = mesh && mesh.userData && mesh.userData.teslaParts;
+        if (!parts) return;
+        const doors = item.teslaDoors || {};
+        TESLA_DOOR_KEYS.forEach(k => {
+          const p = parts[k];
+          if (!p || !p.obj) return;
+          const target = doors[k] ? p.angle : 0;
+          if (Math.abs(p.cur - target) > 0.002) {
+            p.cur += (target - p.cur) * step;
+            if (Math.abs(p.cur - target) <= 0.002) p.cur = target;
+            p.obj.rotation[p.axis] = p.baseRot[p.axis] + p.cur;
+            anyMoved = true;
+          }
+        });
+      });
+      if (anyMoved) requestShadowUpdate();
     }
 
     function buildTeslaModelY(parent, x, y, z, rotY) {
@@ -5066,46 +4663,18 @@
       car.position.set(x, y, z);
       car.rotation.y = rotY;
 
-      const pearlWhite = new THREE.MeshPhysicalMaterial({
-        color: 0xf4f6f9, roughness: 0.16, metalness: 0.14,
-        clearcoat: 1.0, clearcoatRoughness: 0.05
-      });
-      const darkTrim   = new THREE.MeshStandardMaterial({ color: 0x181a1e, roughness: 0.48, metalness: 0.25 });
-      // Enhetligt, genomskinligt mörktonat glas för framruta, panoramaglastak, bakruta & sidorutor
-      const tintedGlass = new THREE.MeshPhysicalMaterial({
-        color: 0x0b1016,
-        transparent: true,
-        opacity: 0.46,
-        roughness: 0.05,
-        metalness: 0.22,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.03,
-        depthWrite: false
-      });
-      const interiorWhite = new THREE.MeshStandardMaterial({ color: 0xf6f6f2, roughness: 0.55 });
-      const dashDark      = new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.72 });
-      const tireMat    = new THREE.MeshStandardMaterial({ color: 0x141618, roughness: 0.88 });
-      const rimMat     = new THREE.MeshStandardMaterial({ color: 0x2a2e35, roughness: 0.26, metalness: 0.82 });
-      const discMat    = new THREE.MeshStandardMaterial({ color: 0xa4acb5, roughness: 0.3, metalness: 0.85 });
-      const caliperRed = new THREE.MeshStandardMaterial({ color: 0xe11d2a, roughness: 0.28, metalness: 0.35 });
-      const frontLED   = new THREE.MeshBasicMaterial({ color: 0xffffff });
-      const rearLED    = new THREE.MeshBasicMaterial({ color: 0xff1820 });
-      const rearGlow   = new THREE.MeshBasicMaterial({ color: 0xff222a, transparent: true, opacity: 0.42, depthWrite: false });
-
-      const L = 4.796, W = 1.920;
-
-      // Mjuk, naturligt utsuddad oval kontaktskugga direkt under chassit (utan skarpa rektangulära kanter)
+      const L = 4.80, W = 1.92;
       const shadowTex = createTexture((ctx, s) => {
         ctx.clearRect(0, 0, s, s);
-        const g = ctx.createRadialGradient(s / 2, s / 2, s * 0.10, s / 2, s / 2, s * 0.48);
-        g.addColorStop(0.0, 'rgba(10, 14, 18, 0.48)');
-        g.addColorStop(0.55, 'rgba(10, 14, 18, 0.22)');
-        g.addColorStop(1.0, 'rgba(10, 14, 18, 0.0)');
+        const g = ctx.createRadialGradient(s / 2, s / 2, s * 0.14, s / 2, s / 2, s * 0.49);
+        g.addColorStop(0.0, 'rgba(8, 12, 16, 0.64)');
+        g.addColorStop(0.58, 'rgba(8, 12, 16, 0.34)');
+        g.addColorStop(1.0, 'rgba(8, 12, 16, 0.0)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, s, s);
       }, 128, 1, 1, false);
       const shadowPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(L * 0.94, W * 0.90),
+        new THREE.PlaneGeometry(L * 0.96, W * 0.94),
         new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
       );
       shadowPlane.rotation.x = -Math.PI / 2;
@@ -5113,199 +4682,94 @@
       shadowPlane.userData.isContactShadow = true;
       car.add(shadowPlane);
 
-      // Om din externa 3D-modell tesla.glb redan är laddad, använd den direkt
+      // Fäst alltid 16"-skärmen i kupén (2 cm åt vänster med tesla_screen.png & Open Frunk/Trunk)
+      attachTeslaCabinScreen(car, parent);
+
       if (teslaGlbStatus === 'loaded') {
         parent.add(car);
         applyTeslaGlbToCar(car, parent);
         return;
       }
 
-      // 1) NEDRE KAROSS / SKÄRMAR (bred, sportig midja med mjuka fasningar)
-      const lowerProfile = new THREE.Shape();
-      lowerProfile.moveTo(-L / 2 + 0.12, 0.22);
-      lowerProfile.lineTo(L / 2 - 0.14, 0.20);
-      lowerProfile.quadraticCurveTo(L / 2 + 0.02, 0.24, L / 2 - 0.01, 0.56);
-      lowerProfile.quadraticCurveTo(L / 2 - 0.06, 0.74, L / 2 - 0.42, 0.84);
-      lowerProfile.quadraticCurveTo(1.25, 0.94, 0.82, 0.98);
-      lowerProfile.lineTo(-1.55, 1.04);
-      lowerProfile.quadraticCurveTo(-L / 2 + 0.05, 1.02, -L / 2, 0.84);
-      lowerProfile.quadraticCurveTo(-L / 2 + 0.02, 0.42, -L / 2 + 0.12, 0.22);
-      lowerProfile.closePath();
-
-      const lowerGeo = new THREE.ExtrudeGeometry(lowerProfile, {
-        depth: W - 0.26,
-        bevelEnabled: true,
-        bevelThickness: 0.13,
-        bevelSize: 0.075,
-        bevelSegments: 5
+      const pearlWhite = new THREE.MeshPhysicalMaterial({
+        color: 0xf4f6f9, roughness: 0.14, metalness: 0.10,
+        clearcoat: 1.0, clearcoatRoughness: 0.04
       });
-      lowerGeo.translate(0, 0, -(W - 0.26) / 2);
-      const lowerMesh = new THREE.Mesh(lowerGeo, pearlWhite);
-      lowerMesh.castShadow = true;
-      lowerMesh.receiveShadow = true;
-      car.add(lowerMesh);
-
-      // 2) VIT INTERIÖR INUTI KUPÉN (syns genom det genomskinliga glastaket & rutorna)
-      // Instrumentbräda, mittkonsol & 15" Tesla-mittskärm
-      car.add(makeBox(0.36, 0.18, W - 0.54, dashDark, 0.62, 0.88, 0, false, false));
-      car.add(makeBox(0.03, 0.14, W - 0.58, interiorWhite, 0.45, 0.93, 0, false, false)); // Vit dekorlist
-      car.add(makeBox(1.15, 0.14, 0.24, dashDark, -0.05, 0.84, 0, false, false));
-      const furnIdFallback = parent && parent.userData ? parent.userData.furnitureId : null;
-      car.add(createTeslaInteriorScreenMesh(furnIdFallback));
-
-      // Ratt på förarsidan (vänster sida = -Z när fronten pekar mot +X)
-      const wheelGrp = new THREE.Group();
-      wheelGrp.position.set(0.36, 1.08, -0.38);
-      wheelGrp.rotation.y = Math.PI / 2;
-      wheelGrp.rotation.x = 0.28;
-      const steerRim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.022, 10, 22), dashDark);
-      wheelGrp.add(steerRim);
-      wheelGrp.add(makeBox(0.11, 0.08, 0.04, dashDark, 0, -0.02, 0, false, false));
-      wheelGrp.add(makeBox(0.30, 0.028, 0.025, dashDark, 0, -0.02, 0, false, false));
-      wheelGrp.add(makeBox(0.03, 0.15, 0.025, dashDark, 0, -0.10, 0, false, false));
-      car.add(wheelGrp);
-
-      // 2 st vita sportstolar fram (sits, lätt bakåtlutat ryggstöd & nackstöd)
-      [-0.38, 0.38].forEach(sz => {
-        car.add(makeBox(0.46, 0.10, 0.48, interiorWhite, -0.04, 0.92, sz, false, false));
-        const back = makeBox(0.11, 0.46, 0.46, interiorWhite, -0.25, 0.95, sz, false, false);
-        back.rotation.z = 0.22;
-        car.add(back);
-        const head = makeBox(0.09, 0.15, 0.22, interiorWhite, -0.33, 1.34, sz, false, false);
-        head.rotation.z = 0.14;
-        car.add(head);
+      const darkTrim = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.52, metalness: 0.25 });
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0x0d131a, transparent: true, opacity: 0.52,
+        roughness: 0.05, metalness: 0.22, clearcoat: 1.0, depthWrite: false
       });
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.88 });
+      const rimDark = new THREE.MeshStandardMaterial({ color: 0x20242a, roughness: 0.28, metalness: 0.72 });
 
-      // Vitt baksäte (hel dyna, ryggstöd & 3 nackstöd)
-      car.add(makeBox(0.48, 0.10, 1.24, interiorWhite, -0.84, 0.94, 0, false, false));
-      const rearBack = makeBox(0.12, 0.40, 1.24, interiorWhite, -1.06, 0.96, 0, false, false);
-      rearBack.rotation.z = 0.24;
-      car.add(rearBack);
-      [-0.42, 0, 0.42].forEach(rz => {
-        car.add(makeBox(0.08, 0.13, 0.22, interiorWhite, -1.12, 1.30, rz, false, false));
+      const bodyProfile = new THREE.Shape();
+      bodyProfile.moveTo(-L / 2 + 0.12, 0.20);
+      bodyProfile.lineTo(L / 2 - 0.12, 0.19);
+      bodyProfile.quadraticCurveTo(L / 2 + 0.03, 0.30, L / 2 - 0.04, 0.72);
+      bodyProfile.quadraticCurveTo(L / 2 - 0.18, 0.90, 0.96, 0.98);
+      bodyProfile.lineTo(-1.82, 1.06);
+      bodyProfile.quadraticCurveTo(-L / 2 + 0.05, 1.02, -L / 2 + 0.02, 0.74);
+      bodyProfile.lineTo(-L / 2 + 0.10, 0.22);
+      bodyProfile.closePath();
+      const bodyGeo = new THREE.ExtrudeGeometry(bodyProfile, {
+        depth: W - 0.22, bevelEnabled: true, bevelThickness: 0.11, bevelSize: 0.06, bevelSegments: 3
       });
+      bodyGeo.translate(0, 0, -(W - 0.22) / 2);
+      const bodyMesh = new THREE.Mesh(bodyGeo, pearlWhite);
+      bodyMesh.castShadow = true; bodyMesh.receiveShadow = true;
+      car.add(bodyMesh);
 
-      // 3) ENHETLIGT GENOMSKINLIGT MÖRKTONAT GLASTAK, FRAMRUTA, BAKRUTA & SIDORUTOR
-      const glassProfile = new THREE.Shape();
-      glassProfile.moveTo(0.98, 0.95);
-      glassProfile.quadraticCurveTo(0.44, 1.39, 0.10, 1.555);
-      glassProfile.quadraticCurveTo(-0.35, 1.622, -0.94, 1.55);
-      glassProfile.quadraticCurveTo(-1.54, 1.40, -L / 2 + 0.18, 1.05);
-      glassProfile.lineTo(-1.60, 0.97);
-      glassProfile.closePath();
-
-      const glassGeo = new THREE.ExtrudeGeometry(glassProfile, {
-        depth: W - 0.56,
-        bevelEnabled: true,
-        bevelThickness: 0.15,
-        bevelSize: 0.04,
-        bevelSegments: 4
+      const cabinProfile = new THREE.Shape();
+      cabinProfile.moveTo(0.92, 0.96);
+      cabinProfile.quadraticCurveTo(0.28, 1.56, -0.45, 1.59);
+      cabinProfile.quadraticCurveTo(-1.25, 1.56, -L / 2 + 0.18, 1.04);
+      cabinProfile.closePath();
+      const cabinGeo = new THREE.ExtrudeGeometry(cabinProfile, {
+        depth: W - 0.44, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.03, bevelSegments: 3
       });
-      glassGeo.translate(0, 0, -(W - 0.56) / 2);
-      const glassMesh = new THREE.Mesh(glassGeo, tintedGlass);
-      glassMesh.renderOrder = 2;
-      car.add(glassMesh);
+      cabinGeo.translate(0, 0, -(W - 0.44) / 2);
+      car.add(new THREE.Mesh(cabinGeo, glassMat));
 
-      // Slanka vita takbågar på sidorna (A- till C-stolpe) + diskret svart B-stolpe
-      const railPts = [
-        new THREE.Vector3(0.92, 0.96, 0),
-        new THREE.Vector3(0.32, 1.42, 0),
-        new THREE.Vector3(-0.35, 1.59, 0),
-        new THREE.Vector3(-1.02, 1.50, 0),
-        new THREE.Vector3(-1.82, 1.15, 0)
-      ];
-      const railCurve = new THREE.CatmullRomCurve3(railPts);
-      const railGeo = new THREE.TubeGeometry(railCurve, 24, 0.032, 8, false);
-      [-W / 2 + 0.24, W / 2 - 0.24].forEach(rz => {
-        const rail = new THREE.Mesh(railGeo, pearlWhite);
-        rail.position.z = rz;
-        car.add(rail);
-        // Diskret svart B-stolpe mellan främre & bakre sidoruta
-        const bPillar = makeBox(0.06, 0.54, 0.025, darkTrim, -0.32, 1.01, rz + (rz > 0 ? 0.02 : -0.02), false, false);
-        bPillar.rotation.x = rz > 0 ? 0.28 : -0.28;
-        car.add(bPillar);
+      // Rörlig motorhuv (Frunk) & baklucka (Trunk) på reserv-Teslan så Open Frunk / Open Trunk alltid animeras
+      const frunkPivot = new THREE.Group();
+      frunkPivot.position.set(0.95, 0.96, 0);
+      frunkPivot.add(makeBox(1.18, 0.04, W - 0.36, pearlWhite, 0.60, -0.06, 0));
+      car.add(frunkPivot);
+
+      const trunkPivot = new THREE.Group();
+      trunkPivot.position.set(-1.35, 1.48, 0);
+      const trunkLid = makeBox(0.92, 0.04, W - 0.44, pearlWhite, -0.42, -0.20, 0);
+      trunkLid.rotation.z = 0.42;
+      trunkPivot.add(trunkLid);
+      car.add(trunkPivot);
+
+      if (parent && parent.userData) {
+        parent.userData.teslaParts = {
+          frunk: { obj: frunkPivot, baseRot: frunkPivot.rotation.clone(), axis: 'z', angle: 0.62, cur: 0 },
+          trunk: { obj: trunkPivot, baseRot: trunkPivot.rotation.clone(), axis: 'z', angle: -0.82, cur: 0 },
+          doorFL: null, doorFR: null, doorRL: null, doorRR: null
+        };
+      }
+
+      // Juniper LED-ljusramp fram & bak + 4 hjul
+      car.add(makeBox(0.04, 0.035, W - 0.28, new THREE.MeshBasicMaterial({ color: 0xffffff }), L / 2 - 0.02, 0.72, 0, false, false));
+      car.add(makeBox(0.04, 0.042, W - 0.26, new THREE.MeshBasicMaterial({ color: 0xef233c }), -L / 2 - 0.01, 0.92, 0, false, false));
+      const wheelR = 0.355;
+      [[1.44, -W / 2 + 0.10], [1.44, W / 2 - 0.10], [-1.44, -W / 2 + 0.10], [-1.44, W / 2 - 0.10]].forEach(([wx, wz]) => {
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, 0.24, 22), tireMat);
+        tire.rotation.x = Math.PI / 2; tire.position.set(wx, wheelR, wz); tire.castShadow = true;
+        car.add(tire);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.68, wheelR * 0.68, 0.25, 16), rimDark);
+        rim.rotation.x = Math.PI / 2; rim.position.set(wx, wheelR, wz);
+        car.add(rim);
       });
-
-      // Svart nedre tröskellist, frontsplitter & bakre Performance-diffusor
-      car.add(makeBox(L - 0.30, 0.11, W - 0.10, darkTrim, 0, 0.17, 0));
-      car.add(makeBox(0.28, 0.22, W - 0.28, darkTrim, -L / 2 + 0.10, 0.20, 0));
-
-      // Juniper framlykta: slank fullbredd vit LED-list + sportiga mörka sidointag
-      car.add(makeBox(0.05, 0.036, W - 0.36, frontLED, L / 2 - 0.01, 0.67, 0, false, false));
-      car.add(makeBox(0.06, 0.15, 0.26, darkTrim, L / 2 - 0.02, 0.36, 0.62));
-      car.add(makeBox(0.06, 0.15, 0.26, darkTrim, L / 2 - 0.02, 0.36, -0.62));
-      // Registreringsskylt fram & bak
-      car.add(makeBox(0.02, 0.11, 0.48, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), L / 2 + 0.03, 0.35, 0));
-      car.add(makeBox(0.02, 0.11, 0.48, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), -L / 2 - 0.02, 0.46, 0));
-
-      // Juniper baklykta: bredare, intensivt lysande röd fullbredds-lightbar + röd glöd & kolfiber-spoiler
-      car.add(makeBox(0.055, 0.115, W - 0.20, darkTrim, -L / 2 - 0.01, 0.855, 0));
-      car.add(makeBox(0.062, 0.058, W - 0.24, rearLED, -L / 2 - 0.018, 0.885, 0, false, false));
-      car.add(makeBox(0.075, 0.095, W - 0.20, rearGlow, -L / 2 - 0.026, 0.866, 0, false, false));
-      car.add(makeBox(0.14, 0.03, W - 0.46, darkTrim, -L / 2 + 0.12, 1.07, 0));
-
-      // Aerodynamiska sidospeglar & infällda svarta dörrhandtag
-      [-W / 2 - 0.06, W / 2 + 0.06].forEach(mz => {
-        const mirror = makeBox(0.18, 0.095, 0.17, darkTrim, 0.66, 0.98, mz);
-        mirror.rotation.y = mz > 0 ? -0.18 : 0.18;
-        car.add(mirror);
-      });
-      [-W / 2 - 0.005, W / 2 + 0.005].forEach(hz => {
-        car.add(makeBox(0.14, 0.022, 0.015, darkTrim, 0.08, 0.87, hz, false, false));
-        car.add(makeBox(0.14, 0.022, 0.015, darkTrim, -0.78, 0.89, hz, false, false));
-      });
-
-      // 4 st detaljerade 21" Performance-hjul (hjulbas 2,890 m) med 5 dubbelekrar, bromsskiva & röda bromsok
-      const wheelR = 0.365;
-      const wheelPositions = [
-        [1.445, -W / 2 + 0.10, -1], [1.445, W / 2 - 0.10, 1],
-        [-1.445, -W / 2 + 0.10, -1], [-1.445, W / 2 - 0.10, 1]
-      ];
-      wheelPositions.forEach(([wx, wz, side]) => {
-        const wg = new THREE.Group();
-        wg.position.set(wx, wheelR, wz);
-
-        // Skärmkant (svart hjulhuslist)
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(wheelR + 0.035, 0.028, 8, 22, Math.PI), darkTrim);
-        arch.position.set(0, 0.02, side * 0.08);
-        wg.add(arch);
-
-        // Rundat däck + fälgbana
-        const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, 0.26, 28), tireMat);
-        tire.rotation.x = Math.PI / 2;
-        tire.castShadow = true;
-        wg.add(tire);
-        const rimLip = new THREE.Mesh(new THREE.TorusGeometry(wheelR * 0.72, 0.024, 10, 24), rimMat);
-        rimLip.position.z = side * 0.125;
-        wg.add(rimLip);
-        // Bromsskiva + rött Performance-bromsok bakom ekrarna
-        const disc = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.56, wheelR * 0.56, 0.04, 20), discMat);
-        disc.rotation.x = Math.PI / 2;
-        disc.position.z = side * 0.06;
-        wg.add(disc);
-        const cal = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.19, 0.07), caliperRed);
-        cal.position.set(-0.11, 0.02, side * 0.09);
-        wg.add(cal);
-        // 5 st sportiga mörka Y-ekrar + centrumkåpa
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.05, 14), rimMat);
-        hub.rotation.x = Math.PI / 2;
-        hub.position.z = side * 0.115;
-        wg.add(hub);
-        for (let i = 0; i < 5; i++) {
-          const a = (i / 5) * Math.PI * 2;
-          const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.034, wheelR * 0.68, 0.022), rimMat);
-          spoke.position.set(Math.cos(a) * wheelR * 0.34, Math.sin(a) * wheelR * 0.34, side * 0.122);
-          spoke.rotation.z = a + Math.PI / 2;
-          wg.add(spoke);
-        }
-        car.add(wg);
-      });
+      car.add(makeBox(L - 0.36, 0.08, W - 0.10, darkTrim, 0, 0.16, 0));
 
       parent.add(car);
       requestTeslaGlb(car, parent);
     }
 
-    // Gemensam GLB-laddare för Volvo V60, BMW M3 CS Touring, Koenigsegg Jesko Attack & Porsche 911
     const customCarGlbCache = {
       volvov60:   { file: './v60_low.glb', targetLen: 4.76, rotYOffset: Math.PI, template: null, status: 'idle', waiters: [] },
       bmwm3cs:    { file: './2025_bmw_m3_cs_touring_low.glb', targetLen: 4.79, rotYOffset: 0, template: null, status: 'idle', waiters: [] },
@@ -9125,6 +8589,11 @@
     function exitTeslaSeat() {
       if (!teslaSeatState.active) return;
       closeTeslaScreenModal();
+      if (teslaSeatState.hoveredPart && teslaSeatState.carId) {
+        updateTeslaScreenOverlay(teslaSeatState.carId, null);
+      }
+      teslaSeatState.hoveredPart = null;
+      if (renderer && renderer.domElement) renderer.domElement.style.cursor = '';
       teslaSeatState.active = false;
       teslaSeatState.carId = null;
       fpState.keys = {};
@@ -9137,12 +8606,27 @@
       const zoomBtns = document.querySelector('.zoom-pos');
       if (zoomBtns) zoomBtns.classList.remove('hidden');
     }
+    function getTeslaScreenHotspot(uv) {
+      if (!uv) return null;
+      const u = uv.x;
+      const yNorm = 1 - uv.y;
+      // Generösa, lättklickade tryckytor runt Open Frunk och Open Trunk
+      if (u >= 0.21 && u <= 0.46 && yNorm >= 0.16 && yNorm <= 0.44) return 'frunk';
+      if (u >= 0.56 && u <= 0.81 && yNorm >= 0.13 && yNorm <= 0.41) return 'trunk';
+      return null;
+    }
 
-    function updateTeslaInvertHudBtn() {
-      const btn = document.getElementById('btn-tesla-invert-toggle');
-      if (btn) btn.textContent = state.invertTeslaLook ? 'Kamera: Inverterad' : 'Kamera: Normal';
-      const chk = document.getElementById('chk-invert-tesla');
-      if (chk) chk.checked = !!state.invertTeslaLook;
+    function pickTeslaScreenHit(clientX, clientY) {
+      if (!teslaSeatState.active || !teslaSeatState.carId) return null;
+      const carMesh = furnitureMeshes.get(teslaSeatState.carId);
+      const scr = carMesh && carMesh.userData && carMesh.userData.teslaScreen;
+      if (!scr || !scr.overlayFace) return null;
+      getNDC(clientX, clientY);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(scr.overlayFace, false);
+      if (hits.length === 0) return null;
+      const uv = hits[0].uv;
+      return { uv, hotspot: getTeslaScreenHotspot(uv) };
     }
 
     function updateTeslaSeatCamera(dt = 0.016) {
@@ -9280,209 +8764,202 @@
       if (!car) return;
       if (!car.teslaDoors) car.teslaDoors = {};
       car.teslaDoors[partKey] = !car.teslaDoors[partKey];
-      renderTeslaScreenState();
+      updateTeslaScreenOverlay(car.id, teslaSeatState.hoveredPart);
+      if (teslaSeatState.screenOpen) renderTeslaScreenState();
       saveState();
+      const label = partKey === 'frunk' ? 'Frunk' : 'Trunk';
+      showToast(`${label}: ${car.teslaDoors[partKey] ? 'Öppnas' : 'Stängs'}`, 1400);
     }
 
-    function onTeslaScreenClick() {
-      // Förberett för Steg 8b: interaktiv 3D-skärm direkt i kupén (utan närbilds-modal)
-    }
-
-    const pointer = new THREE.Vector2();
-    let isOrbiting = false, isPanning = false, isDraggingItem = false, isPassingThrough = false, downButton = 0;
-    let dragOffset = new THREE.Vector3();
-    let lastX = 0, lastY = 0, downX = 0, downY = 0;
-    let activeTouches = new Map();
-    let lastPinchDist = 0, lastPinchMidX = 0, lastPinchMidY = 0;
-    let dragSnapshotPushed = false;
-
-    function getNDC(clientX, clientY) {
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-    }
-
-    function pickFurniture(clientX, clientY) {
-      getNDC(clientX, clientY);
-      raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(furnitureGroup.children, true);
-      if (hits.length > 0) {
-        let obj = hits[0].object;
-        while (obj && !obj.userData.furnitureId) obj = obj.parent;
-        if (obj && obj.userData.furnitureId) return { id: obj.userData.furnitureId, point: hits[0].point, distance: hits[0].distance };
+    function onTeslaScreenClick(scrHit) {
+      if (scrHit && (scrHit.hotspot === 'frunk' || scrHit.hotspot === 'trunk')) {
+        toggleTeslaScreenPart(scrHit.hotspot);
       }
-      return null;
     }
 
-    function pickLightSource(clientX, clientY) {
-      if (!indoorLightsGroup || (state.roofVisible && !state.firstPerson)) return null;
-      getNDC(clientX, clientY);
-      raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(indoorLightsGroup.children, true);
-      for (let i = 0; i < hits.length; i++) {
-        let obj = hits[i].object;
-        let orbGrp = obj;
-        while (orbGrp && !orbGrp.userData.isLightOrb && !orbGrp.userData.isLedHit) orbGrp = orbGrp.parent;
-        if (orbGrp && !orbGrp.visible) continue;
-        while (obj && !obj.userData.lightId) obj = obj.parent;
-        if (obj && obj.userData.lightId) {
-          return { lightId: obj.userData.lightId, distance: hits[i].distance };
-        }
-      }
-      return null;
+    function updateTeslaInvertHudBtn() {
+      const btn = document.getElementById('btn-tesla-invert-toggle');
+      if (btn) btn.textContent = state.invertTeslaLook ? 'Kamera: Inverterad' : 'Kamera: Normal';
+      const chk = document.getElementById('chk-invert-tesla');
+      if (chk) chk.checked = !!state.invertTeslaLook;
     }
 
-    function toggleRoomLight(lightId) {
-      const currentlyOn = state.roomLights[lightId] !== false;
-      state.roomLights[lightId] = !currentlyOn;
-      updateIndoorLights();
-      saveState();
-      const names = (indoorLightsGroup && indoorLightsGroup.userData.lightNames) || {};
-      const label = names[lightId] || 'Lampa';
-      showToast(`${label}: ${state.roomLights[lightId] ? 'Tänd' : 'Släckt'}`, 1600);
-    }
-
-    function pickDoor(clientX, clientY) {
-      if (interactiveDoors.size === 0) return null;
-      getNDC(clientX, clientY);
-      raycaster.setFromCamera(pointer, camera);
-      const targets = [];
-      interactiveDoors.forEach(door => {
-        door.pivots.forEach(({ pivot }) => targets.push(pivot));
-      });
-      const hits = raycaster.intersectObjects(targets, true);
-      for (let i = 0; i < hits.length; i++) {
-        let obj = hits[i].object;
-        while (obj && !obj.userData.doorId) obj = obj.parent;
-        if (obj && obj.userData.doorId) {
-          return { doorId: obj.userData.doorId, distance: hits[i].distance };
-        }
-      }
-      return null;
-    }
-
-    function setDoorState(doorId, nextState, announce = true) {
+    function setDoorState(doorId, nextState, showFeedback = false) {
       const door = interactiveDoors.get(doorId);
       if (!door) return;
-      const clamped = ((nextState % 3) + 3) % 3;
+      const clamped = THREE.MathUtils.clamp(nextState, 0, DOOR_STATE_ANGLES.length - 1);
       state.doorStates[doorId] = clamped;
       if (state.selectedDoorId === doorId) refreshDoorInspectorUI(doorId);
       saveState();
-      if (announce) showToast(`${door.name}: ${DOOR_STATE_LABELS[clamped]}`, 1500);
-    }
-
-    function cycleDoorState(doorId) {
-      const cur = typeof state.doorStates[doorId] === 'number' ? state.doorStates[doorId] : 0;
-      setDoorState(doorId, (cur + 1) % 3, true);
+      if (showFeedback) {
+        showToast(`${door.name}: ${DOOR_STATE_LABELS[clamped]}`, 1400);
+      }
     }
 
     function updateInteractiveDoorsAnim(dt) {
-      if (interactiveDoors.size === 0) return;
       const step = Math.min(1, dt * 8.0);
       let anyMoved = false;
-      interactiveDoors.forEach(door => {
-        const stIdx = typeof state.doorStates[door.id] === 'number' ? state.doorStates[door.id] : 0;
-        const target = DOOR_STATE_ANGLES[stIdx] || 0;
-        if (Math.abs(door.current - target) > 0.001) {
+      interactiveDoors.forEach((door, id) => {
+        const idx = typeof state.doorStates[id] === 'number' ? state.doorStates[id] : 0;
+        const target = DOOR_STATE_ANGLES[idx] || 0;
+        if (Math.abs(door.current - target) > 0.002) {
           door.current += (target - door.current) * step;
-          if (Math.abs(door.current - target) <= 0.001) door.current = target;
+          if (Math.abs(door.current - target) <= 0.002) door.current = target;
           door.pivots.forEach(({ pivot, swing }) => {
-            pivot.rotation.y = swing * door.current;
+            if (pivot) pivot.rotation.y = swing * door.current;
           });
           anyMoved = true;
         }
       });
-      if (anyMoved && (frameCounter & 3) === 0) requestShadowUpdate();
+      if (anyMoved) requestShadowUpdate();
     }
 
-    function intersectFloor(clientX, clientY) {
+    /* =========================================================================
+       7. PEK-, MUS-, TOUCH-INTERAKTION & LOKAL LAGRING
+       ========================================================================= */
+    const pointer = new THREE.Vector2();
+
+    function getNDC(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    }
+
+    function pickLightOrb(clientX, clientY) {
+      if (!indoorLightsGroup) return null;
       getNDC(clientX, clientY);
       raycaster.setFromCamera(pointer, camera);
-      const out = new THREE.Vector3();
-      return raycaster.ray.intersectPlane(floorPlane, out) ? out : null;
+      const hits = raycaster.intersectObjects(indoorLightsGroup.children, true);
+      for (let i = 0; i < hits.length; i++) {
+        const obj = hits[i].object;
+        if (!obj || !obj.visible || (obj.parent && !obj.parent.visible)) continue;
+        const lid = obj.userData && obj.userData.lightId;
+        if (lid) return lid;
+      }
+      return null;
+    }
+
+    function pickInteractiveDoor(clientX, clientY) {
+      if (interactiveDoors.size === 0) return null;
+      getNDC(clientX, clientY);
+      raycaster.setFromCamera(pointer, camera);
+      const targets = [];
+      interactiveDoors.forEach(d => {
+        if (d.pivots) d.pivots.forEach(p => { if (p.pivot) targets.push(p.pivot); });
+      });
+      const hits = raycaster.intersectObjects(targets, true);
+      for (let i = 0; i < hits.length; i++) {
+        const did = hits[i].object && hits[i].object.userData && hits[i].object.userData.doorId;
+        if (did && interactiveDoors.has(did)) return did;
+      }
+      return null;
+    }
+
+    function pickFurniture(clientX, clientY) {
+      if (!furnitureGroup) return null;
+      getNDC(clientX, clientY);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(furnitureGroup.children, true);
+      for (let i = 0; i < hits.length; i++) {
+        const obj = hits[i].object;
+        if (obj.userData && obj.userData.isContactShadow) continue;
+        const fid = obj.userData && obj.userData.furnitureId;
+        if (fid) return fid;
+      }
+      return null;
     }
 
     function setupPointerEvents() {
       const dom = renderer.domElement;
+      const activeTouches = new Map();
+      let isOrbiting = false;
+      let isPanning = false;
+      let isDraggingItem = false;
+      let dragItemId = null;
+      let dragUndoPushed = false;
+      let dragOffsetX = 0, dragOffsetZ = 0;
+      let downX = 0, downY = 0;
+      let lastX = 0, lastY = 0;
+      let prevPinchDist = 0;
+      let prevMidX = 0, prevMidY = 0;
+      const hitPt = new THREE.Vector3();
 
       dom.addEventListener('contextmenu', e => e.preventDefault());
 
-      dom.addEventListener('wheel', e => {
-        e.preventDefault();
-        if (state.firstPerson) return;
-        camCtrl.zoomBy(e.deltaY > 0 ? 1.10 : 0.91);
-      }, { passive: false });
-
       dom.addEventListener('pointerdown', e => {
+        if (e.button === 1) return;
         dom.setPointerCapture(e.pointerId);
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        downX = lastX = e.clientX;
+        downY = lastY = e.clientY;
 
         if (teslaSeatState.active) {
-          downX = lastX = e.clientX;
-          downY = lastY = e.clientY;
           isOrbiting = true;
+          isPanning = false;
+          isDraggingItem = false;
+          return;
+        }
+
+        if (hasOpenPanels()) {
+          closeAllDrawers();
+        }
+
+        if (activeTouches.size === 2) {
+          isDraggingItem = false;
+          isOrbiting = false;
+          isPanning = true;
+          const pts = Array.from(activeTouches.values());
+          prevPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          prevMidX = (pts[0].x + pts[1].x) * 0.5;
+          prevMidY = (pts[0].y + pts[1].y) * 0.5;
           return;
         }
 
         if (state.firstPerson) {
-          downX = lastX = e.clientX;
-          downY = lastY = e.clientY;
-          downButton = e.button;
-          // Högerklick på PC roterar bara kameran; touch-svep (pointerType === 'touch') roterar också om man inte drar valt objekt
-          if (e.button === 2) {
-            isDraggingItem = false;
+          if (e.button === 2 || e.pointerType === 'touch') {
             isOrbiting = true;
-            return;
-          }
-          const hit = pickFurniture(e.clientX, e.clientY);
-          if (hit && hit.id === state.selectedId) {
-            isDraggingItem = true;
-            isOrbiting = false;
-            dragSnapshotPushed = false;
-            const fl = intersectFloor(e.clientX, e.clientY);
-            const item = state.furniture.find(f => f.id === hit.id);
-            if (fl && item) dragOffset.set(item.x - fl.x, 0, item.z - fl.z);
-          } else if (e.pointerType === 'touch') {
-            isDraggingItem = false;
-            isOrbiting = true;
-          } else {
-            // Vänsterklick på PC i 1st Person roterar ALDRIG kameran – dedikerat till objekt & lampor
-            isDraggingItem = false;
-            isOrbiting = false;
           }
           return;
         }
 
-        if (activeTouches.size === 2) {
-          isOrbiting = false; isPanning = false; isDraggingItem = false;
-          const pts = Array.from(activeTouches.values());
-          lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-          lastPinchMidX = (pts[0].x + pts[1].x) / 2;
-          lastPinchMidY = (pts[0].y + pts[1].y) / 2;
-          return;
-        }
-
-        downX = lastX = e.clientX;
-        downY = lastY = e.clientY;
-
-        if (e.button === 2 || e.shiftKey) {
+        if (e.button === 2) {
           isPanning = true;
           return;
         }
 
-        const hit = pickFurniture(e.clientX, e.clientY);
-        if (hit && hit.id === state.selectedId) {
-          isDraggingItem = true;
-          dragSnapshotPushed = false;
-          const fl = intersectFloor(e.clientX, e.clientY);
-          const item = state.furniture.find(f => f.id === hit.id);
-          if (fl && item) dragOffset.set(item.x - fl.x, 0, item.z - fl.z);
-        } else {
-          isOrbiting = true;
+        // Om man klickar på ett redan markerat objekt: påbörja flytt direkt
+        const hitFid = pickFurniture(e.clientX, e.clientY);
+        if (hitFid && hitFid === state.selectedId) {
+          const item = state.furniture.find(f => f.id === hitFid);
+          if (item) {
+            getNDC(e.clientX, e.clientY);
+            raycaster.setFromCamera(pointer, camera);
+            if (raycaster.ray.intersectPlane(floorPlane, hitPt)) {
+              isDraggingItem = true;
+              dragItemId = hitFid;
+              dragUndoPushed = false;
+              dragOffsetX = item.x - hitPt.x;
+              dragOffsetZ = item.z - hitPt.z;
+              return;
+            }
+          }
         }
+
+        isOrbiting = true;
       });
 
       dom.addEventListener('pointermove', e => {
+        if (teslaSeatState.active && !activeTouches.has(e.pointerId)) {
+          const hoverHit = pickTeslaScreenHit(e.clientX, e.clientY);
+          const nextPart = hoverHit ? hoverHit.hotspot : null;
+          dom.style.cursor = nextPart ? 'pointer' : '';
+          if (nextPart !== teslaSeatState.hoveredPart) {
+            teslaSeatState.hoveredPart = nextPart;
+            updateTeslaScreenOverlay(teslaSeatState.carId, nextPart);
+          }
+          return;
+        }
+
         if (!activeTouches.has(e.pointerId)) return;
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -9498,26 +8975,18 @@
           return;
         }
 
-        if (state.firstPerson && !isDraggingItem) {
-          const dx = e.clientX - lastX;
-          const dy = e.clientY - lastY;
-          lastX = e.clientX; lastY = e.clientY;
-          if (isOrbiting) {
-            const lookDir = state.invertFpLook ? -1 : 1;
-            fpState.yaw -= dx * 0.0042 * lookDir;
-            fpState.pitch = THREE.MathUtils.clamp(fpState.pitch - dy * 0.0036 * lookDir, -1.25, 1.25);
-          }
-          return;
-        }
-
         if (activeTouches.size === 2) {
           const pts = Array.from(activeTouches.values());
-          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-          const midX = (pts[0].x + pts[1].x) / 2;
-          const midY = (pts[0].y + pts[1].y) / 2;
-          if (lastPinchDist > 5 && dist > 5) camCtrl.zoomBy(lastPinchDist / dist);
-          camCtrl.panScreen(midX - lastPinchMidX, midY - lastPinchMidY);
-          lastPinchDist = dist; lastPinchMidX = midX; lastPinchMidY = midY;
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          const midX = (pts[0].x + pts[1].x) * 0.5;
+          const midY = (pts[0].y + pts[1].y) * 0.5;
+          if (prevPinchDist > 10 && dist > 10) {
+            camCtrl.zoomBy(prevPinchDist / dist);
+          }
+          camCtrl.panScreen(midX - prevMidX, midY - prevMidY);
+          prevPinchDist = dist;
+          prevMidX = midX;
+          prevMidY = midY;
           return;
         }
 
@@ -9525,89 +8994,64 @@
         const dy = e.clientY - lastY;
         lastX = e.clientX; lastY = e.clientY;
 
-        if (isDraggingItem && state.selectedId) {
-          const fl = intersectFloor(e.clientX, e.clientY);
-          const item = state.furniture.find(f => f.id === state.selectedId);
-          if (fl && item && (!state.firstPerson || Math.hypot(fl.x - fpState.pos.x, fl.z - fpState.pos.z) < 14)) {
-            if (autoParkAnims.has(item.id)) cancelCarAutopark(item.id);
-            if (!dragSnapshotPushed) { pushUndo(); dragSnapshotPushed = true; }
+        if (state.firstPerson) {
+          if (isOrbiting) {
+            const inv = state.invertFpLook ? 1 : -1;
+            fpState.yaw += dx * 0.0036 * inv;
+            fpState.pitch = THREE.MathUtils.clamp(fpState.pitch - dy * 0.0030, -1.25, 1.25);
+          }
+          return;
+        }
+
+        if (isDraggingItem && dragItemId) {
+          const item = state.furniture.find(f => f.id === dragItemId);
+          if (!item) return;
+          getNDC(e.clientX, e.clientY);
+          raycaster.setFromCamera(pointer, camera);
+          if (!raycaster.ray.intersectPlane(floorPlane, hitPt)) return;
+
+          if (!dragUndoPushed) {
+            cancelCarAutopark(item.id);
+            pushUndo();
+            dragUndoPushed = true;
             const inspPanel = document.getElementById('inspector-panel');
             if (inspPanel) inspPanel.classList.add('insp-dragging');
-            let nx = fl.x + dragOffset.x;
-            let nz = fl.z + dragOffset.z;
-            if (state.snapEnabled) {
-              nx = Math.round(nx / 0.05) * 0.05;
-              nz = Math.round(nz / 0.05) * 0.05;
-            }
-            const isCarItem = CAR_TYPES.includes(item.type);
-            nx = THREE.MathUtils.clamp(nx, isCarItem ? -26.0 : -2.0, isCarItem ? 40.0 : 14.8);
-            nz = THREE.MathUtils.clamp(nz, isCarItem ? -22.0 : -12.5, isCarItem ? 72.0 : 17.8);
+          }
 
-            // Smart yt-snappning: små bords- & bänkobjekt fastnar automatiskt på köksbänk, skrivbord, byrå eller bord
-            const isSurfaceObj = SURFACE_OBJECT_TYPES.includes(item.type);
-            const prevY = item.y || 0;
-            if (isSurfaceObj) {
-              const surfY = getSupportSurfaceY(item, nx, nz);
-              item.y = Math.round(surfY * 100) / 100;
-            }
+          let nx = hitPt.x + dragOffsetX;
+          let nz = hitPt.z + dragOffsetZ;
+          if (state.snapEnabled) {
+            nx = Math.round(nx * 20) / 20;
+            nz = Math.round(nz * 20) / 20;
+          }
+          const isCar = CAR_TYPES.includes(item.type);
+          nx = THREE.MathUtils.clamp(nx, isCar ? -28 : -2.2, isCar ? 42 : 15.2);
+          nz = THREE.MathUtils.clamp(nz, isCar ? -24 : -13.0, isCar ? 74 : 18.8);
 
-            // Smart kollisionskontroll: mjuk glidning mot väggar/möbler, men dra > 55 cm förbi ett hinder för att passera igenom till nästa rum!
-            let blocked = false;
-            const collidesAtTarget = checkFurnitureCollision(item, nx, nz, item.rot);
-            const pullDist = Math.hypot(nx - item.x, nz - item.z);
-
-            if (!collidesAtTarget) {
-              item.x = nx;
-              item.z = nz;
-              isPassingThrough = false;
-            } else if (isPassingThrough || pullDist > 0.55) {
-              // Användaren drar medvetet igenom hindret -> låt möbeln följa pekaren fritt tills den når fri yta
-              isPassingThrough = true;
-              item.x = nx;
-              item.z = nz;
-              blocked = true;
-            } else if (!checkFurnitureCollision(item, nx, item.z, item.rot)) {
-              item.x = nx;
-              blocked = true;
-            } else if (!checkFurnitureCollision(item, item.x, nz, item.rot)) {
-              item.z = nz;
-              blocked = true;
-            } else {
-              if (isSurfaceObj) item.y = prevY;
-              blocked = true;
-            }
-            if (isSurfaceObj) {
-              const snappedY = Math.round(getSupportSurfaceY(item, item.x, item.z) * 100) / 100;
-              item.y = snappedY;
-              const yCm = Math.round(snappedY * 100);
-              const ySlider = document.getElementById('insp-y');
+          if (!checkFurnitureCollision(item, nx, nz, item.rot || 0)) {
+            item.x = nx;
+            item.z = nz;
+            if (SURFACE_OBJECT_TYPES.includes(item.type) && !item.outdoor && !item.shed) {
+              item.y = Math.round(getSupportSurfaceY(item, nx, nz) * 100) / 100;
+              const yCm = Math.round((item.y || 0) * 100);
+              const yEl = document.getElementById('insp-y');
               const yVal = document.getElementById('insp-y-val');
-              if (ySlider) ySlider.value = yCm;
+              if (yEl) yEl.value = yCm;
               if (yVal) yVal.textContent = `${yCm} cm`;
             }
-            if (selectionRing) {
-              selectionRing.material.color.setHex(isPassingThrough ? 0xf59e0b : (blocked ? 0xdc2626 : 0x10b981));
-            }
-
             const mesh = furnitureMeshes.get(item.id);
             if (mesh) {
-              mesh.position.x = item.x;
-              mesh.position.z = item.z;
-              if (isCarItem) {
-                mesh.position.y = getGroundHeightAt(item.x, item.z);
-              } else if (isSurfaceObj) {
-                mesh.position.y = item.outdoor ? 0.02 : (item.shed ? 0.145 : H.FLOOR_Y + (item.y || 0));
-              }
+              const baseY = isCar
+                ? getGroundHeightAt(item.x, item.z)
+                : (item.outdoor ? 0.02 : (item.shed ? 0.145 : H.FLOOR_Y + (item.y || 0)));
+              mesh.position.set(item.x, baseY, item.z);
             }
-            if (CAR_TYPES.includes(item.type) && state.chargingCarId === item.id) {
-              updateChargerCable();
-            }
-            if (CAR_TYPES.includes(item.type) && state.outletCarId === item.id) {
-              updateOutletCable();
-            }
+            if (isCar && state.chargingCarId === item.id) updateChargerCable();
+            if (isCar && state.outletCarId === item.id) updateOutletCable();
             updateSelectionRing();
             updateInspectorReadout();
-            if ((frameCounter & 3) === 0) requestShadowUpdate();
+            if (PERSON_TYPES.includes(item.type)) lastLabelStateKey = '';
+            requestShadowUpdate();
           }
           return;
         }
@@ -9619,24 +9063,14 @@
         }
       });
 
-      const endPointer = (e) => {
-        if (dom.hasPointerCapture(e.pointerId)) dom.releasePointerCapture(e.pointerId);
+      const handlePointerEnd = (e) => {
         activeTouches.delete(e.pointerId);
-
-        const inspPanel = document.getElementById('inspector-panel');
-        if (inspPanel) inspPanel.classList.remove('insp-dragging');
-
-        if (isDraggingItem && dragSnapshotPushed) {
-          isPassingThrough = false;
-          if (selectionRing) selectionRing.material.color.setHex(0x10b981);
-          requestShadowUpdate();
-          saveState();
-        }
-
         const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+
         if (teslaSeatState.active) {
-          if (moved < 8 && activeTouches.size === 0 && pickTeslaScreen(e.clientX, e.clientY)) {
-            onTeslaScreenClick();
+          if (moved < 8 && activeTouches.size === 0) {
+            const scrHit = pickTeslaScreenHit(e.clientX, e.clientY);
+            if (scrHit) onTeslaScreenClick(scrHit);
           }
           if (activeTouches.size === 0) {
             isOrbiting = false;
@@ -9645,323 +9079,123 @@
           }
           return;
         }
-        // Klick / tap utan drag -> stäng först eventuell öppen panel, kolla sedan lampa, dörr eller möbel
-        if (moved < 6 && activeTouches.size === 0 && !isPanning && !(state.firstPerson && downButton === 2)) {
-          if (hasOpenPanels()) {
-            closeAllDrawers();
+
+        if (dragUndoPushed) {
+          const inspPanel = document.getElementById('inspector-panel');
+          if (inspPanel) inspPanel.classList.remove('insp-dragging');
+          saveState();
+        }
+
+        if (moved < 7 && activeTouches.size === 0 && e.button !== 2) {
+          // 1) Klick på lampa (rumslampa / LED-list)
+          const lid = pickLightOrb(e.clientX, e.clientY);
+          if (lid) {
+            state.roomLights[lid] = state.roomLights[lid] === false ? true : false;
+            updateIndoorLights();
+            saveState();
+            const names = (indoorLightsGroup && indoorLightsGroup.userData.lightNames) || {};
+            showToast(`${names[lid] || 'Belysning'}: ${state.roomLights[lid] ? 'Tänd' : 'Släckt'}`, 1400);
           } else {
-            const lightHit = pickLightSource(e.clientX, e.clientY);
-            const furnHit = pickFurniture(e.clientX, e.clientY);
-            const doorHit = pickDoor(e.clientX, e.clientY);
-            if (lightHit && (!furnHit || lightHit.distance <= furnHit.distance + 0.15) && (!doorHit || lightHit.distance <= doorHit.distance + 0.15)) {
-              toggleRoomLight(lightHit.lightId);
-            } else if (doorHit && (!furnHit || doorHit.distance <= furnHit.distance + 0.05)) {
-              cycleDoorState(doorHit.doorId);
-            } else if (furnHit) {
-              const clickedItem = state.furniture.find(f => f.id === furnHit.id);
-              if (clickedItem && clickedItem.type === 'floorlamp') {
-                clickedItem.lightOn = !(clickedItem.lightOn !== false);
-                rebuildFurnitureItem(clickedItem.id);
-                saveState();
-                showToast(`${clickedItem.name}: ${clickedItem.lightOn ? 'Tänd' : 'Släckt'}`, 1600);
+            // 2) Klick på öppningsbar dörr (innerdörr, ytterdörr, altandörr, förrådsdörr)
+            const did = pickInteractiveDoor(e.clientX, e.clientY);
+            if (did) {
+              const cur = typeof state.doorStates[did] === 'number' ? state.doorStates[did] : 0;
+              const next = (cur + 1) % DOOR_STATE_ANGLES.length;
+              setDoorState(did, next, true);
+              selectDoor(did);
+            } else {
+              // 3) Klick på möbel/bil/växt (eller golvlampa för att tända/släcka vid andra klicket)
+              const fid = pickFurniture(e.clientX, e.clientY);
+              if (fid) {
+                const item = state.furniture.find(f => f.id === fid);
+                if (item && item.type === 'floorlamp' && state.selectedId === fid) {
+                  item.lightOn = item.lightOn === false ? true : false;
+                  rebuildFurnitureItem(fid);
+                  updateIndoorLights();
+                  saveState();
+                  showToast(`Golvlampa: ${item.lightOn ? 'Tänd' : 'Släckt'}`, 1400);
+                } else {
+                  selectFurniture(fid);
+                }
+              } else {
+                selectFurniture(null);
+                selectDoor(null);
               }
-              selectFurniture(furnHit.id);
-            } else if (state.selectedId || state.selectedDoorId) {
-              selectFurniture(null);
-              selectDoor(null);
             }
           }
         }
 
+        if (activeTouches.size < 2) prevPinchDist = 0;
         if (activeTouches.size === 0) {
           isOrbiting = false;
           isPanning = false;
           isDraggingItem = false;
+          dragItemId = null;
+          dragUndoPushed = false;
         }
       };
 
-      dom.addEventListener('pointerup', endPointer);
-      dom.addEventListener('pointercancel', endPointer);
+      dom.addEventListener('pointerup', handlePointerEnd);
+      dom.addEventListener('pointercancel', handlePointerEnd);
+
+      dom.addEventListener('wheel', e => {
+        if (state.firstPerson || teslaSeatState.active) return;
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 1.09 : 0.92;
+        camCtrl.zoomBy(factor);
+      }, { passive: false });
     }
 
-    /* =========================================================================
-       7. LOKAL LAGRING, VERSIONSHANTERING & AUTO-UPPDATERING FRÅN GITHUB
-       ========================================================================= */
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-          state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
-          saveState();
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.settings) {
+            const s = parsed.settings;
+            if (typeof s.showLabels === 'boolean') state.showLabels = s.showLabels;
+            if (typeof s.showDoors === 'boolean') state.showDoors = s.showDoors;
+            if (typeof s.showNeighbors === 'boolean') state.showNeighbors = s.showNeighbors;
+            if (typeof s.snapEnabled === 'boolean') state.snapEnabled = s.snapEnabled;
+            if (typeof s.collisionEnabled === 'boolean') state.collisionEnabled = s.collisionEnabled;
+            if (typeof s.mowerActive === 'boolean') state.mowerActive = s.mowerActive;
+            if (typeof s.invertFpLook === 'boolean') state.invertFpLook = s.invertFpLook;
+            if (typeof s.invertTeslaLook === 'boolean') state.invertTeslaLook = s.invertTeslaLook;
+            if (typeof s.showFps === 'boolean') state.showFps = s.showFps;
+            if (s.graphicsMode === 'quality' || s.graphicsMode === 'performance') state.graphicsMode = s.graphicsMode;
+            if (typeof s.wetTileCm === 'number') state.wetTileCm = s.wetTileCm;
+            if (typeof s.klinkerTileCm === 'number') state.klinkerTileCm = s.klinkerTileCm;
+            if (typeof s.klinkerColor === 'string') state.klinkerColor = s.klinkerColor;
+            if (s.chargerMode === 'charging' || s.chargerMode === 'holstered') state.chargerMode = s.chargerMode;
+            if (typeof s.chargingCarId === 'string') state.chargingCarId = s.chargingCarId;
+            if (s.outletMode === 'off' || s.outletMode === 'outlet1' || s.outletMode === 'outlet2') state.outletMode = s.outletMode;
+            if (typeof s.outletCarId === 'string') state.outletCarId = s.outletCarId;
+            if (typeof s.sunHour === 'number') state.sunHour = s.sunHour;
+            if (s.roomLights && typeof s.roomLights === 'object') state.roomLights = s.roomLights;
+            if (s.doorStates && typeof s.doorStates === 'object') state.doorStates = s.doorStates;
+          }
+          if (parsed && Array.isArray(parsed.furniture) && parsed.furniture.length > 0) {
+            state.furniture = parsed.furniture;
+            // Migrera ev. gammal Mercedes till BMW M3 CS Touring
+            state.furniture.forEach(f => {
+              if (f.type === 'mercedes') {
+                f.type = 'bmwm3cs';
+                f.name = 'BMW M3 CS Touring (2025)';
+                f.w = 479; f.d = 190; f.h = 145;
+              }
+            });
+          } else {
+            state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
+          }
+          if (parsed && Array.isArray(parsed.scenes)) {
+            state.scenes = parsed.scenes;
+          }
           return;
         }
-        const data = JSON.parse(raw);
-        if (Array.isArray(data.furniture) && data.furniture.length > 0) {
-          // Bevara alltid användarens exakta möbler, positioner, rotationer, mått & hurtslägen vid varje uppdatering
-          state.furniture = data.furniture.map(f => {
-            const base = {
-              ...f,
-              x: typeof f.x === 'number' ? f.x : 7.0,
-              z: typeof f.z === 'number' ? f.z : 9.5,
-              y: typeof f.y === 'number' ? f.y : 0,
-              rot: typeof f.rot === 'number' ? f.rot : 0
-            };
-            // Uppgradera standardsängarna till BRIMNES (Sovrum 1) & STORKLINTA (1/2-Rum 1) med bibehållen placering
-            if (base.id === 'def-bed1' && base.type === 'doublebed') {
-              return { ...base, type: 'brimnesbed', name: 'BRIMNES säng 160', x: Math.min(base.x, 3.01), w: 166, d: 234, h: 111, color: '#f5f5f2' };
-            }
-            if (base.id === 'def-bed140' && base.type === 'bed140') {
-              return { ...base, type: 'storklintabed', name: 'STORKLINTA säng 140', w: 149, d: 209, h: 101, color: '#f5f5f2' };
-            }
-            // Uppgradera matbordet till IKEA ÅLHULT (Beige/Brun 170/220 cm) med bibehållen placering
-            if (base.id === 'def-dining' && base.type === 'dining') {
-              return { ...base, type: 'alhult', name: 'ÅLHULT matgrupp 170/220', w: 170, d: 80, h: 75, color: '#6b4c32', extended: false };
-            }
-            if (base.type === 'alhult' && base.color === '#b49678') {
-              return { ...base, color: '#6b4c32' };
-            }
-            // Uppdatera Yamaha CSP-170 till exakt djup 46,5 cm (47 cm)
-            if (base.type === 'piano' && base.d === 50) {
-              return { ...base, d: 47 };
-            }
-            // Engångsrotation 90° medurs för WalkingPad Elite (bevarar framtida egna ändringar)
-            if (base.id === 'def-walkpad' && !base.walkpadRotV15) {
-              return { ...base, rot: ((base.rot || 0) - 90 + 360) % 360, x: Math.min(base.x, 8.72), walkpadRotV15: true };
-            }
-            // Flytta WalkingPad Elite + skyddsmatta 20 cm närmare altanfönstren (en gång)
-            if (base.id === 'def-walkpad' && !base.walkpadPosV16) {
-              return { ...base, z: Math.round((base.z - 0.20) * 100) / 100, w: 155, d: 78, h: 103, walkpadPosV16: true };
-            }
-            // Uppgradera TV-bänken i vardagsrummet till mörkbrun IKEA HEMNES TV-bänk (183x47x57 cm)
-            if (base.id === 'def-tvb' && !base.hemnesTvV16) {
-              return { ...base, name: 'HEMNES TV-bänk 183', x: Math.max(base.x, 5.14), w: 183, d: 47, h: 57, color: '#2b2420', hemnesTvV16: true };
-            }
-            // Uppdatera Klädhängarställ för tvätt till svart
-            if (base.type === 'laundryrack' && base.color === '#e6e8eb') {
-              return { ...base, color: '#22252a' };
-            }
-            // Sätt Ängslilja (blek grågrön) som förval på sängen i Sovrum 1
-            if (base.id === 'def-bed1' && !base.beddingColor) {
-              return { ...base, beddingColor: '#b7c4b5' };
-            }
-            // Byt ut tidigare Mercedes Benz mot BMW M3 CS Touring (2025)
-            if (base.type === 'mercedes') {
-              return { ...base, type: 'bmwm3cs', name: 'BMW M3 CS Touring (2025)', w: 479, d: 190, h: 145, color: '#2b323b' };
-            }
-            return base;
-          });
-          // Lägg automatiskt till Gymstick WalkingPad Elite om den inte redan finns i sparad möblering
-          if (!state.furniture.some(f => f.type === 'walkingpad')) {
-            const wpDef = DEFAULT_FURNITURE.find(f => f.id === 'def-walkpad');
-            if (wpDef) state.furniture.push(JSON.parse(JSON.stringify(wpDef)));
-          }
-          // Lägg automatiskt till dina 5 krukväxter (en gång) utan att påverka befintliga sparade möbler
-          if (!data.settings || !data.settings.plantsV17Added) {
-            ['def-monstera', 'def-pilea', 'def-terraplant', 'def-bushyplant', 'def-tallplant'].forEach(pid => {
-              if (!state.furniture.some(f => f.id === pid)) {
-                const pDef = DEFAULT_FURNITURE.find(f => f.id === pid);
-                if (pDef) state.furniture.push(JSON.parse(JSON.stringify(pDef)));
-              }
-            });
-          }
-          // Lägg automatiskt till ny elektronik & golvlampa (en gång) utan att röra befintliga sparade möbler
-          if (!data.settings || !data.settings.techV23Added) {
-            ['def-homepod1', 'def-homepod2', 'def-imac', 'def-sonossub', 'def-floorlamp'].forEach(tid => {
-              if (!state.furniture.some(f => f.id === tid)) {
-                const tDef = DEFAULT_FURNITURE.find(f => f.id === tid);
-                if (tDef) state.furniture.push(JSON.parse(JSON.stringify(tDef)));
-              }
-            });
-          }
-          // Lägg till flyttbar hallspegel + byt ut altanens utemöbelgrupp mot Bánh căn-ugn (en gång)
-          if (!data.settings || !data.settings.patioV24Added) {
-            const pIdx = state.furniture.findIndex(f => f.id === 'def-patio');
-            if (pIdx !== -1) state.furniture.splice(pIdx, 1);
-            ['def-hallmirror', 'def-banhcan'].forEach(gid => {
-              if (!state.furniture.some(f => f.id === gid)) {
-                const gDef = DEFAULT_FURNITURE.find(f => f.id === gid);
-                if (gDef) state.furniture.push(JSON.parse(JSON.stringify(gDef)));
-              }
-            });
-          }
-          // Lägg automatiskt till flytt- & roterbar Tesla Model Y (en gång) utan att röra befintliga sparade möbler
-          if (!data.settings || !data.settings.carsV25Added) {
-            if (!state.furniture.some(f => f.id === 'def-tesla')) {
-              const tDef = DEFAULT_FURNITURE.find(f => f.id === 'def-tesla');
-              if (tDef) state.furniture.push(JSON.parse(JSON.stringify(tDef)));
-            }
-          }
-          // Engångssynk av standardplaceringar för säng i Sovrum 1, terrakottaväxt till höger om iMac, TV-höjd 130 cm & vit grön golvväxt vid pianohörnet
-          if (!data.settings || !data.settings.layoutV26Synced) {
-            const syncMap = {
-              'def-bed1': { z: 2.04 },
-              'def-terraplant': { x: 2.74, z: 4.12, y: 0.76 },
-              'def-imac': { x: 2.04, z: 4.12, y: 0.76 },
-              'def-tv': { y: 1.30 },
-              'def-bushyplant': { x: 3.82, z: 7.42, y: 0 }
-            };
-            state.furniture = state.furniture.map(f => syncMap[f.id] ? { ...f, ...syncMap[f.id] } : f);
-            if (!state.furniture.some(f => f.id === 'def-tv-bed1')) {
-              const tvBedDef = DEFAULT_FURNITURE.find(f => f.id === 'def-tv-bed1');
-              if (tvBedDef) state.furniture.push(JSON.parse(JSON.stringify(tvBedDef)));
-            }
-          }
-          // Engångssynk för v1.25.2: Hög grön växt (mörk) till vänster om pianot & Golvlampa bakom soffans vänstra hörn
-          if (!data.settings || !data.settings.layoutV252Synced) {
-            const syncV252 = {
-              'def-tallplant': { x: 4.32, z: 8.10, y: 0 },
-              'def-floorlamp': { x: 9.28, z: 11.90, y: 0 }
-            };
-            state.furniture = state.furniture.map(f => syncV252[f.id] ? { ...f, ...syncV252[f.id] } : f);
-          }
-          // Engångssynk för v1.27.8: Uppgradera TV i Sovrum 1 till 65" (120 cm upp) & lägg till 55" TV i 1/2-Rum 1
-          if (!data.settings || !data.settings.tvsV278Synced) {
-            state.furniture = state.furniture.map(f => f.id === 'def-tv-bed1'
-              ? { ...f, type: 'tv65', name: 'TV 65"', w: 145, d: 6, h: 83, y: 1.20 }
-              : f
-            );
-            if (!state.furniture.some(f => f.id === 'def-tv-bed1')) {
-              const tvBedDef = DEFAULT_FURNITURE.find(f => f.id === 'def-tv-bed1');
-              if (tvBedDef) state.furniture.push(JSON.parse(JSON.stringify(tvBedDef)));
-            }
-            if (!state.furniture.some(f => f.id === 'def-tv-rum1')) {
-              const tvRum1Def = DEFAULT_FURNITURE.find(f => f.id === 'def-tv-rum1');
-              if (tvRum1Def) state.furniture.push(JSON.parse(JSON.stringify(tvRum1Def)));
-            }
-          }
-          // Engångssynk för v1.28.2: Centrera satsbordet exakt mellan TV-bänk & soffa
-          if (!data.settings || !data.settings.ctableCenteredV282) {
-            state.furniture = state.furniture.map(f => f.id === 'def-ctable'
-              ? { ...f, x: 6.54, z: 10.87 }
-              : f
-            );
-          }
-          // Engångssynk för v1.28.5: TV-bänk i soffbordsfärg, vardagsrums-TV 75 cm & 55"-TV i 1/2-Rum 1 centrerad med sängen på 120 cm
-          if (!data.settings || !data.settings.step1V285Synced) {
-            state.furniture = state.furniture.map(f => {
-              if (f.id === 'def-tvb') return { ...f, color: '#222427' };
-              if (f.id === 'def-tv') return { ...f, y: 0.75 };
-              if (f.id === 'def-tv-rum1') return { ...f, x: 11.42, y: 1.20 };
-              return f;
-            });
-          }
-          // Engångssynk för v1.28.9: Lägg till glasväxthus med tomatplantor i NV-hörnet (2 m från häckarna)
-          if (!data.settings || !data.settings.step5V289Synced) {
-            if (!state.furniture.some(f => f.type === 'greenhouse')) {
-              const ghDef = DEFAULT_FURNITURE.find(f => f.id === 'def-greenhouse');
-              if (ghDef) state.furniture.push(JSON.parse(JSON.stringify(ghDef)));
-            }
-          }
-          // Engångssynk för v1.29.2: Vita gardiner i Sovrum 1, Kök och Vardagsrum
-          if (!data.settings || !data.settings.step8V292Synced) {
-            ['def-curt-bed1', 'def-curt-kok', 'def-curt-lr'].forEach(cid => {
-              if (!state.furniture.some(f => f.id === cid)) {
-                const cDef = DEFAULT_FURNITURE.find(f => f.id === cid);
-                if (cDef) state.furniture.push(JSON.parse(JSON.stringify(cDef)));
-              }
-            });
-          }
-          // Engångssynk för v1.29.40: Flytta med vardagsrumsmöbler & hallspegel mot nya TV-väggen (X = 5.50)
-          if (!data.settings || !data.settings.planSyncV2940) {
-            state.furniture = state.furniture.map(f => {
-              if (f.id === 'def-tv') return { ...f, x: Math.max(f.x, 5.60) };
-              if (f.id === 'def-tvb') return { ...f, x: Math.max(f.x, 5.79) };
-              if (f.id === 'def-sonossub') return { ...f, x: Math.max(f.x, 5.79) };
-              if (f.id === 'def-ctable') return { ...f, x: Math.max(f.x, 7.05) };
-              if (f.id === 'def-sofa') return { ...f, x: Math.max(f.x, 8.45) };
-              if (f.id === 'def-hallmirror') return { ...f, x: 4.52, z: 10.76 };
-              return f;
-            });
-          }
-          // Engångssynk för v1.29.45: Flytta med BESTÅ + alla objekt på den (+10 cm nedåt), TV-vägg (+8 cm höger) & hallspegel
-          if (!data.settings || !data.settings.planSyncV2945) {
-            const oldBesta = state.furniture.find(f => f.id === 'def-besta');
-            const bestaShiftZ = (oldBesta && oldBesta.z < 4.21) ? (4.22 - oldBesta.z) : 0;
-            state.furniture = state.furniture.map(f => {
-              if (f.id === 'def-besta' && bestaShiftZ > 0) {
-                return { ...f, z: Math.round((f.z + bestaShiftZ) * 100) / 100 };
-              }
-              if (oldBesta && bestaShiftZ > 0 && f.id !== 'def-besta' && (f.y || 0) >= 0.65 && isPointInFootprint(f.x, f.z, oldBesta, 0.08)) {
-                return { ...f, z: Math.round((f.z + bestaShiftZ) * 100) / 100 };
-              }
-              if (f.id === 'def-tv') return { ...f, x: Math.max(f.x, 5.68) };
-              if (f.id === 'def-tvb') return { ...f, x: Math.max(f.x, 5.87) };
-              if (f.id === 'def-sonossub') return { ...f, x: Math.max(f.x, 5.87) };
-              if (f.id === 'def-hallmirror' && f.z > 10.64 && f.z < 10.95 && f.x > 4.0 && f.x < 5.0) {
-                return { ...f, x: 4.45, z: 10.62 };
-              }
-              return f;
-            });
-          }
-        } else {
-          state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
-        }
-        if (Array.isArray(data.scenes)) state.scenes = data.scenes;
-        if (data.settings) {
-          state.showLabels = data.settings.showLabels ?? false;
-          state.showDoors = data.settings.showDoors ?? false;
-          state.showNeighbors = data.settings.showNeighbors ?? true;
-          state.snapEnabled = true;
-          state.collisionEnabled = data.settings.collisionEnabled ?? true;
-          state.mowerActive = data.settings.mowerActive ?? true;
-          state.invertFpLook = data.settings.invertFpResetV273 ? (data.settings.invertFpLook ?? false) : false;
-          state.invertFpResetV273 = true;
-          state.invertTeslaLook = data.settings.invertTeslaLook ?? true;
-          state.showFps = data.settings.showFps ?? true;
-          if (data.settings.perfDefaultV2962 && (data.settings.graphicsMode === 'quality' || data.settings.graphicsMode === 'performance')) {
-            state.graphicsMode = data.settings.graphicsMode;
-          } else {
-            state.graphicsMode = 'performance';
-          }
-          state.perfDefaultV2962 = true;
-          if (typeof data.settings.wetTileCm === 'number') {
-            state.wetTileCm = THREE.MathUtils.clamp(Math.round(data.settings.wetTileCm), 20, 30);
-          }
-          if (typeof data.settings.klinkerTileCm === 'number') {
-            state.klinkerTileCm = THREE.MathUtils.clamp(Math.round(data.settings.klinkerTileCm / 5) * 5, 15, 60);
-          }
-          if (typeof data.settings.klinkerColor === 'string' && data.settings.klinkerColor) {
-            state.klinkerColor = data.settings.klinkerColor;
-          }
-          state.plantsV17Added = true;
-          state.techV23Added = true;
-          state.patioV24Added = true;
-          state.carsV25Added = true;
-          state.layoutV26Synced = true;
-          state.layoutV252Synced = true;
-          state.tvsV278Synced = true;
-          state.ctableCenteredV282 = true;
-          state.step1V285Synced = true;
-          state.step5V289Synced = true;
-          state.step8V292Synced = true;
-          state.planSyncV2940 = true;
-          state.planSyncV2945 = true;
-          if (data.settings.chargerMode === 'charging' || data.settings.chargerMode === 'holstered') {
-            state.chargerMode = data.settings.chargerMode;
-          }
-          if (data.settings.chargingCarId !== undefined) {
-            state.chargingCarId = data.settings.chargingCarId;
-          }
-          if (data.settings.outletMode === 'off' || data.settings.outletMode === 'outlet1' || data.settings.outletMode === 'outlet2') {
-            state.outletMode = data.settings.outletMode;
-          }
-          if (data.settings.outletCarId !== undefined) {
-            state.outletCarId = data.settings.outletCarId;
-          }
-          if (typeof data.settings.sunHour === 'number') state.sunHour = data.settings.sunHour;
-          if (data.settings.roomLights && typeof data.settings.roomLights === 'object') {
-            state.roomLights = { ...data.settings.roomLights };
-          }
-          if (data.settings.doorStates && typeof data.settings.doorStates === 'object') {
-            state.doorStates = { ...data.settings.doorStates };
-          }
-        }
-        // Synka sparat versionsnummer lokalt utan att ändra några möbelpositioner
-        if (data.appVersion !== APP_VERSION) saveState();
       } catch (err) {
-        console.warn('Kunde inte läsa lokal lagring, använder standarddata:', err);
-        state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
+        console.warn('Kunde inte läsa sparad data, återställer standard:', err);
       }
+      state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
     }
 
     function saveState() {
@@ -10917,15 +10151,15 @@
       const getCatalogCat = (def) => {
         if (PERSON_TYPES.includes(def.type)) return 'people';
         if (CAR_TYPES.includes(def.type) || ['ecoride', 'ausom'].includes(def.type)) return 'vehicles';
-        if (TREE_TYPES.includes(def.type) || ['monstera', 'pilea', 'terracottaplant', 'bushyplant', 'tallplant', 'greenhouse', 'patioset', 'banhcan', 'grill'].includes(def.type)) return 'outdoor';
-        if (['alhult', 'dining', 'ricecooker', 'airfryer', 'toaster', 'knifeblock'].includes(def.type)) return 'kitchen';
-        if (['tv', 'tv65', 'tv55', 'sonossub', 'homepod', 'imac27', 'bambulab', 'mbp16', 'ps5', 'ps5dock', 'boschvac', 'airpurifier', 'heater', 'walkingpad'].includes(def.type)) return 'tech';
-        if (['piano', 'rug', 'hallmirror', 'floorlamp', 'curtains', 'jacket', 'speedcube', 'laundryrack'].includes(def.type)) return 'decor';
+        if (['ricecooker', 'airfryer', 'toaster', 'knifeblock'].includes(def.type)) return 'kitchen';
+        if (['tv', 'tv65', 'tv55', 'sonossub', 'homepod', 'imac27', 'bambulab', 'mbp16', 'ps5', 'ps5dock', 'airpurifier', 'heater', 'boschvac', 'walkingpad'].includes(def.type)) return 'tech';
+        if (def.outdoor || ['monstera', 'pilea', 'terracottaplant', 'bushyplant', 'tallplant', 'patioset', 'banhcan'].includes(def.type)) return 'outdoor';
+        if (['rug', 'floorlamp', 'hallmirror', 'curtains', 'jacket', 'speedcube', 'laundryrack', 'smallstool', 'stepstool'].includes(def.type)) return 'decor';
         return 'furniture';
       };
       let activeCatalogCat = 'all';
-      const catTabsEl = document.getElementById('catalog-cats');
       const catGrid = document.getElementById('catalog-grid');
+      const catTabsEl = document.getElementById('catalog-cats');
       const catSearchEl = document.getElementById('catalog-search');
       const renderCatalog = () => {
         if (!catGrid) return;
@@ -10933,13 +10167,13 @@
         const items = FURNITURE_CATALOG
           .filter(def => {
             if (activeCatalogCat !== 'all' && getCatalogCat(def) !== activeCatalogCat) return false;
-            if (q && !def.name.toLowerCase().includes(q) && !def.type.toLowerCase().includes(q)) return false;
+            if (q && !def.name.toLowerCase().includes(q)) return false;
             return true;
           })
           .sort((a, b) => a.name.localeCompare(b.name, 'sv'));
         catGrid.innerHTML = '';
         if (items.length === 0) {
-          catGrid.innerHTML = '<div class="col-span-2 py-6 text-center text-[11px] text-[#5c6b64]">Inga objekt matchar din sökning.</div>';
+          catGrid.innerHTML = '<div class="col-span-2 text-center py-6 text-xs text-[#5c6b64]">Inga objekt matchar din sökning</div>';
           return;
         }
         items.forEach(def => {
@@ -12039,20 +11273,16 @@
       const wrap = document.getElementById('canvas-wrap');
       const w = (wrap && wrap.clientWidth) || window.innerWidth;
       const h = (wrap && wrap.clientHeight) || window.innerHeight;
-      state.furniture.forEach(item => {
-        if (!PERSON_TYPES.includes(item.type)) return;
-        const el = personLabelElements.get(item.id);
-        if (!el) return;
-        const isInsideHouse = !item.outdoor && item.x > 0 && item.x < 12.5 && item.z > 0 && item.z < 13.0;
-        const hiddenByRoof = state.roofVisible && isInsideHouse;
-        if (hiddenByRoof || camCtrl.radius > 45) {
+      personLabelElements.forEach((el, id) => {
+        const item = state.furniture.find(f => f.id === id);
+        if (!item || state.firstPerson || teslaSeatState.active || camCtrl.radius > 34) {
           el.style.opacity = '0';
           el.style.visibility = 'hidden';
           return;
         }
         const baseY = item.outdoor ? 0.02 : (item.shed ? 0.145 : H.FLOOR_Y + (item.y || 0));
-        const headTopY = baseY + (item.h || 170) / 100 + 0.16;
-        tmpVec.set(item.x, headTopY, item.z).project(camera);
+        const headTop = item.pose === 'lie' ? 0.45 : (item.pose === 'sit' ? (item.h / 100) * 0.72 : (item.h / 100) + 0.18);
+        tmpVec.set(item.x, baseY + headTop, item.z).project(camera);
         if (tmpVec.z > 1) {
           el.style.opacity = '0';
           el.style.visibility = 'hidden';

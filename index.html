@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.76" />
+  <meta name="app-version" content="v1.29.77" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1293,7 +1293,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.76';
+    const APP_VERSION = 'v1.29.77';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4466,70 +4466,202 @@
       if (!car) return;
       const furnId = parent && parent.userData ? parent.userData.furnitureId : null;
       const screenGrp = new THREE.Group();
-      // Flyttad 2 cm åt vänster (z = -0.02 mot förarsidan) enligt önskemål
-      screenGrp.position.set(0.42, 1.05, -0.02);
+      // Placerad framtill i mittkonsolen, 2 cm åt vänster mot föraren, vänd rakt bakåt mot förarsätet
+      screenGrp.position.set(0.46, 1.03, -0.02);
       screenGrp.rotation.order = 'YXZ';
       screenGrp.rotation.y = -Math.PI / 2;
-      screenGrp.rotation.x = -0.10;
+      screenGrp.rotation.x = -0.08;
       screenGrp.userData.isTeslaCabinScreen = true;
 
       const scrW = 0.365, scrH = 0.228;
-      // Ultratunn mattsvart baksida så ramen i tesla_screen.png syns exakt som på referensbilden
-      const backBody = new THREE.Mesh(
-        new THREE.BoxGeometry(scrW + 0.004, scrH + 0.004, 0.008),
-        new THREE.MeshStandardMaterial({ color: 0x0c0e12, roughness: 0.45, metalness: 0.3 })
-      );
-      backBody.position.z = -0.005;
-      screenGrp.add(backBody);
+      // Tunn svart 16"-ram (utan den gamla grå ramen)
+      const bezelMat = new THREE.MeshStandardMaterial({ color: 0x0b0d11, roughness: 0.32, metalness: 0.35 });
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(scrW + 0.012, scrH + 0.012, 0.012), bezelMat);
+      bezel.position.set(0, 0, -0.007);
+      screenGrp.add(bezel);
 
+      // Bakgrundsbild: ./tesla_screen.png (med fallback)
       const baseFace = new THREE.Mesh(
         new THREE.PlaneGeometry(scrW, scrH),
-        new THREE.MeshBasicMaterial({ map: getTeslaScreenBgTex(), toneMapped: false })
+        new THREE.MeshBasicMaterial({ map: getTeslaScreenBgTex() })
       );
-      baseFace.position.z = 0.0005;
+      baseFace.position.set(0, 0, 0.0005);
       baseFace.userData.isTeslaScreen = true;
-      if (furnId) baseFace.userData.furnitureId = furnId;
       screenGrp.add(baseFace);
 
+      // Transparent överlager för skarpa Open Frunk / Open Trunk-knappar & hover-markering
       const overlayCanvas = document.createElement('canvas');
       overlayCanvas.width = 1024;
       overlayCanvas.height = 640;
       const overlayCtx = overlayCanvas.getContext('2d');
       const overlayTex = new THREE.CanvasTexture(overlayCanvas);
       overlayTex.encoding = THREE.sRGBEncoding;
-      overlayTex.anisotropy = 4;
-
       const overlayFace = new THREE.Mesh(
         new THREE.PlaneGeometry(scrW, scrH),
-        new THREE.MeshBasicMaterial({ map: overlayTex, transparent: true, depthWrite: false, toneMapped: false })
+        new THREE.MeshBasicMaterial({ map: overlayTex, transparent: true, depthWrite: false })
       );
-      overlayFace.position.z = 0.0020;
-      overlayFace.renderOrder = 3;
+      overlayFace.position.set(0, 0, 0.002);
       overlayFace.userData.isTeslaScreen = true;
-      if (furnId) overlayFace.userData.furnitureId = furnId;
       screenGrp.add(overlayFace);
 
-      car.add(screenGrp);
-      const scrData = { screenGrp, baseFace, overlayFace, overlayCanvas, overlayCtx, overlayTex };
-      car.userData.teslaScreen = scrData;
-      if (parent && parent.userData) {
-        parent.userData.teslaScreen = scrData;
-        if (furnId) setTimeout(() => updateTeslaScreenOverlay(furnId, null), 0);
+      if (furnId) {
+        screenGrp.traverse(ch => { if (ch.isMesh) ch.userData.furnitureId = furnId; });
       }
+      if (parent && parent.userData) {
+        parent.userData.teslaScreen = { screenGrp, baseFace, overlayFace, overlayCanvas, overlayCtx, overlayTex };
+      }
+      car.add(screenGrp);
+      if (furnId) updateTeslaScreenOverlay(furnId, null);
+    }
+
+    function applyTeslaGlbStyling(root) {
+      if (!root) return;
+      const pearlWhiteMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf4f6f9,
+        roughness: 0.16,
+        metalness: 0.10,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05
+      });
+      pearlWhiteMat.userData.maxEnvIntensity = 0.58;
+
+      const glossBlackMat = new THREE.MeshPhysicalMaterial({
+        color: 0x0e1014,
+        roughness: 0.14,
+        metalness: 0.24,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05
+      });
+      glossBlackMat.userData.maxEnvIntensity = 0.65;
+
+      const blackRimMat = new THREE.MeshPhysicalMaterial({
+        color: 0x15181e,
+        roughness: 0.20,
+        metalness: 0.58,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.08
+      });
+      blackRimMat.userData.maxEnvIntensity = 0.65;
+
+      const tireRubberMat = new THREE.MeshStandardMaterial({
+        color: 0x14161a,
+        roughness: 0.88,
+        metalness: 0.04
+      });
+      tireRubberMat.userData.maxEnvIntensity = 0.16;
+
+      const redCaliperMat = new THREE.MeshPhysicalMaterial({
+        color: 0xd91e2a,
+        roughness: 0.24,
+        metalness: 0.28,
+        clearcoat: 0.95,
+        clearcoatRoughness: 0.08
+      });
+
+      const tintedGlassMat = new THREE.MeshPhysicalMaterial({
+        color: 0x090e14,
+        transparent: true,
+        opacity: 0.68,
+        roughness: 0.05,
+        metalness: 0.22,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04
+      });
+      tintedGlassMat.userData.maxEnvIntensity = 0.72;
+
+      const rearRedMat = new THREE.MeshPhysicalMaterial({
+        color: 0x7a0910,
+        emissive: 0x2a0204,
+        emissiveIntensity: 0.22,
+        roughness: 0.08,
+        metalness: 0.18,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03
+      });
+
+      const headLightMat = new THREE.MeshPhysicalMaterial({
+        color: 0xeaf2fb,
+        emissive: 0xdbeafe,
+        emissiveIntensity: 0.25,
+        roughness: 0.12,
+        metalness: 0.15,
+        clearcoat: 1.0
+      });
+
+      const interiorDarkMat = new THREE.MeshStandardMaterial({
+        color: 0x1b1e24,
+        roughness: 0.78,
+        metalness: 0.04
+      });
+      interiorDarkMat.userData.maxEnvIntensity = 0.12;
+
+      const caliperRe = /caliper|brake.?caliper|bromsok/i;
+      const glassRe = /glass|window|windshield|windscreen|sunroof|pano|mirror.?glass/i;
+      const tireRe = /tire|tyre|rubber/i;
+      const rimRe = /rim|alloy|spoke|wheel|hub|disc|rotor/i;
+      const tailRe = /tail|rear.?light|rear.?lamp|brake.?light|stop.?light|bakljus/i;
+      const headRe = /headlight|head.?lamp|front.?light|drl|fog/i;
+      const interiorRe = /interior|seat|dash|carpet|steering|console|headliner|cabin/i;
+      const trimRe = /plastic|trim|matte|arch|cladding|skid|lower|vent|wiper|diffuser|under|bottom|shadow|mud|sill|rocker|emblem|badge|logo|handle|mirror.?arm/i;
+
+      root.traverse(child => {
+        if (!child.isMesh || !child.material) return;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        const meshName = child.name || '';
+        mats.forEach((mat, idx) => {
+          if (!mat) return;
+          const combined = `${meshName} ${mat.name || ''}`;
+          const isTransparent = !!mat.transparent || (typeof mat.opacity === 'number' && mat.opacity < 0.95);
+          const assign = (target) => {
+            if (Array.isArray(child.material)) child.material[idx] = target;
+            else child.material = target;
+          };
+          if (caliperRe.test(combined)) { assign(redCaliperMat); return; }
+          if (tailRe.test(combined)) { assign(rearRedMat); return; }
+          if (headRe.test(combined)) { assign(headLightMat); return; }
+          if (isTransparent || glassRe.test(combined)) { assign(tintedGlassMat); return; }
+          if (tireRe.test(combined)) { assign(tireRubberMat); return; }
+          if (rimRe.test(combined)) { assign(blackRimMat); return; }
+          if (interiorRe.test(combined)) { assign(interiorDarkMat); return; }
+          if (trimRe.test(combined)) { assign(glossBlackMat); return; }
+          assign(pearlWhiteMat);
+        });
+      });
     }
 
     function bindTeslaMovableParts(root, parent) {
       const parts = { frunk: null, trunk: null, doorFL: null, doorFR: null, doorRL: null, doorRR: null };
       if (!root) return parts;
+      root.updateMatrixWorld(true);
+      const wrapQuat = new THREE.Quaternion();
+      root.getWorldQuaternion(wrapQuat);
+      const carZAxis = new THREE.Vector3(0, 0, 1);
+
+      const makeHinge = (obj, fallbackAxis, fallbackAngle) => {
+        // Beräkna gångjärnsaxel relativt bilens Z-axel så frunk & trunk alltid öppnas rakt uppåt
+        const objQuat = new THREE.Quaternion();
+        obj.getWorldQuaternion(objQuat);
+        const localAxis = carZAxis.clone().applyQuaternion(objQuat.clone().invert());
+        const ax = Math.abs(localAxis.x);
+        const ay = Math.abs(localAxis.y);
+        const az = Math.abs(localAxis.z);
+        if (fallbackAxis === 'z') {
+          if (ax >= ay && ax >= az) return { obj, baseRot: obj.rotation.clone(), axis: 'x', angle: Math.sign(localAxis.x || 1) * fallbackAngle, cur: 0 };
+          if (ay >= ax && ay >= az) return { obj, baseRot: obj.rotation.clone(), axis: 'y', angle: Math.sign(localAxis.y || 1) * fallbackAngle, cur: 0 };
+          return { obj, baseRot: obj.rotation.clone(), axis: 'z', angle: Math.sign(localAxis.z || 1) * fallbackAngle, cur: 0 };
+        }
+        return { obj, baseRot: obj.rotation.clone(), axis: fallbackAxis, angle: fallbackAngle, cur: 0 };
+      };
+
       root.traverse(obj => {
         const n = (obj.name || '').toLowerCase();
         if (!n) return;
-        if (!parts.frunk && /(frunk|hood|bonnet)/.test(n)) parts.frunk = { obj, baseRot: obj.rotation.clone(), axis: 'z', angle: 0.72, cur: 0 };
-        else if (!parts.trunk && /(trunk|boot|tailgate|hatch)/.test(n)) parts.trunk = { obj, baseRot: obj.rotation.clone(), axis: 'z', angle: -0.95, cur: 0 };
-        else if (!parts.doorFL && /door.*(fl|front.?l|lf)|front.?left.?door/.test(n)) parts.doorFL = { obj, baseRot: obj.rotation.clone(), axis: 'y', angle: 0.95, cur: 0 };
-        else if (!parts.doorFR && /door.*(fr|front.?r|rf)|front.?right.?door/.test(n)) parts.doorFR = { obj, baseRot: obj.rotation.clone(), axis: 'y', angle: -0.95, cur: 0 };
-        else if (!parts.doorRL && /door.*(rl|rear.?l|lr)|rear.?left.?door/.test(n)) parts.doorRL = { obj, baseRot: obj.rotation.clone(), axis: 'y', angle: 0.90, cur: 0 };
-        else if (!parts.doorRR && /door.*(rr|rear.?r)|rear.?right.?door/.test(n)) parts.doorRR = { obj, baseRot: obj.rotation.clone(), axis: 'y', angle: -0.90, cur: 0 };
+        if (!parts.frunk && /(frunk|hood|bonnet)/.test(n)) parts.frunk = makeHinge(obj, 'z', 0.72);
+        else if (!parts.trunk && /(trunk|boot|tailgate|hatch)/.test(n)) parts.trunk = makeHinge(obj, 'z', -0.95);
+        else if (!parts.doorFL && /door.*(fl|front.?l|lf)|front.?left.?door/.test(n)) parts.doorFL = makeHinge(obj, 'y', 0.95);
+        else if (!parts.doorFR && /door.*(fr|front.?r|rf)|front.?right.?door/.test(n)) parts.doorFR = makeHinge(obj, 'y', -0.95);
+        else if (!parts.doorRL && /door.*(rl|rear.?l|lr)|rear.?left.?door/.test(n)) parts.doorRL = makeHinge(obj, 'y', 0.90);
+        else if (!parts.doorRR && /door.*(rr|rear.?r)|rear.?right.?door/.test(n)) parts.doorRR = makeHinge(obj, 'y', -0.90);
       });
       if (parent && parent.userData) parent.userData.teslaParts = parts;
       return parts;
@@ -4610,6 +4742,7 @@
             root.position.z -= finalCenter.z;
             root.position.y -= finalBox.min.y + 0.006;
             wrapper.updateMatrixWorld(true);
+            applyTeslaGlbStyling(root);
 
             teslaGlbTemplate = wrapper;
             teslaGlbStatus = 'loaded';
@@ -8662,8 +8795,8 @@
       const rot = THREE.MathUtils.degToRad(car.rot || 0);
       const cosR = Math.cos(rot), sinR = Math.sin(rot);
       const baseY = getGroundHeightAt(car.x, car.z) + 0.015;
-      // Förarplatsens ögonposition i bilens lokala koordinater (front = +X, förarsida = -Z)
-      const lx = -0.18, ly = 1.24, lz = -0.36;
+      // Förarplatsens ögonposition framför ratten i bilens lokala koordinater (front = +X, förarsida = -Z)
+      const lx = 0.02, ly = 1.24, lz = -0.35;
       const wx = car.x + lx * cosR + lz * sinR;
       const wy = baseY + ly;
       const wz = car.z - lx * sinR + lz * cosR;

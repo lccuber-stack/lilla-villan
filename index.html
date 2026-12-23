@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.43" />
+  <meta name="app-version" content="v1.29.45" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1046,7 +1046,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.43';
+    const APP_VERSION = 'v1.29.45';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1066,13 +1066,13 @@
     const ROOMS = [
       { id: 'sovrum1',    name: 'Sovrum 1',        area: '14,0 m²', cx: 2.25,  cz: 2.00,  camDist: 5.8, theta: 0.50, phi: 0.65 },
       { id: 'kok',        name: 'Kök & Matplats',  area: '20,2 m²', cx: 2.25,  cz: 6.20,  camDist: 7.2, theta: 0.65, phi: 0.68 },
-      { id: 'vardagsrum', name: 'Vardagsrum',      area: '19,3 m²', cx: 7.65,  cz: 10.05, camDist: 7.2, theta: 0.45, phi: 0.68 },
-      { id: 'rum1',       name: '1/2-Rum 1',       area: '5,6 m²',  cx: 11.00, cz: 8.90,  camDist: 5.2, theta: -0.5, phi: 0.65 },
-      { id: 'rum2',       name: '1/2-Rum 2',       area: '5,6 m²',  cx: 11.00, cz: 11.20, camDist: 5.2, theta: -0.5, phi: 0.65 },
-      { id: 'bad',        name: 'WC / Dusch',      area: '4,6 m²',  cx: 1.56,  cz: 9.58,  camDist: 5.0, theta: 0.40, phi: 0.62 },
-      { id: 'wc',         name: 'WC',              area: '1,3 m²',  cx: 4.84,  cz: 10.06, camDist: 4.2, theta: 0.40, phi: 0.60 },
-      { id: 'tvatt',      name: 'Tvätt',           area: '3,9 m²',  cx: 1.56,  cz: 11.68, camDist: 5.0, theta: 0.40, phi: 0.62 },
-      { id: 'entre',      name: 'Entré',           area: '5,9 m²',  cx: 3.85,  cz: 11.65, camDist: 5.5, theta: 0.30, phi: 0.68 },
+      { id: 'vardagsrum', name: 'Vardagsrum',      area: '19,3 m²', cx: 7.60,  cz: 10.05, camDist: 7.2, theta: 0.45, phi: 0.68 },
+      { id: 'rum1',       name: '1/2-Rum 1',       area: '5,6 m²',  cx: 10.95, cz: 8.92,  camDist: 5.2, theta: -0.5, phi: 0.65 },
+      { id: 'rum2',       name: '1/2-Rum 2',       area: '5,6 m²',  cx: 10.95, cz: 11.18, camDist: 5.2, theta: -0.5, phi: 0.65 },
+      { id: 'bad',        name: 'WC / Dusch',      area: '4,6 m²',  cx: 1.44,  cz: 9.66,  camDist: 5.0, theta: 0.40, phi: 0.62 },
+      { id: 'wc',         name: 'WC',              area: '1,3 m²',  cx: 4.78,  cz: 9.94,  camDist: 4.2, theta: 0.40, phi: 0.60 },
+      { id: 'tvatt',      name: 'Tvätt',           area: '3,9 m²',  cx: 1.44,  cz: 11.75, camDist: 5.0, theta: 0.40, phi: 0.62 },
+      { id: 'entre',      name: 'Entré',           area: '5,9 m²',  cx: 3.75,  cz: 11.62, camDist: 5.5, theta: 0.30, phi: 0.68 },
       { id: 'altan',      name: 'Uteplats',        area: 'Altan',   cx: 6.85,  cz: 5.60,  camDist: 9.0, theta: 0.70, phi: 0.85 },
       { id: 'forrad',     name: 'Uteförråd',       area: '4,9 m²',  cx: 12.00, cz: -1.80, camDist: 5.5, theta: -0.65,phi: 0.62 },
       { id: 'tradgard',   name: 'Trädgård',        area: '498 m²',  cx: 7.50,  cz: -4.50, camDist: 16.0,theta: 0.65, phi: 0.90 }
@@ -1203,13 +1203,13 @@
       { id: 'def-chair',  type: 'hattefjall',  name: 'Hattefjäll stol',      x: 1.25,  z: 1.18, y: 0,    rot: 180, w: 68,  d: 68,  h: 105, color: '#8f9396' },
       { id: 'def-hchest', type: 'hemneschest', name: 'Hemnes byrå 3 lådor',  x: 0.58,  z: 2.22, y: 0,    rot: 90,  w: 108, d: 50,  h: 96,  color: '#f4f4f0' },
       // Kök / Matplats: BESTÅ-byrå (180x42x76 cm) längs köksväggen mot Sovrum 1 + IKEA ÅLHULT matgrupp (Beige/Brun, 170/220 cm)
-      { id: 'def-besta',  type: 'besta',       name: 'Bestå byrå 180',          x: 2.04,  z: 4.12, y: 0,    rot: 0,   w: 180, d: 42,  h: 76,  color: '#f5f5f2' },
+      { id: 'def-besta',  type: 'besta',       name: 'Bestå byrå 180',          x: 2.04,  z: 4.22, y: 0,    rot: 0,   w: 180, d: 42,  h: 76,  color: '#f5f5f2' },
       { id: 'def-dining', type: 'alhult',      name: 'ÅLHULT matgrupp 170/220', x: 2.65,  z: 6.10, y: 0,    rot: 90,  w: 170, d: 80,  h: 75,  color: '#6b4c32', extended: false },
       // Vardagsrum: 77" TV & mörkbrun HEMNES TV-bänk (183x47x57), Grunnarp parallell med TV, satsbord centrerat emellan, Yamaha CSP-170, WalkingPad Elite
       { id: 'def-sofa',   type: 'grunnarp',    name: 'Grunnarp bäddsoffa',   x: 8.45,  z: 10.87,y: 0,    rot: 270, w: 232, d: 89,  h: 87,  color: '#d8d1c5' },
       { id: 'def-ctable', type: 'coffeetable', name: 'Satsbord svart trä',   x: 7.05,  z: 10.87,y: 0,    rot: 270, w: 105, d: 60,  h: 45,  color: '#222427' },
-      { id: 'def-tvb',    type: 'tvbench',     name: 'HEMNES TV-bänk 183',   x: 5.79,  z: 10.87,y: 0,    rot: 90,  w: 183, d: 47,  h: 57,  color: '#222427', hemnesTvV16: true },
-      { id: 'def-tv',     type: 'tv',          name: 'TV 77"',               x: 5.60,  z: 10.87,y: 0.75, rot: 90,  w: 172, d: 8,   h: 99,  color: '#17191c' },
+      { id: 'def-tvb',    type: 'tvbench',     name: 'HEMNES TV-bänk 183',   x: 5.87,  z: 10.87,y: 0,    rot: 90,  w: 183, d: 47,  h: 57,  color: '#222427', hemnesTvV16: true },
+      { id: 'def-tv',     type: 'tv',          name: 'TV 77"',               x: 5.68,  z: 10.87,y: 0.75, rot: 90,  w: 172, d: 8,   h: 99,  color: '#17191c' },
       { id: 'def-piano',  type: 'piano',       name: 'Yamaha CSP-170 (Vit)', x: 5.22,  z: 8.07, y: 0,    rot: 0,   w: 141, d: 47,  h: 104, color: '#f4f4f1' },
       { id: 'def-walkpad',type: 'walkingpad',  name: 'WalkingPad Elite',     x: 8.72,  z: 8.45, y: 0,    rot: 0,   w: 155, d: 78,  h: 103, color: '#2b2f35', folded: false, walkpadRotV15: true, walkpadPosV16: true },
       // 1/2-Rum 1: IKEA STORKLINTA 140x200 med 2 sänglådor
@@ -1217,7 +1217,7 @@
       // 1/2-Rum 2: Hemnes dagbädd
       { id: 'def-hemnes', type: 'hemnesbed',   name: 'Hemnes dagbädd',       x: 11.70, z: 11.18,y: 0,    rot: 270, w: 209, d: 89,  h: 83,  color: '#f5f5f2', beddingColor: '#f3f2ee' },
       // Entré: Flytt- och roterbar lutande hallspegel
-      { id: 'def-hallmirror', type: 'hallmirror', name: 'Hallspegel (lutande)', x: 4.52, z: 10.76, y: 0, rot: 0, w: 62, d: 18, h: 168, color: '#f4f4f0' },
+      { id: 'def-hallmirror', type: 'hallmirror', name: 'Hallspegel (lutande)', x: 4.45, z: 10.62, y: 0, rot: 0, w: 62, d: 18, h: 168, color: '#f4f4f0' },
       // Uteplats (Altan): Bánh căn-ugn på plåtunderlag med vattenkanna bredvid & Trädgård
       { id: 'def-banhcan',type: 'banhcan',     name: 'Bánh căn-ugn + kanna', x: 6.85,  z: 5.55, y: 0,    rot: 0,   w: 100, d: 80,  h: 55,  color: '#b85d38' },
       { id: 'def-cherry', type: 'cherrytree',  name: 'Körsbärsträd',         x: 8.40,  z: -6.20,y: 0,    rot: 0,   w: 260, d: 260, h: 340, color: '#f3b7c8', outdoor: true },
@@ -1229,7 +1229,7 @@
       // Krukväxter: Monstera till höger om pianot + övriga krukväxter utplacerade i huset
       { id: 'def-monstera',   type: 'monstera',        name: 'Monstera Deliciosa',   x: 6.32, z: 8.28,  y: 0,    rot: 15,  w: 115, d: 105, h: 135, color: '#2f6a39' },
       { id: 'def-pilea',      type: 'pilea',           name: 'Elefantöra (Pilea)',   x: 0.58, z: 2.22,  y: 0.96, rot: 90,  w: 40,  d: 38,  h: 34,  color: '#5a9443' },
-      { id: 'def-terraplant', type: 'terracottaplant', name: 'Krukväxt terrakotta',  x: 2.74, z: 4.12,  y: 0.76, rot: 0,   w: 42,  d: 42,  h: 55,  color: '#3b7338' },
+      { id: 'def-terraplant', type: 'terracottaplant', name: 'Krukväxt terrakotta',  x: 2.74, z: 4.22,  y: 0.76, rot: 0,   w: 42,  d: 42,  h: 55,  color: '#3b7338' },
       { id: 'def-bushyplant', type: 'bushyplant',      name: 'Grön golvväxt (vit)',  x: 3.82, z: 7.42,  y: 0,    rot: 0,   w: 62,  d: 62,  h: 92,  color: '#346936' },
       { id: 'def-tallplant',  type: 'tallplant',       name: 'Hög grön växt (mörk)', x: 4.32, z: 8.10,  y: 0,    rot: 20,  w: 50,  d: 50,  h: 120, color: '#3b6b3a' },
       // Elektronik & belysning: 2x HomePod gen 2 i Sovrum 1, 27" iMac på BESTÅ i köket, Sonos Subwoofer & Golvlampa i vardagsrummet
@@ -1237,8 +1237,8 @@
       { id: 'def-homepod2',   type: 'homepod',         name: 'HomePod (gen 2)',      x: 0.58, z: 2.60,  y: 0.96, rot: 90,  w: 14,  d: 14,  h: 17,  color: '#1c1e22' },
       { id: 'def-tv-bed1',    type: 'tv65',            name: 'TV 65"',               x: 0.37, z: 2.22,  y: 1.20, rot: 90,  w: 145, d: 6,   h: 83,  color: '#17191c' },
       { id: 'def-tv-rum1',    type: 'tv55',            name: 'TV 55"',               x: 11.42, z: 9.95, y: 1.20, rot: 180, w: 123, d: 6,   h: 71,  color: '#17191c' },
-      { id: 'def-imac',       type: 'imac27',          name: 'iMac 27" (2015)',      x: 2.04, z: 4.12,  y: 0.76, rot: 0,   w: 65,  d: 20,  h: 52,  color: '#d4d8dd' },
-      { id: 'def-sonossub',   type: 'sonossub',        name: 'Sonos Subwoofer',      x: 5.79, z: 9.70,  y: 0,    rot: 90,  w: 40,  d: 16,  h: 39,  color: '#15171b' },
+      { id: 'def-imac',       type: 'imac27',          name: 'iMac 27" (2015)',      x: 2.04, z: 4.22,  y: 0.76, rot: 0,   w: 65,  d: 20,  h: 52,  color: '#d4d8dd' },
+      { id: 'def-sonossub',   type: 'sonossub',        name: 'Sonos Subwoofer',      x: 5.87, z: 9.70,  y: 0,    rot: 90,  w: 40,  d: 16,  h: 39,  color: '#15171b' },
       { id: 'def-floorlamp',  type: 'floorlamp',       name: 'Golvlampa vardagsrum', x: 9.28, z: 11.90, y: 0,    rot: 0,   w: 30,  d: 30,  h: 142, color: '#f3ebd8' },
       // Parkering: Flytt- & roterbar vit Tesla Model Y Performance 2026 (1P #2)
       { id: 'def-tesla',      type: 'teslay',          name: 'Tesla Model Y (2026)', x: 9.10, z: 16.88, y: 0,    rot: 0,   w: 480, d: 192, h: 161, color: '#f4f6f9', outdoor: true },
@@ -1274,6 +1274,7 @@
       step5V289Synced: false,
       step8V292Synced: false,
       planSyncV2940: false,
+      planSyncV2945: false,
       chargerMode: 'charging',
       chargingCarId: 'def-tesla',
       outletMode: 'off',
@@ -2481,32 +2482,32 @@
       // 5) FAST INREDNING ENLIGT TILLVALSLISTA 178 & PLANRITNING 23127-1
       // Garderober Ballingslöv Harmoni vit (60x60x228 cm): 4x i Sovrum 1, 1x i 1/2-Rum 1, 1x i 1/2-Rum 2, ST i Entré
       for (let i = 0; i < 4; i++) {
-        houseGroup.add(makeBox(0.59, 2.28, 0.58, MATS.cabWhite, 0.65 + i * 0.60, fy, 3.50));
+        houseGroup.add(makeBox(0.59, 2.28, 0.58, MATS.cabWhite, 0.65 + i * 0.60, fy, 3.60));
       }
-      houseGroup.add(makeBox(0.60, 2.28, 0.60, MATS.cabWhite, 10.05, fy, 8.15));  // G i 1/2-Rum 1
-      houseGroup.add(makeBox(0.60, 2.28, 0.60, MATS.cabWhite, 10.05, fy, 11.95)); // G i 1/2-Rum 2
-      houseGroup.add(makeBox(0.60, 2.28, 0.60, MATS.cabWhite, 5.15, fy, 10.97));  // ST i Entré
+      houseGroup.add(makeBox(0.60, 2.28, 0.60, MATS.cabWhite, 9.90, fy, 8.112));  // G i 1/2-Rum 1 (helt i hörnet)
+      houseGroup.add(makeBox(0.60, 2.28, 0.60, MATS.cabWhite, 9.90, fy, 11.988)); // G i 1/2-Rum 2 (helt i hörnet)
+      houseGroup.add(makeBox(0.60, 2.28, 0.60, MATS.cabWhite, 5.23, fy, 10.82));  // ST i Entré
 
       // Entré: Standard hatthylla med klädstång & krokar + skohylla (söder om ST mot östra väggen) + hallspegel
       const hatOak = new THREE.MeshStandardMaterial({ color: 0xc2a27a, roughness: 0.58 });
       const hatWhite = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.42 });
       const mirrorFrame = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.45, metalness: 0.3 });
-      // Hatthylla (X = 5.29, Z = 11.78, bredd 72 cm längs Z, djup 30 cm)
-      houseGroup.add(makeBox(0.30, 0.025, 0.72, hatWhite, 5.29, fy + 1.76, 11.78));
-      houseGroup.add(makeBox(0.02, 0.14, 0.72, hatWhite, 5.43, fy + 1.62, 11.78));
-      [11.46, 12.10].forEach(kz => houseGroup.add(makeBox(0.28, 0.12, 0.02, hatWhite, 5.30, fy + 1.64, kz)));
+      // Hatthylla (X = 5.37, Z = 11.72, bredd 72 cm längs Z, djup 30 cm)
+      houseGroup.add(makeBox(0.30, 0.025, 0.72, hatWhite, 5.37, fy + 1.76, 11.72));
+      houseGroup.add(makeBox(0.02, 0.14, 0.72, hatWhite, 5.51, fy + 1.62, 11.72));
+      [11.40, 12.04].forEach(kz => houseGroup.add(makeBox(0.28, 0.12, 0.02, hatWhite, 5.38, fy + 1.64, kz)));
       const coatRod = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.68, 10), MATS.chrome);
       coatRod.rotation.x = Math.PI / 2;
-      coatRod.position.set(5.27, fy + 1.68, 11.78);
+      coatRod.position.set(5.35, fy + 1.68, 11.72);
       houseGroup.add(coatRod);
       // 4 klädkrokar under hatthyllan
-      [11.54, 11.70, 11.86, 12.02].forEach(kz => {
-        houseGroup.add(makeBox(0.04, 0.016, 0.014, MATS.chrome, 5.40, fy + 1.66, kz, false, false));
+      [11.48, 11.64, 11.80, 11.96].forEach(kz => {
+        houseGroup.add(makeBox(0.04, 0.016, 0.014, MATS.chrome, 5.48, fy + 1.66, kz, false, false));
       });
       // Matchande skohylla (2 plan i ek/krom under hatthyllan)
-      houseGroup.add(makeBox(0.28, 0.02, 0.70, hatOak, 5.30, fy + 0.10, 11.78));
-      houseGroup.add(makeBox(0.28, 0.02, 0.70, hatOak, 5.30, fy + 0.30, 11.78));
-      [[5.18, 11.45], [5.42, 11.45], [5.18, 12.11], [5.42, 12.11]].forEach(([sx, sz]) => {
+      houseGroup.add(makeBox(0.28, 0.02, 0.70, hatOak, 5.38, fy + 0.10, 11.72));
+      houseGroup.add(makeBox(0.28, 0.02, 0.70, hatOak, 5.38, fy + 0.30, 11.72));
+      [[5.26, 11.39], [5.50, 11.39], [5.26, 12.05], [5.50, 12.05]].forEach(([sx, sz]) => {
         houseGroup.add(makeBox(0.02, 0.34, 0.02, hatWhite, sx, fy, sz));
       });
 
@@ -2567,15 +2568,15 @@
         houseGroup.add(g);
       };
 
-      // 1) Högskåp Ugn/Mikro (U/M) längst norrut (X: 0.312..0.912, Z: 3.90..4.50, inkl. takanslutning upp till 2.50 m)
-      houseGroup.add(makeBox(0.60, 2.50, 0.60, MATS.cabWhite, 0.612, fy, 4.20));
-      addShakerFront(0.58, 0.74, 0.913, fy + 0.12, 4.20, '+x', 'vert-tl');
-      addShakerFront(0.58, 0.38, 0.913, fy + 1.88, 4.20, '+x', 'vert-bl');
-      houseGroup.add(makeBox(0.028, 0.58, 0.56, MATS.steel, 0.916, fy + 0.88, 4.20)); // Inbyggnadsugn ram
-      houseGroup.add(makeBox(0.015, 0.42, 0.48, ovenGlass, 0.932, fy + 0.94, 4.20)); // Ugnsglas
-      houseGroup.add(makeBox(0.024, 0.020, 0.46, MATS.chrome, 0.948, fy + 1.38, 4.20)); // Ugnshandtag
-      houseGroup.add(makeBox(0.028, 0.36, 0.56, MATS.steel, 0.916, fy + 1.49, 4.20)); // Inbyggnadsmikro
-      houseGroup.add(makeBox(0.015, 0.24, 0.36, ovenGlass, 0.932, fy + 1.55, 4.15)); // Mikroglas
+      // 1) Högskåp Ugn/Mikro (U/M) längst norrut (X: 0.312..0.912, Z: 4.00..4.50, möter nya Sovrum 1-väggen helt rent)
+      houseGroup.add(makeBox(0.60, 2.50, 0.50, MATS.cabWhite, 0.612, fy, 4.25));
+      addShakerFront(0.48, 0.74, 0.913, fy + 0.12, 4.25, '+x', 'vert-tl');
+      addShakerFront(0.48, 0.38, 0.913, fy + 1.88, 4.25, '+x', 'vert-bl');
+      houseGroup.add(makeBox(0.028, 0.58, 0.46, MATS.steel, 0.916, fy + 0.88, 4.25)); // Inbyggnadsugn ram
+      houseGroup.add(makeBox(0.015, 0.42, 0.40, ovenGlass, 0.932, fy + 0.94, 4.25)); // Ugnsglas
+      houseGroup.add(makeBox(0.024, 0.020, 0.38, MATS.chrome, 0.948, fy + 1.38, 4.25)); // Ugnshandtag
+      houseGroup.add(makeBox(0.028, 0.36, 0.46, MATS.steel, 0.916, fy + 1.49, 4.25)); // Inbyggnadsmikro
+      houseGroup.add(makeBox(0.015, 0.24, 0.32, ovenGlass, 0.932, fy + 1.55, 4.21)); // Mikroglas
 
       // 2) Västra bänkskåpsraden (X: 0.312..0.912, Z: 4.50..8.50) + Fusion Grey-skiva + indragen sockel
       houseGroup.add(makeBox(0.54, 0.12, 4.00, MATS.cabWhite, 0.582, fy, 6.50));       // Sockel
@@ -2759,27 +2760,27 @@
         tg.add(seatLid);
         houseGroup.add(tg);
       };
-      addToilet(0.62, fy, 10.05, 0);                 // WC / Dusch (cistern mot västra väggen)
+      addToilet(0.62, fy, 10.15, 0);                 // WC / Dusch (cistern mot västra väggen)
       // Rundad kommod med 2 lådfronter & kromhandtag + försänkt porslinshandfat & böjd blandare
-      houseGroup.add(makeRoundedBox(0.80, 0.56, 0.45, MATS.cabWhite, 1.92, fy + 0.28, 10.33, 0.012));
+      houseGroup.add(makeRoundedBox(0.80, 0.56, 0.45, MATS.cabWhite, 1.78, fy + 0.28, 10.48, 0.012));
       [0.31, 0.57].forEach(ly => {
-        houseGroup.add(makeRoundedBox(0.76, 0.24, 0.018, MATS.cabWhite, 1.92, fy + ly, 10.102, 0.006, false, true));
-        houseGroup.add(makeBox(0.18, 0.014, 0.024, MATS.chrome, 1.92, fy + ly + 0.17, 10.084, false, false));
+        houseGroup.add(makeRoundedBox(0.76, 0.24, 0.018, MATS.cabWhite, 1.78, fy + ly, 10.252, 0.006, false, true));
+        houseGroup.add(makeBox(0.18, 0.014, 0.024, MATS.chrome, 1.78, fy + ly + 0.17, 10.234, false, false));
       });
       // Försänkt tvättställ (4 rundade porslinskanter + försänkt balja + bottenventil)
-      houseGroup.add(makeBox(0.56, 0.012, 0.30, bathBasinMat, 1.92, fy + 0.858, 10.31, false, true));
-      houseGroup.add(makeRoundedBox(0.82, 0.052, 0.09, MATS.ceramic, 1.92, fy + 0.84, 10.515, 0.010));
-      houseGroup.add(makeRoundedBox(0.82, 0.052, 0.07, MATS.ceramic, 1.92, fy + 0.84, 10.135, 0.010));
-      houseGroup.add(makeRoundedBox(0.13, 0.052, 0.34, MATS.ceramic, 1.575, fy + 0.84, 10.325, 0.010));
-      houseGroup.add(makeRoundedBox(0.13, 0.052, 0.34, MATS.ceramic, 2.265, fy + 0.84, 10.325, 0.010));
+      houseGroup.add(makeBox(0.56, 0.012, 0.30, bathBasinMat, 1.78, fy + 0.858, 10.46, false, true));
+      houseGroup.add(makeRoundedBox(0.82, 0.052, 0.09, MATS.ceramic, 1.78, fy + 0.84, 10.665, 0.010));
+      houseGroup.add(makeRoundedBox(0.82, 0.052, 0.07, MATS.ceramic, 1.78, fy + 0.84, 10.285, 0.010));
+      houseGroup.add(makeRoundedBox(0.13, 0.052, 0.34, MATS.ceramic, 1.435, fy + 0.84, 10.475, 0.010));
+      houseGroup.add(makeRoundedBox(0.13, 0.052, 0.34, MATS.ceramic, 2.125, fy + 0.84, 10.475, 0.010));
       const bDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.005, 14), MATS.chrome);
-      bDrain.position.set(1.92, fy + 0.872, 10.31);
+      bDrain.position.set(1.78, fy + 0.872, 10.46);
       houseGroup.add(bDrain);
-      addCurvedFaucet(houseGroup, 1.92, fy + 0.89, 10.49, Math.PI / 2, 0.72);
+      addCurvedFaucet(houseGroup, 1.78, fy + 0.89, 10.64, Math.PI / 2, 0.72);
       // Rundat spegelskåp med ljus spegelyta (MATS.mirror) & infälld överljuslist
-      houseGroup.add(makeRoundedBox(0.78, 0.74, 0.13, MATS.cabWhite, 1.92, fy + 1.18, 10.50, 0.010));
-      houseGroup.add(makeBox(0.73, 0.69, 0.008, MATS.mirror, 1.92, fy + 1.205, 10.432, false, false));
-      houseGroup.add(makeBox(0.54, 0.016, 0.022, ledWarm, 1.92, fy + 1.922, 10.43, false, false));
+      houseGroup.add(makeRoundedBox(0.78, 0.74, 0.13, MATS.cabWhite, 1.78, fy + 1.18, 10.65, 0.010));
+      houseGroup.add(makeBox(0.73, 0.69, 0.008, MATS.mirror, 1.78, fy + 1.205, 10.582, false, false));
+      houseGroup.add(makeBox(0.54, 0.016, 0.022, ledWarm, 1.78, fy + 1.922, 10.58, false, false));
       // Glasduschhörna i NV (X: 0.32..1.24, Z: 8.60..9.52) med vikbara klarglasdörrar, kromprofiler, dubbla handtag & takduschset
       const shCornerX = 1.24, shCornerZ = 9.52, shH = 1.98;
       // Kromade väggprofiler + vertikal möteslist i hörnet
@@ -2860,24 +2861,24 @@
       ]);
       const showerHose = new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 14, 0.007, 6, false), MATS.chrome);
       houseGroup.add(showerHose);
-      // Lilla WC (X: 4.23..5.45, Z: 9.55..10.57): Rundad Ifö Spira WC-stol, försänkt handfat med böjd kromblandare & ljus spegel
-      addToilet(5.17, fy, 10.06, Math.PI);
-      houseGroup.add(makeRoundedBox(0.44, 0.11, 0.31, MATS.ceramic, 4.62, fy + 0.74, 10.39, 0.018));
-      houseGroup.add(makeBox(0.32, 0.010, 0.19, bathBasinMat, 4.62, fy + 0.846, 10.37, false, true));
-      houseGroup.add(makeRoundedBox(0.44, 0.028, 0.06, MATS.ceramic, 4.62, fy + 0.842, 10.515, 0.008));
-      houseGroup.add(makeRoundedBox(0.44, 0.028, 0.05, MATS.ceramic, 4.62, fy + 0.842, 10.26, 0.008));
-      houseGroup.add(makeRoundedBox(0.06, 0.028, 0.22, MATS.ceramic, 4.43, fy + 0.842, 10.385, 0.008));
-      houseGroup.add(makeRoundedBox(0.06, 0.028, 0.22, MATS.ceramic, 4.81, fy + 0.842, 10.385, 0.008));
+      // Lilla WC (X: 4.03..5.53, Z: 9.45..10.42): Rundad Ifö Spira WC-stol, försänkt handfat med böjd kromblandare & ljus spegel
+      addToilet(5.25, fy, 9.935, Math.PI);
+      houseGroup.add(makeRoundedBox(0.44, 0.11, 0.31, MATS.ceramic, 4.55, fy + 0.74, 10.24, 0.018));
+      houseGroup.add(makeBox(0.32, 0.010, 0.19, bathBasinMat, 4.55, fy + 0.846, 10.22, false, true));
+      houseGroup.add(makeRoundedBox(0.44, 0.028, 0.06, MATS.ceramic, 4.55, fy + 0.842, 10.365, 0.008));
+      houseGroup.add(makeRoundedBox(0.44, 0.028, 0.05, MATS.ceramic, 4.55, fy + 0.842, 10.11, 0.008));
+      houseGroup.add(makeRoundedBox(0.06, 0.028, 0.22, MATS.ceramic, 4.36, fy + 0.842, 10.235, 0.008));
+      houseGroup.add(makeRoundedBox(0.06, 0.028, 0.22, MATS.ceramic, 4.74, fy + 0.842, 10.235, 0.008));
       const lDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.005, 12), MATS.chrome);
-      lDrain.position.set(4.62, fy + 0.858, 10.37);
+      lDrain.position.set(4.55, fy + 0.858, 10.22);
       houseGroup.add(lDrain);
-      addCurvedFaucet(houseGroup, 4.62, fy + 0.87, 10.49, Math.PI / 2, 0.62);
+      addCurvedFaucet(houseGroup, 4.55, fy + 0.87, 10.34, Math.PI / 2, 0.62);
       // Ljus väggspegel med tunn vit ram & varm ovansideslist
-      houseGroup.add(makeRoundedBox(0.44, 0.66, 0.022, MATS.cabWhite, 4.62, fy + 1.12, 10.555, 0.008, false, true));
-      houseGroup.add(makeBox(0.40, 0.62, 0.008, MATS.mirror, 4.62, fy + 1.14, 10.540, false, false));
-      houseGroup.add(makeBox(0.32, 0.014, 0.020, ledWarm, 4.62, fy + 1.785, 10.538, false, false));
+      houseGroup.add(makeRoundedBox(0.44, 0.66, 0.022, MATS.cabWhite, 4.55, fy + 1.12, 10.405, 0.008, false, true));
+      houseGroup.add(makeBox(0.40, 0.62, 0.008, MATS.mirror, 4.55, fy + 1.14, 10.390, false, false));
+      houseGroup.add(makeBox(0.32, 0.014, 0.020, ledWarm, 4.55, fy + 1.785, 10.388, false, false));
 
-      // Tvätt (X: 0.312..2.70, Z: 10.80..12.688): Tvättbänk + överskåp inkl. belysning med runda knoppar & staplad tvättpelare till höger
+      // Tvätt (X: 0.312..2.56, Z: 10.82..12.688): Tvättbänk + överskåp inkl. belysning med runda knoppar & staplad tvättpelare till höger
       const addRoundKnob = (kx, ky, kz) => {
         const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.018, 14), MATS.cabWhite);
         knob.rotation.z = Math.PI / 2;
@@ -2962,8 +2963,8 @@
       // Mellanram (monteringssats) mellan tvättmaskin & torktumlare
       houseGroup.add(makeBox(0.56, 0.018, 0.58, MATS.cabSeam, 0.61, fy + 0.848, 11.12, false, true));
 
-      houseGroup.add(makeBox(0.52, 0.62, 0.14, MATS.cabWhite, 2.22, fy + 1.48, 10.74)); // GVF / ELC / MEDIA
-      houseGroup.add(makeBox(0.60, 1.85, 0.56, MATS.cabWhite, 2.50, fy, 12.38));        // VVX i SÖ hörnet
+      houseGroup.add(makeBox(0.52, 0.62, 0.14, MATS.cabWhite, 1.98, fy + 1.48, 10.89)); // GVF / ELC / MEDIA
+      houseGroup.add(makeBox(0.60, 1.85, 0.56, MATS.cabWhite, 2.26, fy, 12.40));        // VVX i SÖ hörnet
 
       // 5b) Taklampor (kökets 3-armade lampa över matbordet, 3 runda kökslampor & nya vardagsrumslampan – syns när taket är dolt/på)
       const lampCordMat = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.7 });
@@ -3106,12 +3107,12 @@
       houseGroup.add(regnskurGrp);
 
       // 6) Dörröppningszoner (visas när taket är dolt – exakt svängriktning enligt planritning 23127-1)
-      addDoorSwingArc(doorsGroup, 4.08, 3.85, 0.90, Math.PI / 2, Math.PI);        // Sovrum 1 (9x21V inåt)
-      addDoorSwingArc(doorsGroup, 2.86, 10.07, 0.90, 0, Math.PI / 2);             // WC/Dusch (9x21V utåt i hallen)
-      addDoorSwingArc(doorsGroup, 2.86, 12.10, 0.90, 0, Math.PI / 2);             // Tvätt (9x21V utåt i hallen)
-      addDoorSwingArc(doorsGroup, 4.18, 9.66, 0.80, Math.PI, Math.PI * 1.5);      // Lilla WC (8x21V utåt i hallen)
-      addDoorSwingArc(doorsGroup, 9.65, 9.80, 0.90, 0, Math.PI / 2);              // 1/2-Rum 1 (inåt)
-      addDoorSwingArc(doorsGroup, 9.65, 10.30, 0.90, -Math.PI / 2, 0);            // 1/2-Rum 2 (inåt)
+      addDoorSwingArc(doorsGroup, 4.08, 3.95, 0.90, Math.PI / 2, Math.PI);        // Sovrum 1 (9x21V inåt)
+      addDoorSwingArc(doorsGroup, 2.61, 10.13, 0.90, 0, Math.PI / 2);             // WC/Dusch (9x21V utåt i hallen)
+      addDoorSwingArc(doorsGroup, 2.61, 12.20, 0.90, 0, Math.PI / 2);             // Tvätt (9x21V utåt i hallen)
+      addDoorSwingArc(doorsGroup, 3.98, 9.535, 0.80, Math.PI, Math.PI * 1.5);     // Lilla WC (8x21V utåt i hallen)
+      addDoorSwingArc(doorsGroup, 9.55, 9.80, 0.90, 0, Math.PI / 2);              // 1/2-Rum 1 (inåt)
+      addDoorSwingArc(doorsGroup, 9.55, 10.30, 0.90, -Math.PI / 2, 0);            // 1/2-Rum 2 (inåt)
       addDoorSwingArc(doorsGroup, 4.15, 13.00, 1.00, Math.PI, Math.PI * 1.5);     // Ytterdörr (10x21/H utåt)
 
       // 7) Sadeltak + osynligt skuggtak (när taket är dolt, så solen aldrig överexponerar insidan) + mjuka osynliga taklampor i alla rum
@@ -3265,9 +3266,9 @@
       [
         ['rum1',    11.00, 8.90, 0.86, 3.5],
         ['rum2',    11.00, 11.20, 0.86, 3.5],
-        ['bad',     1.65, 9.85, 0.96, 3.8],
-        ['wc',      4.84, 10.06, 0.70, 2.5],
-        ['tvatt',   1.55, 11.75, 0.88, 3.4],
+        ['bad',     1.46, 9.66, 0.96, 3.8],
+        ['wc',      4.78, 9.94, 0.70, 2.5],
+        ['tvatt',   1.46, 11.73, 0.88, 3.4],
         ['entre',   3.65, 11.65, 0.88, 4.0],
         ['forrad',  12.00, -1.80, 0.85, 3.2]
       ].forEach(([lid, lx, lz, inten, dist]) => {
@@ -7770,31 +7771,31 @@
       [4.188, 12.288, 4.50, 13.00, 0, 2.6],     // Entréutstick östra kortvägg
       [0.00, 12.688, 4.50, 13.00, 0, 2.6],      // Södra entréväggen
       // Innerväggar (öppna i dörrhålen så möbler kan flyttas mellan rum om de får plats)
-      [0.312, 3.80, 3.18, 3.90, 0, 2.6],        // Sovrum 1 vägg V om dörr
-      [4.08, 3.80, 4.188, 3.90, 0, 2.6],        // Sovrum 1 vägg Ö om dörr
-      [0.312, 8.50, 2.91, 8.60, 0, 2.6],        // WC/Dusch norra vägg
-      [0.312, 10.57, 2.86, 10.67, 0, 2.6],      // Skiljevägg WC/Dusch & Tvätt
-      [2.81, 8.55, 2.91, 9.17, 0, 2.6],         // WC/Dusch östra N
-      [2.81, 10.07, 2.91, 11.20, 0, 2.6],       // Hall/Tvätt vägg mitt
-      [2.81, 12.10, 2.91, 12.688, 0, 2.6],      // Tvätt östra S
-      [4.13, 9.45, 5.55, 9.55, 0, 2.6],         // Lilla WC norr
-      [4.13, 10.57, 5.55, 10.67, 0, 2.6],       // Lilla WC syd
-      [5.45, 9.50, 5.55, 12.288, 0, 2.6],       // TV-vägg / entrévägg
-      [4.13, 9.50, 4.23, 9.66, 0, 2.6],         // Lilla WC väst N
-      [4.13, 10.46, 4.23, 10.62, 0, 2.6],       // Lilla WC väst S
-      [9.60, 7.812, 9.70, 8.90, 0, 2.6],        // 1/2-Rum 1 vägg N
-      [9.60, 9.80, 9.70, 10.30, 0, 2.6],        // 1/2-Rum 1/2 mittpelare
-      [9.60, 11.20, 9.70, 12.288, 0, 2.6],      // 1/2-Rum 2 vägg S
-      [9.65, 10.00, 12.188, 10.10, 0, 2.6],     // Skiljevägg 1/2-Rum 1 & 2
+      [0.312, 3.90, 3.18, 4.00, 0, 2.6],        // Sovrum 1 vägg V om dörr
+      [4.08, 3.90, 4.188, 4.00, 0, 2.6],        // Sovrum 1 vägg Ö om dörr
+      [0.312, 8.50, 2.66, 8.60, 0, 2.6],        // WC/Dusch norra vägg
+      [0.312, 10.72, 2.61, 10.82, 0, 2.6],      // Skiljevägg WC/Dusch & Tvätt
+      [2.56, 8.55, 2.66, 9.23, 0, 2.6],         // WC/Dusch östra N
+      [2.56, 10.13, 2.66, 11.30, 0, 2.6],       // Hall/Tvätt vägg mitt
+      [2.56, 12.20, 2.66, 12.688, 0, 2.6],      // Tvätt östra S
+      [3.93, 9.35, 5.63, 9.45, 0, 2.6],         // Lilla WC norr
+      [3.93, 10.42, 5.63, 10.52, 0, 2.6],       // Lilla WC syd
+      [5.53, 9.40, 5.63, 12.288, 0, 2.6],       // TV-vägg / entrévägg
+      [3.93, 9.40, 4.03, 9.535, 0, 2.6],        // Lilla WC väst N
+      [3.93, 10.335, 4.03, 10.47, 0, 2.6],      // Lilla WC väst S
+      [9.50, 7.812, 9.60, 8.90, 0, 2.6],        // 1/2-Rum 1 vägg N
+      [9.50, 9.80, 9.60, 10.30, 0, 2.6],        // 1/2-Rum 1/2 mittpelare
+      [9.50, 11.20, 9.60, 12.288, 0, 2.6],      // 1/2-Rum 2 vägg S
+      [9.55, 10.00, 12.188, 10.10, 0, 2.6],     // Skiljevägg 1/2-Rum 1 & 2
       // Fast inredning: Kök (öppet ovanför bänkskivan vid 0.90 m), garderober & våtrum
-      [0.312, 3.90, 0.92, 4.50, 0, 2.5],        // Högskåp Ugn/Mikro
+      [0.312, 4.00, 0.92, 4.50, 0, 2.5],        // Högskåp Ugn/Mikro
       [0.312, 4.50, 0.92, 8.50, 0, 0.90],       // Västra köksbänkskåpen (under bänkskivan)
       [0.92, 7.88, 1.312, 8.50, 0, 0.90],       // L-hörn bänkskåp (under bänkskivan)
       [1.312, 7.88, 2.52, 8.50, 0, 2.5],        // Kyl & Frys (fullhöjd)
-      [0.35, 3.21, 2.75, 3.80, 0, 2.3],         // 4 garderober i Sovrum 1
-      [9.75, 7.85, 10.35, 8.45, 0, 2.3],        // Garderob i 1/2-Rum 1
-      [9.75, 11.65, 10.35, 12.25, 0, 2.3],      // Garderob i 1/2-Rum 2
-      [4.85, 10.67, 5.45, 11.27, 0, 2.3]        // Städskåp (ST) i Entré
+      [0.35, 3.31, 2.75, 3.90, 0, 2.3],         // 4 garderober i Sovrum 1
+      [9.60, 7.812, 10.20, 8.412, 0, 2.3],      // Garderob i 1/2-Rum 1 (i hörnet)
+      [9.60, 11.688, 10.20, 12.288, 0, 2.3],    // Garderob i 1/2-Rum 2 (i hörnet)
+      [4.93, 10.52, 5.53, 11.12, 0, 2.3]        // Städskåp (ST) i Entré
     ];
 
     // Bords- & bänkobjekt som automatiskt snappar upp på bänkskivor, skrivbord, byråer och bord
@@ -7812,7 +7813,7 @@
       [0.312, 4.50, 0.935, 8.50, 0.902],        // Västra köksbänkskivan (Fusion Grey)
       [0.912, 7.88, 1.315, 8.50, 0.902],        // L-hörn köksbänkskiva
       [0.312, 11.48, 0.94, 12.48, 0.89],        // Tvättbänk (Tvätt)
-      [1.52, 10.10, 2.32, 10.56, 0.89]          // Badrumskommod (WC/Dusch)
+      [1.38, 10.25, 2.18, 10.71, 0.89]          // Badrumskommod (WC/Dusch)
     ];
 
     function isPointInFootprint(px, pz, item, pad = 0.02) {
@@ -8617,6 +8618,26 @@
               return f;
             });
           }
+          // Engångssynk för v1.29.45: Flytta med BESTÅ + alla objekt på den (+10 cm nedåt), TV-vägg (+8 cm höger) & hallspegel
+          if (!data.settings || !data.settings.planSyncV2945) {
+            const oldBesta = state.furniture.find(f => f.id === 'def-besta');
+            const bestaShiftZ = (oldBesta && oldBesta.z < 4.21) ? (4.22 - oldBesta.z) : 0;
+            state.furniture = state.furniture.map(f => {
+              if (f.id === 'def-besta' && bestaShiftZ > 0) {
+                return { ...f, z: Math.round((f.z + bestaShiftZ) * 100) / 100 };
+              }
+              if (oldBesta && bestaShiftZ > 0 && f.id !== 'def-besta' && (f.y || 0) >= 0.65 && isPointInFootprint(f.x, f.z, oldBesta, 0.08)) {
+                return { ...f, z: Math.round((f.z + bestaShiftZ) * 100) / 100 };
+              }
+              if (f.id === 'def-tv') return { ...f, x: Math.max(f.x, 5.68) };
+              if (f.id === 'def-tvb') return { ...f, x: Math.max(f.x, 5.87) };
+              if (f.id === 'def-sonossub') return { ...f, x: Math.max(f.x, 5.87) };
+              if (f.id === 'def-hallmirror' && f.z > 10.64 && f.z < 10.95 && f.x > 4.0 && f.x < 5.0) {
+                return { ...f, x: 4.45, z: 10.62 };
+              }
+              return f;
+            });
+          }
         } else {
           state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
         }
@@ -8652,6 +8673,7 @@
           state.step5V289Synced = true;
           state.step8V292Synced = true;
           state.planSyncV2940 = true;
+          state.planSyncV2945 = true;
           if (data.settings.chargerMode === 'charging' || data.settings.chargerMode === 'holstered') {
             state.chargerMode = data.settings.chargerMode;
           }
@@ -8711,6 +8733,7 @@
             step5V289Synced: true,
             step8V292Synced: true,
             planSyncV2940: true,
+            planSyncV2945: true,
             chargerMode: state.chargerMode,
             chargingCarId: state.chargingCarId,
             outletMode: state.outletMode,

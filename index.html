@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.30.0" />
+  <meta name="app-version" content="v1.30.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1293,7 +1293,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.30.0';
+    const APP_VERSION = 'v1.30.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4341,6 +4341,96 @@
     let teslaScreenTexCache = null;
     let teslaScreenImgStatus = 'idle'; // 'idle' | 'loading' | 'loaded' | 'failed'
     const teslaScreenMaterials = new Set();
+    let teslaOverlayCanvas = null;
+    let teslaOverlayTex = null;
+
+    function ensureTeslaOverlayTexture() {
+      if (!teslaOverlayCanvas) {
+        teslaOverlayCanvas = document.createElement('canvas');
+        teslaOverlayCanvas.width = 1024;
+        teslaOverlayCanvas.height = 640;
+        teslaOverlayTex = new THREE.CanvasTexture(teslaOverlayCanvas);
+        teslaOverlayTex.encoding = THREE.sRGBEncoding;
+        teslaOverlayTex.anisotropy = renderer && renderer.capabilities ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+        redrawTeslaScreenOverlay(null);
+      }
+      return teslaOverlayTex;
+    }
+
+    function redrawTeslaScreenOverlay(carId) {
+      if (!teslaOverlayCanvas || !teslaOverlayTex) return;
+      const ctx = teslaOverlayCanvas.getContext('2d');
+      const W = teslaOverlayCanvas.width;
+      const Hc = teslaOverlayCanvas.height;
+      ctx.clearRect(0, 0, W, Hc);
+
+      const car = carId
+        ? state.furniture.find(f => f.id === carId && f.type === 'teslay')
+        : state.furniture.find(f => f.type === 'teslay');
+      const doors = (car && car.teslaDoors) || {};
+      const frunkOpen = !!doors.frunk;
+      const trunkOpen = !!doors.trunk;
+
+      // 1) Open / Close Frunk med tunn peklinje (vänster om mitten enligt referensbilden)
+      ctx.strokeStyle = 'rgba(110, 118, 128, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.345, Hc * 0.295);
+      ctx.lineTo(W * 0.345, Hc * 0.465);
+      ctx.stroke();
+
+      ctx.fillStyle = '#6b7280';
+      ctx.font = '500 22px Inter, -apple-system, sans-serif';
+      ctx.fillText(frunkOpen ? 'Close' : 'Open', W * 0.354, Hc * 0.315);
+      ctx.fillStyle = '#111827';
+      ctx.font = '700 23px Inter, -apple-system, sans-serif';
+      ctx.fillText('Frunk', W * 0.354, Hc * 0.352);
+
+      // 2) Hänglås-ikon (upplåst) med tunn peklinje upptill i mitten
+      const lx = W * 0.51;
+      ctx.strokeStyle = 'rgba(110, 118, 128, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(lx, Hc * 0.265);
+      ctx.lineTo(lx, Hc * 0.335);
+      ctx.stroke();
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(lx - 8, Hc * 0.232, 16, 13);
+      ctx.strokeStyle = '#1f2937';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(lx - 4, Hc * 0.230, 5.5, Math.PI, 0, false);
+      ctx.stroke();
+
+      // 3) Open / Close Trunk med tunn peklinje (höger om mitten enligt referensbilden)
+      ctx.strokeStyle = 'rgba(110, 118, 128, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.635, Hc * 0.252);
+      ctx.lineTo(W * 0.635, Hc * 0.388);
+      ctx.stroke();
+
+      ctx.fillStyle = '#6b7280';
+      ctx.font = '500 22px Inter, -apple-system, sans-serif';
+      ctx.fillText(trunkOpen ? 'Close' : 'Open', W * 0.644, Hc * 0.272);
+      ctx.fillStyle = '#111827';
+      ctx.font = '700 23px Inter, -apple-system, sans-serif';
+      ctx.fillText('Trunk', W * 0.644, Hc * 0.309);
+
+      // 4) Blixtsymbol för laddport till höger om bilen
+      const bx = W * 0.708, by = Hc * 0.440;
+      ctx.fillStyle = '#1f2937';
+      ctx.beginPath();
+      ctx.moveTo(bx + 2, by - 12);
+      ctx.lineTo(bx - 6, by + 1);
+      ctx.lineTo(bx + 0, by + 1);
+      ctx.lineTo(bx - 2, by + 12);
+      ctx.lineTo(bx + 6, by - 1);
+      ctx.lineTo(bx + 0, by - 1);
+      ctx.closePath();
+      ctx.fill();
+
+      teslaOverlayTex.needsUpdate = true;
+    }
 
     function ensureTeslaScreenTexture() {
       if (!teslaScreenTexCache) {
@@ -4406,8 +4496,16 @@
       face.rotation.y = -Math.PI / 2;
       face.position.set(-0.006, 0, 0);
 
+      // Transparent UI-överlager för klickbara Open Frunk & Open Trunk
+      const ovTex = ensureTeslaOverlayTexture();
+      const ovMat = new THREE.MeshBasicMaterial({ map: ovTex, transparent: true, depthWrite: false, toneMapped: false });
+      const ovFace = new THREE.Mesh(new THREE.PlaneGeometry(0.376, 0.236), ovMat);
+      ovFace.rotation.y = -Math.PI / 2;
+      ovFace.position.set(-0.0074, 0, 0);
+
       scrGrp.add(backing);
       scrGrp.add(face);
+      scrGrp.add(ovFace);
       scrGrp.traverse(ch => {
         if (ch.isMesh) {
           ch.userData.isTeslaScreen = true;
@@ -9019,7 +9117,9 @@
       const zoomBtns = document.querySelector('.zoom-pos');
       if (zoomBtns) zoomBtns.classList.add('hidden');
 
-      showToast('1st Person: Gå genom väggar med WASD, hoppa med Mellanslag, högerklicka för att titta', 3400);
+      redrawTeslaScreenOverlay(car.id);
+      updateTeslaSeatCamera(1);
+      showToast('Sitter i Tesla Model Y – tryck på Open Frunk eller Open Trunk på skärmen', 2600);
     }
 
     function exitFirstPerson() {
@@ -9205,9 +9305,11 @@
       const hits = raycaster.intersectObjects(furnitureGroup.children, true);
       for (let i = 0; i < hits.length; i++) {
         if (hits[i].object && hits[i].object.userData && hits[i].object.userData.isTeslaScreen) {
+          teslaSeatState.lastScreenUv = hits[i].uv ? { u: hits[i].uv.x, v: hits[i].uv.y } : null;
           return true;
         }
       }
+      teslaSeatState.lastScreenUv = null;
       return false;
     }
 
@@ -9289,7 +9391,25 @@
     }
 
     function onTeslaScreenClick() {
-      // Förberett för Steg 8b: interaktiv 3D-skärm direkt i kupén (utan närbilds-modal)
+      const uv = teslaSeatState.lastScreenUv;
+      if (!uv) return;
+      const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
+      if (!car) return;
+      const u = uv.u;
+      const y = 1 - uv.v; // 0 = överkant, 1 = underkant
+
+      // Generösa tryckytor för Open/Close Frunk och Open/Close Trunk
+      const hitFrunk = u >= 0.26 && u <= 0.46 && y >= 0.20 && y <= 0.46;
+      const hitTrunk = u >= 0.56 && u <= 0.76 && y >= 0.17 && y <= 0.44;
+      if (!hitFrunk && !hitTrunk) return;
+
+      if (!car.teslaDoors) car.teslaDoors = {};
+      const key = hitFrunk ? 'frunk' : 'trunk';
+      car.teslaDoors[key] = !car.teslaDoors[key];
+      redrawTeslaScreenOverlay(car.id);
+      saveState();
+      const label = key === 'frunk' ? 'Frunk' : 'Bagagelucka';
+      showToast(`${label}: ${car.teslaDoors[key] ? 'Öppnar' : 'Stänger'}`, 1600);
     }
 
     const pointer = new THREE.Vector2();

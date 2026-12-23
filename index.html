@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.1" />
+  <meta name="app-version" content="v1.31.2" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1348,7 +1348,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.1';
+    const APP_VERSION = 'v1.31.2';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -9329,15 +9329,15 @@
     }
 
     // Beräkna hinderfri körväg med A* över tomt & kvarter (prioriterar Gotö Allé, Gotö Långgata & uppfart)
-    function findAutoparkPath(car, startX, startZ, goalX, goalZ) {
+    function findAutoparkPath(car, startX, startZ, goalX, goalZ, clearanceOverride = null) {
       const minX = -26, maxX = 41, minZ = -18, maxZ = 72;
       const step = 1.0;
       const cols = Math.round((maxX - minX) / step) + 1;
       const rows = Math.round((maxZ - minZ) / step) + 1;
       const total = cols * rows;
 
-      const clearance = Math.max(1.02, (car.d || 190) / 200 + 0.16);
-      const dynList = getAutoparkDynamicObstacles(car.id, 0.08);
+      const clearance = clearanceOverride !== null ? clearanceOverride : Math.max(0.98, (car.d || 190) / 200 + 0.14);
+      const dynList = getAutoparkDynamicObstacles(car.id, 0.06);
 
       const toCol = (x) => THREE.MathUtils.clamp(Math.round((x - minX) / step), 0, cols - 1);
       const toRow = (z) => THREE.MathUtils.clamp(Math.round((z - minZ) / step), 0, rows - 1);
@@ -9356,8 +9356,8 @@
         for (let c = 0; c < cols; c++) {
           const wx = toX(c);
           const idx = r * cols + c;
-          const nearStart = Math.hypot(wx - startX, wz - startZ) < 1.85;
-          const nearGoal = Math.hypot(wx - goalX, wz - goalZ) < 1.55;
+          const nearStart = Math.hypot(wx - startX, wz - startZ) < 1.95;
+          const nearGoal = Math.hypot(wx - goalX, wz - goalZ) < 1.65;
           if (!nearStart && !nearGoal && isAutoparkPointBlocked(wx, wz, clearance, dynList)) {
             blocked[idx] = 1;
           } else {
@@ -9365,9 +9365,9 @@
             const onAlle = wz >= 18.2 && wz <= 24.4 && wx <= 39.5;
             const onLanggata = wx >= 34.0 && wx <= 40.5;
             const onDriveway = wx >= -0.8 && wx <= 14.4 && wz >= 14.2 && wz <= 19.0;
-            let cost = (onAlle || onLanggata) ? 1.0 : (onDriveway ? 1.15 : 2.6);
-            if (!nearStart && !nearGoal && isAutoparkPointBlocked(wx, wz, clearance + 0.65, dynList)) {
-              cost += 0.9; // Mjuk avståndsmarginal bort från staket, häckar & väggar
+            let cost = (onAlle || onLanggata) ? 1.0 : (onDriveway ? 1.18 : 2.6);
+            if (!nearStart && !nearGoal && isAutoparkPointBlocked(wx, wz, clearance + 0.60, dynList)) {
+              cost += 0.85; // Mjuk avståndsmarginal bort från staket, häckar & väggar
             }
             cellCost[idx] = cost;
           }
@@ -9427,7 +9427,7 @@
       let found = false;
       let iter = 0;
 
-      while (openHeap.length > 0 && iter < 8500) {
+      while (openHeap.length > 0 && iter < 9500) {
         iter++;
         const cur = heapPop();
         if (closed[cur]) continue;
@@ -9476,7 +9476,7 @@
       while (anchor < rawPts.length - 1) {
         let furthest = anchor + 1;
         for (let j = rawPts.length - 1; j > anchor + 1; j--) {
-          if (isAutoparkSegmentFree(rawPts[anchor].x, rawPts[anchor].z, rawPts[j].x, rawPts[j].z, clearance * 0.92, dynList)) {
+          if (isAutoparkSegmentFree(rawPts[anchor].x, rawPts[anchor].z, rawPts[j].x, rawPts[j].z, clearance * 0.90, dynList)) {
             furthest = j;
             break;
           }
@@ -9486,6 +9486,24 @@
       }
 
       return smoothPts.map(p => new THREE.Vector3(p.x, 0, p.z));
+    }
+
+    // Hjälpare för A* som automatiskt provar mjukare marginal om starten är trång
+    function findAutoparkPathRelentless(car, startX, startZ, goalX, goalZ) {
+      let pts = findAutoparkPath(car, startX, startZ, goalX, goalZ, null);
+      if (!pts) pts = findAutoparkPath(car, startX, startZ, goalX, goalZ, 0.72);
+      if (!pts) pts = findAutoparkPath(car, startX, startZ, goalX, goalZ, 0.45);
+      if (!pts) {
+        // Sista reservväg via Gotö Allé så bilen alltid tar sig runt staketet och aldrig ger upp
+        const midZ = Math.max(20.6, startZ, goalZ);
+        pts = [
+          new THREE.Vector3(startX, 0, startZ),
+          new THREE.Vector3(startX, 0, midZ),
+          new THREE.Vector3(goalX, 0, midZ),
+          new THREE.Vector3(goalX, 0, goalZ)
+        ];
+      }
+      return pts;
     }
 
     function getAutoParkSpot(car) {
@@ -9548,41 +9566,148 @@
       if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
     }
 
-    function buildAutoparkRouteCurve(car, spot) {
-      const dist = Math.hypot(car.x - spot.x, car.z - spot.z);
-      // Hitta naturlig infartspunkt på Gotö Allé / uppfart så bilen kommer in snyggt i parkeringsrutan
-      const approachPt = spot.id === 'hedge'
-        ? { x: spot.x + 0.10, z: 19.6 }
-        : { x: spot.x - 1.15, z: Math.max(19.3, spot.z + 2.55) };
+    // Bygg en komplett 3-stegs fickparkering (1: Kör fram förbi rutan -> 2: Backa in i S-kurva -> 3: Rätta till framåt)
+    function buildAutoparkPhases(car, spot) {
+      const phases = [];
+      const rad = THREE.MathUtils.degToRad(spot.rot || 0);
+      const cosR = Math.cos(rad), sinR = Math.sin(rad);
+      // Lokal (u, v) -> värld: +u = framåt i rutans riktning, +v = ut mot Gotö Allé
+      const toWorld = (u, v) => new THREE.Vector3(
+        spot.x + u * cosR + v * sinR,
+        0,
+        spot.z - u * sinR + v * cosR
+      );
 
-      let pts = null;
-      if (dist > 2.4) {
-        const toApproach = findAutoparkPath(car, car.x, car.z, approachPt.x, approachPt.z);
-        if (toApproach && toApproach.length >= 2) {
-          pts = toApproach;
-          if (spot.id === 'hedge') {
-            pts.push(new THREE.Vector3(spot.x, 0, 17.5));
-          } else {
-            pts.push(new THREE.Vector3(spot.x - 0.45, 0, spot.z + 0.95));
+      const buildCurvePhase = (rawPts, speed, endRotDeg = null) => {
+        const clean = [rawPts[0].clone()];
+        for (let i = 1; i < rawPts.length; i++) {
+          if (rawPts[i].distanceTo(clean[clean.length - 1]) > 0.20) {
+            clean.push(rawPts[i].clone());
           }
-          pts.push(new THREE.Vector3(spot.x, 0, spot.z));
         }
+        if (clean.length < 2) clean.push(rawPts[rawPts.length - 1].clone());
+        const curve = new THREE.CatmullRomCurve3(clean, false, 'centripetal', 0.30);
+        return {
+          type: 'drive',
+          curve,
+          totalLen: Math.max(0.20, curve.getLength()),
+          traveled: 0,
+          speed,
+          endRotDeg
+        };
+      };
+
+      const distToSpot = Math.hypot(car.x - spot.x, car.z - spot.z);
+      const angDiff = Math.abs(shortestAngleDiffDeg(car.rot || 0, spot.rot));
+
+      // Om bilen redan står nästan på plats i rutan -> bara finjustera mjukt rakt in
+      if (distToSpot < 1.35 && angDiff < 28) {
+        phases.push({
+          type: 'straighten',
+          startX: car.x,
+          startZ: car.z,
+          startRot: normalizeAngleDeg(car.rot || 0),
+          endX: spot.x,
+          endZ: spot.z,
+          endRot: spot.rot,
+          elapsed: 0,
+          duration: Math.max(0.8, distToSpot / 1.1)
+        });
+        return phases;
       }
 
-      if (!pts) {
-        pts = findAutoparkPath(car, car.x, car.z, spot.x, spot.z);
+      if (spot.id === 'hedge') {
+        // Häckplats (rot 270°, front mot Gotö Allé): kör till gatan framför, backa rakt in, räta upp
+        const stagePt = new THREE.Vector3(spot.x + 0.12, 0, 20.5);
+        const approachPts = findAutoparkPathRelentless(car, car.x, car.z, stagePt.x, stagePt.z);
+        phases.push(buildCurvePhase(approachPts, 2.05, 270));
+        phases.push({ type: 'pause', elapsed: 0, duration: 0.32, label: 'Lägger i backen...' });
+        phases.push({
+          type: 'straighten',
+          startX: stagePt.x,
+          startZ: stagePt.z,
+          startRot: 270,
+          endX: spot.x,
+          endZ: spot.z - 0.22,
+          endRot: 270,
+          elapsed: 0,
+          duration: Math.max(2.6, Math.hypot(stagePt.x - spot.x, stagePt.z - (spot.z - 0.22)) / 1.35)
+        });
+        phases.push({ type: 'pause', elapsed: 0, duration: 0.25 });
+        phases.push({
+          type: 'straighten',
+          startX: spot.x,
+          startZ: spot.z - 0.22,
+          startRot: 270,
+          endX: spot.x,
+          endZ: spot.z,
+          endRot: 270,
+          elapsed: 0,
+          duration: 0.65
+        });
+        return phases;
       }
-      if (!pts || pts.length < 2) return null;
 
-      // Filtrera bort extremt täta dublettpunkter innan kurvan byggs
-      const clean = [pts[0]];
-      for (let i = 1; i < pts.length; i++) {
-        if (pts[i].distanceTo(clean[clean.length - 1]) > 0.18) clean.push(pts[i]);
+      // KLASSISK FICKPARKERING FÖR 1P-RUTOR (höger & vänster längs Gotö Allé)
+      // Kolla om det står en bil direkt bakom (till vänster om) målrutan så vi anpassar backutrymmet
+      const leftCarPresent = state.furniture.some(f =>
+        f.id !== car.id &&
+        CAR_TYPES.includes(f.type) &&
+        Math.hypot(f.x - (spot.x - 4.95), f.z - (spot.z + 0.48)) < 2.35
+      );
+
+      const uStage = 3.45;                     // Kör fram ~3,45 m förbi rutan
+      const vStage = 3.05;                     // Ute i filen på Gotö Allé (helt fritt från staket & bilar)
+      const uBack  = leftCarPresent ? -0.16 : -0.46; // Backa in aningen längre än målet innan vi rätar upp
+      const stagePt = toWorld(uStage, vStage);
+
+      // Fas 1: Kör via A* runt staket/hinder ut på Gotö Allé och lägg dig framför rutan i rätt riktning (5,5°)
+      let approachPts;
+      if (car.x > spot.x + 1.2) {
+        // Kommer från öster (t.ex. höger om staketet): runda staketet ut på gatan, sväng runt på Gotö Allé & kör fram till utgångsläget
+        const entryPt = toWorld(-1.2, 5.2);
+        const turnPt1 = toWorld(-2.6, 4.1);
+        const preStagePt = toWorld(-0.4, vStage + 0.20);
+        const toEntry = findAutoparkPathRelentless(car, car.x, car.z, entryPt.x, entryPt.z);
+        approachPts = [...toEntry, turnPt1, preStagePt, stagePt];
+      } else {
+        // Kommer från väster eller söder: kör direkt in på Gotö Allé och rulla fram förbi rutan
+        const preStagePt = toWorld(-0.8, vStage + 0.15);
+        const toPre = findAutoparkPathRelentless(car, car.x, car.z, preStagePt.x, preStagePt.z);
+        approachPts = [...toPre, stagePt];
       }
-      if (clean.length < 2) clean.push(new THREE.Vector3(spot.x, 0, spot.z));
 
-      const curve = new THREE.CatmullRomCurve3(clean, false, 'centripetal', 0.25);
-      return { curve, totalLen: Math.max(0.25, curve.getLength()) };
+      phases.push(buildCurvePhase(approachPts, 2.05, spot.rot));
+
+      // Fas 2: Kort realistisk paus (lägger i R) + klassisk S-kurva bakåt in i fickan
+      phases.push({ type: 'pause', elapsed: 0, duration: 0.35, label: 'Lägger i R – fickparkerar...' });
+      phases.push({
+        type: 'parallel_reverse',
+        spot,
+        uStart: uStage,
+        vStart: vStage,
+        uEnd: uBack,
+        vEnd: 0,
+        elapsed: 0,
+        duration: 4.1
+      });
+
+      // Fas 3: Kort paus (lägger i D) + rulla fram sista decimetrarna och räta upp exakt i rutan
+      phases.push({ type: 'pause', elapsed: 0, duration: 0.28, label: 'Rättar till i rutan...' });
+      const backEndPt = toWorld(uBack, 0);
+      phases.push({
+        type: 'straighten',
+        startX: backEndPt.x,
+        startZ: backEndPt.z,
+        startRot: spot.rot,
+        endX: spot.x,
+        endZ: spot.z,
+        endRot: spot.rot,
+        elapsed: 0,
+        duration: leftCarPresent ? 0.65 : 0.95
+      });
+
+      return phases;
     }
 
     function startCarAutopark(carId) {
@@ -9616,26 +9741,18 @@
         return;
       }
 
-      const route = buildAutoparkRouteCurve(car, spot);
-      if (!route) {
-        showToast(`Kunde inte hitta hinderfri väg till ${spot.label}`, 2400);
-        return;
-      }
-
+      const phases = buildAutoparkPhases(car, spot);
       pushUndo();
       autoParkAnims.set(carId, {
-        curve: route.curve,
-        totalLen: route.totalLen,
-        traveled: 0,
-        speed: 5 / 3.6, // ~5 km/h (1,39 m/s)
+        phases,
+        phaseIdx: 0,
         target: spot,
-        startRot: normalizeAngleDeg(car.rot || 0),
         reroutes: 0
       });
 
       updateAutoParkButtonUI(car);
       if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
-      showToast(`Autoparkerar ${car.name} i ${spot.label} (5 km/h)...`, 2400);
+      showToast(`Fickparkerar ${car.name} i ${spot.label}...`, 2600);
     }
 
     function updateCarAutopark(dt) {
@@ -9649,83 +9766,13 @@
           return;
         }
 
-        // Mjuk acceleration i början och inbromsning sista 0,6 m
-        const rem = Math.max(0, anim.totalLen - anim.traveled);
-        const startRamp = THREE.MathUtils.clamp(anim.traveled / 0.45, 0.35, 1.0);
-        const endRamp = THREE.MathUtils.clamp(rem / 0.65, 0.25, 1.0);
-        const curSpeed = anim.speed * Math.min(startRamp, endRamp);
-        const nextTraveled = Math.min(anim.totalLen, anim.traveled + curSpeed * dt);
-
-        const u = THREE.MathUtils.clamp(nextTraveled / anim.totalLen, 0, 1);
-        const pos = anim.curve.getPointAt(u);
-        const tan = anim.curve.getTangentAt(u);
-
-        // Räkna ut körriktningens vinkel (om bilen backar in mot häcken i sista fasen, vänd 180°)
-        let driveRot = THREE.MathUtils.radToDeg(Math.atan2(-tan.z, tan.x));
-        if (anim.target.reverseIn && u > 0.72) {
-          driveRot = normalizeAngleDeg(driveRot + 180);
-        } else {
-          // Välj närmaste färdriktning (framåt eller bakåt) om vi bara gör en kort korrigering
-          const diffFwd = Math.abs(shortestAngleDiffDeg(car.rot || 0, driveRot));
-          const diffRev = Math.abs(shortestAngleDiffDeg(car.rot || 0, driveRot + 180));
-          if (anim.totalLen < 3.2 && diffRev + 25 < diffFwd) {
-            driveRot = normalizeAngleDeg(driveRot + 180);
-          }
-        }
-
-        // Blanda mjukt in mot exakt parkeringsvinkel under sista 30% av sträckan
-        const blendFinal = THREE.MathUtils.smoothstep(u, 0.70, 1.0);
-        const desiredRot = normalizeAngleDeg(driveRot + shortestAngleDiffDeg(driveRot, anim.target.rot) * blendFinal);
-        const curRot = normalizeAngleDeg(car.rot || 0);
-        const rotStep = Math.min(1, dt * 5.5);
-        const nextRot = normalizeAngleDeg(curRot + shortestAngleDiffDeg(curRot, desiredRot) * rotStep);
-
-        // Realtidskollisionskontroll längs bilens faktiska karossyta (OBB/SAT)
-        // Tillåter att bilen kör ut om den startade precis intill ett hinder, men stoppar/väjer om den närmar sig nytt hinder
-        const currentlyClear = !isCarPoseBlocked(car, car.x, car.z, curRot, 0.04);
-        const nextBlocked = currentlyClear && isCarPoseBlocked(car, pos.x, pos.z, nextRot, 0.06);
-        if (nextBlocked) {
-          if (anim.reroutes < 2) {
-            const newSpot = getAutoParkSpot(car);
-            const newRoute = buildAutoparkRouteCurve(car, newSpot);
-            if (newRoute) {
-              anim.curve = newRoute.curve;
-              anim.totalLen = newRoute.totalLen;
-              anim.traveled = 0;
-              anim.target = newSpot;
-              anim.reroutes += 1;
-              showToast('Hinder upptäckt – beräknar ny fri rutt...', 1800);
-              return;
-            }
-          }
-          cancelCarAutopark(carId);
-          saveState();
-          showToast(`${car.name} stannade – hinder i vägen`, 2200);
-          return;
-        }
-
-        anim.traveled = nextTraveled;
-        car.x = pos.x;
-        car.z = pos.z;
-        car.rot = nextRot;
-
-        const mesh = furnitureMeshes.get(carId);
-        if (mesh) {
-          mesh.position.set(car.x, getGroundHeightAt(car.x, car.z), car.z);
-          mesh.rotation.y = THREE.MathUtils.degToRad(car.rot);
-        }
-        if (state.chargingCarId === carId) updateChargerCable();
-        if (state.outletCarId === carId) updateOutletCable();
-        if (state.selectedId === carId) {
-          updateSelectionRing();
-          updateInspectorReadout();
-        }
-        anyMoved = true;
-
-        if (u >= 0.999) {
+        const phase = anim.phases[anim.phaseIdx];
+        if (!phase) {
+          // Alla faser klara – lås in exakt målposition & vinkel
           car.x = anim.target.x;
           car.z = anim.target.z;
           car.rot = anim.target.rot;
+          const mesh = furnitureMeshes.get(carId);
           if (mesh) {
             mesh.position.set(car.x, getGroundHeightAt(car.x, car.z), car.z);
             mesh.rotation.y = THREE.MathUtils.degToRad(car.rot);
@@ -9741,7 +9788,107 @@
           if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
           requestShadowUpdate();
           saveState();
-          showToast(`${car.name} parkerad i ${anim.target.label}`, 2000);
+          showToast(`${car.name} fickparkerad i ${anim.target.label}`, 2200);
+          return;
+        }
+
+        let phaseDone = false;
+
+        if (phase.type === 'pause') {
+          if (phase.elapsed === 0 && phase.label) {
+            showToast(phase.label, 1400);
+          }
+          phase.elapsed += dt;
+          if (phase.elapsed >= phase.duration) phaseDone = true;
+        } else if (phase.type === 'drive') {
+          const rem = Math.max(0, phase.totalLen - phase.traveled);
+          const startRamp = THREE.MathUtils.clamp(phase.traveled / 0.55, 0.38, 1.0);
+          const endRamp = THREE.MathUtils.clamp(rem / 0.85, 0.28, 1.0);
+          const curSpeed = phase.speed * Math.min(startRamp, endRamp);
+          const nextTraveled = Math.min(phase.totalLen, phase.traveled + curSpeed * dt);
+          const u = THREE.MathUtils.clamp(nextTraveled / phase.totalLen, 0, 1);
+          const pos = phase.curve.getPointAt(u);
+          const tan = phase.curve.getTangentAt(u);
+
+          let desiredRot = THREE.MathUtils.radToDeg(Math.atan2(-tan.z, tan.x));
+          if (phase.endRotDeg !== null && u > 0.78) {
+            const blend = THREE.MathUtils.smoothstep(u, 0.78, 1.0);
+            desiredRot = normalizeAngleDeg(desiredRot + shortestAngleDiffDeg(desiredRot, phase.endRotDeg) * blend);
+          }
+
+          const curRot = normalizeAngleDeg(car.rot || 0);
+          const nextRot = normalizeAngleDeg(curRot + shortestAngleDiffDeg(curRot, desiredRot) * Math.min(1, dt * 6.5));
+
+          // Mjuk kollisionskontroll under framkörningen: om något blockerar, räkna om vägen (ge aldrig upp!)
+          const currentlyClear = !isCarPoseBlocked(car, car.x, car.z, curRot, 0.02);
+          const nextBlocked = anim.reroutes < 3 && currentlyClear && isCarPoseBlocked(car, pos.x, pos.z, nextRot, 0.04);
+          if (nextBlocked) {
+            anim.reroutes += 1;
+            const newSpot = getAutoParkSpot(car);
+            anim.target = newSpot;
+            anim.phases = buildAutoparkPhases(car, newSpot);
+            anim.phaseIdx = 0;
+            showToast('Justerar rutt runt hinder...', 1500);
+            return;
+          }
+
+          phase.traveled = nextTraveled;
+          car.x = pos.x;
+          car.z = pos.z;
+          car.rot = nextRot;
+          anyMoved = true;
+          if (u >= 0.999) phaseDone = true;
+        } else if (phase.type === 'parallel_reverse') {
+          // Klassisk fickparkerings-S-kurva bakåt in i rutan
+          phase.elapsed = Math.min(phase.duration, phase.elapsed + dt);
+          const t = THREE.MathUtils.clamp(phase.elapsed / phase.duration, 0, 1);
+          const s = t * t * (3 - 2 * t); // Mjuk S-kurva i sidled (v)
+          const uProg = t * t * (2.2 - 1.2 * t); // Mjuk acceleration & inbromsning bakåt
+          const uCur = THREE.MathUtils.lerp(phase.uStart, phase.uEnd, THREE.MathUtils.clamp(uProg, 0, 1));
+          const vCur = phase.vStart * (1 - s);
+
+          const rad = THREE.MathUtils.degToRad(phase.spot.rot || 0);
+          const cosR = Math.cos(rad), sinR = Math.sin(rad);
+          car.x = phase.spot.x + uCur * cosR + vCur * sinR;
+          car.z = phase.spot.z - uCur * sinR + vCur * cosR;
+
+          // Naturlig S-kurvs-vinkel: bakdelen svänger in mot rutan, framdelen svänger mjukt ut och rätar sedan upp sig
+          const swingBell = Math.sin(Math.PI * t);
+          const steerAngleDeg = -28 * swingBell * Math.sin(Math.PI * Math.pow(t, 0.85));
+          car.rot = normalizeAngleDeg((phase.spot.rot || 0) + steerAngleDeg);
+          anyMoved = true;
+          if (t >= 1) {
+            car.rot = phase.spot.rot;
+            phaseDone = true;
+          }
+        } else if (phase.type === 'straighten') {
+          // Rulla mjukt fram sista biten & räta upp exakt i rutan
+          phase.elapsed = Math.min(phase.duration, phase.elapsed + dt);
+          const t = THREE.MathUtils.clamp(phase.elapsed / phase.duration, 0, 1);
+          const s = t * t * (3 - 2 * t);
+          car.x = THREE.MathUtils.lerp(phase.startX, phase.endX, s);
+          car.z = THREE.MathUtils.lerp(phase.startZ, phase.endZ, s);
+          car.rot = normalizeAngleDeg(phase.startRot + shortestAngleDiffDeg(phase.startRot, phase.endRot) * s);
+          anyMoved = true;
+          if (t >= 1) phaseDone = true;
+        }
+
+        if (anyMoved) {
+          const mesh = furnitureMeshes.get(carId);
+          if (mesh) {
+            mesh.position.set(car.x, getGroundHeightAt(car.x, car.z), car.z);
+            mesh.rotation.y = THREE.MathUtils.degToRad(car.rot);
+          }
+          if (state.chargingCarId === carId) updateChargerCable();
+          if (state.outletCarId === carId) updateOutletCable();
+          if (state.selectedId === carId) {
+            updateSelectionRing();
+            updateInspectorReadout();
+          }
+        }
+
+        if (phaseDone) {
+          anim.phaseIdx += 1;
         }
       });
 

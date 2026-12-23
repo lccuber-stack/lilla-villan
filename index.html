@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.70" />
+  <meta name="app-version" content="v1.29.71" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1096,7 +1096,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.70';
+    const APP_VERSION = 'v1.29.71';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1180,7 +1180,9 @@
       { type: 'teslay',      name: 'Tesla Model Y (2026)', w: 480, d: 192, h: 161, color: '#f4f6f9', icon: '🚗', outdoor: true },
       { type: 'volvoex40',   name: 'Volvo EX40 (2026)',    w: 444, d: 186, h: 163, color: '#f5f6f8', icon: '🚙', outdoor: true },
       { type: 'volvov60',    name: 'Volvo V60',            w: 476, d: 185, h: 143, color: '#2b3038', icon: '🚗', outdoor: true },
-      { type: 'mercedes',    name: 'Mercedes Benz',        w: 482, d: 186, h: 146, color: '#c8cdd4', icon: '🚙', outdoor: true },
+      { type: 'bmwm3cs',     name: 'BMW M3 CS Touring (2025)', w: 479, d: 190, h: 145, color: '#2b323b', icon: '🚗', outdoor: true },
+      { type: 'jesko',       name: 'Koenigsegg Jesko Attack (2023)', w: 461, d: 203, h: 121, color: '#d8dde3', icon: '🏎️', outdoor: true },
+      { type: 'porsche911',  name: 'Porsche 911',          w: 452, d: 185, h: 130, color: '#c4cdd6', icon: '🏎️', outdoor: true },
       { type: 'person_man',         name: 'Vuxen man (asiat)',          w: 46, d: 28, h: 175, color: '#3b5266', icon: '🧑🏻' },
       { type: 'person_woman',       name: 'Vuxen kvinna (asiat)',       w: 42, d: 26, h: 163, color: '#c48b71', icon: '👩🏻' },
       { type: 'person_elder_woman', name: 'Äldre kvinna 78 år (asiat)', w: 41, d: 26, h: 155, color: '#8f6374', icon: '👵🏻' },
@@ -1217,12 +1219,12 @@
       { label: 'Skrivbord & stol', types: ['alexdesk', 'alexdesk_clean', 'hattefjall'] },
       { label: 'Förvaring', types: ['hemneschest', 'besta', 'tvbench', 'bookshelf', 'hejne'] },
       { label: 'Bord & matgrupp', types: ['alhult', 'dining', 'coffeetable', 'patioset'] },
-      { label: 'Bilar', types: ['teslay', 'volvoex40', 'volvov60', 'mercedes'] },
+      { label: 'Bilar', types: ['teslay', 'volvoex40', 'volvov60', 'bmwm3cs', 'jesko', 'porsche911'] },
       { label: 'Fordon', types: ['ecoride', 'ausom'] },
       { label: 'Teknik', types: ['tv', 'tv65', 'tv55', 'imac27', 'sonossub', 'homepod', 'bambulab'] },
       { label: 'Personer', types: PERSON_TYPES }
     ];
-    const CAR_TYPES = ['teslay', 'volvoex40', 'volvov60', 'mercedes'];
+    const CAR_TYPES = ['teslay', 'volvoex40', 'volvov60', 'bmwm3cs', 'jesko', 'porsche911'];
     const EV_CAR_TYPES = ['teslay', 'volvoex40'];
     const CHARGER_POS = { x: 7.60, y: H.FLOOR_Y + 1.15, z: 12.60 };
     const OUTLET_POSITIONS = {
@@ -5018,10 +5020,12 @@
       requestTeslaGlb(car, parent);
     }
 
-    // Gemensam GLB-laddare för kombibilarna Volvo V60 (./v60_low.glb) och Mercedes Benz (./mercedes_low.glb)
+    // Gemensam GLB-laddare för Volvo V60, BMW M3 CS Touring, Koenigsegg Jesko Attack & Porsche 911
     const customCarGlbCache = {
-      volvov60: { file: './v60_low.glb', targetLen: 4.76, rotYOffset: Math.PI, template: null, status: 'idle', waiters: [] },
-      mercedes: { file: './mercedes_low.glb', targetLen: 4.82, rotYOffset: 0, template: null, status: 'idle', waiters: [] }
+      volvov60:   { file: './v60_low.glb', targetLen: 4.76, rotYOffset: Math.PI, template: null, status: 'idle', waiters: [] },
+      bmwm3cs:    { file: './2025_bmw_m3_cs_touring_low.glb', targetLen: 4.79, rotYOffset: 0, template: null, status: 'idle', waiters: [] },
+      jesko:      { file: './2023_koenigsegg_jesko_attack_low.glb', targetLen: 4.61, rotYOffset: 0, template: null, status: 'idle', waiters: [] },
+      porsche911: { file: './porsche_911_with_interior_low.glb', targetLen: 4.52, rotYOffset: 0, template: null, status: 'idle', waiters: [] }
     };
 
     function applyCustomCarGlb(type, car, parent) {
@@ -5129,8 +5133,8 @@
       }
     }
 
-    // Generisk kombi-fallback tills ./v60_low.glb eller ./mercedes_low.glb har laddats in
-    function buildEstateCar(parent, type, bodyHex, L, W) {
+    // Generisk bil-fallback (kombi eller sportbil) tills respektive .glb har laddats in
+    function buildEstateCar(parent, type, bodyHex, L, W, isSports = false) {
       const car = new THREE.Group();
       car.position.set(0, 0.015, 0);
 
@@ -5172,12 +5176,12 @@
       const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd2da, roughness: 0.24, metalness: 0.84 });
 
       const bodyProfile = new THREE.Shape();
-      bodyProfile.moveTo(-L / 2 + 0.08, 0.20);
-      bodyProfile.lineTo(L / 2 - 0.08, 0.20);
-      bodyProfile.quadraticCurveTo(L / 2 + 0.02, 0.26, L / 2 - 0.03, 0.72);
-      bodyProfile.lineTo(0.88, 0.88);
-      bodyProfile.lineTo(-L / 2 + 0.06, 0.92);
-      bodyProfile.lineTo(-L / 2 + 0.04, 0.22);
+      bodyProfile.moveTo(-L / 2 + 0.08, isSports ? 0.14 : 0.20);
+      bodyProfile.lineTo(L / 2 - 0.08, isSports ? 0.14 : 0.20);
+      bodyProfile.quadraticCurveTo(L / 2 + 0.02, isSports ? 0.22 : 0.26, L / 2 - 0.03, isSports ? 0.58 : 0.72);
+      bodyProfile.lineTo(0.88, isSports ? 0.74 : 0.88);
+      bodyProfile.lineTo(-L / 2 + 0.06, isSports ? 0.82 : 0.92);
+      bodyProfile.lineTo(-L / 2 + 0.04, isSports ? 0.18 : 0.22);
       bodyProfile.closePath();
       const bodyGeo = new THREE.ExtrudeGeometry(bodyProfile, {
         depth: W - 0.20, bevelEnabled: true, bevelThickness: 0.10, bevelSize: 0.05, bevelSegments: 3
@@ -5188,10 +5192,17 @@
       car.add(bodyMesh);
 
       const cabinProfile = new THREE.Shape();
-      cabinProfile.moveTo(0.84, 0.86);
-      cabinProfile.lineTo(0.28, 1.38);
-      cabinProfile.lineTo(-1.74, 1.36);
-      cabinProfile.lineTo(-L / 2 + 0.16, 0.90);
+      if (isSports) {
+        cabinProfile.moveTo(0.76, 0.72);
+        cabinProfile.lineTo(0.08, 1.18);
+        cabinProfile.lineTo(-0.88, 1.16);
+        cabinProfile.lineTo(-L / 2 + 0.22, 0.80);
+      } else {
+        cabinProfile.moveTo(0.84, 0.86);
+        cabinProfile.lineTo(0.28, 1.38);
+        cabinProfile.lineTo(-1.74, 1.36);
+        cabinProfile.lineTo(-L / 2 + 0.16, 0.90);
+      }
       cabinProfile.closePath();
       const cabinGeo = new THREE.ExtrudeGeometry(cabinProfile, {
         depth: W - 0.40, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.03, bevelSegments: 2
@@ -5199,7 +5210,7 @@
       cabinGeo.translate(0, 0, -(W - 0.40) / 2);
       const cabinMesh = new THREE.Mesh(cabinGeo, glassMat);
       car.add(cabinMesh);
-      car.add(makeBox(2.05, 0.05, W - 0.38, paintMat, -0.74, 1.37, 0));
+      car.add(makeBox(isSports ? 1.15 : 2.05, 0.045, W - 0.38, paintMat, isSports ? -0.35 : -0.74, isSports ? 1.17 : 1.37, 0));
 
       const wheelR = 0.335;
       [[1.42, -W / 2 + 0.10], [1.42, W / 2 - 0.10], [-1.42, -W / 2 + 0.10], [-1.42, W / 2 - 0.10]].forEach(([wx, wz]) => {
@@ -6904,9 +6915,13 @@
       } else if (item.type === 'volvoex40') {
         buildVolvoEX40(grp, 0, 0.015, 0, 0);
       } else if (item.type === 'volvov60') {
-        buildEstateCar(grp, 'volvov60', item.color || '#2b3038', 4.76, 1.85);
-      } else if (item.type === 'mercedes') {
-        buildEstateCar(grp, 'mercedes', item.color || '#c8cdd4', 4.82, 1.86);
+        buildEstateCar(grp, 'volvov60', item.color || '#2b3038', 4.76, 1.85, false);
+      } else if (item.type === 'bmwm3cs') {
+        buildEstateCar(grp, 'bmwm3cs', item.color || '#2b323b', 4.79, 1.90, false);
+      } else if (item.type === 'jesko') {
+        buildEstateCar(grp, 'jesko', item.color || '#d8dde3', 4.61, 2.03, true);
+      } else if (item.type === 'porsche911') {
+        buildEstateCar(grp, 'porsche911', item.color || '#c4cdd6', 4.52, 1.85, true);
       } else if (item.type === 'ecoride') {
         // Svart Ecoride Elcykel (185 x 65 x 112 cm, 28" hjul, pakethållarbatteri)
         const frameMat = new THREE.MeshStandardMaterial({ color: item.color || '#1b1d20', roughness: 0.35, metalness: 0.5 });
@@ -9118,6 +9133,10 @@
             // Sätt Ängslilja (blek grågrön) som förval på sängen i Sovrum 1
             if (base.id === 'def-bed1' && !base.beddingColor) {
               return { ...base, beddingColor: '#b7c4b5' };
+            }
+            // Byt ut tidigare Mercedes Benz mot BMW M3 CS Touring (2025)
+            if (base.type === 'mercedes') {
+              return { ...base, type: 'bmwm3cs', name: 'BMW M3 CS Touring (2025)', w: 479, d: 190, h: 145, color: '#2b323b' };
             }
             return base;
           });

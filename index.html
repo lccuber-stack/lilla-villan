@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.73" />
+  <meta name="app-version" content="v1.29.74" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -446,6 +446,36 @@
         pointer-events: none !important;
       }
     }
+    /* Tesla 16"-skärm (Juniper) i närbild */
+    #tesla-screen-modal {
+      background: rgba(10, 14, 18, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .tesla-bezel {
+      aspect-ratio: 16 / 10;
+      width: min(94vw, 880px);
+      max-height: 86dvh;
+      background: #0c0e12;
+      border-radius: 20px;
+      padding: 8px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+    .tesla-svg-part {
+      transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #ts-svg-frunk {
+      transform-origin: 204px 132px;
+    }
+    #ts-svg-frunk.open {
+      transform: rotate(28deg) translate(2px, -6px);
+    }
+    #ts-svg-trunk {
+      transform-origin: 472px 104px;
+    }
+    #ts-svg-trunk.open {
+      transform: rotate(-42deg) translate(4px, -6px);
+    }
   </style>
 </head>
 <body>
@@ -589,9 +619,160 @@
   </div>
 
   <!-- HUD när man sitter på förarplatsen i Tesla Model Y -->
-  <div id="tesla-sit-hud" class="hidden fixed fp-hint-pos z-30 glass rounded-2xl px-3 py-2 flex items-center gap-2.5 text-xs font-medium text-[#1c2421] shadow-lg">
+  <div id="tesla-sit-hud" class="hidden fixed fp-hint-pos z-30 glass rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-2 text-xs font-medium text-[#1c2421] shadow-lg">
     <span class="whitespace-nowrap">Sitter i Tesla • Tryck på 16&quot;-skärmen</span>
+    <button id="btn-tesla-open-screen" class="pill-btn px-2.5 py-1 rounded-xl bg-black/5 hover:bg-black/10 text-[11px] font-semibold text-[#1c2421] whitespace-nowrap">Närbild på skärmen</button>
+    <button id="btn-tesla-invert-toggle" title="Växla inverterad horisontell kamera i Teslan" class="pill-btn px-2.5 py-1 rounded-xl bg-black/5 hover:bg-black/10 text-[11px] font-medium text-[#3b4742] whitespace-nowrap">Kamera: Inverterad</button>
     <button id="btn-tesla-exit" class="pill-btn px-3 py-1 rounded-xl bg-[#2f3e36] text-white text-[11px] font-semibold whitespace-nowrap">Kliv ur</button>
+  </div>
+
+  <!-- Närbild på Tesla 16"-infotainmentskärm (Juniper) – styr Frunk, Trunk & YouTube här -->
+  <div id="tesla-screen-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3">
+    <div class="tesla-bezel flex flex-col overflow-hidden select-none">
+      <div class="relative flex-1 rounded-[14px] overflow-hidden bg-[#eceef1] text-[#1c2421] flex flex-col">
+        <!-- Övre statusrad -->
+        <div class="h-9 px-4 flex items-center justify-between text-[11px] font-semibold text-[#3b424c] border-b border-black/5 bg-[#f2f4f7]/90 shrink-0 z-10">
+          <div class="flex items-center gap-3">
+            <span class="tracking-widest"><strong class="text-[#111827]">P</strong> R N D</span>
+            <span class="text-[#6b7280]">CHILL</span>
+            <span class="flex items-center gap-1 text-[#111827]">
+              <span class="inline-block w-5 h-2.5 rounded-sm border border-[#4b5563] p-[1px]"><span class="block h-full w-4/5 bg-emerald-500 rounded-[1px]"></span></span>
+              82 %
+            </span>
+          </div>
+          <div class="hidden sm:flex items-center gap-2 text-[#1f2937]">
+            <span class="w-4 h-4 rounded-full bg-[#2f3e36] text-white text-[9px] flex items-center justify-center">L</span>
+            <span>Long</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span id="ts-clock">14:00</span>
+            <span>21°C</span>
+            <button id="btn-ts-close" class="pill-btn px-2 py-0.5 rounded-lg bg-black/10 hover:bg-black/15 text-[#111827] text-[11px] font-semibold">✕ Kupé</button>
+          </div>
+        </div>
+
+        <!-- Huvudvy: Bil med animerad Frunk & Trunk + karta -->
+        <div id="ts-view-car" class="relative flex-1 flex overflow-hidden">
+          <!-- Karta till höger -->
+          <div class="absolute inset-y-0 right-0 w-[34%] bg-[#e5e9ee] border-l border-black/5 overflow-hidden pointer-events-none">
+            <svg viewBox="0 0 220 340" class="w-full h-full opacity-80">
+              <path d="M20 0 L68 340 M122 0 L150 340 M0 88 L220 62 M0 200 L220 184 M60 120 L195 270" stroke="#ffffff" stroke-width="8" fill="none"/>
+              <path d="M90 0 L84 340" stroke="#d1d5db" stroke-width="3" fill="none"/>
+              <circle cx="118" cy="134" r="14" fill="#ef4444" fill-opacity="0.16"/>
+              <path d="M118 122 L127 144 L118 139 L109 144 Z" fill="#dc2626"/>
+            </svg>
+          </div>
+
+          <!-- Bilsiluett i mitten med interaktiva Open Frunk / Open Trunk-knappar -->
+          <div class="relative flex-1 flex flex-col items-center justify-center pr-[12%] pb-14">
+            <!-- Knapp: Open Frunk -->
+            <button id="btn-ts-frunk" class="pill-btn absolute left-[17%] top-[16%] z-10 px-3 py-1.5 rounded-xl bg-white/90 hover:bg-white shadow-sm border border-black/10 text-left">
+              <div id="ts-frunk-lbl" class="text-[11px] font-semibold text-[#111827] leading-tight">Open<br/>Frunk</div>
+              <div class="w-px h-7 bg-black/25 mx-auto mt-1 -mb-8 pointer-events-none"></div>
+            </button>
+
+            <!-- Knapp: Open Trunk -->
+            <button id="btn-ts-trunk" class="pill-btn absolute right-[24%] top-[14%] z-10 px-3 py-1.5 rounded-xl bg-white/90 hover:bg-white shadow-sm border border-black/10 text-left">
+              <div id="ts-trunk-lbl" class="text-[11px] font-semibold text-[#111827] leading-tight">Open<br/>Trunk</div>
+              <div class="w-px h-7 bg-black/25 mx-auto mt-1 -mb-8 pointer-events-none"></div>
+            </button>
+
+            <!-- Tesla Model Y Juniper SVG med rörlig frunk & trunk -->
+            <svg viewBox="0 0 640 280" class="w-[82%] max-w-[520px] h-auto drop-shadow-md">
+              <defs>
+                <linearGradient id="ts-body-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="55%" stop-color="#e5e7eb"/>
+                  <stop offset="100%" stop-color="#cfd4dc"/>
+                </linearGradient>
+                <linearGradient id="ts-glass-grad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#2b313a"/>
+                  <stop offset="100%" stop-color="#11151c"/>
+                </linearGradient>
+              </defs>
+              <!-- Markskugga -->
+              <ellipse cx="320" cy="224" rx="236" ry="18" fill="rgba(15,23,42,0.16)"/>
+              <!-- Baklucka (Trunk) – animeras uppåt vid öppning -->
+              <g id="ts-svg-trunk" class="tesla-svg-part">
+                <path d="M466 102 C515 112 544 132 558 164 L544 166 C526 138 498 118 462 110 Z" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+                <path d="M472 108 C508 116 530 132 542 152 L486 146 Z" fill="url(#ts-glass-grad)"/>
+              </g>
+              <!-- Motorhuv (Frunk) – animeras uppåt vid öppning -->
+              <g id="ts-svg-frunk" class="tesla-svg-part">
+                <path d="M90 156 C122 134 166 128 210 128 L206 140 C164 140 124 146 94 164 Z" fill="#f8fafc" stroke="#9ca3af" stroke-width="1.5"/>
+              </g>
+              <!-- Kaross -->
+              <path d="M88 188 C84 170 90 154 114 146 L210 130 C258 94 328 84 404 92 C452 98 504 114 552 154 C562 164 562 184 552 196 L526 202 L116 202 C96 202 90 196 88 188 Z" fill="url(#ts-body-grad)" stroke="#9ca3af" stroke-width="1.5"/>
+              <!-- Sidorutor & glastak -->
+              <path d="M226 132 C268 100 330 92 396 98 C438 102 474 116 502 138 L226 140 Z" fill="url(#ts-glass-grad)"/>
+              <line x1="346" y1="96" x2="342" y2="140" stroke="#1f2937" stroke-width="5"/>
+              <!-- Juniper LED-lyktor fram & bak -->
+              <rect x="92" y="156" width="38" height="4" rx="2" fill="#ffffff"/>
+              <rect x="530" y="154" width="26" height="5" rx="2" fill="#ef4444"/>
+              <!-- Hjul -->
+              <g>
+                <circle cx="182" cy="200" r="34" fill="#181a1f"/>
+                <circle cx="182" cy="200" r="22" fill="#374151" stroke="#6b7280" stroke-width="2"/>
+                <circle cx="182" cy="200" r="7" fill="#1f2937"/>
+              </g>
+              <g>
+                <circle cx="468" cy="200" r="34" fill="#181a1f"/>
+                <circle cx="468" cy="200" r="22" fill="#374151" stroke="#6b7280" stroke-width="2"/>
+                <circle cx="468" cy="200" r="7" fill="#1f2937"/>
+              </g>
+            </svg>
+
+            <!-- Nedre kortrad (Trip + Navigate) -->
+            <div class="absolute bottom-3 left-4 right-4 flex items-stretch gap-2.5">
+              <div class="flex-1 bg-white/85 rounded-xl px-3 py-2 border border-black/5 grid grid-cols-3 gap-2 text-[10px] text-[#4b5563]">
+                <div><div class="font-semibold text-[#111827]">Current Drive</div><div>11.4 km</div><div>164 Wh/km</div></div>
+                <div><div class="font-semibold text-[#111827]">Since Charge</div><div>42.8 km</div><div>158 Wh/km</div></div>
+                <div><div class="font-semibold text-[#111827]">Model Y</div><div>Gotö Allé 12</div><div>Barkarö</div></div>
+              </div>
+              <div class="hidden sm:flex w-44 bg-white/85 rounded-xl px-3 py-2 border border-black/5 flex-col justify-between text-[10px] text-[#4b5563]">
+                <div class="text-[#6b7280] font-medium">🔍 Navigate</div>
+                <div class="flex gap-1.5">
+                  <span class="flex-1 text-center py-1 rounded-lg bg-black/5 font-semibold text-[#111827]">Home</span>
+                  <span class="flex-1 text-center py-1 rounded-lg bg-black/5 font-semibold text-[#111827]">Work</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- YouTube / Musik-vy inne på Teslaskärmen -->
+        <div id="ts-view-youtube" class="hidden flex-1 bg-[#0f0f0f] text-white flex flex-col min-h-0">
+          <div class="px-3 py-2 bg-[#181818] border-b border-white/10 flex flex-wrap items-center gap-1.5 shrink-0">
+            <span class="text-xs font-bold text-red-500 mr-1">▶ YouTube</span>
+            <button data-yt="jfKfPfyJRdk" class="ts-yt-preset pill-btn px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-medium">Lofi Beats</button>
+            <button data-yt="4xDzrJKXOOY" class="ts-yt-preset pill-btn px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-medium">Synthwave Radio</button>
+            <button data-yt="5qap5aO4i9A" class="ts-yt-preset pill-btn px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-medium">Chill Musik</button>
+            <form id="ts-yt-form" class="flex-1 min-w-[150px] flex items-center gap-1 ml-auto">
+              <input id="ts-yt-url" type="text" placeholder="Klistra in YouTube-länk eller video-ID..." class="flex-1 px-2.5 py-1 rounded-lg bg-black/50 border border-white/15 text-[11px] text-white outline-none focus:border-red-500" />
+              <button type="submit" class="pill-btn px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-[11px] font-semibold">Spela</button>
+            </form>
+          </div>
+          <div class="flex-1 relative bg-black min-h-0">
+            <iframe id="ts-yt-iframe" class="w-full h-full border-0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+          </div>
+        </div>
+
+        <!-- Svart nedre Tesla-docka -->
+        <div class="h-12 px-4 bg-[#0b0d11] text-white flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-3 text-xs">
+            <button id="btn-ts-tab-car" title="Bilvy (Frunk & Trunk)" class="pill-btn px-2.5 py-1.5 rounded-lg bg-white/15 text-white text-xs font-medium">🚗 Bil</button>
+            <span class="hidden sm:inline text-white/70 font-semibold">21°</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <button id="btn-ts-tab-yt" title="YouTube" class="pill-btn w-8 h-8 rounded-full bg-red-600 hover:bg-red-500 flex items-center justify-center text-white text-xs font-bold shadow">▶</button>
+            <button id="btn-ts-tab-music" title="YouTube Musik" class="pill-btn px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium">🎵 Musik</button>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-white/75">
+            <span>🔊</span>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Inspektör för markerad möbel -->
@@ -1023,6 +1204,10 @@
           <input id="chk-invert-fp" type="checkbox" class="w-4 h-4 accent-[#2f3e36] rounded" />
         </label>
         <label class="flex items-center justify-between py-1 cursor-pointer">
+          <span class="text-sm text-[#1c2421]">Invertera kamera i Tesla</span>
+          <input id="chk-invert-tesla" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
+        </label>
+        <label class="flex items-center justify-between py-1 cursor-pointer">
           <span class="text-sm text-[#1c2421]">Visa FPS-räknare</span>
           <input id="chk-fps" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
         </label>
@@ -1110,7 +1295,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.73';
+    const APP_VERSION = 'v1.29.74';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1327,6 +1512,7 @@
       mowerActive: true,
       invertFpLook: false,
       invertFpResetV273: true,
+      invertTeslaLook: true,
       showFps: true,
       graphicsMode: 'performance',
       perfDefaultV2962: true,
@@ -1408,8 +1594,13 @@
     const teslaSeatState = {
       active: false,
       carId: null,
-      yaw: 0,
-      pitch: -0.14
+      yaw: 0.26,
+      pitch: -0.14,
+      targetYaw: 0.26,
+      targetPitch: -0.14,
+      screenOpen: false,
+      screenTab: 'car',
+      ytVideoId: 'jfKfPfyJRdk'
     };
     const furnitureMeshes = new Map();
     const interactiveDoors = new Map();
@@ -8916,17 +9107,167 @@
       teslaSeatState.carId = car.id;
       teslaSeatState.yaw = 0.26; // Lätt vriden mot 16"-skärmen i mittkonsolen
       teslaSeatState.pitch = -0.14;
+      teslaSeatState.targetYaw = 0.26;
+      teslaSeatState.targetPitch = -0.14;
 
       camera.fov = 58;
       camera.updateProjectionMatrix();
 
       const hud = document.getElementById('tesla-sit-hud');
       if (hud) hud.classList.remove('hidden');
+      updateTeslaInvertHudBtn();
       const zoomBtns = document.querySelector('.zoom-pos');
       if (zoomBtns) zoomBtns.classList.add('hidden');
 
-      updateTeslaSeatCamera();
-      showToast('Sitter i Tesla Model Y – dra för att titta runt, tryck på 16"-skärmen', 3000);
+      updateTeslaSeatCamera(1);
+      showToast('Sitter i Tesla Model Y – dra mjukt för att titta runt, tryck på 16"-skärmen', 3000);
+    }
+
+    function exitTeslaSeat() {
+      if (!teslaSeatState.active) return;
+      closeTeslaScreenModal();
+      teslaSeatState.active = false;
+      teslaSeatState.carId = null;
+
+      camera.fov = 44;
+      camera.updateProjectionMatrix();
+
+      const hud = document.getElementById('tesla-sit-hud');
+      if (hud) hud.classList.add('hidden');
+      const zoomBtns = document.querySelector('.zoom-pos');
+      if (zoomBtns) zoomBtns.classList.remove('hidden');
+    }
+
+    function updateTeslaInvertHudBtn() {
+      const btn = document.getElementById('btn-tesla-invert-toggle');
+      if (btn) btn.textContent = state.invertTeslaLook ? 'Kamera: Inverterad' : 'Kamera: Normal';
+      const chk = document.getElementById('chk-invert-tesla');
+      if (chk) chk.checked = !!state.invertTeslaLook;
+    }
+
+    function updateTeslaSeatCamera(dt = 0.016) {
+      if (!teslaSeatState.active || !camera) return;
+      const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
+      if (!car) {
+        exitTeslaSeat();
+        return;
+      }
+      // Mjuk exponentiell kameradämpning likt SmoothCameraController
+      const damp = dt >= 1 ? 1 : (1 - Math.exp(-10.5 * dt));
+      teslaSeatState.yaw += (teslaSeatState.targetYaw - teslaSeatState.yaw) * damp;
+      teslaSeatState.pitch += (teslaSeatState.targetPitch - teslaSeatState.pitch) * damp;
+
+      const rot = THREE.MathUtils.degToRad(car.rot || 0);
+      const cosR = Math.cos(rot), sinR = Math.sin(rot);
+      const baseY = getGroundHeightAt(car.x, car.z) + 0.015;
+      // Förarplatsens ögonposition i bilens lokala koordinater (front = +X, förarsida = -Z)
+      const lx = -0.18, ly = 1.24, lz = -0.36;
+      const wx = car.x + lx * cosR + lz * sinR;
+      const wy = baseY + ly;
+      const wz = car.z - lx * sinR + lz * cosR;
+      camera.position.set(wx, wy, wz);
+
+      // Riktning utifrån förarplatsen (lokalt +X framåt, vriden med yaw/pitch)
+      const localDirX = Math.cos(teslaSeatState.pitch) * Math.cos(teslaSeatState.yaw);
+      const localDirY = Math.sin(teslaSeatState.pitch);
+      const localDirZ = Math.cos(teslaSeatState.pitch) * Math.sin(teslaSeatState.yaw);
+      const dirX = localDirX * cosR + localDirZ * sinR;
+      const dirZ = -localDirX * sinR + localDirZ * cosR;
+      camera.lookAt(wx + dirX, wy + localDirY, wz + dirZ);
+    }
+
+    function pickTeslaScreen(clientX, clientY) {
+      if (!teslaSeatState.active || !furnitureGroup) return false;
+      getNDC(clientX, clientY);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(furnitureGroup.children, true);
+      for (let i = 0; i < hits.length; i++) {
+        if (hits[i].object && hits[i].object.userData && hits[i].object.userData.isTeslaScreen) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function extractYouTubeId(input) {
+      const s = (input || '').trim();
+      if (!s) return null;
+      if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+      const m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : null;
+    }
+
+    function renderTeslaScreenState() {
+      const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
+      const doors = (car && car.teslaDoors) || {};
+      const frunkOpen = !!doors.frunk;
+      const trunkOpen = !!doors.trunk;
+
+      const svgFrunk = document.getElementById('ts-svg-frunk');
+      const svgTrunk = document.getElementById('ts-svg-trunk');
+      if (svgFrunk) svgFrunk.classList.toggle('open', frunkOpen);
+      if (svgTrunk) svgTrunk.classList.toggle('open', trunkOpen);
+
+      const fLbl = document.getElementById('ts-frunk-lbl');
+      const tLbl = document.getElementById('ts-trunk-lbl');
+      if (fLbl) fLbl.innerHTML = frunkOpen ? 'Close<br/>Frunk' : 'Open<br/>Frunk';
+      if (tLbl) tLbl.innerHTML = trunkOpen ? 'Close<br/>Trunk' : 'Open<br/>Trunk';
+
+      const clk = document.getElementById('ts-clock');
+      const badge = document.getElementById('sun-time-badge');
+      if (clk && badge) clk.textContent = badge.textContent;
+
+      const viewCar = document.getElementById('ts-view-car');
+      const viewYt = document.getElementById('ts-view-youtube');
+      const isYt = teslaSeatState.screenTab === 'youtube';
+      if (viewCar) viewCar.classList.toggle('hidden', isYt);
+      if (viewYt) viewYt.classList.toggle('hidden', !isYt);
+
+      const tabCar = document.getElementById('btn-ts-tab-car');
+      if (tabCar) tabCar.className = isYt
+        ? 'pill-btn px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-white/80 text-xs font-medium'
+        : 'pill-btn px-2.5 py-1.5 rounded-lg bg-white/20 text-white text-xs font-medium';
+    }
+
+    function openTeslaScreenModal(tab = 'car') {
+      if (!teslaSeatState.active) return;
+      teslaSeatState.screenOpen = true;
+      teslaSeatState.screenTab = tab;
+      const modal = document.getElementById('tesla-screen-modal');
+      if (modal) modal.classList.remove('hidden');
+      renderTeslaScreenState();
+    }
+
+    function closeTeslaScreenModal() {
+      teslaSeatState.screenOpen = false;
+      const modal = document.getElementById('tesla-screen-modal');
+      if (modal) modal.classList.add('hidden');
+      const iframe = document.getElementById('ts-yt-iframe');
+      if (iframe) iframe.src = '';
+    }
+
+    function loadTeslaYouTube(videoId) {
+      const vid = extractYouTubeId(videoId) || 'jfKfPfyJRdk';
+      teslaSeatState.ytVideoId = vid;
+      teslaSeatState.screenTab = 'youtube';
+      renderTeslaScreenState();
+      const iframe = document.getElementById('ts-yt-iframe');
+      if (iframe) {
+        iframe.src = `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0`;
+      }
+    }
+
+    function toggleTeslaScreenPart(partKey) {
+      const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
+      if (!car) return;
+      if (!car.teslaDoors) car.teslaDoors = {};
+      car.teslaDoors[partKey] = !car.teslaDoors[partKey];
+      renderTeslaScreenState();
+      saveState();
+    }
+
+    function onTeslaScreenClick() {
+      openTeslaScreenModal('car');
     }
 
     function exitTeslaSeat() {
@@ -9189,8 +9530,9 @@
           const dy = e.clientY - lastY;
           lastX = e.clientX; lastY = e.clientY;
           if (isOrbiting) {
-            teslaSeatState.yaw = THREE.MathUtils.clamp(teslaSeatState.yaw - dx * 0.0042, -1.35, 1.35);
-            teslaSeatState.pitch = THREE.MathUtils.clamp(teslaSeatState.pitch - dy * 0.0036, -0.75, 0.55);
+            const hDir = state.invertTeslaLook ? 1 : -1;
+            teslaSeatState.targetYaw = THREE.MathUtils.clamp(teslaSeatState.targetYaw + dx * 0.0022 * hDir, -1.35, 1.35);
+            teslaSeatState.targetPitch = THREE.MathUtils.clamp(teslaSeatState.targetPitch - dy * 0.0018, -0.70, 0.50);
           }
           return;
         }
@@ -9603,6 +9945,7 @@
           state.mowerActive = data.settings.mowerActive ?? true;
           state.invertFpLook = data.settings.invertFpResetV273 ? (data.settings.invertFpLook ?? false) : false;
           state.invertFpResetV273 = true;
+          state.invertTeslaLook = data.settings.invertTeslaLook ?? true;
           state.showFps = data.settings.showFps ?? true;
           if (data.settings.perfDefaultV2962 && (data.settings.graphicsMode === 'quality' || data.settings.graphicsMode === 'performance')) {
             state.graphicsMode = data.settings.graphicsMode;
@@ -9675,6 +10018,7 @@
             mowerActive: state.mowerActive,
             invertFpLook: state.invertFpLook,
             invertFpResetV273: true,
+            invertTeslaLook: state.invertTeslaLook,
             showFps: state.showFps,
             graphicsMode: state.graphicsMode,
             perfDefaultV2962: true,
@@ -11055,6 +11399,60 @@
       if (btnTeslaExit) {
         btnTeslaExit.onclick = () => exitTeslaSeat();
       }
+      const btnTeslaOpenScreen = document.getElementById('btn-tesla-open-screen');
+      if (btnTeslaOpenScreen) {
+        btnTeslaOpenScreen.onclick = () => openTeslaScreenModal('car');
+      }
+      const btnTeslaInvHud = document.getElementById('btn-tesla-invert-toggle');
+      if (btnTeslaInvHud) {
+        btnTeslaInvHud.onclick = () => {
+          state.invertTeslaLook = !state.invertTeslaLook;
+          updateTeslaInvertHudBtn();
+          saveState();
+        };
+      }
+      const btnTsClose = document.getElementById('btn-ts-close');
+      if (btnTsClose) btnTsClose.onclick = closeTeslaScreenModal;
+      const tsModalEl = document.getElementById('tesla-screen-modal');
+      if (tsModalEl) {
+        tsModalEl.onclick = (e) => {
+          if (e.target === tsModalEl) closeTeslaScreenModal();
+        };
+      }
+      const btnTsFrunk = document.getElementById('btn-ts-frunk');
+      if (btnTsFrunk) btnTsFrunk.onclick = () => toggleTeslaScreenPart('frunk');
+      const btnTsTrunk = document.getElementById('btn-ts-trunk');
+      if (btnTsTrunk) btnTsTrunk.onclick = () => toggleTeslaScreenPart('trunk');
+      const btnTsTabCar = document.getElementById('btn-ts-tab-car');
+      if (btnTsTabCar) {
+        btnTsTabCar.onclick = () => {
+          teslaSeatState.screenTab = 'car';
+          const iframe = document.getElementById('ts-yt-iframe');
+          if (iframe) iframe.src = '';
+          renderTeslaScreenState();
+        };
+      }
+      const btnTsTabYt = document.getElementById('btn-ts-tab-yt');
+      if (btnTsTabYt) btnTsTabYt.onclick = () => loadTeslaYouTube(teslaSeatState.ytVideoId);
+      const btnTsTabMusic = document.getElementById('btn-ts-tab-music');
+      if (btnTsTabMusic) btnTsTabMusic.onclick = () => loadTeslaYouTube('jfKfPfyJRdk');
+      document.querySelectorAll('.ts-yt-preset').forEach(btn => {
+        btn.onclick = () => loadTeslaYouTube(btn.dataset.yt);
+      });
+      const tsYtForm = document.getElementById('ts-yt-form');
+      if (tsYtForm) {
+        tsYtForm.onsubmit = (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('ts-yt-url');
+          const vid = extractYouTubeId(inp && inp.value);
+          if (vid) {
+            loadTeslaYouTube(vid);
+            if (inp) inp.value = '';
+          } else {
+            showToast('Klistra in en giltig YouTube-länk eller 11-teckens video-ID', 2400);
+          }
+        };
+      }
       document.querySelectorAll('.tesla-door-btn').forEach(btn => {
         btn.onclick = () => {
           const item = state.furniture.find(f => f.id === state.selectedId);
@@ -11234,6 +11632,16 @@
         };
       }
 
+      const chkInvertTesla = document.getElementById('chk-invert-tesla');
+      if (chkInvertTesla) {
+        chkInvertTesla.checked = state.invertTeslaLook;
+        chkInvertTesla.onchange = (e) => {
+          state.invertTeslaLook = e.target.checked;
+          updateTeslaInvertHudBtn();
+          saveState();
+        };
+      }
+
       const fpsEl = document.getElementById('fps-counter');
       const chkFps = document.getElementById('chk-fps');
       if (fpsEl) fpsEl.classList.toggle('hidden', !state.showFps);
@@ -11404,7 +11812,8 @@
         const inInput = document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA');
         if (teslaSeatState.active && !inInput && key === 'escape') {
           e.preventDefault();
-          exitTeslaSeat();
+          if (teslaSeatState.screenOpen) closeTeslaScreenModal();
+          else exitTeslaSeat();
           return;
         }
         if (state.firstPerson && !inInput) {
@@ -11784,7 +12193,7 @@
       if (sunMesh && camera) sunMesh.lookAt(camera.position);
       if (moonMesh && camera) moonMesh.lookAt(camera.position);
       if (teslaSeatState.active) {
-        updateTeslaSeatCamera();
+        updateTeslaSeatCamera(dt);
       } else if (state.firstPerson) {
         updateFirstPerson(dt);
       } else {

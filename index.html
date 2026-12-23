@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.46" />
+  <meta name="app-version" content="v1.29.50" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1046,7 +1046,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.46';
+    const APP_VERSION = 'v1.29.50';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1073,7 +1073,7 @@
       { id: 'wc',         name: 'WC',              area: '1,3 m²',  cx: 4.78,  cz: 9.94,  camDist: 4.2, theta: 0.40, phi: 0.60 },
       { id: 'tvatt',      name: 'Tvätt',           area: '3,9 m²',  cx: 1.44,  cz: 11.75, camDist: 5.0, theta: 0.40, phi: 0.62 },
       { id: 'entre',      name: 'Entré',           area: '5,9 m²',  cx: 3.75,  cz: 11.62, camDist: 5.5, theta: 0.30, phi: 0.68 },
-      { id: 'altan',      name: 'Uteplats',        area: 'Altan',   cx: 6.85,  cz: 5.60,  camDist: 9.0, theta: 0.70, phi: 0.85 },
+      { id: 'altan',      name: 'Uteplats',        area: 'Altan',   cx: 6.72,  cz: 5.32,  camDist: 9.0, theta: 0.70, phi: 0.85 },
       { id: 'forrad',     name: 'Uteförråd',       area: '4,9 m²',  cx: 12.00, cz: -1.80, camDist: 5.5, theta: -0.65,phi: 0.62 },
       { id: 'tradgard',   name: 'Trädgård',        area: '498 m²',  cx: 7.50,  cz: -4.50, camDist: 16.0,theta: 0.65, phi: 0.90 }
     ];
@@ -1613,6 +1613,21 @@
         }
       }, 256, 10, 10, true);
 
+      // Grus / singel runt husgrunden (ljust gråbeige makadam)
+      const gravelTex = createTexture((ctx, s) => {
+        ctx.fillStyle = '#a7a8a3';
+        ctx.fillRect(0, 0, s, s);
+        const tones = ['#949690', '#b5b6b0', '#c4c4be', '#858782', '#aeada6'];
+        for (let i = 0; i < 3200; i++) {
+          const x = (i * 67 + (i % 13) * 17) % s;
+          const y = (i * 113 + Math.floor(i / 9) * 7) % s;
+          const w = 2 + (i % 3);
+          const h = 2 + ((i + 1) % 3);
+          ctx.fillStyle = tones[i % tones.length];
+          ctx.fillRect(x, y, w, h);
+        }
+      }, 256, 1, 1, true);
+
       // Kompositsten Fusion Grey – marmorerad grå kvartssten med ljusa & mörka ådringar (enligt tillvalsbild)
       const fusionGreyTex = createTexture((ctx, s) => {
         ctx.fillStyle = '#929495';
@@ -1687,6 +1702,7 @@
       MATS.paving      = new THREE.MeshStandardMaterial({ map: pavingTex, bumpMap: pavingBump, bumpScale: 0.025, roughness: 0.86 });
       MATS.deck        = new THREE.MeshStandardMaterial({ map: deckTex, color: 0xd9c2a3, roughness: 0.74 });
       MATS.asphalt     = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.92 });
+      MATS.gravel      = new THREE.MeshStandardMaterial({ map: gravelTex, roughness: 0.95 });
       MATS.grass       = new THREE.MeshStandardMaterial({ map: grassTex, color: 0xc2d4b4, roughness: 0.95 });
       MATS.hedge       = new THREE.MeshStandardMaterial({ map: grassTex, color: 0x3d6135, roughness: 0.92 });
       MATS.whiteFence  = new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: 0.62 });
@@ -1995,13 +2011,13 @@
               pPivot.add(makeBox(leafW, lfFw, 0.055, MATS.frameOut, localX, leafH - lfFw, 0, false, true));
               pPivot.add(makeBox(lfFw, leafH, 0.055, MATS.frameOut, localX - leafW / 2 + lfFw / 2, 0, 0, false, true));
               pPivot.add(makeBox(lfFw, leafH, 0.055, MATS.frameOut, localX + leafW / 2 - lfFw / 2, 0, 0, false, true));
-              // Glasruta & spröjs som följer med dörrbladet
+              // Glasruta & spröjs (endast på ytterglaset) som följer med dörrbladet
               const gW = leafW - lfFw * 1.8;
               const gH = leafH - lfFw * 1.8;
               pPivot.add(makeBox(gW, gH, 0.024, MATS.glass, localX, lfFw * 0.9, 0, false, false));
-              pPivot.add(makeBox(0.022, gH, 0.032, MATS.frameOut, localX, lfFw * 0.9, 0, false, false));
+              pPivot.add(makeBox(0.022, gH, 0.018, MATS.frameOut, localX, lfFw * 0.9, outSign * 0.021, false, false));
               [0.25, 0.50, 0.75].forEach(frac => {
-                pPivot.add(makeBox(gW, 0.022, 0.032, MATS.frameOut, localX, lfFw * 0.9 + gH * frac - 0.011, 0, false, false));
+                pPivot.add(makeBox(gW, 0.022, 0.018, MATS.frameOut, localX, lfFw * 0.9 + gH * frac - 0.011, outSign * 0.021, false, false));
               });
               // Handtag nära mitten
               const hX = localX + (swing > 0 ? (leafW / 2 - 0.05) : (-leafW / 2 + 0.05));
@@ -2035,46 +2051,46 @@
           const addMuntin = (mw, mh, mx, my) => {
             if (muntinBucket) {
               const mOut = new THREE.Matrix4().compose(
-                new THREE.Vector3(mx, my + mh / 2, outZ * 0.55),
+                new THREE.Vector3(mx, my + mh / 2, outSign * 0.025),
                 mQuat,
                 new THREE.Vector3(mw, mh, spDepthOut)
               ).premultiply(grp.matrix);
               muntinBucket.out.push(mOut);
             } else {
-              grp.add(makeBox(mw, mh, spDepthOut, MATS.frameOut, mx, my, outZ * 0.55, false, false));
+              grp.add(makeBox(mw, mh, spDepthOut, MATS.frameOut, mx, my, outSign * 0.025, false, false));
             }
           };
           if (op.type === 'sidelight') {
-            // Sidoljus bredvid ytterdörr: 3 horisontella spröjs
+            // Sidoljus bredvid ytterdörr (4×21): 3 horisontella spröjs på ytterglaset
             [0.25, 0.50, 0.75].forEach(frac => {
               addMuntin(glassW, spThick, cx, gBot + glassH * frac - spThick / 2);
             });
           } else if (op.type === 'window') {
             if (op.w >= 0.75 && op.h >= 1.8) {
-              // Stora fönsterdörrar / höga fönster i kök & vardagsrum
+              // Stora fönster i kök (11×21): 1 vertikal + 3 horisontella (2×4 rutor)
               addMuntin(spThick, glassH, cx, gBot);
               [0.25, 0.50, 0.75].forEach(frac => {
                 addMuntin(glassW, spThick, cx, gBot + glassH * frac - spThick / 2);
               });
             } else if (op.w >= 0.75 && op.h >= 1.1) {
-              // Standardfönster (Sovrum 1, 1/2-Rum 1 & 2): kors + mittdelning (2×2 eller 2×3)
+              // Standardfönster (Sovrum 1 11×13, 1/2-Rum 1 & 2 8×13): 1 vertikal + 2 horisontella (2×3 rutor)
               addMuntin(spThick, glassH, cx, gBot);
               [0.33, 0.67].forEach(frac => {
                 addMuntin(glassW, spThick, cx, gBot + glassH * frac - spThick / 2);
               });
             } else if (op.w >= 0.90 && op.h < 0.75) {
-              // Breda liggande fönster (vardagsrum söder): 2 vertikala spröjs
-              [-0.17, 0.17].forEach(frac => {
-                addMuntin(spThick, glassH, cx + glassW * frac, gBot);
-              });
+              // Breda liggande fönster (vardagsrum söder 11×5): 1 vertikal spröjs i mitten (2 rutor)
+              addMuntin(spThick, glassH, cx, gBot);
             } else if (op.w >= 0.55 && op.h >= 1.8) {
-              // Smala höga sidofönster vid altandörr
+              // Smala höga sidofönster vid altandörr (6×21): 3 horisontella (1×4 rutor)
               [0.25, 0.50, 0.75].forEach(frac => {
                 addMuntin(glassW, spThick, cx, gBot + glassH * frac - spThick / 2);
               });
             } else if (op.h >= 1.0) {
-              // Smalt högt fönster (t.ex. norra gaveln)
-              addMuntin(glassW, spThick, cx, gBot + glassH * 0.50 - spThick / 2);
+              // Smalt högt fönster på norra gaveln (Sovrum 1 5×13): 2 horisontella (1×3 rutor)
+              [0.33, 0.67].forEach(frac => {
+                addMuntin(glassW, spThick, cx, gBot + glassH * frac - spThick / 2);
+              });
             }
           }
           }
@@ -2390,10 +2406,17 @@
         { type: 'window', pos: 6.35, w: 0.80, h: 1.30, sill: 0.85 }
       ], true, -1);
       // Entréutstickets östra kortvägg (X = 4.344, Z 12.60-wt..13.00 – exakt vid 4500 mm enligt planritning)
-      // Entrétrappa i betong + kilformat entrétak (PL20, RAL 7011) över hela plattan + 2 infällda downlights + Tesla Wall Connector & 2 st utomhus-strömuttag
-      houseGroup.add(makeBox(2.70, 0.14, 1.60, MATS.foundation, 3.13, 0.01, 13.80));
-      const canopyW = 2.70, canopyD = 1.55, canopyBaseY = fy + 2.22;
-      const canopyHBack = 0.28, canopyHFront = 0.065;
+      buildWallWithOpenings(houseGroup, 4.50 - wt / 2, 12.60 - wt, 4.50 - wt / 2, 13.00, wt, wh, fy, MATS.extWall, [], true, 1);
+      // Södra entréväggen (Z = 12.844, X wt..4.50-wt – tvättfönster 5x5, sidoljus 4x21 & klickbar ytterdörr 10x21/H)
+      buildWallWithOpenings(houseGroup, wt, 13.00 - wt / 2, 4.50 - wt, 13.00 - wt / 2, wt, wh, fy, MATS.extWall, [
+        { type: 'window',    pos: 1.45 - wt, w: 0.50, h: 0.50, sill: 1.65 },
+        { type: 'sidelight', pos: 2.92 - wt, w: 0.40, h: 2.10, sill: 0.01 },
+        { type: 'extdoor',   pos: 3.65 - wt, w: 1.00, h: 2.10, sill: 0.01, doorId: 'door-entre', doorName: 'Ytterdörr', swing: 1 }
+      ], true, -1);
+      // Entrétrappa i betong (1,80 x 1,40 m = 9x7 klinkerplattor enligt spegelvänd planritning) + kilformat entrétak (PL20, RAL 7011)
+      houseGroup.add(makeBox(1.80, 0.14, 1.40, MATS.foundation, 3.43, 0.01, 13.70));
+      const canopyX = 3.43, canopyW = 1.80, canopyD = 0.85, canopyBaseY = fy + 2.20;
+      const canopyHBack = 0.20, canopyHFront = 0.055;
       const canopyShape = new THREE.Shape();
       canopyShape.moveTo(0, 0);
       canopyShape.lineTo(canopyD, 0);
@@ -2403,27 +2426,27 @@
       const canopyGeo = new THREE.ExtrudeGeometry(canopyShape, { depth: canopyW, bevelEnabled: false });
       canopyGeo.rotateY(-Math.PI / 2);
       const canopyMesh = new THREE.Mesh(canopyGeo, MATS.trimDark);
-      canopyMesh.position.set(3.13 + canopyW / 2, canopyBaseY, 13.00);
+      canopyMesh.position.set(canopyX + canopyW / 2, canopyBaseY, 13.00);
       canopyMesh.castShadow = true;
       canopyMesh.receiveShadow = true;
       houseGroup.add(canopyMesh);
-      // Ljust undertak & stående falsribbor längs ovansidan av entrétaket
-      houseGroup.add(makeBox(canopyW - 0.06, 0.012, canopyD - 0.06, MATS.extWall, 3.13, canopyBaseY - 0.004, 13.00 + canopyD / 2, false, true));
+      // Ljust undertak & 2 stående falsribbor längs ovansidan av entrétaket (3 lika breda plåtsektioner)
+      houseGroup.add(makeBox(canopyW - 0.06, 0.012, canopyD - 0.06, MATS.extWall, canopyX, canopyBaseY - 0.004, 13.00 + canopyD / 2, false, true));
       const slopeAng = Math.atan2(canopyHBack - canopyHFront, canopyD);
       const slopeLen = Math.hypot(canopyD, canopyHBack - canopyHFront);
-      [-1.02, -0.34, 0.34, 1.02].forEach(dx => {
-        const seam = makeBox(0.022, 0.024, slopeLen - 0.04, MATS.trimDark, 3.13 + dx, canopyBaseY + (canopyHBack + canopyHFront) / 2 - 0.006, 13.00 + canopyD / 2, false, true);
+      [-0.30, 0.30].forEach(dx => {
+        const seam = makeBox(0.020, 0.022, slopeLen - 0.04, MATS.trimDark, canopyX + dx, canopyBaseY + (canopyHBack + canopyHFront) / 2 - 0.006, 13.00 + canopyD / 2, false, true);
         seam.rotation.x = slopeAng;
         houseGroup.add(seam);
       });
       entryDownlightMat = new THREE.MeshBasicMaterial({ color: 0xffe4b0 });
-      [2.58, 3.68].forEach(lx => {
-        const dl = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.012, 14), entryDownlightMat);
-        dl.position.set(lx, canopyBaseY - 0.008, 13.72);
+      [canopyX - 0.42, canopyX + 0.42].forEach(lx => {
+        const dl = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.040, 0.012, 14), entryDownlightMat);
+        dl.position.set(lx, canopyBaseY - 0.008, 13.42);
         houseGroup.add(dl);
       });
       entryLight = new THREE.PointLight(0xffcb82, 0, 5.6, 1.8);
-      entryLight.position.set(3.13, canopyBaseY - 0.10, 13.72);
+      entryLight.position.set(canopyX, canopyBaseY - 0.10, 13.42);
       houseGroup.add(entryLight);
       buildTeslaWallConnector(houseGroup, 7.60, fy + 1.15, 12.60);
       buildOutdoorOutlets(houseGroup);
@@ -3263,19 +3286,19 @@
       addSphericalOrb('sovrum1', sr1X, sr1ShadeY, sr1Z, 0.048, 0.12, 0.30, true);
 
       // 4) Övriga rum utan takarmatur + uteförråd: egen sfärisk ljuskälla med rumsbegränsad räckvidd
-      [
-        ['rum1',    11.00, 8.90, 0.86, 3.5],
-        ['rum2',    11.00, 11.20, 0.86, 3.5],
-        ['bad',     1.46, 9.66, 0.96, 3.8],
-        ['wc',      4.78, 9.94, 0.70, 2.5],
-        ['tvatt',   1.46, 11.73, 0.88, 3.4],
-        ['entre',   3.65, 11.65, 0.88, 4.0],
-        ['forrad',  12.00, -1.80, 0.85, 3.2]
-      ].forEach(([lid, lx, lz, inten, dist]) => {
-        const lightY = lid === 'bad' ? fy + 2.20 : (lid === 'forrad' ? 2.05 : fy + wh - 0.28);
-        addRoomPointLight(lid, lx, lightY, lz, inten, dist, false);
-        addSphericalOrb(lid, lx, lightY, lz, lid === 'wc' ? 0.08 : 0.10, lid === 'wc' ? 0.19 : 0.24, 0.30, false);
-      });
+      // Rendera alla yttre fönsterspröjs i en enda InstancedMesh för skarp detaljrikedom & hög FPS
+      const outMuntins = houseGroup.userData.muntins && houseGroup.userData.muntins.out;
+      if (outMuntins && outMuntins.length > 0) {
+        const mGeo = new THREE.BoxGeometry(1, 1, 1);
+        const mInst = new THREE.InstancedMesh(mGeo, MATS.frameOut, outMuntins.length);
+        mInst.castShadow = false;
+        mInst.receiveShadow = false;
+        for (let i = 0; i < outMuntins.length; i++) {
+          mInst.setMatrixAt(i, outMuntins[i]);
+        }
+        mInst.instanceMatrix.needsUpdate = true;
+        houseGroup.add(mInst);
+      }
 
       scene.add(houseGroup);
       scene.add(roofGroup);
@@ -4853,8 +4876,27 @@
       // Grässlänt/kant runt tomt 178 ned mot grannivå
       scene.add(makeBox(17.4, 0.50, 31.2, MATS.grass, 6.5, -0.495, 2.6, false, true));
 
-      // Öppen träaltan i husvinkeln (öppen uteplats: X 4.5..9.2, Z 3.7..7.5)
-      scene.add(makeBox(4.70, 0.14, 3.80, MATS.deck, 6.85, 0.01, 5.60, false, true));
+      // Grus/singel runt husets ytterväggar mot gräsmattan (50 cm dräneringsrand enligt situationsplanen)
+      const addGravelStrip = (w, d, cx, cz) => {
+        const geo = new THREE.BoxGeometry(w, 0.024, d);
+        const pos = geo.attributes.position;
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < pos.count; i++) {
+          uv.setXY(i, (pos.getX(i) + cx) * 1.4, (pos.getZ(i) + cz) * 1.4);
+        }
+        const m = new THREE.Mesh(geo, MATS.gravel);
+        m.position.set(cx, 0.018, cz);
+        m.receiveShadow = true;
+        scene.add(m);
+      };
+      addGravelStrip(0.50, 13.10, -0.25, 6.05);   // Västra långväggen (Z: -0.50..12.60)
+      addGravelStrip(5.00, 0.50, 2.50, -0.25);    // Norra gaveln Sovrum 1 (X: 0.00..5.00)
+      addGravelStrip(0.50, 3.15, 4.75, 1.575);    // Östra väggen norr om altanen (Z: 0.00..3.15)
+      addGravelStrip(4.05, 0.50, 10.975, 7.25);   // Norra väggen korta flygeln öster om altanen (X: 8.95..13.00)
+      addGravelStrip(0.50, 5.10, 12.75, 10.05);   // Östra gaveln korta flygeln (Z: 7.50..12.60)
+
+      // Öppen träaltan i husvinkeln (nästan kvadratisk enligt situationsplan: X 4.50..8.95, Z 3.15..7.50)
+      scene.add(makeBox(4.45, 0.14, 4.35, MATS.deck, 6.725, 0.01, 5.325, false, true));
 
       // --- PARKERINGAR (2x 1P), ASFALTTRIANGEL & MARKSTEN I TEGELSTENSMÖNSTER ---
       const parkMat = MATS.asphalt;
@@ -5306,7 +5348,7 @@
       if (x < -1.45 || x > 14.35 || z < -11.95 || z > 11.70) return false;
       if (x > -0.45 && x < 4.95 && z > -0.45 && z < 13.40) return false;
       if (x > 4.10 && x < 12.95 && z > 7.05 && z < 13.00) return false;
-      if (x > 4.20 && x < 9.55 && z > 3.35 && z < 7.80) return false;
+      if (x > 4.20 && x < 9.30 && z > 2.80 && z < 7.80) return false;
       if (x > 10.50 && x < 13.50 && z > -4.35 && z < 0.10) return false; // Inkl. laddstationen på norra sidan
       if (state.furniture.some(f => TREE_TYPES.includes(f.type) && Math.hypot(x - f.x, z - f.z) < 0.85)) return false;
       if (state.furniture.some(f => f.type === 'greenhouse' && Math.abs(x - f.x) < (f.w / 200 + 0.45) && Math.abs(z - f.z) < (f.d / 200 + 0.45))) return false;
@@ -7951,7 +7993,7 @@
     function getGroundHeightAt(x, z) {
       const inLongWing = x >= 0.0 && x <= 4.50 && z >= 0.0 && z <= 13.00;
       const inShortWing = x >= 4.50 && x <= 12.50 && z >= 7.50 && z <= 12.60;
-      const onPatio = x >= 4.50 && x <= 9.20 && z >= 3.70 && z <= 7.50;
+      const onPatio = x >= 4.50 && x <= 8.95 && z >= 3.15 && z <= 7.50;
       if (inLongWing || inShortWing || onPatio) return H.FLOOR_Y;
       const inShed = x >= 10.60 && x <= 13.40 && z >= -3.40 && z <= -0.20;
       if (inShed) return 0.145;

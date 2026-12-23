@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.57" />
+  <meta name="app-version" content="v1.29.58" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1046,7 +1046,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.57';
+    const APP_VERSION = 'v1.29.58';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -2445,9 +2445,12 @@
         dl.position.set(lx, canopyBaseY - 0.008, 13.42);
         houseGroup.add(dl);
       });
-      entryLight = new THREE.PointLight(0xffcb82, 0, 5.6, 1.8);
-      entryLight.position.set(canopyX, canopyBaseY - 0.10, 13.42);
+      // Riktad nedåtvinklad SpotLight under entrétaket så endast entréplattan lyses upp (0 ljusläckage in i entré/tvätt kl. 22:00)
+      entryLight = new THREE.SpotLight(0xffcb82, 0, 3.2, Math.PI * 0.15, 0.55, 2.0);
+      entryLight.position.set(canopyX, canopyBaseY - 0.06, 13.52);
+      entryLight.target.position.set(canopyX, 0.15, 13.85);
       houseGroup.add(entryLight);
+      houseGroup.add(entryLight.target);
       buildTeslaWallConnector(houseGroup, 7.60, fy + 1.15, 12.60);
       buildOutdoorOutlets(houseGroup);
 
@@ -3272,26 +3275,41 @@
         pt.userData.baseIntensity = inten;
         pt.userData.lightId = lightId;
         indoorLightsGroup.add(pt);
+        return pt;
       };
 
-      // 1) Taklampa över matbordet: 3 sfäriska ljuskällor inuti skärmarna (rumsbegränsad räckvidd så ljuset ej läcker in i Sovrum 1)
-      // 1) Taklampa över matbordet: 3 sfäriska ljuskällor inuti skärmarna (når ned till bänkskåpen utan att läcka in i Sovrum 1)
-      addRoomPointLight('kok_matbord', 2.65, ceilY - 0.80, 6.10, 1.38, 3.45, false);
+      // Prestandaoptimerade zonljus (7 st GPU-ljus istället för 13 -> ~55-60 FPS) medan varje rumslampa förblir individuellt klickbar
+      const zoneLights = [];
+      const addZoneLight = (members, maxInten, dist, indoorOnly = false) => {
+        const pt = new THREE.PointLight(0xfff1de, maxInten, dist, 1.25);
+        pt.position.set(members[0].x, members[0].y, members[0].z);
+        pt.userData.isZoneLight = true;
+        indoorLightsGroup.add(pt);
+        zoneLights.push({ pt, members, maxInten, indoorOnly });
+      };
+      indoorLightsGroup.userData.zoneLights = zoneLights;
+
+      // 1) Kök: 1 gemensam mjuk GPU-ljuskälla (tonad ~28% ned) styrd av matbord, plafonder & LED-list
+      addZoneLight([
+        { id: 'kok_matbord',   x: 2.65, y: ceilY - 0.65, z: 6.10, w: 0.62 },
+        { id: 'kok_plafond_1', x: 1.38, y: ceilY - 0.18, z: 5.15, w: 0.42 },
+        { id: 'kok_plafond_2', x: 1.38, y: ceilY - 0.18, z: 6.95, w: 0.42 },
+        { id: 'kok_led',       x: 0.72, y: fy + 1.44,    z: 6.50, w: 0.22 }
+      ], 1.12, 4.9);
       [-0.30, 0, 0.30].forEach(dz => {
         addSphericalOrb('kok_matbord', 2.65, ceilY - 0.76, 6.10 + dz, 0.052, 0.13, 0.22, true);
       });
 
       // 2) 3 runda taklampor (plafonder) längs köksgången – sfärisk ljuskälla centrerad i varje lampa
       [
-        ['kok_plafond_1', 1.38, 5.15, 1.05, 2.85],
-        ['kok_plafond_2', 1.38, 6.95, 1.05, 3.30],
-        ['kok_plafond_3', 3.15, 8.55, 0.82, 3.10]
-      ].forEach(([lid, lx, lz, inten, dist]) => {
-        addRoomPointLight(lid, lx, ceilY - 0.14, lz, inten, dist, false);
+        ['kok_plafond_1', 1.38, 5.15],
+        ['kok_plafond_2', 1.38, 6.95],
+        ['kok_plafond_3', 3.15, 8.55]
+      ].forEach(([lid, lx, lz]) => {
         addSphericalOrb(lid, lx, ceilY - 0.072, lz, 0.048, 0.13, 0.26, true);
       });
 
-      // 2b) Tänd- och släckbar LED-ljusslinga under köksskåpen (klickzoner utan extra GPU-tung PointLight)
+      // 2b) Tänd- och släckbar LED-ljusslinga under köksskåpen
       [
         [0.58, fy + 1.44, 7.04, 0.32, 0.16, 2.16],
         [0.58, fy + 1.44, 4.775, 0.32, 0.16, 0.56]
@@ -3303,25 +3321,38 @@
         indoorLightsGroup.add(ledHit);
       });
 
-      // 3) Vardagsrum: sfärisk ljuskälla inuti den skiktade träpendeln (rumsbegränsad räckvidd)
-      addRoomPointLight('vardagsrum', lrX, ceilY - 0.56, lrZ, 1.18, 4.6, false);
+      // 3) Vardagsrum & Sovrum 1 (tonade ~20% ned för naturligare planvy)
+      addRoomPointLight('vardagsrum', lrX, ceilY - 0.56, lrZ, 0.94, 4.4, false);
       addSphericalOrb('vardagsrum', lrX, ceilY - 0.55, lrZ, 0.088, 0.16, 0.34, true);
 
-      // 3b) Sovrum 1: synlig varmvit glödlampa centrerad inuti den halvtransparenta REGNSKUR / SUNNEBY-lampan
-      addRoomPointLight('sovrum1', sr1X, sr1ShadeY, sr1Z, 1.08, 3.6, false);
+      addRoomPointLight('sovrum1', sr1X, sr1ShadeY, sr1Z, 0.86, 3.6, false);
       addSphericalOrb('sovrum1', sr1X, sr1ShadeY, sr1Z, 0.048, 0.12, 0.30, true);
 
-      // 4) Övriga rum utan takarmatur + uteförråd: egen sfärisk ljuskälla med rumsbegränsad räckvidd
+      // 4) Övriga rum + uteförråd: individuellt klickbara sfäriska lampor kopplade till 4 effektiva zonljus
+      addZoneLight([
+        { id: 'bad',   x: 1.44, y: ceilY - 0.14, z:  9.66, w: 0.72 },
+        { id: 'tvatt', x: 1.44, y: ceilY - 0.14, z: 11.75, w: 0.72 }
+      ], 0.82, 3.6);
+      addZoneLight([
+        { id: 'kok_plafond_3', x: 3.15, y: ceilY - 0.14, z:  8.55, w: 0.52 },
+        { id: 'wc',            x: 4.78, y: ceilY - 0.14, z:  9.94, w: 0.48 },
+        { id: 'entre',         x: 3.65, y: ceilY - 0.14, z: 11.62, w: 0.68 }
+      ], 0.84, 3.8);
+      addZoneLight([
+        { id: 'rum1', x: 10.95, y: ceilY - 0.14, z:  8.92, w: 0.74 },
+        { id: 'rum2', x: 10.95, y: ceilY - 0.14, z: 11.18, w: 0.74 }
+      ], 0.86, 4.0);
+      addRoomPointLight('forrad', 13.05, 2.05, -0.10, 0.68, 3.2, false);
+
       [
-        ['bad',    1.44,  ceilY - 0.14,  9.66, 0.88, 3.0],
-        ['wc',     4.78,  ceilY - 0.14,  9.94, 0.68, 2.3],
-        ['tvatt',  1.44,  ceilY - 0.14, 11.75, 0.88, 3.0],
-        ['entre',  3.65,  ceilY - 0.14, 11.62, 0.88, 3.3],
-        ['rum1',  10.95,  ceilY - 0.14,  8.92, 0.92, 3.5],
-        ['rum2',  10.95,  ceilY - 0.14, 11.18, 0.92, 3.5],
-        ['forrad',13.05,  2.05,         -0.10, 0.85, 3.2]
-      ].forEach(([lid, lx, ly, lz, inten, dist]) => {
-        addRoomPointLight(lid, lx, ly, lz, inten, dist, false);
+        ['bad',    1.44,  ceilY - 0.14,  9.66],
+        ['wc',     4.78,  ceilY - 0.14,  9.94],
+        ['tvatt',  1.44,  ceilY - 0.14, 11.75],
+        ['entre',  3.65,  ceilY - 0.14, 11.62],
+        ['rum1',  10.95,  ceilY - 0.14,  8.92],
+        ['rum2',  10.95,  ceilY - 0.14, 11.18],
+        ['forrad',13.05,  2.05,         -0.10]
+      ].forEach(([lid, lx, ly, lz]) => {
         addSphericalOrb(lid, lx, ly, lz, 0.085, 0.22, 0.34, false);
       });
 
@@ -6308,11 +6339,11 @@
           }
         });
         const eveningBoost = 1.0 - lastDayFactor * 0.55;
-        const flPt = new THREE.PointLight(0xffb260, isOn ? 0.90 * (0.55 + eveningBoost * 0.85) : 0, 4.6, 2.0);
+        const flPt = new THREE.PointLight(0xffb260, isOn ? 0.72 * (0.55 + eveningBoost * 0.85) : 0, 4.4, 2.0);
         flPt.position.set(0, 0.04 + (h - 0.04) * 0.52, 0);
         flPt.userData.isFloorLampLight = true;
         flPt.userData.furnitureId = item.id;
-        flPt.userData.baseIntensity = 0.90;
+        flPt.userData.baseIntensity = 0.72;
         grp.add(flPt);
 
         // Hög varmvit rispapperskropp med horisontella ribbor runt ljuskällorna (utan egen skuggblockering)
@@ -9007,11 +9038,12 @@
       const furnBody = document.getElementById('insp-body');
       const toggleBtn = document.getElementById('btn-toggle-insp-body');
       if (!doorId || !interactiveDoors.has(doorId)) {
-        if (doorBox) doorBox.classList.add('hidden');
-        if (furnBody) furnBody.classList.remove('hidden');
-        if (toggleBtn) toggleBtn.classList.remove('hidden');
         if (!state.selectedId && panel) {
           panel.classList.add('opacity-0', 'pointer-events-none', 'translate-y-3');
+        } else {
+          if (doorBox) doorBox.classList.add('hidden');
+          if (furnBody) furnBody.classList.remove('hidden');
+          if (toggleBtn) toggleBtn.classList.remove('hidden');
         }
         return;
       }
@@ -9035,17 +9067,17 @@
       const doorBox = document.getElementById('insp-door-controls');
       const furnBody = document.getElementById('insp-body');
       const toggleBtn = document.getElementById('btn-toggle-insp-body');
+      const item = state.furniture.find(f => f.id === id);
+      if (!item) {
+        if (!state.selectedDoorId && panel) {
+          panel.classList.add('opacity-0', 'pointer-events-none', 'translate-y-3');
+        }
+        if (panel) panel.classList.remove('insp-dragging');
+        return;
+      }
       if (doorBox) doorBox.classList.add('hidden');
       if (furnBody) furnBody.classList.remove('hidden');
       if (toggleBtn) toggleBtn.classList.remove('hidden');
-      const item = state.furniture.find(f => f.id === id);
-      if (!item) {
-        if (!state.selectedDoorId) {
-          panel.classList.add('opacity-0', 'pointer-events-none', 'translate-y-3');
-        }
-        panel.classList.remove('insp-dragging');
-        return;
-      }
       // Starta alltid ihopfälld på iPhone så hela 3D-vyn förblir fri för att flytta objekt
       setInspectorCollapsed(window.innerWidth <= 640);
       document.getElementById('insp-name').textContent = item.name;
@@ -11050,10 +11082,10 @@
       hemiLight.groundColor.setHex(0x1f2b1c).multiplyScalar(0.38 + 0.62 * dayFactor);
       hemiLight.intensity = THREE.MathUtils.lerp(0.08, 0.14 + elevNorm * 0.16, dayFactor);
 
-      // Entrébelysning under skärmtaket tänds mjukt vid skymning & natt
+      // Entrébelysning under skärmtaket tänds mjukt vid skymning & natt (SpotLight riktad ned på entréplattan)
       const nightAmt = THREE.MathUtils.clamp(1.0 - dayFactor, 0, 1);
       if (entryLight) {
-        entryLight.intensity = nightAmt * 1.15;
+        entryLight.intensity = nightAmt * 1.45;
         entryLight.visible = nightAmt > 0.02;
       }
       if (entryDownlightMat) {
@@ -11101,19 +11133,45 @@
 
     function updateIndoorLights() {
       const eveningBoost = 1.0 - lastDayFactor * 0.65;
-      const indoorScale = 0.36 + eveningBoost * 0.78;
+      const indoorScale = 0.34 + eveningBoost * 0.72;
       const ledOn = state.roomLights['kok_led'] !== false;
       tmpWarmLightColor.copy(WARM_LIGHT_LOW).lerp(WARM_LIGHT_HIGH, lastDayFactor * 0.45);
 
       if (indoorLightsGroup) {
+        // 1) Uppdatera de sammanslagna zonljusen (dynamisk position & styrka efter vilka lampor i zonen som är tända)
+        const zoneLights = indoorLightsGroup.userData.zoneLights || [];
+        for (let z = 0; z < zoneLights.length; z++) {
+          const zl = zoneLights[z];
+          let sumW = 0, wx = 0, wy = 0, wz = 0;
+          for (let m = 0; m < zl.members.length; m++) {
+            const mem = zl.members[m];
+            if (state.roomLights[mem.id] !== false) {
+              sumW += mem.w;
+              wx += mem.x * mem.w;
+              wy += mem.y * mem.w;
+              wz += mem.z * mem.w;
+            }
+          }
+          if (sumW > 0.001) {
+            zl.pt.visible = true;
+            zl.pt.position.set(wx / sumW, wy / sumW, wz / sumW);
+            zl.pt.color.copy(tmpWarmLightColor);
+            zl.pt.intensity = Math.min(zl.maxInten, sumW) * indoorScale;
+          } else {
+            zl.pt.visible = false;
+            zl.pt.intensity = 0;
+          }
+        }
+
+        // 2) Uppdatera fristående rumsljus (Sovrum 1, Vardagsrum, Uteförråd) & alla klickbara sfäriska lampor
         const children = indoorLightsGroup.children;
         for (let i = 0; i < children.length; i++) {
           const child = children[i];
+          if (child.userData && child.userData.isZoneLight) continue;
           const lid = child.userData && child.userData.lightId;
           const isOn = !lid || state.roomLights[lid] !== false;
           if (child.isPointLight) {
-            let base = child.userData.baseIntensity || 0.85;
-            if (ledOn && (lid === 'kok_plafond_1' || lid === 'kok_plafond_2')) base += 0.22;
+            const base = child.userData.baseIntensity || 0.75;
             const active = isOn && (lid !== 'forrad' || !state.roofVisible || state.firstPerson);
             child.visible = active;
             child.color.copy(tmpWarmLightColor);

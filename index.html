@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.30.5" />
+  <meta name="app-version" content="v1.30.6" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -476,6 +476,21 @@
     #ts-svg-trunk.open {
       transform: rotate(-42deg) translate(4px, -6px);
     }
+    /* Projicerad YouTube / YouTube Music-app direkt över 3D-skärmen i kupén (Alternativ B) */
+    #tesla-app-overlay {
+      position: fixed;
+      z-index: 35;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0b0d11;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(15, 18, 24, 0.95);
+      display: flex;
+      flex-direction: column;
+      transition: opacity 0.16s ease;
+    }
+    #tesla-app-overlay.hidden {
+      display: none;
+    }
   </style>
 </head>
 <body>
@@ -622,6 +637,33 @@
   <div id="tesla-sit-hud" class="hidden fixed fp-hint-pos z-30 glass rounded-2xl px-2.5 py-1.5 flex items-center justify-center gap-2 text-xs font-medium text-[#1c2421] shadow-lg">
     <button id="btn-tesla-invert-toggle" title="Växla inverterad horisontell kamera i Teslan" class="pill-btn px-2.5 py-1 rounded-xl bg-black/5 hover:bg-black/10 text-[11px] font-medium text-[#3b4742] whitespace-nowrap">Kamera: Inverterad</button>
     <button id="btn-tesla-exit" class="pill-btn px-3 py-1 rounded-xl bg-[#2f3e36] text-white text-[11px] font-semibold whitespace-nowrap">Kliv ur</button>
+  </div>
+
+  <!-- Projicerad helskärmsapp (YouTube / YouTube Music) direkt över 16"-skärmen i kupén -->
+  <div id="tesla-app-overlay" class="hidden text-white select-none">
+    <!-- Toppbar med tillbakapil, appnamn, länkfält & kryssknapp -->
+    <div class="px-2 py-1.5 bg-[#121418] border-b border-white/10 flex items-center gap-1.5 shrink-0">
+      <button id="btn-tapp-back" title="Tillbaka till hemskärmen" class="pill-btn px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white flex items-center gap-1 shrink-0">
+        <span>←</span><span class="hidden sm:inline">Hem</span>
+      </button>
+      <div id="tapp-title" class="flex items-center gap-1.5 text-[11px] font-bold tracking-tight shrink-0 px-1">
+        <span class="inline-flex w-4 h-4 rounded bg-red-600 items-center justify-center text-[9px]">▶</span>
+        <span>YouTube</span>
+      </div>
+      <form id="tapp-url-form" class="flex-1 min-w-0 flex items-center gap-1">
+        <input id="tapp-url-input" type="text" placeholder="Klistra in YouTube / Music-länk..." class="w-full min-w-0 px-2 py-1 rounded-lg bg-black/60 border border-white/15 text-[10px] text-white outline-none focus:border-red-500" />
+        <button type="submit" class="pill-btn px-2 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-[10px] font-semibold shrink-0">Spela</button>
+      </form>
+      <button id="btn-tapp-close" title="Stäng app" class="pill-btn w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center justify-center shrink-0">✕</button>
+    </div>
+
+    <!-- Snabbval (anpassas efter YouTube vs YouTube Music) -->
+    <div id="tapp-presets" class="px-2 py-1 bg-[#181a1f] border-b border-white/5 flex items-center gap-1 overflow-x-auto shrink-0"></div>
+
+    <!-- Inbäddad spelare i full skärmbredd -->
+    <div class="relative flex-1 bg-black min-h-0">
+      <iframe id="tapp-iframe" class="w-full h-full border-0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+    </div>
   </div>
 
   <!-- Närbild på Tesla 16"-infotainmentskärm (Juniper) – styr Frunk, Trunk & YouTube här -->
@@ -1293,7 +1335,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.30.5';
+    const APP_VERSION = 'v1.30.6';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1606,6 +1648,9 @@
       draggingCar: false,
       lastOverlayYaw: null,
       hotspots: { frunk: null, trunk: null },
+      appOpen: false,
+      appMode: 'youtube',
+      screenFaceMesh: null,
       screenOpen: false,
       screenTab: 'car',
       ytVideoId: 'jfKfPfyJRdk'
@@ -4759,6 +4804,7 @@
       const face = new THREE.Mesh(new THREE.PlaneGeometry(0.376, 0.236), faceMat);
       face.rotation.y = -Math.PI / 2;
       face.position.set(-0.006, 0, 0);
+      face.userData.isTeslaScreenFace = true;
 
       // Live 3D-rendering av tesla.glb direkt ovanpå tesla_screen.png (360° roterbar)
       const miniTex = ensureTeslaMiniScreen();
@@ -9492,6 +9538,8 @@
       teslaSeatState.carAutoReturning = false;
       teslaSeatState.draggingCar = false;
       teslaSeatState.lastOverlayYaw = null;
+      teslaSeatState.screenFaceMesh = null;
+      closeTeslaAppOverlay();
       fpState.keys = {};
 
       camera.fov = 58;
@@ -9511,9 +9559,11 @@
 
     function exitTeslaSeat() {
       if (!teslaSeatState.active) return;
+      closeTeslaAppOverlay();
       closeTeslaScreenModal();
       teslaSeatState.active = false;
       teslaSeatState.carId = null;
+      teslaSeatState.screenFaceMesh = null;
       fpState.keys = {};
 
       camera.fov = 44;
@@ -9664,6 +9714,135 @@
       }
     }
 
+    const TESLA_APP_PRESETS = {
+      youtube: [
+        { label: 'Lofi Girl', id: 'jfKfPfyJRdk' },
+        { label: '4K Stockholm Drive', id: 'f4Y9r8h9X8M' },
+        { label: 'Synthwave Live', id: '4xDzrJKXOOY' },
+        { label: 'Chill Piano', id: '4Tr0otuiQuU' }
+      ],
+      ytmusic: [
+        { label: '🎵 Lofi Beats', id: 'jfKfPfyJRdk' },
+        { label: '🎵 Synthwave Radio', id: '4xDzrJKXOOY' },
+        { label: '🎵 Coffee Jazz', id: 'Dx5qFachd3A' },
+        { label: '🎵 Acoustic Chill', id: '2gliGzb2_1I' }
+      ]
+    };
+
+    function findActiveTeslaScreenFace() {
+      if (teslaSeatState.screenFaceMesh && teslaSeatState.screenFaceMesh.parent) {
+        return teslaSeatState.screenFaceMesh;
+      }
+      const grp = teslaSeatState.carId ? furnitureMeshes.get(teslaSeatState.carId) : null;
+      if (!grp) return null;
+      let found = null;
+      grp.traverse(ch => {
+        if (!found && ch.isMesh && ch.userData && ch.userData.isTeslaScreenFace) {
+          found = ch;
+        }
+      });
+      teslaSeatState.screenFaceMesh = found;
+      return found;
+    }
+
+    function loadTeslaAppVideo(idOrUrl) {
+      const vid = extractYouTubeId(idOrUrl) || 'jfKfPfyJRdk';
+      teslaSeatState.ytVideoId = vid;
+      const iframe = document.getElementById('tapp-iframe');
+      if (iframe) {
+        iframe.src = `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0&playsinline=1`;
+      }
+    }
+
+    function openTeslaAppOverlay(mode = 'youtube') {
+      if (!teslaSeatState.active) return;
+      teslaSeatState.appOpen = true;
+      teslaSeatState.appMode = mode === 'ytmusic' ? 'ytmusic' : 'youtube';
+
+      const overlay = document.getElementById('tesla-app-overlay');
+      const titleEl = document.getElementById('tapp-title');
+      const presetsEl = document.getElementById('tapp-presets');
+      const isMusic = teslaSeatState.appMode === 'ytmusic';
+
+      if (titleEl) {
+        titleEl.innerHTML = isMusic
+          ? '<span class="inline-flex w-4 h-4 rounded-full bg-red-600 items-center justify-center text-[9px] ring-1 ring-white/40">▶</span><span>YT Music</span>'
+          : '<span class="inline-flex w-4 h-4 rounded bg-red-600 items-center justify-center text-[9px]">▶</span><span>YouTube</span>';
+      }
+
+      const list = TESLA_APP_PRESETS[teslaSeatState.appMode] || TESLA_APP_PRESETS.youtube;
+      if (presetsEl) {
+        presetsEl.innerHTML = '';
+        list.forEach(p => {
+          const btn = document.createElement('button');
+          btn.className = 'pill-btn px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-[10px] font-medium text-white/90 whitespace-nowrap shrink-0';
+          btn.textContent = p.label;
+          btn.onclick = () => loadTeslaAppVideo(p.id);
+          presetsEl.appendChild(btn);
+        });
+      }
+
+      if (overlay) overlay.classList.remove('hidden');
+      loadTeslaAppVideo(list[0].id);
+      updateTeslaAppOverlay();
+    }
+
+    function closeTeslaAppOverlay() {
+      teslaSeatState.appOpen = false;
+      const overlay = document.getElementById('tesla-app-overlay');
+      if (overlay) overlay.classList.add('hidden');
+      const iframe = document.getElementById('tapp-iframe');
+      if (iframe) iframe.src = '';
+    }
+
+    const _tappCorners = [
+      new THREE.Vector3(-0.188,  0.118, 0),
+      new THREE.Vector3( 0.188,  0.118, 0),
+      new THREE.Vector3( 0.188, -0.118, 0),
+      new THREE.Vector3(-0.188, -0.118, 0)
+    ];
+    const _tappProj = new THREE.Vector3();
+
+    function updateTeslaAppOverlay() {
+      if (!teslaSeatState.active || !teslaSeatState.appOpen || !camera) return;
+      const overlay = document.getElementById('tesla-app-overlay');
+      const face = findActiveTeslaScreenFace();
+      if (!overlay || !face) return;
+
+      face.updateWorldMatrix(true, false);
+      const wrap = document.getElementById('canvas-wrap');
+      const vw = (wrap && wrap.clientWidth) || window.innerWidth;
+      const vh = (wrap && wrap.clientHeight) || window.innerHeight;
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      let anyBehind = false;
+      for (let i = 0; i < 4; i++) {
+        _tappProj.copy(_tappCorners[i]).applyMatrix4(face.matrixWorld).project(camera);
+        if (_tappProj.z > 1) anyBehind = true;
+        const sx = (_tappProj.x * 0.5 + 0.5) * vw;
+        const sy = (-_tappProj.y * 0.5 + 0.5) * vh;
+        if (sx < minX) minX = sx;
+        if (sx > maxX) maxX = sx;
+        if (sy < minY) minY = sy;
+        if (sy > maxY) maxY = sy;
+      }
+
+      const w = maxX - minX;
+      const h = maxY - minY;
+      if (anyBehind || w < 80 || h < 50 || maxX < 0 || minX > vw || maxY < 0 || minY > vh) {
+        overlay.style.opacity = '0';
+        overlay.style.pointerEvents = 'none';
+        return;
+      }
+
+      overlay.style.opacity = '1';
+      overlay.style.pointerEvents = 'auto';
+      overlay.style.left = `${Math.round(minX)}px`;
+      overlay.style.top = `${Math.round(minY)}px`;
+      overlay.style.width = `${Math.round(w)}px`;
+      overlay.style.height = `${Math.round(h)}px`;
+    }
+
     function toggleTeslaScreenPart(partKey) {
       const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
       if (!car) return;
@@ -9681,7 +9860,19 @@
       const u = uv.u;
       const y = 1 - uv.v; // 0 = överkant, 1 = underkant
 
-      // Dynamiska, generösa tryckytor som alltid följer Open/Close Frunk & Open/Close Trunk vid rotation
+      // 1) Dock-ikoner längst ned på tesla_screen.png: YouTube & YouTube Music
+      if (y >= 0.855 && y <= 0.985) {
+        if (u >= 0.442 && u <= 0.500) {
+          openTeslaAppOverlay('youtube');
+          return;
+        }
+        if (u >= 0.545 && u <= 0.605) {
+          openTeslaAppOverlay('ytmusic');
+          return;
+        }
+      }
+
+      // 2) Dynamiska, generösa tryckytor som alltid följer Open/Close Frunk & Open/Close Trunk vid rotation
       const fSpot = teslaSeatState.hotspots.frunk || { u: 0.36, y: 0.33 };
       const tSpot = teslaSeatState.hotspots.trunk || { u: 0.66, y: 0.30 };
       const hitFrunk = Math.abs(u - fSpot.u) <= 0.11 && Math.abs(y - fSpot.y) <= 0.11;
@@ -11803,6 +11994,24 @@
       }
       const btnTsClose = document.getElementById('btn-ts-close');
       if (btnTsClose) btnTsClose.onclick = closeTeslaScreenModal;
+      const btnTappBack = document.getElementById('btn-tapp-back');
+      if (btnTappBack) btnTappBack.onclick = closeTeslaAppOverlay;
+      const btnTappClose = document.getElementById('btn-tapp-close');
+      if (btnTappClose) btnTappClose.onclick = closeTeslaAppOverlay;
+      const tappForm = document.getElementById('tapp-url-form');
+      if (tappForm) {
+        tappForm.onsubmit = (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('tapp-url-input');
+          const vid = extractYouTubeId(inp && inp.value);
+          if (vid) {
+            loadTeslaAppVideo(vid);
+            if (inp) inp.value = '';
+          } else {
+            showToast('Klistra in en giltig YouTube- eller YT Music-länk', 2200);
+          }
+        };
+      }
       const tsModalEl = document.getElementById('tesla-screen-modal');
       if (tsModalEl) {
         tsModalEl.onclick = (e) => {
@@ -12203,7 +12412,8 @@
         if (teslaSeatState.active && !inInput) {
           if (key === 'escape') {
             e.preventDefault();
-            if (teslaSeatState.screenOpen) closeTeslaScreenModal();
+            if (teslaSeatState.appOpen) closeTeslaAppOverlay();
+            else if (teslaSeatState.screenOpen) closeTeslaScreenModal();
             else exitTeslaSeat();
             return;
           }
@@ -12592,6 +12802,7 @@
       if (teslaSeatState.active) {
         updateTeslaSeatCamera(dt);
         updateTeslaMiniScreen(dt);
+        updateTeslaAppOverlay();
       } else if (state.firstPerson) {
         updateFirstPerson(dt);
       } else {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.30.3" />
+  <meta name="app-version" content="v1.30.4" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1293,7 +1293,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.30.3';
+    const APP_VERSION = 'v1.30.4';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1596,10 +1596,13 @@
       pitch: -0.14,
       targetYaw: 0.26,
       targetPitch: -0.14,
-      carYaw: -0.82,
-      carTargetYaw: -0.82,
-      carPitch: 0.15,
-      carTargetPitch: 0.15,
+      carYaw: -0.75,
+      carTargetYaw: -0.75,
+      carDefaultYaw: -0.75,
+      carPitch: 0.085,
+      carTargetPitch: 0.085,
+      carLastInteractTime: 0,
+      carAutoReturning: false,
       draggingCar: false,
       lastOverlayYaw: null,
       hotspots: { frunk: null, trunk: null },
@@ -4369,31 +4372,32 @@
         teslaMiniScene = new THREE.Scene();
         if (scene && scene.environment) teslaMiniScene.environment = scene.environment;
 
-        // Balanserad studiobelysning så pärlemorlacken får skarpa konturer utan att bli överexponerad
-        const hemi = new THREE.HemisphereLight(0xf0f4f8, 0x858d96, 0.56);
+        // Kontrastrik studiobelysning (+15% kontrast med djupare skuggning längs karossens linjer)
+        const hemi = new THREE.HemisphereLight(0xf6f8fb, 0x363c44, 0.34);
         teslaMiniScene.add(hemi);
-        const key = new THREE.DirectionalLight(0xffffff, 0.66);
-        key.position.set(6, 10, -5);
+        const key = new THREE.DirectionalLight(0xffffff, 0.96);
+        key.position.set(5, 11, -4);
         teslaMiniScene.add(key);
-        const fill = new THREE.DirectionalLight(0xd8e2ee, 0.28);
-        fill.position.set(-6, 4, 7);
+        const fill = new THREE.DirectionalLight(0xd0dae6, 0.16);
+        fill.position.set(-6, 3.5, 7);
         teslaMiniScene.add(fill);
-        const rim = new THREE.DirectionalLight(0xffffff, 0.20);
+        const rim = new THREE.DirectionalLight(0xffffff, 0.26);
         rim.position.set(-4, 7, -6);
         teslaMiniScene.add(rim);
 
-        // Mjuk oval studiokontaktskugga under bilen (enligt referensbilden)
+        // Djupare, tight studiokontaktskugga under hjulen och chassit (matchar referensbilden)
         const shTex = createTexture((ctx, s) => {
           ctx.clearRect(0, 0, s, s);
-          const g = ctx.createRadialGradient(s / 2, s / 2, s * 0.12, s / 2, s / 2, s * 0.49);
-          g.addColorStop(0.0, 'rgba(18, 24, 32, 0.42)');
-          g.addColorStop(0.55, 'rgba(18, 24, 32, 0.18)');
-          g.addColorStop(1.0, 'rgba(18, 24, 32, 0.0)');
+          const g = ctx.createRadialGradient(s / 2, s / 2, s * 0.10, s / 2, s / 2, s * 0.49);
+          g.addColorStop(0.0, 'rgba(8, 10, 14, 0.78)');
+          g.addColorStop(0.42, 'rgba(10, 13, 18, 0.46)');
+          g.addColorStop(0.74, 'rgba(14, 18, 24, 0.14)');
+          g.addColorStop(1.0, 'rgba(14, 18, 24, 0.0)');
           ctx.fillStyle = g;
           ctx.fillRect(0, 0, s, s);
         }, 128, 1, 1, false);
         const shPlane = new THREE.Mesh(
-          new THREE.PlaneGeometry(5.1, 2.35),
+          new THREE.PlaneGeometry(4.95, 2.25),
           new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false })
         );
         shPlane.rotation.x = -Math.PI / 2;
@@ -4414,6 +4418,31 @@
       if (teslaGlbStatus === 'loaded' && teslaGlbTemplate && !teslaMiniBuiltGlb) {
         while (teslaMiniCarHolder.children.length > 0) teslaMiniCarHolder.remove(teslaMiniCarHolder.children[0]);
         const clone = teslaGlbTemplate.clone(true);
+        // 88% mörktonat studioglas enbart på 3D-klonen på skärmen (påverkar inte den riktiga bilen)
+        const miniDarkGlassMat = new THREE.MeshPhysicalMaterial({
+          color: 0x040609,
+          transparent: true,
+          opacity: 0.88,
+          roughness: 0.05,
+          metalness: 0.28,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.03,
+          envMapIntensity: 0.62,
+          depthWrite: false
+        });
+        const glassNameRe = /glass|window|windshield|windscreen|sunroof|pano|roof.?glass/i;
+        clone.traverse(ch => {
+          if (!ch.isMesh || !ch.material) return;
+          const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+          const updated = mats.map(m => {
+            if (!m) return m;
+            const nm = `${ch.name || ''} ${m.name || ''}`;
+            const isGlass = (m.transparent || (typeof m.opacity === 'number' && m.opacity < 0.95) || glassNameRe.test(nm))
+              && !/headlight|taillight|lamp|light|lens|mirror|screen/i.test(nm);
+            return isGlass ? miniDarkGlassMat : m;
+          });
+          ch.material = Array.isArray(ch.material) ? updated : updated[0];
+        });
         teslaMiniCarHolder.add(clone);
         setupTeslaDoorPivots(clone, teslaMiniCarHolder, car);
         teslaMiniBuiltGlb = true;
@@ -4443,10 +4472,31 @@
         teslaMiniScene.environment = scene.environment;
       }
 
+      // Återgå mjukt till ursprungsläget efter 3 sekunders inaktivitet
+      if (!teslaSeatState.draggingCar && teslaSeatState.carLastInteractTime > 0) {
+        const idleMs = performance.now() - teslaSeatState.carLastInteractTime;
+        if (idleMs >= 3000) {
+          const defYaw = teslaSeatState.carDefaultYaw;
+          const diff = Math.atan2(
+            Math.sin(defYaw - teslaSeatState.carYaw),
+            Math.cos(defYaw - teslaSeatState.carYaw)
+          );
+          teslaSeatState.carTargetYaw = teslaSeatState.carYaw + diff;
+          teslaSeatState.carAutoReturning = true;
+          if (Math.abs(diff) < 0.002) {
+            teslaSeatState.carYaw = defYaw;
+            teslaSeatState.carTargetYaw = defYaw;
+            teslaSeatState.carLastInteractTime = 0;
+            teslaSeatState.carAutoReturning = false;
+          }
+        }
+      }
+
       // Mjuk, dämpad 360°-rotation runt Y-axeln (låst i höjdled så illusionen alltid håller)
-      const damp = 1 - Math.exp(-10.5 * dt);
+      const dampRate = teslaSeatState.carAutoReturning ? 4.2 : 10.5;
+      const damp = 1 - Math.exp(-dampRate * dt);
       teslaSeatState.carYaw += (teslaSeatState.carTargetYaw - teslaSeatState.carYaw) * damp;
-      teslaSeatState.carPitch = 0.15;
+      teslaSeatState.carPitch = 0.085;
 
       // Synka Frunk, Trunk & dörrar i realtid med din riktiga 3D-Tesla
       const parts = teslaMiniCarHolder && teslaMiniCarHolder.userData && teslaMiniCarHolder.userData.teslaParts;
@@ -4465,9 +4515,9 @@
         });
       }
 
-      // Placera minikameran (~6% mindre bil, snyggt centrerad ovanför nedre widget-raden)
-      const dist = 9.0;
-      const targetY = 0.34;
+      // Placera minikameran (~8% mindre bil, några grader lägre vinkel som i referensbilden)
+      const dist = 9.8;
+      const targetY = 0.30;
       const cosP = Math.cos(teslaSeatState.carPitch);
       teslaMiniCamera.position.set(
         dist * cosP * Math.cos(teslaSeatState.carYaw),
@@ -4544,11 +4594,11 @@
       // 1) Open / Close Frunk med tunn vertikal peklinje från motorhuven
       const fx = THREE.MathUtils.clamp(pFrunk.u * W, W * 0.14, W * 0.82);
       const fyAnchor = THREE.MathUtils.clamp(pFrunk.y * Hc, Hc * 0.24, Hc * 0.64);
-      const fyTop = Math.max(minTopY, fyAnchor - 122);
+      const fyTop = Math.max(minTopY, fyAnchor - 126);
       const frunkTextLeft = fx > W * 0.72;
 
-      ctx.strokeStyle = 'rgba(110, 118, 128, 0.55)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(110, 118, 128, 0.50)';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(fx, fyTop);
       ctx.lineTo(fx, fyAnchor);
@@ -4557,43 +4607,43 @@
       ctx.textAlign = frunkTextLeft ? 'right' : 'left';
       const fTextX = frunkTextLeft ? fx - 10 : fx + 10;
       ctx.fillStyle = '#6b7280';
-      ctx.font = '500 21px Inter, -apple-system, sans-serif';
-      ctx.fillText(frunkOpen ? 'Close' : 'Open', fTextX, fyTop + 18);
+      ctx.font = '500 18px Inter, -apple-system, sans-serif';
+      ctx.fillText(frunkOpen ? 'Close' : 'Open', fTextX, fyTop + 16);
       ctx.fillStyle = '#111827';
-      ctx.font = '700 22px Inter, -apple-system, sans-serif';
-      ctx.fillText('Frunk', fTextX, fyTop + 44);
+      ctx.font = '700 19px Inter, -apple-system, sans-serif';
+      ctx.fillText('Frunk', fTextX, fyTop + 39);
       teslaSeatState.hotspots.frunk = {
         u: (frunkTextLeft ? fx - 38 : fx + 38) / W,
-        y: (fyTop + 28) / Hc
+        y: (fyTop + 26) / Hc
       };
 
       // 2) Hänglås-ikon (upplåst) med tunn peklinje från takets mittpunkt
       const lx = THREE.MathUtils.clamp(pLock.u * W, W * 0.16, W * 0.84);
       const lyAnchor = THREE.MathUtils.clamp(pLock.y * Hc, Hc * 0.20, Hc * 0.54);
-      const lyTop = Math.max(minTopY + 12, lyAnchor - 56);
+      const lyTop = Math.max(minTopY + 12, lyAnchor - 54);
 
-      ctx.strokeStyle = 'rgba(110, 118, 128, 0.48)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(110, 118, 128, 0.45)';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(lx, lyTop);
       ctx.lineTo(lx, lyAnchor);
       ctx.stroke();
       ctx.fillStyle = '#1f2937';
-      ctx.fillRect(lx - 8, lyTop - 22, 16, 13);
+      ctx.fillRect(lx - 7, lyTop - 20, 14, 12);
       ctx.strokeStyle = '#1f2937';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(lx - 4, lyTop - 23, 5.5, Math.PI, 0, false);
+      ctx.arc(lx - 3.5, lyTop - 21, 5, Math.PI, 0, false);
       ctx.stroke();
 
       // 3) Open / Close Trunk med tunn vertikal peklinje från bagageluckan
       const tx = THREE.MathUtils.clamp(pTrunk.u * W, W * 0.14, W * 0.82);
       const tyAnchor = THREE.MathUtils.clamp(pTrunk.y * Hc, Hc * 0.22, Hc * 0.60);
-      const tyTop = Math.max(minTopY, tyAnchor - 104);
+      const tyTop = Math.max(minTopY, tyAnchor - 108);
       const trunkTextLeft = tx > W * 0.74;
 
-      ctx.strokeStyle = 'rgba(110, 118, 128, 0.55)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(110, 118, 128, 0.50)';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(tx, tyTop);
       ctx.lineTo(tx, tyAnchor);
@@ -4602,15 +4652,15 @@
       ctx.textAlign = trunkTextLeft ? 'right' : 'left';
       const tTextX = trunkTextLeft ? tx - 10 : tx + 10;
       ctx.fillStyle = '#6b7280';
-      ctx.font = '500 21px Inter, -apple-system, sans-serif';
-      ctx.fillText(trunkOpen ? 'Close' : 'Open', tTextX, tyTop + 18);
+      ctx.font = '500 18px Inter, -apple-system, sans-serif';
+      ctx.fillText(trunkOpen ? 'Close' : 'Open', tTextX, tyTop + 16);
       ctx.fillStyle = '#111827';
-      ctx.font = '700 22px Inter, -apple-system, sans-serif';
-      ctx.fillText('Trunk', tTextX, tyTop + 44);
+      ctx.font = '700 19px Inter, -apple-system, sans-serif';
+      ctx.fillText('Trunk', tTextX, tyTop + 39);
       ctx.textAlign = 'left';
       teslaSeatState.hotspots.trunk = {
         u: (trunkTextLeft ? tx - 38 : tx + 38) / W,
-        y: (tyTop + 28) / Hc
+        y: (tyTop + 26) / Hc
       };
 
       // 4) Blixtsymbol för laddporten (vänster bakskärm) – följer bilens rotation
@@ -4697,7 +4747,7 @@
 
       // Live 3D-rendering av tesla.glb direkt ovanpå tesla_screen.png (360° roterbar)
       const miniTex = ensureTeslaMiniScreen();
-      const miniMat = new THREE.MeshBasicMaterial({ map: miniTex, color: 0xeaecef, transparent: true, depthWrite: false, toneMapped: false });
+      const miniMat = new THREE.MeshBasicMaterial({ map: miniTex, color: 0xf4f6f8, transparent: true, depthWrite: false, toneMapped: false });
       const miniFace = new THREE.Mesh(new THREE.PlaneGeometry(0.376, 0.236), miniMat);
       miniFace.rotation.y = -Math.PI / 2;
       miniFace.position.set(-0.0068, 0, 0);
@@ -9419,10 +9469,12 @@
       teslaSeatState.pitch = -0.14;
       teslaSeatState.targetYaw = 0.26;
       teslaSeatState.targetPitch = -0.14;
-      teslaSeatState.carYaw = -0.82;
-      teslaSeatState.carTargetYaw = -0.82;
-      teslaSeatState.carPitch = 0.15;
-      teslaSeatState.carTargetPitch = 0.15;
+      teslaSeatState.carYaw = teslaSeatState.carDefaultYaw;
+      teslaSeatState.carTargetYaw = teslaSeatState.carDefaultYaw;
+      teslaSeatState.carPitch = 0.085;
+      teslaSeatState.carTargetPitch = 0.085;
+      teslaSeatState.carLastInteractTime = 0;
+      teslaSeatState.carAutoReturning = false;
       teslaSeatState.draggingCar = false;
       teslaSeatState.lastOverlayYaw = null;
       fpState.keys = {};
@@ -9767,6 +9819,8 @@
             const y = 1 - teslaSeatState.lastScreenUv.v;
             if (u >= 0.06 && u <= 0.94 && y >= 0.10 && y <= 0.86) {
               teslaSeatState.draggingCar = true;
+              teslaSeatState.carAutoReturning = false;
+              teslaSeatState.carLastInteractTime = performance.now();
               isOrbiting = false;
               return;
             }
@@ -9844,6 +9898,8 @@
           lastX = e.clientX; lastY = e.clientY;
           if (teslaSeatState.draggingCar) {
             teslaSeatState.carTargetYaw += dx * 0.0095;
+            teslaSeatState.carAutoReturning = false;
+            teslaSeatState.carLastInteractTime = performance.now();
           } else if (isOrbiting) {
             const hDir = state.invertTeslaLook ? 1 : -1;
             teslaSeatState.targetYaw = THREE.MathUtils.clamp(teslaSeatState.targetYaw + dx * 0.0022 * hDir, -1.35, 1.35);
@@ -9989,6 +10045,9 @@
 
         const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
         if (teslaSeatState.active) {
+          if (teslaSeatState.draggingCar) {
+            teslaSeatState.carLastInteractTime = performance.now();
+          }
           teslaSeatState.draggingCar = false;
           if (moved < 8 && activeTouches.size === 0 && pickTeslaScreen(e.clientX, e.clientY)) {
             onTeslaScreenClick();

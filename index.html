@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.42" />
+  <meta name="app-version" content="v1.29.43" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1046,7 +1046,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.42';
+    const APP_VERSION = 'v1.29.43';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -2321,8 +2321,8 @@
       doorsGroup = new THREE.Group();
 
       // 1) Betongplatta (L-formad grund inkl. förlängt entréhörn)
+      // 1) Betongplatta (L-formad grund exakt enligt 4500 mm + 8000 mm)
       houseGroup.add(makeBox(4.50, H.FLOOR_Y, 13.00, MATS.foundation, 2.25, 0, 6.50));
-      houseGroup.add(makeBox(0.25, H.FLOOR_Y, 0.40, MATS.foundation, 4.625, 0, 12.80));
       houseGroup.add(makeBox(8.00, H.FLOOR_Y, 5.10, MATS.foundation, 8.50, 0, 10.05));
 
       // 2) Invändiga golv: Enhetlig vitlaserad 3-stavs Ekparkett i ett sammanhängande L-stycke + Klinker CLAY i våtutrymmen/entré
@@ -2352,9 +2352,9 @@
       // 20x20 cm varm beige klinker i WC/Dusch, Tvätt, Lilla WC & Entré (slutar vid klinkergränsen strax innan Lilla WC)
       addFloor(2.30, 2.22, 1.461, 9.66, MATS.clay);    // WC / Dusch
       addFloor(2.30, 1.92, 1.461, 11.729, MATS.clay);  // Tvätt
-      addFloor(1.65, 1.07, 4.755, 9.935, MATS.clay);   // Lilla WC
-      addFloor(1.83, 2.22, 3.525, 11.579, MATS.clay);  // Entré huvuddel (Z: 10.47..12.69)
-      addFloor(1.65, 1.82, 4.755, 11.379, MATS.clay);  // Entré under ST & hatthylla (Z: 10.47..12.29)
+      addFloor(1.60, 1.07, 4.78, 9.935, MATS.clay);    // Lilla WC (X: 3.98..5.58)
+      addFloor(1.58, 2.22, 3.40, 11.579, MATS.clay);   // Entré huvuddel (X: 2.61..4.19, Z: 10.47..12.69)
+      addFloor(1.60, 1.82, 4.78, 11.379, MATS.clay);   // Entré under ST & hatthylla (X: 3.98..5.58, Z: 10.47..12.29)
 
       // 3) YTTERVÄGGAR (312 mm tjocka, exakt enligt 23127-1 – 0 överlapp i hörnen = 0 Z-fighting, täta L- & entréhörn)
       const wt = H.WT, wh = H.WALL_H, fy = H.FLOOR_Y;
@@ -2382,23 +2382,23 @@
       ], true, 1, true);
       // Östra gaveln korta flygeln (X = 12.344, Z 7.50..12.60 – insida åt +Z lokalt)
       buildWallWithOpenings(houseGroup, 12.50 - wt / 2, 7.50, 12.50 - wt / 2, 12.60, wt, wh, fy, MATS.extWall, [], true, 1);
-      // Södra fasaden korta flygeln mot parkeringen (Z = 12.444, X 4.75..12.50-wt – insida åt -Z lokalt)
-      buildWallWithOpenings(houseGroup, 4.75, 12.60 - wt / 2, 12.50 - wt, 12.60 - wt / 2, wt, wh, fy, MATS.extWall, [
-        { type: 'window', pos: 2.05, w: 1.10, h: 0.50, sill: 1.65 },
-        { type: 'window', pos: 3.30, w: 1.10, h: 0.50, sill: 1.65 },
-        { type: 'window', pos: 6.10, w: 0.80, h: 1.30, sill: 0.85 }
+      // Södra fasaden korta flygeln mot parkeringen (Z = 12.444, X 4.50..12.50-wt – insida åt -Z lokalt)
+      buildWallWithOpenings(houseGroup, 4.50, 12.60 - wt / 2, 12.50 - wt, 12.60 - wt / 2, wt, wh, fy, MATS.extWall, [
+        { type: 'window', pos: 2.30, w: 1.10, h: 0.50, sill: 1.65 },
+        { type: 'window', pos: 3.55, w: 1.10, h: 0.50, sill: 1.65 },
+        { type: 'window', pos: 6.35, w: 0.80, h: 1.30, sill: 0.85 }
       ], true, -1);
-      // Entréutstickets östra kortvägg (X = 4.594, Z 12.60-wt..13.00 – flyttad 25 cm åt höger enligt planritning)
-      buildWallWithOpenings(houseGroup, 4.75 - wt / 2, 12.60 - wt, 4.75 - wt / 2, 13.00, wt, wh, fy, MATS.extWall, [], true, 1);
-      // Södra entréväggen (Z = 12.844, X wt..4.75-wt – insida åt -Z lokalt)
-      buildWallWithOpenings(houseGroup, wt, 13.00 - wt / 2, 4.75 - wt, 13.00 - wt / 2, wt, wh, fy, MATS.extWall, [
+      // Entréutstickets östra kortvägg (X = 4.344, Z 12.60-wt..13.00 – exakt vid 4500 mm enligt planritning)
+      buildWallWithOpenings(houseGroup, 4.50 - wt / 2, 12.60 - wt, 4.50 - wt / 2, 13.00, wt, wh, fy, MATS.extWall, [], true, 1);
+      // Södra entréväggen (Z = 12.844, X wt..4.50-wt – insida åt -Z lokalt)
+      buildWallWithOpenings(houseGroup, wt, 13.00 - wt / 2, 4.50 - wt, 13.00 - wt / 2, wt, wh, fy, MATS.extWall, [
         { type: 'window',    pos: 1.35 - wt, w: 0.50, h: 0.50, sill: 1.65 },
         { type: 'sidelight', pos: 2.95 - wt, w: 0.40, h: 2.10, sill: 0.02 },
         { type: 'extdoor',   pos: 3.65 - wt, w: 1.00, h: 2.10, sill: 0.02, swing: 1, doorId: 'door-entre', doorName: 'Ytterdörr' }
       ], true, -1);
 
       // Vitmålad innerväggsfinish på invändiga hörnkanter vid entrén (Z = 12.288)
-      houseGroup.add(makeBox(wt, wh, 0.008, MATS.intWall, 4.75 - wt / 2, fy, 12.60 - wt - 0.004, false, true));
+      houseGroup.add(makeBox(wt, wh, 0.008, MATS.intWall, 4.50 - wt / 2, fy, 12.60 - wt - 0.004, false, true));
 
       // Slå ihop alla utvändiga fönsterspröjs till 1 snabb InstancedMesh
       if (houseGroup.userData.muntins) {
@@ -2442,11 +2442,11 @@
         { type: 'door', pos: 9.68 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-bad', doorName: 'Innerdörr WC / Dusch' },
         { type: 'door', pos: 11.75 - (8.55 - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-tvatt', doorName: 'Innerdörr Tvätt' }
       ]);
-      // Lilla WC (X: 3.93..5.58, Z: 9.40..10.47) + TV-vägg/entrévägg (X = 5.58 ned till Z = 12.288)
-      buildWallWithOpenings(houseGroup, 3.93 - iwt / 2, 9.40, 5.58 + iwt / 2, 9.40, iwt, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, 3.93 - iwt / 2, 10.47, 5.58 + iwt / 2, 10.47, iwt, wh, fy, MATS.intWall, []);
+      // Lilla WC (X: 3.98..5.58, Z: 9.40..10.47) + TV-vägg/entrévägg (X = 5.58 ned till Z = 12.288)
+      buildWallWithOpenings(houseGroup, 3.98 - iwt / 2, 9.40, 5.58 + iwt / 2, 9.40, iwt, wh, fy, MATS.intWall, []);
+      buildWallWithOpenings(houseGroup, 3.98 - iwt / 2, 10.47, 5.58 + iwt / 2, 10.47, iwt, wh, fy, MATS.intWall, []);
       buildWallWithOpenings(houseGroup, 5.58, 9.40 - seal, 5.58, 12.60 - wt + seal, iwt, wh, fy, MATS.intWall, []);
-      buildWallWithOpenings(houseGroup, 3.93, 9.40 - seal, 3.93, 10.47 + seal, iwt, wh, fy, MATS.intWall, [
+      buildWallWithOpenings(houseGroup, 3.98, 9.40 - seal, 3.98, 10.47 + seal, iwt, wh, fy, MATS.intWall, [
         { type: 'door', pos: 9.935 - (9.40 - seal), w: 0.80, h: 2.10, sill: 0, hinge: 'start', swing: -1, doorId: 'door-wc', doorName: 'Innerdörr Lilla WC' }
       ]);
       // 1/2-Rum 1 (9x21V inåt) & 1/2-Rum 2 (9x21H inåt)

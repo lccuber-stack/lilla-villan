@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.30.8" />
+  <meta name="app-version" content="v1.30.9" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -675,7 +675,7 @@
 
     <!-- Inbäddad spelare i full skärmbredd -->
     <div class="relative flex-1 bg-black min-h-0">
-      <iframe id="tapp-iframe" class="w-full h-full border-0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+      <iframe id="tapp-iframe" class="w-full h-full border-0" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
     </div>
   </div>
 
@@ -1348,7 +1348,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.30.8';
+    const APP_VERSION = 'v1.30.9';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4413,8 +4413,11 @@
     let teslaOverlayCanvas = null;
     let teslaOverlayTex = null;
     let teslaMiniRT = null;
+    let teslaMiniReflRT = null;
     let teslaMiniScene = null;
     let teslaMiniCamera = null;
+    let teslaMiniReflCamera = null;
+    let teslaMiniShadowPlane = null;
     let teslaMiniCarHolder = null;
     let teslaMiniBuiltGlb = false;
 
@@ -4426,6 +4429,13 @@
           format: THREE.RGBAFormat
         });
         teslaMiniRT.texture.anisotropy = renderer && renderer.capabilities ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+      }
+      if (!teslaMiniReflRT) {
+        teslaMiniReflRT = new THREE.WebGLRenderTarget(512, 320, {
+          minFilter: THREE.LinearFilter,
+          magFilter: THREE.LinearFilter,
+          format: THREE.RGBAFormat
+        });
       }
       if (!teslaMiniScene) {
         teslaMiniScene = new THREE.Scene();
@@ -4461,12 +4471,14 @@
         );
         shPlane.rotation.x = -Math.PI / 2;
         shPlane.position.y = 0.008;
+        teslaMiniShadowPlane = shPlane;
         teslaMiniScene.add(shPlane);
 
         teslaMiniCarHolder = new THREE.Group();
         teslaMiniScene.add(teslaMiniCarHolder);
 
         teslaMiniCamera = new THREE.PerspectiveCamera(28, 16 / 10, 0.2, 30);
+        teslaMiniReflCamera = new THREE.PerspectiveCamera(28, 16 / 10, 0.2, 30);
       }
       return teslaMiniRT.texture;
     }
@@ -4606,11 +4618,10 @@
       const dist = 10.2;
       const targetY = 0.62;
       const cosP = Math.cos(teslaSeatState.carPitch);
-      teslaMiniCamera.position.set(
-        dist * cosP * Math.cos(teslaSeatState.carYaw),
-        targetY + dist * Math.sin(teslaSeatState.carPitch),
-        dist * cosP * Math.sin(teslaSeatState.carYaw)
-      );
+      const camX = dist * cosP * Math.cos(teslaSeatState.carYaw);
+      const camY = targetY + dist * Math.sin(teslaSeatState.carPitch);
+      const camZ = dist * cosP * Math.sin(teslaSeatState.carYaw);
+      teslaMiniCamera.position.set(camX, camY, camZ);
       teslaMiniCamera.lookAt(0, targetY, 0);
       teslaMiniCamera.updateMatrixWorld(true);
 
@@ -4625,10 +4636,27 @@
       const prevClearAlpha = renderer.getClearAlpha();
       const prevShadowAuto = renderer.shadowMap.autoUpdate;
       renderer.shadowMap.autoUpdate = false;
+
+      // Pass 1: Huvudbild (3D-Tesla + mörk kontaktskugga)
+      if (teslaMiniShadowPlane) teslaMiniShadowPlane.visible = true;
       renderer.setRenderTarget(teslaMiniRT);
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, true);
       renderer.render(teslaMiniScene, teslaMiniCamera);
+
+      // Pass 2: Speglad golvreflektion (drop-down) med synkad 360°-rotation
+      if (teslaMiniReflRT && teslaMiniReflCamera) {
+        if (teslaMiniShadowPlane) teslaMiniShadowPlane.visible = false;
+        teslaMiniReflCamera.position.set(camX, -camY, camZ);
+        teslaMiniReflCamera.lookAt(0, -targetY, 0);
+        teslaMiniReflCamera.updateMatrixWorld(true);
+        renderer.setRenderTarget(teslaMiniReflRT);
+        renderer.setClearColor(0x000000, 0);
+        renderer.clear(true, true, true);
+        renderer.render(teslaMiniScene, teslaMiniReflCamera);
+        if (teslaMiniShadowPlane) teslaMiniShadowPlane.visible = true;
+      }
+
       renderer.setRenderTarget(prevTarget);
       renderer.setClearColor(prevClearColor, prevClearAlpha);
       renderer.shadowMap.autoUpdate = prevShadowAuto;
@@ -4671,7 +4699,7 @@
       const trunkOpen = !!doors.trunk;
 
       // 3D-projicerade ankarpunkter på bilen så etiketter, linjer och ikoner följer rotationen exakt
-      const pFrunk = projectTeslaMiniPoint(2.02, 0.84, -0.18) || { u: 0.30, y: 0.48 };
+      const pFrunk = projectTeslaMiniPoint(2.16, 0.80, 0.26) || { u: 0.27, y: 0.48 };
       const pLock  = projectTeslaMiniPoint(-0.10, 1.58, 0.0) || { u: 0.51, y: 0.36 };
       const pTrunk = projectTeslaMiniPoint(-1.85, 1.16, 0.0) || { u: 0.635, y: 0.41 };
       const pPort  = projectTeslaMiniPoint(-1.92, 1.06, -1.04) || { u: 0.708, y: 0.42 };
@@ -4835,6 +4863,38 @@
 
       // Live 3D-rendering av tesla.glb direkt ovanpå tesla_screen.png (360° roterbar)
       const miniTex = ensureTeslaMiniScreen();
+
+      // Svag, nedåttonande golvreflektion (drop-down) under Teslan enligt referensbild
+      const reflMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+          tRefl: { value: teslaMiniReflRT.texture },
+          uOpacity: { value: 0.16 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D tRefl;
+          uniform float uOpacity;
+          varying vec2 vUv;
+          void main() {
+            vec4 c = texture2D(tRefl, vec2(vUv.x, 1.0 - vUv.y));
+            float fade = smoothstep(0.15, 0.42, vUv.y) * (1.0 - smoothstep(0.47, 0.54, vUv.y));
+            gl_FragColor = vec4(c.rgb * 0.92, c.a * fade * uOpacity);
+          }
+        `
+      });
+      const reflFace = new THREE.Mesh(new THREE.PlaneGeometry(0.376, 0.236), reflMat);
+      reflFace.rotation.y = -Math.PI / 2;
+      reflFace.position.set(-0.0064, 0, 0);
+      reflFace.renderOrder = 1;
+
       const miniMat = new THREE.MeshBasicMaterial({ map: miniTex, color: 0xf4f6f8, transparent: true, depthWrite: false, toneMapped: false });
       const miniFace = new THREE.Mesh(new THREE.PlaneGeometry(0.376, 0.236), miniMat);
       miniFace.rotation.y = -Math.PI / 2;
@@ -4851,6 +4911,7 @@
 
       scrGrp.add(backing);
       scrGrp.add(face);
+      scrGrp.add(reflFace);
       scrGrp.add(miniFace);
       scrGrp.add(ovFace);
       scrGrp.traverse(ch => {
@@ -9744,7 +9805,7 @@
 
     const TESLA_APP_PRESETS = {
       youtube: [
-        { label: '▶ Longs spellista', kind: 'ytplaylist', id: 'PLldn56LNUFvVJL3jyMHg9fQlGpewS88gN', url: 'https://youtube.com/playlist?list=PLldn56LNUFvVJL3jyMHg9fQlGpewS88gN' },
+        { label: '▶ Longs spellista', kind: 'ytplaylist', id: 'PLldn56LNUFvVJL3jyMHg9fQlGpewS88gN', si: 'j50gEolV-ySz7hZN', url: 'https://youtube.com/playlist?list=PLldn56LNUFvVJL3jyMHg9fQlGpewS88gN&si=j50gEolV-ySz7hZN' },
         { label: 'Synthwave Live', kind: 'ytvideo', id: '4xDzrJKXOOY', url: 'https://www.youtube.com/watch?v=4xDzrJKXOOY' },
         { label: 'Chill Piano', kind: 'ytvideo', id: '4Tr0otuiQuU', url: 'https://www.youtube.com/watch?v=4Tr0otuiQuU' }
       ],
@@ -9771,7 +9832,7 @@
       const ytList = s.match(/[?&]list=([a-zA-Z0-9_-]+)/);
       if (ytList) {
         return {
-          embedUrl: `https://www.youtube.com/embed/videoseries?list=${ytList[1]}&rel=0`,
+          embedUrl: `https://www.youtube.com/embed?listType=playlist&list=${ytList[1]}&index=1&rel=0`,
           extUrl: s.startsWith('http') ? s : `https://www.youtube.com/playlist?list=${ytList[1]}`
         };
       }
@@ -9813,7 +9874,8 @@
           embedUrl = `https://open.spotify.com/embed/playlist/${entryOrUrl.id}?utm_source=generator&theme=0`;
           extUrl = entryOrUrl.url || `https://open.spotify.com/playlist/${entryOrUrl.id}`;
         } else if (entryOrUrl.kind === 'ytplaylist') {
-          embedUrl = `https://www.youtube.com/embed/videoseries?list=${entryOrUrl.id}&rel=0`;
+          const siParam = entryOrUrl.si ? `&si=${encodeURIComponent(entryOrUrl.si)}` : '';
+          embedUrl = `https://www.youtube.com/embed?listType=playlist&list=${entryOrUrl.id}${siParam}&index=1&rel=0`;
           extUrl = entryOrUrl.url || `https://www.youtube.com/playlist?list=${entryOrUrl.id}`;
         } else {
           embedUrl = `https://www.youtube.com/embed/${entryOrUrl.id}?autoplay=1&rel=0&playsinline=1`;

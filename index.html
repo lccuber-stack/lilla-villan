@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.67" />
+  <meta name="app-version" content="v1.29.68" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -787,24 +787,26 @@
       <button id="btn-car-align-1p" class="w-full py-1.5 rounded-xl bg-black/5 hover:bg-black/10 text-xs font-medium text-[#1c2421] pill-btn">
         Linjera med 1P-ruta (5,5°)
       </button>
-      <div>
-        <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
-          <span>Tesla Wall Connector</span>
-          <span id="insp-car-charge-state" class="font-semibold text-[#1c2421]">Ej inkopplad</span>
+      <div id="insp-ev-charging" class="space-y-2">
+        <div>
+          <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
+            <span>Tesla Wall Connector</span>
+            <span id="insp-car-charge-state" class="font-semibold text-[#1c2421]">Ej inkopplad</span>
+          </div>
+          <button id="btn-toggle-car-charge" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
+            Ladda denna bil
+          </button>
         </div>
-        <button id="btn-toggle-car-charge" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
-          Ladda denna bil
-        </button>
-      </div>
-      <div>
-        <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
-          <span>Utomhusuttag (230V)</span>
-          <span id="insp-car-outlet-state" class="font-semibold text-[#1c2421]">I bilen</span>
-        </div>
-        <div class="grid grid-cols-3 gap-1">
-          <button data-outlet="off" class="car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Ur</button>
-          <button data-outlet="outlet1" class="car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Uttag 1</button>
-          <button data-outlet="outlet2" class="car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Uttag 2</button>
+        <div>
+          <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
+            <span>Utomhusuttag (230V)</span>
+            <span id="insp-car-outlet-state" class="font-semibold text-[#1c2421]">I bilen</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1">
+            <button data-outlet="off" class="car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Ur</button>
+            <button data-outlet="outlet1" class="car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Uttag 1</button>
+            <button data-outlet="outlet2" class="car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Uttag 2</button>
+          </div>
         </div>
       </div>
       <!-- Tesla-app-kontroller (visas när Tesla Model Y är markerad) -->
@@ -1094,7 +1096,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.67';
+    const APP_VERSION = 'v1.29.68';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1177,6 +1179,8 @@
       { type: 'greenhouse',  name: 'Glasväxthus (tomater)',w: 240, d: 300, h: 235, color: '#2b3036', icon: '🍅', outdoor: true },
       { type: 'teslay',      name: 'Tesla Model Y (2026)', w: 480, d: 192, h: 161, color: '#f4f6f9', icon: '🚗', outdoor: true },
       { type: 'volvoex40',   name: 'Volvo EX40 (2026)',    w: 444, d: 186, h: 163, color: '#f5f6f8', icon: '🚙', outdoor: true },
+      { type: 'volvov60',    name: 'Volvo V60',            w: 476, d: 185, h: 143, color: '#2b3038', icon: '🚗', outdoor: true },
+      { type: 'mercedes',    name: 'Mercedes Benz',        w: 482, d: 186, h: 146, color: '#c8cdd4', icon: '🚙', outdoor: true },
       { type: 'person_man',         name: 'Vuxen man (asiat)',          w: 46, d: 28, h: 175, color: '#3b5266', icon: '🧑🏻' },
       { type: 'person_woman',       name: 'Vuxen kvinna (asiat)',       w: 42, d: 26, h: 163, color: '#c48b71', icon: '👩🏻' },
       { type: 'person_elder_woman', name: 'Äldre kvinna 78 år (asiat)', w: 41, d: 26, h: 155, color: '#8f6374', icon: '👵🏻' },
@@ -1213,12 +1217,13 @@
       { label: 'Skrivbord & stol', types: ['alexdesk', 'alexdesk_clean', 'hattefjall'] },
       { label: 'Förvaring', types: ['hemneschest', 'besta', 'tvbench', 'bookshelf', 'hejne'] },
       { label: 'Bord & matgrupp', types: ['alhult', 'dining', 'coffeetable', 'patioset'] },
-      { label: 'Elbilar', types: ['teslay', 'volvoex40'] },
+      { label: 'Bilar', types: ['teslay', 'volvoex40', 'volvov60', 'mercedes'] },
       { label: 'Fordon', types: ['ecoride', 'ausom'] },
       { label: 'Teknik', types: ['tv', 'tv65', 'tv55', 'imac27', 'sonossub', 'homepod', 'bambulab'] },
       { label: 'Personer', types: PERSON_TYPES }
     ];
-    const CAR_TYPES = ['teslay', 'volvoex40'];
+    const CAR_TYPES = ['teslay', 'volvoex40', 'volvov60', 'mercedes'];
+    const EV_CAR_TYPES = ['teslay', 'volvoex40'];
     const CHARGER_POS = { x: 7.60, y: H.FLOOR_Y + 1.15, z: 12.60 };
     const OUTLET_POSITIONS = {
       outlet1: { x: 7.25, y: H.FLOOR_Y + 1.25, z: 12.60, label: 'Uttag 1 (Vänster)' },
@@ -3474,8 +3479,8 @@
       const sx = CHARGER_POS.x, sy = CHARGER_POS.y, sz = CHARGER_POS.z + 0.07;
 
       const car = state.chargerMode === 'charging'
-        ? (state.furniture.find(f => f.id === state.chargingCarId && CAR_TYPES.includes(f.type))
-          || state.furniture.find(f => CAR_TYPES.includes(f.type)))
+        ? (state.furniture.find(f => f.id === state.chargingCarId && EV_CAR_TYPES.includes(f.type))
+          || state.furniture.find(f => EV_CAR_TYPES.includes(f.type)))
         : null;
 
       if (!car) {
@@ -3552,8 +3557,8 @@
       if (state.outletMode === 'off') return;
 
       const outPos = OUTLET_POSITIONS[state.outletMode];
-      const car = state.furniture.find(f => f.id === state.outletCarId && CAR_TYPES.includes(f.type))
-        || state.furniture.find(f => CAR_TYPES.includes(f.type));
+      const car = state.furniture.find(f => f.id === state.outletCarId && EV_CAR_TYPES.includes(f.type))
+        || state.furniture.find(f => EV_CAR_TYPES.includes(f.type));
       if (!outPos || !car) return;
 
       const slimCableMat = new THREE.MeshStandardMaterial({ color: 0x1d2026, roughness: 0.65 });
@@ -4976,6 +4981,205 @@
 
       parent.add(car);
       requestTeslaGlb(car, parent);
+    }
+
+    // Gemensam GLB-laddare för kombibilarna Volvo V60 (./v60_low.glb) och Mercedes Benz (./mercedes_low.glb)
+    const customCarGlbCache = {
+      volvov60: { file: './v60_low.glb', targetLen: 4.76, template: null, status: 'idle', waiters: [] },
+      mercedes: { file: './mercedes_low.glb', targetLen: 4.82, template: null, status: 'idle', waiters: [] }
+    };
+
+    function applyCustomCarGlb(type, car, parent) {
+      const entry = customCarGlbCache[type];
+      if (!entry || !entry.template || !car) return;
+      for (let i = car.children.length - 1; i >= 0; i--) {
+        const ch = car.children[i];
+        if (ch.userData && ch.userData.isContactShadow) continue;
+        car.remove(ch);
+      }
+      const clone = entry.template.clone(true);
+      const furnId = parent && parent.userData ? parent.userData.furnitureId : null;
+      clone.traverse(child => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          if (furnId) child.userData.furnitureId = furnId;
+        }
+      });
+      car.add(clone);
+      rebuildSceneCaches();
+      updateEnvironmentBrightness(lastDayFactor);
+      updateSelectionRing();
+      requestShadowUpdate();
+    }
+
+    function requestCustomCarGlb(type, car, parent) {
+      const entry = customCarGlbCache[type];
+      if (!entry) return;
+      if (entry.status === 'loaded') {
+        applyCustomCarGlb(type, car, parent);
+        return;
+      }
+      if (entry.status === 'failed') return;
+      entry.waiters.push({ car, parent });
+      if (entry.status === 'loading') return;
+      if (typeof THREE.GLTFLoader !== 'function') {
+        entry.status = 'failed';
+        entry.waiters.length = 0;
+        return;
+      }
+      entry.status = 'loading';
+      try {
+        const loader = new THREE.GLTFLoader();
+        if (typeof THREE.DRACOLoader === 'function') {
+          const dracoLoader = new THREE.DRACOLoader();
+          dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/');
+          loader.setDRACOLoader(dracoLoader);
+        }
+        loader.load(
+          entry.file + '?v=' + encodeURIComponent(APP_VERSION),
+          (gltf) => {
+            const root = gltf && gltf.scene;
+            if (!root) {
+              entry.status = 'failed';
+              entry.waiters.length = 0;
+              return;
+            }
+            const wrapper = new THREE.Group();
+            wrapper.add(root);
+            wrapper.updateMatrixWorld(true);
+            const rawBox = new THREE.Box3().setFromObject(wrapper);
+            const rawSize = rawBox.getSize(new THREE.Vector3());
+            if (rawSize.z > rawSize.x) {
+              root.rotation.y += Math.PI / 2;
+              wrapper.updateMatrixWorld(true);
+            }
+            const rotBox = new THREE.Box3().setFromObject(wrapper);
+            const rotSize = rotBox.getSize(new THREE.Vector3());
+            if (rotSize.x > 0.001) {
+              root.scale.multiplyScalar(entry.targetLen / rotSize.x);
+              wrapper.updateMatrixWorld(true);
+            }
+            const finalBox = new THREE.Box3().setFromObject(wrapper);
+            const finalCenter = finalBox.getCenter(new THREE.Vector3());
+            root.position.x -= finalCenter.x;
+            root.position.z -= finalCenter.z;
+            root.position.y -= finalBox.min.y + 0.006;
+            wrapper.updateMatrixWorld(true);
+
+            entry.template = wrapper;
+            entry.status = 'loaded';
+            while (entry.waiters.length > 0) {
+              const wItem = entry.waiters.shift();
+              if (wItem.car && wItem.car.parent) {
+                applyCustomCarGlb(type, wItem.car, wItem.parent);
+              }
+            }
+          },
+          undefined,
+          (err) => {
+            console.warn(`Kunde inte ladda ${entry.file}:`, err);
+            entry.status = 'failed';
+            entry.waiters.length = 0;
+          }
+        );
+      } catch (err) {
+        console.warn(`Fel vid initiering av ${entry.file}:`, err);
+        entry.status = 'failed';
+        entry.waiters.length = 0;
+      }
+    }
+
+    // Generisk kombi-fallback tills ./v60_low.glb eller ./mercedes_low.glb har laddats in
+    function buildEstateCar(parent, type, bodyHex, L, W) {
+      const car = new THREE.Group();
+      car.position.set(0, 0.015, 0);
+
+      const shadowTex = createTexture((ctx, s) => {
+        ctx.clearRect(0, 0, s, s);
+        const g = ctx.createRadialGradient(s / 2, s / 2, s * 0.14, s / 2, s / 2, s * 0.49);
+        g.addColorStop(0.0, 'rgba(8, 12, 16, 0.58)');
+        g.addColorStop(0.58, 'rgba(8, 12, 16, 0.28)');
+        g.addColorStop(1.0, 'rgba(8, 12, 16, 0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, s, s);
+      }, 128, 1, 1, false);
+      const shadowPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(L * 0.96, W * 0.94),
+        new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
+      );
+      shadowPlane.rotation.x = -Math.PI / 2;
+      shadowPlane.position.y = 0.008;
+      shadowPlane.userData.isContactShadow = true;
+      car.add(shadowPlane);
+
+      const entry = customCarGlbCache[type];
+      if (entry && entry.status === 'loaded') {
+        parent.add(car);
+        applyCustomCarGlb(type, car, parent);
+        return;
+      }
+
+      const paintMat = new THREE.MeshPhysicalMaterial({
+        color: bodyHex, roughness: 0.20, metalness: 0.35,
+        clearcoat: 1.0, clearcoatRoughness: 0.06
+      });
+      const darkTrim = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.55, metalness: 0.22 });
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0x0c131a, transparent: true, opacity: 0.58,
+        roughness: 0.05, metalness: 0.22, clearcoat: 1.0, depthWrite: false
+      });
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.88 });
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd2da, roughness: 0.24, metalness: 0.84 });
+
+      const bodyProfile = new THREE.Shape();
+      bodyProfile.moveTo(-L / 2 + 0.08, 0.20);
+      bodyProfile.lineTo(L / 2 - 0.08, 0.20);
+      bodyProfile.quadraticCurveTo(L / 2 + 0.02, 0.26, L / 2 - 0.03, 0.72);
+      bodyProfile.lineTo(0.88, 0.88);
+      bodyProfile.lineTo(-L / 2 + 0.06, 0.92);
+      bodyProfile.lineTo(-L / 2 + 0.04, 0.22);
+      bodyProfile.closePath();
+      const bodyGeo = new THREE.ExtrudeGeometry(bodyProfile, {
+        depth: W - 0.20, bevelEnabled: true, bevelThickness: 0.10, bevelSize: 0.05, bevelSegments: 3
+      });
+      bodyGeo.translate(0, 0, -(W - 0.20) / 2);
+      const bodyMesh = new THREE.Mesh(bodyGeo, paintMat);
+      bodyMesh.castShadow = true; bodyMesh.receiveShadow = true;
+      car.add(bodyMesh);
+
+      const cabinProfile = new THREE.Shape();
+      cabinProfile.moveTo(0.84, 0.86);
+      cabinProfile.lineTo(0.28, 1.38);
+      cabinProfile.lineTo(-1.74, 1.36);
+      cabinProfile.lineTo(-L / 2 + 0.16, 0.90);
+      cabinProfile.closePath();
+      const cabinGeo = new THREE.ExtrudeGeometry(cabinProfile, {
+        depth: W - 0.40, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.03, bevelSegments: 2
+      });
+      cabinGeo.translate(0, 0, -(W - 0.40) / 2);
+      const cabinMesh = new THREE.Mesh(cabinGeo, glassMat);
+      car.add(cabinMesh);
+      car.add(makeBox(2.05, 0.05, W - 0.38, paintMat, -0.74, 1.37, 0));
+
+      const wheelR = 0.335;
+      [[1.42, -W / 2 + 0.10], [1.42, W / 2 - 0.10], [-1.42, -W / 2 + 0.10], [-1.42, W / 2 - 0.10]].forEach(([wx, wz]) => {
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, 0.23, 22), tireMat);
+        tire.rotation.x = Math.PI / 2;
+        tire.position.set(wx, wheelR, wz);
+        tire.castShadow = true;
+        car.add(tire);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.65, wheelR * 0.65, 0.24, 16), rimMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.set(wx, wheelR, wz);
+        car.add(rim);
+      });
+      car.add(makeBox(0.05, 0.06, W - 0.30, new THREE.MeshBasicMaterial({ color: 0xffffff }), L / 2 - 0.02, 0.64, 0, false, false));
+      car.add(makeBox(0.05, 0.08, W - 0.28, new THREE.MeshBasicMaterial({ color: 0xee1c25 }), -L / 2 - 0.01, 0.76, 0, false, false));
+      car.add(makeBox(L - 0.30, 0.08, W - 0.10, darkTrim, 0, 0.15, 0));
+
+      parent.add(car);
+      requestCustomCarGlb(type, car, parent);
     }
 
     /* =========================================================================
@@ -6656,6 +6860,10 @@
         buildTeslaModelY(grp, 0, 0.015, 0, 0);
       } else if (item.type === 'volvoex40') {
         buildVolvoEX40(grp, 0, 0.015, 0, 0);
+      } else if (item.type === 'volvov60') {
+        buildEstateCar(grp, 'volvov60', item.color || '#2b3038', 4.76, 1.85);
+      } else if (item.type === 'mercedes') {
+        buildEstateCar(grp, 'mercedes', item.color || '#c8cdd4', 4.82, 1.86);
       } else if (item.type === 'ecoride') {
         // Svart Ecoride Elcykel (185 x 65 x 112 cm, 28" hjul, pakethållarbatteri)
         const frameMat = new THREE.MeshStandardMaterial({ color: item.color || '#1b1d20', roughness: 0.35, metalness: 0.5 });
@@ -9467,21 +9675,26 @@
         }
       }
 
-      // Visa laddningskontroll när en elbil är markerad
+      // Visa bilkontroller (Linjera med 1P för alla bilar, laddning enbart för elbilar)
       const carBox = document.getElementById('insp-car-controls');
+      const evChargeBox = document.getElementById('insp-ev-charging');
       if (CAR_TYPES.includes(item.type)) {
-        const isThis = state.chargerMode === 'charging' && state.chargingCarId === item.id;
-        document.getElementById('insp-car-charge-state').textContent = isThis ? 'Laddar (inkopplad)' : 'Ej inkopplad';
-        document.getElementById('btn-toggle-car-charge').textContent = isThis ? 'Koppla ur (häng upp kabel)' : 'Koppla in laddkabel här';
-        const activeOut = (state.outletCarId === item.id && state.outletMode !== 'off') ? state.outletMode : 'off';
-        const outStateEl = document.getElementById('insp-car-outlet-state');
-        if (outStateEl) outStateEl.textContent = activeOut === 'off' ? 'Sladd i bilen' : (activeOut === 'outlet1' ? 'Uttag 1 (230V)' : 'Uttag 2 (230V)');
-        document.querySelectorAll('.car-outlet-btn').forEach(btn => {
-          const act = btn.dataset.outlet === activeOut;
-          btn.className = act
-            ? 'car-outlet-btn pill-btn py-1.5 rounded-lg bg-[#2f3e36] text-[11px] font-medium text-white'
-            : 'car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]';
-        });
+        const isEv = EV_CAR_TYPES.includes(item.type);
+        if (evChargeBox) evChargeBox.classList.toggle('hidden', !isEv);
+        if (isEv) {
+          const isThis = state.chargerMode === 'charging' && state.chargingCarId === item.id;
+          document.getElementById('insp-car-charge-state').textContent = isThis ? 'Laddar (inkopplad)' : 'Ej inkopplad';
+          document.getElementById('btn-toggle-car-charge').textContent = isThis ? 'Koppla ur (häng upp kabel)' : 'Koppla in laddkabel här';
+          const activeOut = (state.outletCarId === item.id && state.outletMode !== 'off') ? state.outletMode : 'off';
+          const outStateEl = document.getElementById('insp-car-outlet-state');
+          if (outStateEl) outStateEl.textContent = activeOut === 'off' ? 'Sladd i bilen' : (activeOut === 'outlet1' ? 'Uttag 1 (230V)' : 'Uttag 2 (230V)');
+          document.querySelectorAll('.car-outlet-btn').forEach(btn => {
+            const act = btn.dataset.outlet === activeOut;
+            btn.className = act
+              ? 'car-outlet-btn pill-btn py-1.5 rounded-lg bg-[#2f3e36] text-[11px] font-medium text-white'
+              : 'car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]';
+          });
+        }
         const teslaAppBox = document.getElementById('insp-tesla-app');
         if (teslaAppBox) {
           if (item.type === 'teslay') {
@@ -9599,15 +9812,33 @@
       if (PERSON_TYPES.includes(def.type) && !wasCustomPersonTag) {
         delete item.personTag;
       }
+
+      // Om en laddande elbil byts ut mot en icke-elbil kopplas laddningen ur automatiskt
+      let chargerNote = '';
+      if (!EV_CAR_TYPES.includes(def.type)) {
+        if (state.chargerMode === 'charging' && state.chargingCarId === item.id) {
+          state.chargerMode = 'holstered';
+          state.chargingCarId = '';
+          chargerNote = ' • Wall Connector upphängd';
+        }
+        if (state.outletMode !== 'off' && state.outletCarId === item.id) {
+          state.outletMode = 'off';
+          state.outletCarId = '';
+          chargerNote += ' • 230V-sladd borttagen';
+        }
+      }
+
       rebuildFurnitureItem(item.id);
+      updateChargerCable();
+      updateOutletCable();
       selectFurniture(item.id);
       refreshChargerUI();
       saveState();
-      showToast(`Bytte till ${def.name}`);
+      showToast(`Bytte till ${def.name}${chargerNote}`);
     }
 
     function refreshChargerUI() {
-      const cars = state.furniture.filter(f => CAR_TYPES.includes(f.type));
+      const cars = state.furniture.filter(f => EV_CAR_TYPES.includes(f.type));
       const chBtn = document.getElementById('btn-charger-charging');
       const hlBtn = document.getElementById('btn-charger-holstered');
       const chSel = document.getElementById('sel-charging-car');
@@ -9623,7 +9854,7 @@
         if (cars.length === 0) {
           const opt = document.createElement('option');
           opt.value = '';
-          opt.textContent = 'Ingen bil utplacerad';
+          opt.textContent = 'Ingen elbil utplacerad';
           chSel.appendChild(opt);
         } else {
           cars.forEach((c, idx) => {
@@ -9657,7 +9888,7 @@
         if (cars.length === 0) {
           const opt = document.createElement('option');
           opt.value = '';
-          opt.textContent = 'Ingen bil utplacerad';
+          opt.textContent = 'Ingen elbil utplacerad';
           outSel.appendChild(opt);
         } else {
           cars.forEach((c, idx) => {
@@ -9674,9 +9905,9 @@
         }
       }
 
-      // Synka även inspektören om en bil är markerad
+      // Synka även inspektören om en elbil är markerad
       const selItem = state.furniture.find(f => f.id === state.selectedId);
-      if (selItem && CAR_TYPES.includes(selItem.type)) {
+      if (selItem && EV_CAR_TYPES.includes(selItem.type)) {
         const isThis = state.chargerMode === 'charging' && state.chargingCarId === selItem.id;
         const stEl = document.getElementById('insp-car-charge-state');
         const btEl = document.getElementById('btn-toggle-car-charge');
@@ -10365,7 +10596,7 @@
       // Elbilsladdning i inspektören
       document.getElementById('btn-toggle-car-charge').onclick = () => {
         const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item || !CAR_TYPES.includes(item.type)) return;
+        if (!item || !EV_CAR_TYPES.includes(item.type)) return;
         const isChargingThis = state.chargerMode === 'charging' && state.chargingCarId === item.id;
         if (isChargingThis) {
           state.chargerMode = 'holstered';
@@ -10384,7 +10615,7 @@
       document.querySelectorAll('.car-outlet-btn').forEach(btn => {
         btn.onclick = () => {
           const item = state.furniture.find(f => f.id === state.selectedId);
-          if (!item || !CAR_TYPES.includes(item.type)) return;
+          if (!item || !EV_CAR_TYPES.includes(item.type)) return;
           const mode = btn.dataset.outlet;
           if (mode === 'off') {
             if (state.outletCarId === item.id) state.outletMode = 'off';
@@ -10672,8 +10903,8 @@
       // Utomhusuttag (230V) i Inställningar
       const setOutletMode = (mode) => {
         state.outletMode = mode;
-        if (mode !== 'off' && !state.furniture.some(f => f.id === state.outletCarId && CAR_TYPES.includes(f.type))) {
-          const cars = state.furniture.filter(f => CAR_TYPES.includes(f.type));
+        if (mode !== 'off' && !state.furniture.some(f => f.id === state.outletCarId && EV_CAR_TYPES.includes(f.type))) {
+          const cars = state.furniture.filter(f => EV_CAR_TYPES.includes(f.type));
           const pick = cars.find(c => c.id !== state.chargingCarId) || cars[0];
           state.outletCarId = pick ? pick.id : '';
         }

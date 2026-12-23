@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.74" />
+  <meta name="app-version" content="v1.29.75" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -619,9 +619,7 @@
   </div>
 
   <!-- HUD när man sitter på förarplatsen i Tesla Model Y -->
-  <div id="tesla-sit-hud" class="hidden fixed fp-hint-pos z-30 glass rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-2 text-xs font-medium text-[#1c2421] shadow-lg">
-    <span class="whitespace-nowrap">Sitter i Tesla • Tryck på 16&quot;-skärmen</span>
-    <button id="btn-tesla-open-screen" class="pill-btn px-2.5 py-1 rounded-xl bg-black/5 hover:bg-black/10 text-[11px] font-semibold text-[#1c2421] whitespace-nowrap">Närbild på skärmen</button>
+  <div id="tesla-sit-hud" class="hidden fixed fp-hint-pos z-30 glass rounded-2xl px-2.5 py-1.5 flex items-center justify-center gap-2 text-xs font-medium text-[#1c2421] shadow-lg">
     <button id="btn-tesla-invert-toggle" title="Växla inverterad horisontell kamera i Teslan" class="pill-btn px-2.5 py-1 rounded-xl bg-black/5 hover:bg-black/10 text-[11px] font-medium text-[#3b4742] whitespace-nowrap">Kamera: Inverterad</button>
     <button id="btn-tesla-exit" class="pill-btn px-3 py-1 rounded-xl bg-[#2f3e36] text-white text-[11px] font-semibold whitespace-nowrap">Kliv ur</button>
   </div>
@@ -1295,7 +1293,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.74';
+    const APP_VERSION = 'v1.29.75';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -9109,6 +9107,7 @@
       teslaSeatState.pitch = -0.14;
       teslaSeatState.targetYaw = 0.26;
       teslaSeatState.targetPitch = -0.14;
+      fpState.keys = {};
 
       camera.fov = 58;
       camera.updateProjectionMatrix();
@@ -9120,7 +9119,7 @@
       if (zoomBtns) zoomBtns.classList.add('hidden');
 
       updateTeslaSeatCamera(1);
-      showToast('Sitter i Tesla Model Y – dra mjukt för att titta runt, tryck på 16"-skärmen', 3000);
+      showToast('Sitter i Tesla Model Y – dra eller använd piltangenterna för att titta runt', 2600);
     }
 
     function exitTeslaSeat() {
@@ -9128,6 +9127,7 @@
       closeTeslaScreenModal();
       teslaSeatState.active = false;
       teslaSeatState.carId = null;
+      fpState.keys = {};
 
       camera.fov = 44;
       camera.updateProjectionMatrix();
@@ -9152,6 +9152,24 @@
         exitTeslaSeat();
         return;
       }
+
+      // Mjuk tangentbordsstyrning (piltangenter eller WASD) för att titta runt i kupén
+      if (dt < 1) {
+        let keyH = 0;
+        let keyV = 0;
+        if (fpState.keys['arrowright'] || fpState.keys['d']) keyH += 1;
+        if (fpState.keys['arrowleft'] || fpState.keys['a']) keyH -= 1;
+        if (fpState.keys['arrowup'] || fpState.keys['w']) keyV += 1;
+        if (fpState.keys['arrowdown'] || fpState.keys['s']) keyV -= 1;
+        if (keyH !== 0) {
+          const hDir = state.invertTeslaLook ? -1 : 1;
+          teslaSeatState.targetYaw = THREE.MathUtils.clamp(teslaSeatState.targetYaw + keyH * dt * 1.45 * hDir, -1.35, 1.35);
+        }
+        if (keyV !== 0) {
+          teslaSeatState.targetPitch = THREE.MathUtils.clamp(teslaSeatState.targetPitch + keyV * dt * 1.15, -0.70, 0.50);
+        }
+      }
+
       // Mjuk exponentiell kameradämpning likt SmoothCameraController
       const damp = dt >= 1 ? 1 : (1 - Math.exp(-10.5 * dt));
       teslaSeatState.yaw += (teslaSeatState.targetYaw - teslaSeatState.yaw) * damp;
@@ -9267,64 +9285,7 @@
     }
 
     function onTeslaScreenClick() {
-      openTeslaScreenModal('car');
-    }
-
-    function exitTeslaSeat() {
-      if (!teslaSeatState.active) return;
-      teslaSeatState.active = false;
-      teslaSeatState.carId = null;
-
-      camera.fov = 44;
-      camera.updateProjectionMatrix();
-
-      const hud = document.getElementById('tesla-sit-hud');
-      if (hud) hud.classList.add('hidden');
-      const zoomBtns = document.querySelector('.zoom-pos');
-      if (zoomBtns) zoomBtns.classList.remove('hidden');
-    }
-
-    function updateTeslaSeatCamera() {
-      if (!teslaSeatState.active || !camera) return;
-      const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
-      if (!car) {
-        exitTeslaSeat();
-        return;
-      }
-      const rot = THREE.MathUtils.degToRad(car.rot || 0);
-      const cosR = Math.cos(rot), sinR = Math.sin(rot);
-      const baseY = getGroundHeightAt(car.x, car.z) + 0.015;
-      // Förarplatsens ögonposition i bilens lokala koordinater (front = +X, förarsida = -Z)
-      const lx = -0.18, ly = 1.24, lz = -0.36;
-      const wx = car.x + lx * cosR + lz * sinR;
-      const wy = baseY + ly;
-      const wz = car.z - lx * sinR + lz * cosR;
-      camera.position.set(wx, wy, wz);
-
-      // Riktning utifrån förarplatsen (lokalt +X framåt, vriden med yaw/pitch)
-      const localDirX = Math.cos(teslaSeatState.pitch) * Math.cos(teslaSeatState.yaw);
-      const localDirY = Math.sin(teslaSeatState.pitch);
-      const localDirZ = Math.cos(teslaSeatState.pitch) * Math.sin(teslaSeatState.yaw);
-      const dirX = localDirX * cosR + localDirZ * sinR;
-      const dirZ = -localDirX * sinR + localDirZ * cosR;
-      camera.lookAt(wx + dirX, wy + localDirY, wz + dirZ);
-    }
-
-    function pickTeslaScreen(clientX, clientY) {
-      if (!teslaSeatState.active || !furnitureGroup) return false;
-      getNDC(clientX, clientY);
-      raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(furnitureGroup.children, true);
-      for (let i = 0; i < hits.length; i++) {
-        if (hits[i].object && hits[i].object.userData && hits[i].object.userData.isTeslaScreen) {
-          return true;
-        }
-      }
-      return false;
-    }
-
-    function onTeslaScreenClick() {
-      showToast('16"-Teslaskärm klickad! Kör Steg 8b för närbild, Frunk/Trunk & YouTube.', 2600);
+      // Förberett för Steg 8b: interaktiv 3D-skärm direkt i kupén (utan närbilds-modal)
     }
 
     const pointer = new THREE.Vector2();
@@ -11806,15 +11767,22 @@
         reader.readAsText(file);
       };
 
-      // Tangentbordsgenvägar (Ctrl/Cmd+Z för Ångra, Ctrl/Cmd+Shift+Z eller Ctrl+Y för Gör om, Delete, samt WASD/piltangenter i 1st Person)
       window.addEventListener('keydown', e => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        const inInput = tag === 'input' || tag === 'textarea' || tag === 'select';
         const key = e.key.toLowerCase();
-        const inInput = document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA');
-        if (teslaSeatState.active && !inInput && key === 'escape') {
-          e.preventDefault();
-          if (teslaSeatState.screenOpen) closeTeslaScreenModal();
-          else exitTeslaSeat();
-          return;
+        if (teslaSeatState.active && !inInput) {
+          if (key === 'escape') {
+            e.preventDefault();
+            if (teslaSeatState.screenOpen) closeTeslaScreenModal();
+            else exitTeslaSeat();
+            return;
+          }
+          if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
+            e.preventDefault();
+            fpState.keys[key] = true;
+            return;
+          }
         }
         if (state.firstPerson && !inInput) {
           if (key === 'escape') {

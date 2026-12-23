@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.58" />
+  <meta name="app-version" content="v1.29.59" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -591,8 +591,12 @@
     <div class="mb-2.5">
       <div class="flex items-center justify-between text-[11px] text-[#5c6b64] mb-1">
         <span>Rotation</span>
-        <span id="insp-rot-val" class="font-semibold text-[#1c2421]">0°</span>
+        <div class="flex items-center gap-1.5">
+          <span id="insp-rot-val" class="font-semibold text-[#1c2421]">0°</span>
+          <button id="btn-rot-reset" title="Återställ rotation till 0°" class="pill-btn px-1.5 py-0.5 rounded-md bg-black/5 hover:bg-black/10 text-[10px] font-medium text-[#2f3e36]">Återställ</button>
+        </div>
       </div>
+      <input id="insp-rot-slider" type="range" min="0" max="360" step="1" value="0" class="w-full h-1.5 rounded-lg cursor-pointer mb-2" />
       <div class="grid grid-cols-4 gap-1">
         <button data-rot="-90" class="rot-btn pill-btn py-1.5 rounded-lg bg-black/5 text-xs font-medium text-[#1c2421]">−90°</button>
         <button data-rot="-15" class="rot-btn pill-btn py-1.5 rounded-lg bg-black/5 text-xs font-medium text-[#1c2421]">−15°</button>
@@ -752,6 +756,9 @@
 
     <!-- Elbilsladdning i inspektören (visas när en bil är markerad) -->
     <div id="insp-car-controls" class="hidden mb-3 pt-2 border-t border-black/10 space-y-2">
+      <button id="btn-car-align-1p" class="w-full py-1.5 rounded-xl bg-black/5 hover:bg-black/10 text-xs font-medium text-[#1c2421] pill-btn">
+        Linjera med 1P-ruta (5,5°)
+      </button>
       <div>
         <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
           <span>Tesla Wall Connector</span>
@@ -1046,7 +1053,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.58';
+    const APP_VERSION = 'v1.29.59';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -8556,7 +8563,6 @@
             toggleRoomLight(lightHit.lightId);
           } else if (doorHit && (!furnHit || doorHit.distance <= furnHit.distance + 0.05)) {
             cycleDoorState(doorHit.doorId);
-            selectDoor(doorHit.doorId);
           } else if (furnHit) {
             const clickedItem = state.furniture.find(f => f.id === furnHit.id);
             if (clickedItem && clickedItem.type === 'floorlamp') {
@@ -9472,8 +9478,11 @@
     function updateInspectorReadout() {
       const item = state.furniture.find(f => f.id === state.selectedId);
       if (!item) return;
-      const cwDeg = (360 - (((item.rot || 0) % 360 + 360) % 360)) % 360;
+      const rawCw = (360 - (((item.rot || 0) % 360 + 360) % 360)) % 360;
+      const cwDeg = Math.round(rawCw * 10) / 10;
       document.getElementById('insp-rot-val').textContent = `${cwDeg}°`;
+      const rotSlider = document.getElementById('insp-rot-slider');
+      if (rotSlider) rotSlider.value = Math.round(rawCw) % 360;
       const distX = Math.min(Math.abs(item.x - 0.312), Math.abs(item.x - 4.188), Math.abs(item.x - 9.65), Math.abs(item.x - 12.188));
       const distZ = Math.min(Math.abs(item.z - 0.312), Math.abs(item.z - 3.85), Math.abs(item.z - 7.812), Math.abs(item.z - 12.288));
       const minDist = Math.round(Math.min(distX, distZ) * 100);
@@ -9824,47 +9833,78 @@
           custColors.appendChild(sw);
         });
       }
-      document.getElementById('btn-add-custom').onclick = () => {
-        const name = (document.getElementById('cust-name').value || '').trim() || 'Egen möbel';
-        const w = THREE.MathUtils.clamp(parseInt(document.getElementById('cust-w').value, 10) || 120, 15, 450);
-        const d = THREE.MathUtils.clamp(parseInt(document.getElementById('cust-d').value, 10) || 60, 5, 450);
-        const h = THREE.MathUtils.clamp(parseInt(document.getElementById('cust-h').value, 10) || 75, 2, 250);
-        addFurnitureFromDef({ type: 'custom', name, w, d, h, color: state.customColor });
-      };
+      const btnAddCustom = document.getElementById('btn-add-custom');
+      if (btnAddCustom) {
+        btnAddCustom.onclick = () => {
+          const name = (document.getElementById('cust-name').value || '').trim() || 'Egen möbel';
+          const w = THREE.MathUtils.clamp(parseInt(document.getElementById('cust-w').value, 10) || 100, 15, 450);
+          const d = THREE.MathUtils.clamp(parseInt(document.getElementById('cust-d').value, 10) || 60, 5, 450);
+          const h = THREE.MathUtils.clamp(parseInt(document.getElementById('cust-h').value, 10) || 75, 2, 250);
+          addFurnitureFromDef({ type: 'custom', name, w, d, h, color: state.customColor });
+          document.getElementById('cust-name').value = '';
+        };
+      }
 
-      // 5) Sparade möbleringsscener
-      document.getElementById('btn-save-scene').onclick = () => {
-        const inp = document.getElementById('scene-name-input');
-        const name = (inp.value || '').trim() || `Förslag ${state.scenes.length + 1}`;
-        state.scenes.unshift({
-          id: 'sc-' + Date.now(),
-          name,
-          furniture: JSON.parse(JSON.stringify(state.furniture))
-        });
-        inp.value = '';
-        saveState();
-        renderScenesList();
-        showToast(`Sparade "${name}"`);
-      };
-      // 6) Inspektör för markerad möbel & dörr
-      document.getElementById('btn-close-insp').onclick = () => {
-        selectFurniture(null);
-        selectDoor(null);
-      };
+      // 5) Scener (spara förslag & återställ standardmöblering)
+      const btnSaveScene = document.getElementById('btn-save-scene');
+      if (btnSaveScene) {
+        btnSaveScene.onclick = () => {
+          const inp = document.getElementById('scene-name-input');
+          const name = (inp && inp.value || '').trim() || `Förslag ${state.scenes.length + 1}`;
+          state.scenes.unshift({
+            id: 'sc-' + Date.now(),
+            name,
+            furniture: JSON.parse(JSON.stringify(state.furniture))
+          });
+          if (inp) inp.value = '';
+          saveState();
+          renderScenesList();
+          showToast(`Sparade "${name}"`);
+        };
+      }
+      const btnResetFurn = document.getElementById('btn-reset-furniture');
+      if (btnResetFurn) {
+        btnResetFurn.onclick = () => {
+          pushUndo();
+          state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE));
+          selectFurniture(null);
+          syncAllFurniture();
+          saveState();
+          showToast('Återställde standardmöbleringen');
+        };
+      }
+
+      // 6) Inspektör: stäng, fäll ihop/ut (mobil) & dörrknappar
+      const btnCloseInsp = document.getElementById('btn-close-insp');
+      if (btnCloseInsp) {
+        btnCloseInsp.onclick = () => {
+          selectFurniture(null);
+          selectDoor(null);
+        };
+      }
+      const btnToggleInspBody = document.getElementById('btn-toggle-insp-body');
+      if (btnToggleInspBody) {
+        btnToggleInspBody.onclick = () => {
+          const panel = document.getElementById('inspector-panel');
+          if (panel) setInspectorCollapsed(!panel.classList.contains('insp-collapsed'));
+        };
+      }
       document.querySelectorAll('.door-state-btn').forEach(btn => {
         btn.onclick = () => {
           if (!state.selectedDoorId) return;
           setDoorState(state.selectedDoorId, parseInt(btn.dataset.doorState, 10) || 0, true);
         };
       });
-      const btnToggleInsp = document.getElementById('btn-toggle-insp-body');
-      if (btnToggleInsp) {
-        btnToggleInsp.onclick = () => {
-          const panel = document.getElementById('inspector-panel');
-          if (!panel) return;
-          setInspectorCollapsed(!panel.classList.contains('insp-collapsed'));
-        };
-      }
+
+      const applyItemRotation = (item, nextRotDeg) => {
+        item.rot = ((nextRotDeg % 360) + 360) % 360;
+        const mesh = furnitureMeshes.get(item.id);
+        if (mesh) mesh.rotation.y = THREE.MathUtils.degToRad(item.rot);
+        if (CAR_TYPES.includes(item.type) && state.chargingCarId === item.id) updateChargerCable();
+        if (CAR_TYPES.includes(item.type) && state.outletCarId === item.id) updateOutletCable();
+        requestShadowUpdate();
+        updateInspectorReadout();
+      };
 
       document.querySelectorAll('.rot-btn').forEach(btn => {
         btn.onclick = () => {
@@ -9872,16 +9912,53 @@
           if (!item) return;
           pushUndo();
           const delta = parseInt(btn.dataset.rot, 10) || 0;
-          item.rot = ((item.rot || 0) - delta + 360) % 360;
-          const mesh = furnitureMeshes.get(item.id);
-          if (mesh) mesh.rotation.y = THREE.MathUtils.degToRad(item.rot);
-          if (CAR_TYPES.includes(item.type) && state.chargingCarId === item.id) updateChargerCable();
-          if (CAR_TYPES.includes(item.type) && state.outletCarId === item.id) updateOutletCable();
-          requestShadowUpdate();
-          updateInspectorReadout();
+          applyItemRotation(item, (item.rot || 0) - delta);
           saveState();
         };
       });
+
+      const rotSliderEl = document.getElementById('insp-rot-slider');
+      if (rotSliderEl) {
+        let rotSliderUndoPushed = false;
+        rotSliderEl.oninput = (e) => {
+          const item = state.furniture.find(f => f.id === state.selectedId);
+          if (!item) return;
+          if (!rotSliderUndoPushed) { pushUndo(); rotSliderUndoPushed = true; }
+          const cwVal = parseFloat(e.target.value) || 0;
+          applyItemRotation(item, 360 - cwVal);
+        };
+        rotSliderEl.onchange = () => {
+          rotSliderUndoPushed = false;
+          saveState();
+        };
+      }
+
+      const btnRotReset = document.getElementById('btn-rot-reset');
+      if (btnRotReset) {
+        btnRotReset.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId);
+          if (!item) return;
+          pushUndo();
+          applyItemRotation(item, 0);
+          saveState();
+          showToast('Rotation återställd till 0°', 1400);
+        };
+      }
+
+      const btnCarAlign1P = document.getElementById('btn-car-align-1p');
+      if (btnCarAlign1P) {
+        btnCarAlign1P.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId);
+          if (!item || !CAR_TYPES.includes(item.type)) return;
+          pushUndo();
+          const norm = ((item.rot || 0) % 360 + 360) % 360;
+          const d1 = Math.min(Math.abs(norm - 5.5), 360 - Math.abs(norm - 5.5));
+          const d2 = Math.min(Math.abs(norm - 185.5), 360 - Math.abs(norm - 185.5));
+          applyItemRotation(item, d1 <= d2 ? 5.5 : 185.5);
+          saveState();
+          showToast('Bilen linjerad med 1P-rutan', 1500);
+        };
+      }
 
       ['w', 'd', 'h'].forEach(dim => {
         const el = document.getElementById('insp-' + dim);

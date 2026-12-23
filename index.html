@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.60" />
+  <meta name="app-version" content="v1.29.61" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1066,7 +1066,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.60';
+    const APP_VERSION = 'v1.29.61';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -5023,15 +5023,18 @@
         scene.add(line);
       });
 
-      // Marksten Stil Grå i rakt förband – anpassad efter nya 1P-rutor, asfaltstrianglar & sned södra tomtgräns
+      // Marksten Stil Grå i rakt förband – indragen ca 1 m på vänster och höger sida (ersatt med gräs enligt markstensritning)
+      const pRightCutX = 14.15;
+      const pRightCutT = (pRightCutX - pNE[0]) / (pRightEdge[0] - pNE[0]);
+      const pRightCutZ = pNE[1] + pRightCutT * (pRightEdge[1] - pNE[1]);
       scene.add(makeFlatPolygon([
-        [-1.90, 12.60],
-        [15.20, 12.60],
-        pRightEdge,
+        [-0.90, 12.60],
+        [pRightCutX, 12.60],
+        [pRightCutX, pRightCutZ],
         pNE,
         pNW,
         pLeftEdge,
-        [-1.90, 18.72]
+        [-0.90, 18.64]
       ], 0.012, MATS.paving, 0.035));
 
       // Tydlig grå kantsten längs parkeringsfickan och de båda sneda anslutningarna mot markstenen
@@ -5119,17 +5122,19 @@
         new THREE.Vector3(35.45, 0, 50.0),
         new THREE.Vector3(34.25, 0, 80.0)
       ]);
-      addCurvedDashes(langgataCenterCurve, 22, pt => pt.z > 16.5 && pt.z < 24.5);
+      addCurvedDashes(langgataCenterCurve, 26);
 
-      // Grannhus 177 (535 kvm, direkt till höger om 178 bakom det vita staketet, FG +7.50)
-      const lawn177 = new THREE.Mesh(new THREE.PlaneGeometry(16.6, 31.2), MATS.grass);
-      lawn177.rotation.x = -Math.PI / 2;
-      lawn177.position.set(23.5, -0.44, 2.6);
-      lawn177.receiveShadow = true;
-      neighborsGroup.add(lawn177);
-      buildNeighborHouse(neighborsGroup, 16.8, -0.45, -9.2, Math.PI / 2, true);
-      buildShed(neighborsGroup, 17.2, -0.45, 5.0, Math.PI / 2);
-      neighborsGroup.add(makeBox(2.8, 0.04, 10.4, parkMat, 30.2, -0.44, 8.0, false, true));
+      // Grannhus 177 (535 kvm, direkt till höger om 178 bakom det vita staketet – samma marknivå som tomt 178)
+      const plot177Pts = [
+        [15.20, -13.00],
+        [31.80, -13.00],
+        [31.80,  16.70],
+        [15.20,  17.35]
+      ];
+      neighborsGroup.add(makeFlatPolygon(plot177Pts, -0.495, MATS.grass, 0.505));
+      buildNeighborHouse(neighborsGroup, 16.8, 0.01, -9.2, Math.PI / 2, true);
+      buildShed(neighborsGroup, 17.2, 0.01, 5.0, Math.PI / 2);
+      neighborsGroup.add(makeBox(2.8, 0.04, 10.4, parkMat, 30.2, 0.01, 8.0, false, true));
 
       // --- KVARTERET PÅ ANDRA SIDAN GOTÖ ALLÉ (Z > 24.4) ---
       // Hus 176 (332 kvm, rakt mittemot Hus 178 på andra sidan Gotö Allé, FG +7.97)
@@ -5250,15 +5255,15 @@
             const segLen = Math.max(0.35, normSize.x);
             const depthScale = normSize.z > 0.95 ? (0.72 / normSize.z) : (normSize.z < 0.35 ? (0.55 / normSize.z) : 1.0);
 
-            // Samla alla placeringar längs västra och norra tomtgränsen (med lätt överlapp så inga glipor uppstår)
+            // Samla alla placeringar längs västra och norra tomtgränsen (tätt överlapp så inga mellanrum syns)
             const placements = [];
             const addHedgeRun = (x1, z1, x2, z2) => {
               const dx = x2 - x1, dz = z2 - z1;
               const totalLen = Math.hypot(dx, dz);
               if (totalLen < 0.05) return;
-              const count = Math.max(1, Math.ceil(totalLen / (segLen * 0.88)));
+              const count = Math.max(1, Math.ceil(totalLen / (segLen * 0.68)));
               const stepLen = totalLen / count;
-              const sx = (stepLen / segLen) * 1.14;
+              const sx = (stepLen / segLen) * 1.48;
               const rotY = -Math.atan2(dz, dx);
               const dummy = new THREE.Object3D();
               for (let i = 0; i < count; i++) {
@@ -8166,7 +8171,8 @@
       const inShed = x >= 11.85 && x <= 14.25 && z >= -1.75 && z <= 1.55;
       if (inShed) return 0.145;
       const onPlot178 = x >= -2.20 && x <= 15.20 && z >= -13.00 && z <= 18.20;
-      if (onPlot178) return 0.02;
+      const onPlot177 = x >= 15.20 && x <= 31.80 && z >= -13.00 && z <= 17.35;
+      if (onPlot178 || onPlot177) return 0.02;
       const onRoads = (z >= 17.00 && z <= 26.20) || (x >= 30.60 && x <= 39.40);
       if (onRoads) return 0.01;
       return -0.44;

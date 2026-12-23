@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.45" />
+  <meta name="app-version" content="v1.29.46" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1046,7 +1046,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.45';
+    const APP_VERSION = 'v1.29.46';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -2364,7 +2364,7 @@
       buildWallWithOpenings(houseGroup, wt / 2, 0, wt / 2, 13.00, wt, wh, fy, MATS.extWall, [], true, -1);
       // Norra gaveln (Z = 0.156, X wt..4.50-wt – insida åt +Z lokalt)
       buildWallWithOpenings(houseGroup, wt, wt / 2, 4.50 - wt, wt / 2, wt, wh, fy, MATS.extWall, [
-        { type: 'window', pos: 3.40 - wt, w: 0.50, h: 1.30, sill: 0.85 }
+        { type: 'window', pos: 3.65 - wt, w: 0.45, h: 1.30, sill: 0.85 }
       ], true, 1);
       // Östra innergårdsväggen långa flygeln (X = 4.344, Z 0..7.50+wt – täcker även L-hörnet vid pianot!)
       // Östra innergårdsväggen långa flygeln (X = 4.344, Z 0..7.50 – möter korta flygelns norra vägg helt kant-i-kant)
@@ -2390,40 +2390,40 @@
         { type: 'window', pos: 6.35, w: 0.80, h: 1.30, sill: 0.85 }
       ], true, -1);
       // Entréutstickets östra kortvägg (X = 4.344, Z 12.60-wt..13.00 – exakt vid 4500 mm enligt planritning)
-      buildWallWithOpenings(houseGroup, 4.50 - wt / 2, 12.60 - wt, 4.50 - wt / 2, 13.00, wt, wh, fy, MATS.extWall, [], true, 1);
-      // Södra entréväggen (Z = 12.844, X wt..4.50-wt – insida åt -Z lokalt)
-      buildWallWithOpenings(houseGroup, wt, 13.00 - wt / 2, 4.50 - wt, 13.00 - wt / 2, wt, wh, fy, MATS.extWall, [
-        { type: 'window',    pos: 1.35 - wt, w: 0.50, h: 0.50, sill: 1.65 },
-        { type: 'sidelight', pos: 2.95 - wt, w: 0.40, h: 2.10, sill: 0.02 },
-        { type: 'extdoor',   pos: 3.65 - wt, w: 1.00, h: 2.10, sill: 0.02, swing: 1, doorId: 'door-entre', doorName: 'Ytterdörr' }
-      ], true, -1);
-
-      // Vitmålad innerväggsfinish på invändiga hörnkanter vid entrén (Z = 12.288)
-      houseGroup.add(makeBox(wt, wh, 0.008, MATS.intWall, 4.50 - wt / 2, fy, 12.60 - wt - 0.004, false, true));
-
-      // Slå ihop alla utvändiga fönsterspröjs till 1 snabb InstancedMesh
-      if (houseGroup.userData.muntins) {
-        const unitBox = new THREE.BoxGeometry(1, 1, 1);
-        const { out: outMats } = houseGroup.userData.muntins;
-        if (outMats.length > 0) {
-          const imOut = new THREE.InstancedMesh(unitBox, MATS.frameOut, outMats.length);
-          for (let i = 0; i < outMats.length; i++) imOut.setMatrixAt(i, outMats[i]);
-          imOut.instanceMatrix.needsUpdate = true;
-          houseGroup.add(imOut);
-        }
-        delete houseGroup.userData.muntins;
-      }
-      // Entrétrappa i betong + skärmtak över ytterdörren + 2 infällda downlights + Tesla Wall Connector & 2 st utomhus-strömuttag
-      houseGroup.add(makeBox(1.85, 0.14, 1.15, MATS.foundation, 3.35, 0.01, 13.58));
-      houseGroup.add(makeBox(1.96, 0.13, 1.05, MATS.trimDark, 3.35, fy + 2.22, 13.52));
+      // Entrétrappa i betong + kilformat entrétak (PL20, RAL 7011) över hela plattan + 2 infällda downlights + Tesla Wall Connector & 2 st utomhus-strömuttag
+      houseGroup.add(makeBox(2.70, 0.14, 1.60, MATS.foundation, 3.13, 0.01, 13.80));
+      const canopyW = 2.70, canopyD = 1.55, canopyBaseY = fy + 2.22;
+      const canopyHBack = 0.28, canopyHFront = 0.065;
+      const canopyShape = new THREE.Shape();
+      canopyShape.moveTo(0, 0);
+      canopyShape.lineTo(canopyD, 0);
+      canopyShape.lineTo(canopyD, canopyHFront);
+      canopyShape.lineTo(0, canopyHBack);
+      canopyShape.closePath();
+      const canopyGeo = new THREE.ExtrudeGeometry(canopyShape, { depth: canopyW, bevelEnabled: false });
+      canopyGeo.rotateY(-Math.PI / 2);
+      const canopyMesh = new THREE.Mesh(canopyGeo, MATS.trimDark);
+      canopyMesh.position.set(3.13 + canopyW / 2, canopyBaseY, 13.00);
+      canopyMesh.castShadow = true;
+      canopyMesh.receiveShadow = true;
+      houseGroup.add(canopyMesh);
+      // Ljust undertak & stående falsribbor längs ovansidan av entrétaket
+      houseGroup.add(makeBox(canopyW - 0.06, 0.012, canopyD - 0.06, MATS.extWall, 3.13, canopyBaseY - 0.004, 13.00 + canopyD / 2, false, true));
+      const slopeAng = Math.atan2(canopyHBack - canopyHFront, canopyD);
+      const slopeLen = Math.hypot(canopyD, canopyHBack - canopyHFront);
+      [-1.02, -0.34, 0.34, 1.02].forEach(dx => {
+        const seam = makeBox(0.022, 0.024, slopeLen - 0.04, MATS.trimDark, 3.13 + dx, canopyBaseY + (canopyHBack + canopyHFront) / 2 - 0.006, 13.00 + canopyD / 2, false, true);
+        seam.rotation.x = slopeAng;
+        houseGroup.add(seam);
+      });
       entryDownlightMat = new THREE.MeshBasicMaterial({ color: 0xffe4b0 });
-      [2.90, 3.80].forEach(lx => {
-        const dl = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.012, 14), entryDownlightMat);
-        dl.position.set(lx, fy + 2.216, 13.48);
+      [2.58, 3.68].forEach(lx => {
+        const dl = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.012, 14), entryDownlightMat);
+        dl.position.set(lx, canopyBaseY - 0.008, 13.72);
         houseGroup.add(dl);
       });
-      entryLight = new THREE.PointLight(0xffcb82, 0, 5.2, 1.8);
-      entryLight.position.set(3.35, fy + 2.12, 13.52);
+      entryLight = new THREE.PointLight(0xffcb82, 0, 5.6, 1.8);
+      entryLight.position.set(3.13, canopyBaseY - 0.10, 13.72);
       houseGroup.add(entryLight);
       buildTeslaWallConnector(houseGroup, 7.60, fy + 1.15, 12.60);
       buildOutdoorOutlets(houseGroup);
@@ -2452,8 +2452,8 @@
       ]);
       // 1/2-Rum 1 (9x21V inåt) & 1/2-Rum 2 (9x21H inåt)
       buildWallWithOpenings(houseGroup, 9.55, 7.50 + wt - seal, 9.55, 12.60 - wt + seal, iwt, wh, fy, MATS.intWall, [
-        { type: 'door', pos: 9.35 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: 1, doorId: 'door-rum1', doorName: 'Innerdörr 1/2-Rum 1' },
-        { type: 'door', pos: 10.75 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'start', swing: -1, doorId: 'door-rum2', doorName: 'Innerdörr 1/2-Rum 2' }
+        { type: 'door', pos: 9.35 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'end', swing: -1, doorId: 'door-rum1', doorName: 'Innerdörr 1/2-Rum 1' },
+        { type: 'door', pos: 10.75 - (7.50 + wt - seal), w: 0.90, h: 2.10, sill: 0, hinge: 'start', swing: 1, doorId: 'door-rum2', doorName: 'Innerdörr 1/2-Rum 2' }
       ]);
       buildWallWithOpenings(houseGroup, 9.55 - seal, 10.05, 12.50 - wt + seal, 10.05, iwt, wh, fy, MATS.intWall, []);
 

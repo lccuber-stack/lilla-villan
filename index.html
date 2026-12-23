@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.30.10" />
+  <meta name="app-version" content="v1.31.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1348,7 +1348,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.30.10';
+    const APP_VERSION = 'v1.31.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4796,6 +4796,23 @@
       ctx.lineTo(bx + 0, by - 1);
       ctx.closePath();
       ctx.fill();
+
+      // 5) Aktiv FSD-status ovanpå "Start Self-Driving"-knappen när bilen autoparkerar
+      if (car && autoParkAnims.has(car.id)) {
+        const bx0 = W * 0.090, by0 = Hc * 0.107, bw = W * 0.136, bh = Hc * 0.068;
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(bx0, by0, bw, bh, 9);
+        else ctx.rect(bx0, by0, bw, bh);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 16px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Stop Self-Driving', bx0 + bw * 0.5, by0 + bh * 0.52);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+      }
 
       teslaOverlayTex.needsUpdate = true;
     }
@@ -9249,6 +9266,7 @@
       autoParkAnims.delete(carId);
       const item = state.furniture.find(f => f.id === carId);
       if (item && state.selectedId === carId) updateAutoParkButtonUI(item);
+      if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
     }
 
     function startCarAutopark(carId) {
@@ -9320,6 +9338,7 @@
       });
 
       updateAutoParkButtonUI(car);
+      if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
       showToast(`Autoparkerar ${car.name} i ${spot.label} (5 km/h)...`, 2400);
     }
 
@@ -9397,6 +9416,7 @@
             updateInspectorReadout();
             updateAutoParkButtonUI(car);
           }
+          if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
           requestShadowUpdate();
           saveState();
           showToast(`${car.name} parkerad i ${anim.target.label}`, 2000);
@@ -10036,6 +10056,12 @@
       if (!car) return;
       const u = uv.u;
       const y = 1 - uv.v;
+
+      // 0) Start / Stop Self-Driving-knapp uppe till vänster på nya tesla_screen.png
+      if (u >= 0.080 && u <= 0.240 && y >= 0.095 && y <= 0.195) {
+        startCarAutopark(car.id);
+        return;
+      }
 
       // 1) Dock-ikoner längst ned på tesla_screen.png: Spotify, YouTube & YouTube Music
       if (y >= 0.855 && y <= 0.985) {

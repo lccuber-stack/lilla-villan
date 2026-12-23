@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.30.7" />
+  <meta name="app-version" content="v1.30.8" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -626,6 +626,19 @@
   <div id="fp-hud" class="hidden">
     <div id="fp-joy-base" class="fixed fp-joy-pos z-30 w-28 h-28 rounded-full glass flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing">
       <div class="w-16 h-16 rounded-full border border-[#2f3e36]/15 pointer-events-none"></div>
+      <div id="fp-joy-knob" class="w-10 h-10 rounded-full bg-[#2f3e36] shadow-md pointer-events-none"></div>
+    </div>
+    <div class="fixed fp-hint-pos z-30 glass rounded-full px-3.5 py-1.5 text-[11px] font-medium text-[#1c2421] pointer-events-none whitespace-nowrap">
+      WASD gå • Mellanslag hoppa • Högerklick titta • Esc avsluta
+    </div>
+  </div>
+
+  <!-- Kupé-HUD när man sitter i Teslan -->
+  <div id="tesla-sit-hud" class="hidden fixed fp-hint-pos z-30 glass rounded-full px-2.5 py-1.5 flex items-center gap-2 text-[11px] font-medium text-[#1c2421] whitespace-nowrap">
+    <button id="btn-tesla-invert-toggle" class="pill-btn px-2.5 py-1 rounded-full bg-black/5 hover:bg-black/10 text-[11px] font-medium text-[#1c2421]">Kamera: Inverterad</button>
+    <button id="btn-tesla-exit" class="pill-btn px-3 py-1 rounded-full bg-[#2f3e36] text-white text-[11px] font-semibold">Kliv ur</button>
+  </div>
+
   <!-- Projicerad helskärmsapp (YouTube / YouTube Music / Spotify) direkt över 16"-skärmen i kupén -->
   <div id="tesla-app-overlay" class="hidden text-white select-none">
     <!-- Toppbar med tillbakapil, appnamn, länkfält & kryssknapp -->
@@ -1335,7 +1348,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.30.7';
+    const APP_VERSION = 'v1.30.8';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -9944,6 +9957,10 @@
       const uv = teslaSeatState.lastScreenUv;
       if (!uv) return;
       const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
+      if (!car) return;
+      const u = uv.u;
+      const y = 1 - uv.v;
+
       // 1) Dock-ikoner längst ned på tesla_screen.png: Spotify, YouTube & YouTube Music
       if (y >= 0.855 && y <= 0.985) {
         if (u >= 0.340 && u <= 0.396) {

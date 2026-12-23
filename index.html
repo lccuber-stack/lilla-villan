@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.30.9" />
+  <meta name="app-version" content="v1.30.10" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1348,7 +1348,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.30.9';
+    const APP_VERSION = 'v1.30.10';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4489,16 +4489,14 @@
       if (teslaGlbStatus === 'loaded' && teslaGlbTemplate && !teslaMiniBuiltGlb) {
         while (teslaMiniCarHolder.children.length > 0) teslaMiniCarHolder.remove(teslaMiniCarHolder.children[0]);
         const clone = teslaGlbTemplate.clone(true);
-        // Djupt mörktonat glastak/rutor med minimalt blänk enbart på 3D-klonen på skärmen
-        const miniDarkGlassMat = new THREE.MeshPhysicalMaterial({
-          color: 0x05070a,
+        // Reflexfritt, djupt mörktonat glastak & vindruta (tar bort blänket vid överkant/framkameror) enbart på 3D-klonen på skärmen
+        const miniDarkGlassMat = new THREE.MeshStandardMaterial({
+          color: 0x090c11,
           transparent: true,
           opacity: 0.94,
-          roughness: 0.16,
-          metalness: 0.10,
-          clearcoat: 0.22,
-          clearcoatRoughness: 0.22,
-          envMapIntensity: 0.16,
+          roughness: 0.74,
+          metalness: 0.02,
+          envMapIntensity: 0.02,
           depthWrite: false
         });
         const glassNameRe = /glass|window|windshield|windscreen|sunroof|pano|roof.?glass/i;
@@ -4517,10 +4515,16 @@
               const cm = m.clone();
               if (cm.isMeshStandardMaterial || cm.isMeshPhysicalMaterial) {
                 cm.envMapIntensity = Math.min(cm.envMapIntensity !== undefined ? cm.envMapIntensity : 0.35, 0.24);
-                if (cm.color && (cm.color.r + cm.color.g + cm.color.b) > 2.4) {
+                const lum = cm.color ? (cm.color.r + cm.color.g + cm.color.b) : 0;
+                if (lum > 2.4) {
                   cm.color.setHex(0xe8ecf0);
                   cm.roughness = Math.max(cm.roughness || 0.2, 0.24);
                   if ('clearcoat' in cm) cm.clearcoat = 0.45;
+                } else if (lum < 0.45) {
+                  // Dämpa skarpt spegelblänk på mörka tak-, ram- och framkameradetaljer
+                  cm.roughness = Math.max(cm.roughness || 0.4, 0.62);
+                  cm.envMapIntensity = Math.min(cm.envMapIntensity, 0.06);
+                  if ('clearcoat' in cm) cm.clearcoat = 0.0;
                 }
               }
               clonedMats.set(m, cm);
@@ -9805,9 +9809,9 @@
 
     const TESLA_APP_PRESETS = {
       youtube: [
-        { label: '▶ Longs spellista', kind: 'ytplaylist', id: 'PLldn56LNUFvVJL3jyMHg9fQlGpewS88gN', si: 'j50gEolV-ySz7hZN', url: 'https://youtube.com/playlist?list=PLldn56LNUFvVJL3jyMHg9fQlGpewS88gN&si=j50gEolV-ySz7hZN' },
-        { label: 'Synthwave Live', kind: 'ytvideo', id: '4xDzrJKXOOY', url: 'https://www.youtube.com/watch?v=4xDzrJKXOOY' },
-        { label: 'Chill Piano', kind: 'ytvideo', id: '4Tr0otuiQuU', url: 'https://www.youtube.com/watch?v=4Tr0otuiQuU' }
+        { label: '▶ Pink Venom – BLACKPINK', kind: 'ytvideo', id: 'gQlMMD8auMs', url: 'https://youtu.be/gQlMMD8auMs?si=bGgVmcKC7t6h5vIP' },
+        { label: '▶ SaWaDiKa – LISA', kind: 'ytvideo', id: '-5E3ha_fSmY', url: 'https://youtu.be/-5E3ha_fSmY?si=9J54jByWhmzmWc9Z' },
+        { label: '▶ Ayo Technology – Katerine', kind: 'ytvideo', id: 'BNCGOq30bd4', url: 'https://youtu.be/BNCGOq30bd4?si=Kr4FIMnHK0DutmsE' }
       ],
       ytmusic: [
         { label: '🎵 Longs musik', kind: 'ytplaylist', id: 'PLldn56LNUFvXNzAqSkbMZiUwwG1rX-GPj', url: 'https://music.youtube.com/playlist?list=PLldn56LNUFvXNzAqSkbMZiUwwG1rX-GPj' },
@@ -9936,13 +9940,23 @@
       if (presetsEl) {
         presetsEl.innerHTML = '';
         presetsEl.classList.toggle('hidden', list.length <= 1);
-        list.forEach(p => {
+        const setActivePreset = (activeIdx) => {
+          Array.from(presetsEl.children).forEach((el, idx) => {
+            el.className = idx === activeIdx
+              ? 'pill-btn px-2 py-0.5 rounded-md bg-red-600 text-[10px] font-semibold text-white whitespace-nowrap shrink-0'
+              : 'pill-btn px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-[10px] font-medium text-white/90 whitespace-nowrap shrink-0';
+          });
+        };
+        list.forEach((p, idx) => {
           const btn = document.createElement('button');
-          btn.className = 'pill-btn px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-[10px] font-medium text-white/90 whitespace-nowrap shrink-0';
           btn.textContent = p.label;
-          btn.onclick = () => loadTeslaAppMedia(p);
+          btn.onclick = () => {
+            setActivePreset(idx);
+            loadTeslaAppMedia(p);
+          };
           presetsEl.appendChild(btn);
         });
+        setActivePreset(0);
       }
 
       if (overlay) overlay.classList.remove('hidden');

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.68" />
+  <meta name="app-version" content="v1.29.69" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -918,8 +918,8 @@
     </div>
     <div id="tab-catalog" class="tab-content flex-1 flex flex-col min-h-0 gap-2">
       <input id="catalog-search" type="search" placeholder="Sök möbel, växt, bil..." class="w-full px-3 py-1.5 rounded-xl bg-white/90 border border-black/10 text-xs text-[#1c2421] outline-none focus:border-[#2f3e36] shrink-0" />
-      <div id="catalog-cats" class="flex items-center gap-1 overflow-x-auto pb-0.5 shrink-0"></div>
-      <div id="catalog-grid" class="grid grid-cols-2 gap-1.5 overflow-y-auto flex-1 pr-0.5"></div>
+      <div id="catalog-cats" class="flex flex-wrap items-center gap-1 pb-0.5 shrink-0"></div>
+      <div id="catalog-grid" class="grid grid-cols-2 gap-1.5 content-start overflow-y-auto flex-1 pr-0.5"></div>
     </div>
     <div id="tab-custom" class="tab-content hidden flex-1 overflow-y-auto space-y-3">
       <label class="block">
@@ -982,11 +982,11 @@
         <div class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Visning</div>
         <label class="flex items-center justify-between py-1 cursor-pointer">
           <span class="text-sm text-[#1c2421]">Visa rumsetiketter</span>
-          <input id="chk-labels" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
+          <input id="chk-labels" type="checkbox" class="w-4 h-4 accent-[#2f3e36] rounded" />
         </label>
         <label class="flex items-center justify-between py-1 cursor-pointer">
           <span class="text-sm text-[#1c2421]">Visa dörröppningszoner</span>
-          <input id="chk-doors" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
+          <input id="chk-doors" type="checkbox" class="w-4 h-4 accent-[#2f3e36] rounded" />
         </label>
         <label class="flex items-center justify-between py-1 cursor-pointer">
           <span class="text-sm text-[#1c2421]">Visa grannhus & gator</span>
@@ -1096,7 +1096,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.68';
+    const APP_VERSION = 'v1.29.69';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1303,8 +1303,8 @@
 
     const state = {
       roofVisible: true,
-      showLabels: true,
-      showDoors: true,
+      showLabels: false,
+      showDoors: false,
       showNeighbors: true,
       snapEnabled: true,
       collisionEnabled: true,
@@ -8706,10 +8706,14 @@
     }
 
     function pickDoor(clientX, clientY) {
-      if (!houseGroup) return null;
+      if (interactiveDoors.size === 0) return null;
       getNDC(clientX, clientY);
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(houseGroup.children, true);
+      const targets = [];
+      interactiveDoors.forEach(door => {
+        door.pivots.forEach(({ pivot }) => targets.push(pivot));
+      });
+      const hits = raycaster.intersectObjects(targets, true);
       for (let i = 0; i < hits.length; i++) {
         let obj = hits[i].object;
         while (obj && !obj.userData.doorId) obj = obj.parent;
@@ -8973,27 +8977,31 @@
         }
 
         const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
-        // Klick / tap utan drag -> kolla först klick på lampa, dörr eller markera/avmarkera möbel (aldrig vid högerklick i 1st Person)
+        // Klick / tap utan drag -> stäng först eventuell öppen panel, kolla sedan lampa, dörr eller möbel
         if (moved < 6 && activeTouches.size === 0 && !isPanning && !(state.firstPerson && downButton === 2)) {
-          const lightHit = pickLightSource(e.clientX, e.clientY);
-          const furnHit = pickFurniture(e.clientX, e.clientY);
-          const doorHit = pickDoor(e.clientX, e.clientY);
-          if (lightHit && (!furnHit || lightHit.distance <= furnHit.distance + 0.15) && (!doorHit || lightHit.distance <= doorHit.distance + 0.15)) {
-            toggleRoomLight(lightHit.lightId);
-          } else if (doorHit && (!furnHit || doorHit.distance <= furnHit.distance + 0.05)) {
-            cycleDoorState(doorHit.doorId);
-          } else if (furnHit) {
-            const clickedItem = state.furniture.find(f => f.id === furnHit.id);
-            if (clickedItem && clickedItem.type === 'floorlamp') {
-              clickedItem.lightOn = !(clickedItem.lightOn !== false);
-              rebuildFurnitureItem(clickedItem.id);
-              saveState();
-              showToast(`${clickedItem.name}: ${clickedItem.lightOn ? 'Tänd' : 'Släckt'}`, 1600);
+          if (hasOpenPanels()) {
+            closeAllDrawers();
+          } else {
+            const lightHit = pickLightSource(e.clientX, e.clientY);
+            const furnHit = pickFurniture(e.clientX, e.clientY);
+            const doorHit = pickDoor(e.clientX, e.clientY);
+            if (lightHit && (!furnHit || lightHit.distance <= furnHit.distance + 0.15) && (!doorHit || lightHit.distance <= doorHit.distance + 0.15)) {
+              toggleRoomLight(lightHit.lightId);
+            } else if (doorHit && (!furnHit || doorHit.distance <= furnHit.distance + 0.05)) {
+              cycleDoorState(doorHit.doorId);
+            } else if (furnHit) {
+              const clickedItem = state.furniture.find(f => f.id === furnHit.id);
+              if (clickedItem && clickedItem.type === 'floorlamp') {
+                clickedItem.lightOn = !(clickedItem.lightOn !== false);
+                rebuildFurnitureItem(clickedItem.id);
+                saveState();
+                showToast(`${clickedItem.name}: ${clickedItem.lightOn ? 'Tänd' : 'Släckt'}`, 1600);
+              }
+              selectFurniture(furnHit.id);
+            } else if (state.selectedId || state.selectedDoorId) {
+              selectFurniture(null);
+              selectDoor(null);
             }
-            selectFurniture(furnHit.id);
-          } else if (state.selectedId || state.selectedDoorId) {
-            selectFurniture(null);
-            selectDoor(null);
           }
         }
 
@@ -9218,8 +9226,8 @@
         }
         if (Array.isArray(data.scenes)) state.scenes = data.scenes;
         if (data.settings) {
-          state.showLabels = data.settings.showLabels ?? true;
-          state.showDoors = data.settings.showDoors ?? true;
+          state.showLabels = data.settings.showLabels ?? false;
+          state.showDoors = data.settings.showDoors ?? false;
           state.showNeighbors = data.settings.showNeighbors ?? true;
           state.snapEnabled = true;
           state.collisionEnabled = data.settings.collisionEnabled ?? true;
@@ -9419,20 +9427,27 @@
     }
 
     function openDrawer(id) {
-      // Stäng solpanelen automatiskt så inga paneler överlappar
+      const target = document.getElementById(id);
+      if (!target) return;
+      const isOpen = !target.classList.contains('pointer-events-none');
+      closeAllDrawers();
+      if (!isOpen) {
+        target.classList.remove('opacity-0', 'pointer-events-none', 'translate-x-4');
+      }
+    }
+
+    function hasOpenPanels() {
       const sunPop = document.getElementById('sun-popover');
-      if (sunPop) sunPop.classList.add('opacity-0', 'pointer-events-none', '-translate-y-2');
-      ['drawer-rooms', 'drawer-furniture', 'drawer-settings'].forEach(dId => {
+      if (sunPop && !sunPop.classList.contains('pointer-events-none')) return true;
+      return ['drawer-rooms', 'drawer-furniture', 'drawer-settings'].some(dId => {
         const el = document.getElementById(dId);
-        if (!el) return;
-        const open = dId === id && el.classList.contains('pointer-events-none');
-        el.classList.toggle('opacity-0', !open);
-        el.classList.toggle('pointer-events-none', !open);
-        el.classList.toggle('translate-x-4', !open);
+        return el && !el.classList.contains('pointer-events-none');
       });
     }
 
     function closeAllDrawers() {
+      const sunPop = document.getElementById('sun-popover');
+      if (sunPop) sunPop.classList.add('opacity-0', 'pointer-events-none', '-translate-y-2');
       ['drawer-rooms', 'drawer-furniture', 'drawer-settings'].forEach(dId => {
         const el = document.getElementById(dId);
         if (!el) return;
@@ -10004,22 +10019,38 @@
       document.getElementById('btn-rooms').onclick = () => openDrawer('drawer-rooms');
       document.getElementById('btn-furniture').onclick = () => openDrawer('drawer-furniture');
       document.getElementById('btn-settings').onclick = () => openDrawer('drawer-settings');
-      document.querySelectorAll('[data-close-drawer]').forEach(b => b.onclick = closeAllDrawers);
+      document.querySelectorAll('[data-close-drawer]').forEach(btn => {
+        btn.onclick = closeAllDrawers;
+      });
 
-      // Sol- & tidssimulator
+      const btnSun = document.getElementById('btn-sun');
       const sunPop = document.getElementById('sun-popover');
+      if (btnSun && sunPop) {
+        btnSun.onclick = () => {
+          const isOpen = !sunPop.classList.contains('pointer-events-none');
+          closeAllDrawers();
+          if (!isOpen) sunPop.classList.remove('opacity-0', 'pointer-events-none', '-translate-y-2');
+        };
+      }
+
       const sunSlider = document.getElementById('sun-slider');
       sunSlider.value = state.sunHour;
-      document.getElementById('btn-sun').onclick = () => {
-        const isClosed = sunPop.classList.contains('pointer-events-none');
-        closeAllDrawers();
-        sunPop.classList.toggle('opacity-0', !isClosed);
-        sunPop.classList.toggle('pointer-events-none', !isClosed);
-        sunPop.classList.toggle('-translate-y-2', !isClosed);
-      };
+      let sunRafId = null;
       sunSlider.oninput = (e) => {
         state.sunHour = parseFloat(e.target.value);
-        updateSunPosition(state.sunHour);
+        if (!sunRafId) {
+          sunRafId = requestAnimationFrame(() => {
+            sunRafId = null;
+            updateSunPosition(state.sunHour);
+          });
+        }
+      };
+      sunSlider.onchange = () => {
+        if (sunRafId) {
+          cancelAnimationFrame(sunRafId);
+          sunRafId = null;
+          updateSunPosition(state.sunHour);
+        }
         saveState();
       };
       document.querySelectorAll('.sun-preset').forEach(btn => {
@@ -11645,11 +11676,11 @@
       hemiLight.groundColor.setHex(0x1f2b1c).multiplyScalar(0.38 + 0.62 * dayFactor);
       hemiLight.intensity = THREE.MathUtils.lerp(0.08, 0.14 + elevNorm * 0.16, dayFactor);
 
-      // Entrébelysning under skärmtaket tänds mjukt vid skymning & natt (SpotLight riktad ned på entréplattan)
+      // Entrébelysning under skärmtaket tänds mjukt vid skymning & natt (håll visible=true för 0 shader-omkompilering)
       const nightAmt = THREE.MathUtils.clamp(1.0 - dayFactor, 0, 1);
       if (entryLight) {
+        entryLight.visible = true;
         entryLight.intensity = nightAmt * 1.45;
-        entryLight.visible = nightAmt > 0.02;
       }
       if (entryDownlightMat) {
         entryDownlightMat.color.setHex(nightAmt > 0.15 ? 0xffe4b0 : 0x5c6066);
@@ -11721,7 +11752,7 @@
             zl.pt.color.copy(tmpWarmLightColor);
             zl.pt.intensity = Math.min(zl.maxInten, sumW) * indoorScale;
           } else {
-            zl.pt.visible = false;
+            zl.pt.visible = true;
             zl.pt.intensity = 0;
           }
         }
@@ -11736,7 +11767,7 @@
           if (child.isPointLight) {
             const base = child.userData.baseIntensity || 0.75;
             const active = isOn && (lid !== 'forrad' || !state.roofVisible || state.firstPerson);
-            child.visible = active;
+            child.visible = true;
             child.color.copy(tmpWarmLightColor);
             child.intensity = active ? base * indoorScale : 0;
           } else if (child.userData && child.userData.isLightOrb) {
@@ -11764,7 +11795,7 @@
         const fid = pt.userData.furnitureId;
         const item = fid ? state.furniture.find(f => f.id === fid) : null;
         const isOn = !item || item.lightOn !== false;
-        pt.visible = isOn;
+        pt.visible = true;
         pt.color.copy(tmpWarmLightColor);
         pt.intensity = isOn ? (pt.userData.baseIntensity || 0.90) * indoorScale : 0;
       }

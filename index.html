@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.29.59" />
+  <meta name="app-version" content="v1.29.60" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -934,6 +934,19 @@
     </div>
 
     <div class="flex-1 overflow-y-auto space-y-4">
+      <!-- Grafikläge: Kvalitet vs Prestanda -->
+      <div class="space-y-2 bg-black/[0.03] rounded-2xl p-3">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Grafik & Prestanda</span>
+          <span id="perf-mode-hint" class="text-[10px] font-medium text-[#5c6b64]">Hög detaljnivå</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-mode-quality" class="pill-btn py-2 rounded-xl text-xs font-medium bg-[#2f3e36] text-white">Kvalitet</button>
+          <button id="btn-mode-performance" class="pill-btn py-2 rounded-xl text-xs font-medium bg-white text-[#1c2421] border border-black/10">Prestanda</button>
+        </div>
+        <p class="text-[11px] text-[#5c6b64] leading-snug">I Prestanda-läge används lätta genererade träd och häck för högre FPS (uppladdade bilmodeller behålls alltid).</p>
+      </div>
+
       <!-- Visningsval -->
       <div class="space-y-2">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Visning</div>
@@ -1053,7 +1066,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.29.59';
+    const APP_VERSION = 'v1.29.60';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1266,6 +1279,7 @@
       invertFpLook: false,
       invertFpResetV273: true,
       showFps: true,
+      graphicsMode: (/iPad|iPhone|iPod|Android|Mobile/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) ? 'performance' : 'quality',
       wetTileCm: 20,
       klinkerTileCm: 20,
       klinkerColor: '#d2c2aa',
@@ -1308,6 +1322,9 @@
     let regnskurFabricMat = null;
     let skyGroup, sunMesh, moonMesh, cloudsGroup, cloudSharedMat, starsPoints;
     let houseGroup, roofGroup, shadowRoofGroup, indoorLightsGroup, shedRoofGroup, doorsGroup, neighborsGroup, furnitureGroup, chargerCableGroup, outletCableGroup, selectionRing, selectionBox;
+    let plotHedgeGroup = null;
+    let hedgeGlbCache = null;
+    let hedgeGlbLoading = false;
     let outletLids = {};
     let floorPlane;
     let camCtrl;
@@ -5029,12 +5046,10 @@
         curb.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
         scene.add(curb);
       });
-      // Gröna häckar ca 50 cm innanför tomtgränserna på tomt 178 med skarpt, tätt 90°-hörn – använder ./hedge.glb (med fallback-boxar om filen saknas)
-      const plotHedgeGroup = new THREE.Group();
-      plotHedgeGroup.add(makeBox(0.65, 1.15, 28.875, MATS.hedge, -1.40, 0, 2.0125));
-      plotHedgeGroup.add(makeBox(15.775, 1.15, 0.65, MATS.hedge, 6.8125, 0, -12.10));
+      // Gröna häckar ca 50 cm innanför tomtgränserna på tomt 178 med skarpt, tätt 90°-hörn – använder ./hedge.glb i Kvalitet-läge (och lätta genererade häckar i Prestanda-läge)
+      plotHedgeGroup = new THREE.Group();
       scene.add(plotHedgeGroup);
-      loadPlotHedgeGlb(plotHedgeGroup);
+      updatePlotHedgeForGraphicsMode();
 
       // Vitt trästaket mellan din tomt (178) och grannens tomt (177) – närmare hus 177 (X = 15.2)
       buildWhiteFence(scene, 15.2, -12.8, 17.8);
@@ -5141,8 +5156,54 @@
     }
 
     // Laddar ./hedge.glb (med Draco-stöd) och repeterar sektionerna längs tomt 178 med InstancedMesh för hög FPS
+    function buildFallbackPlotHedge(hedgeGroup) {
+      if (!hedgeGroup) return;
+      while (hedgeGroup.children.length > 0) hedgeGroup.remove(hedgeGroup.children[0]);
+      hedgeGroup.add(makeBox(0.65, 1.15, 28.875, MATS.hedge, -1.40, 0, 2.0125));
+      hedgeGroup.add(makeBox(15.775, 1.15, 0.65, MATS.hedge, 6.8125, 0, -12.10));
+    }
+
+    function applyPlotHedgeGlb(hedgeGroup) {
+      if (!hedgeGroup || !hedgeGlbCache) return;
+      while (hedgeGroup.children.length > 0) hedgeGroup.remove(hedgeGroup.children[0]);
+      const { subMeshes, placements } = hedgeGlbCache;
+      const tmpMat = new THREE.Matrix4();
+      subMeshes.forEach(({ geo, mat, localMat }) => {
+        const inst = new THREE.InstancedMesh(geo, mat, placements.length);
+        inst.castShadow = true;
+        inst.receiveShadow = true;
+        for (let i = 0; i < placements.length; i++) {
+          tmpMat.multiplyMatrices(placements[i], localMat);
+          inst.setMatrixAt(i, tmpMat);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        hedgeGroup.add(inst);
+      });
+    }
+
+    function updatePlotHedgeForGraphicsMode() {
+      if (!plotHedgeGroup) return;
+      if (state.graphicsMode === 'performance') {
+        buildFallbackPlotHedge(plotHedgeGroup);
+        rebuildSceneCaches();
+        updateEnvironmentBrightness(lastDayFactor);
+        requestShadowUpdate();
+        return;
+      }
+      if (hedgeGlbCache) {
+        applyPlotHedgeGlb(plotHedgeGroup);
+        rebuildSceneCaches();
+        updateEnvironmentBrightness(lastDayFactor);
+        requestShadowUpdate();
+      } else {
+        buildFallbackPlotHedge(plotHedgeGroup);
+        loadPlotHedgeGlb(plotHedgeGroup);
+      }
+    }
+
     function loadPlotHedgeGlb(hedgeGroup) {
-      if (!hedgeGroup || typeof THREE.GLTFLoader !== 'function') return;
+      if (!hedgeGroup || hedgeGlbLoading || hedgeGlbCache || typeof THREE.GLTFLoader !== 'function') return;
+      hedgeGlbLoading = true;
       try {
         const loader = new THREE.GLTFLoader();
         if (typeof THREE.DRACOLoader === 'function') {
@@ -5153,6 +5214,7 @@
         loader.load(
           './hedge.glb?v=' + encodeURIComponent(APP_VERSION),
           (gltf) => {
+            hedgeGlbLoading = false;
             const root = gltf && gltf.scene;
             if (!root) return;
             const wrapper = new THREE.Group();
@@ -5212,7 +5274,7 @@
             addHedgeRun(-1.40, -12.425, -1.40, 16.45);
             addHedgeRun(-1.725, -12.10, 14.70, -12.10);
 
-            // Samla alla submeshar i hedge.glb och bygg en InstancedMesh per mesh
+            // Samla alla submeshar i hedge.glb och cacha för snabb växling mellan Kvalitet och Prestanda
             const invWrap = new THREE.Matrix4().copy(wrapper.matrixWorld).invert();
             const subMeshes = [];
             wrapper.traverse(ch => {
@@ -5223,31 +5285,22 @@
             });
             if (subMeshes.length === 0) return;
 
-            while (hedgeGroup.children.length > 0) hedgeGroup.remove(hedgeGroup.children[0]);
-
-            const tmpMat = new THREE.Matrix4();
-            subMeshes.forEach(({ geo, mat, localMat }) => {
-              const inst = new THREE.InstancedMesh(geo, mat, placements.length);
-              inst.castShadow = true;
-              inst.receiveShadow = true;
-              for (let i = 0; i < placements.length; i++) {
-                tmpMat.multiplyMatrices(placements[i], localMat);
-                inst.setMatrixAt(i, tmpMat);
-              }
-              inst.instanceMatrix.needsUpdate = true;
-              hedgeGroup.add(inst);
-            });
-
-            rebuildSceneCaches();
-            updateEnvironmentBrightness(lastDayFactor);
-            requestShadowUpdate();
+            hedgeGlbCache = { subMeshes, placements };
+            if (state.graphicsMode !== 'performance') {
+              applyPlotHedgeGlb(hedgeGroup);
+              rebuildSceneCaches();
+              updateEnvironmentBrightness(lastDayFactor);
+              requestShadowUpdate();
+            }
           },
           undefined,
           (err) => {
+            hedgeGlbLoading = false;
             console.warn('Kunde inte ladda hedge.glb (använder standardhäck):', err);
           }
         );
       } catch (err) {
+        hedgeGlbLoading = false;
         console.warn('Fel vid initiering av hedge.glb:', err);
       }
     }
@@ -5622,7 +5675,7 @@
             cherryTreeGlbStatus = 'loaded';
             while (cherryTreeGlbWaiters.length > 0) {
               const wItem = cherryTreeGlbWaiters.shift();
-              if (wItem.grp && wItem.grp.parent) {
+              if (state.graphicsMode !== 'performance' && wItem.grp && wItem.grp.parent) {
                 applyCherryTreeGlb(wItem.grp, wItem.item);
               }
             }
@@ -5730,7 +5783,7 @@
             appleTreeGlbStatus = 'loaded';
             while (appleTreeGlbWaiters.length > 0) {
               const wItem = appleTreeGlbWaiters.shift();
-              if (wItem.grp && wItem.grp.parent) {
+              if (state.graphicsMode !== 'performance' && wItem.grp && wItem.grp.parent) {
                 applyAppleTreeGlb(wItem.grp, wItem.item);
               }
             }
@@ -6934,10 +6987,10 @@
           }
         });
       } else if (item.type === 'cherrytree') {
-        if (cherryTreeGlbStatus === 'loaded') {
+        if (state.graphicsMode !== 'performance' && cherryTreeGlbStatus === 'loaded') {
           applyCherryTreeGlb(grp, item);
         } else {
-        // Fallback-körsbärsträd tills ./cherry_tree.glb har laddats in
+        // Fallback-körsbärsträd tills ./cherry_tree.glb har laddats in (eller i Prestanda-läge)
         const barkMat = new THREE.MeshStandardMaterial({ color: 0x523727, roughness: 0.94 });
         const rootFlare = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, h * 0.10, 10), barkMat);
         rootFlare.position.y = h * 0.05;
@@ -6982,10 +7035,10 @@
           sp.receiveShadow = true;
           grp.add(sp);
         });
-        requestCherryTreeGlb(grp, item);
+        if (state.graphicsMode !== 'performance') requestCherryTreeGlb(grp, item);
         }
       } else if (item.type === 'appletree') {
-        if (appleTreeGlbStatus === 'loaded') {
+        if (state.graphicsMode !== 'performance' && appleTreeGlbStatus === 'loaded') {
           applyAppleTreeGlb(grp, item);
         } else {
         // Detaljerat äppelträd med knotig förgrenad stam, skiktad lövkrona och mogna röda äpplen
@@ -7035,7 +7088,7 @@
           apple.position.set(Math.cos(a) * ar, h * (0.55 + (i % 4) * 0.06), Math.sin(a) * ar);
           grp.add(apple);
         }
-        requestAppleTreeGlb(grp, item);
+        if (state.graphicsMode !== 'performance') requestAppleTreeGlb(grp, item);
         }
       } else if (item.type === 'birchtree') {
         // Nordisk björk med vit näverstam, mörka markeringar, slanka grenar & luftig ljusgrön krona
@@ -8808,6 +8861,9 @@
           state.invertFpLook = data.settings.invertFpResetV273 ? (data.settings.invertFpLook ?? false) : false;
           state.invertFpResetV273 = true;
           state.showFps = data.settings.showFps ?? true;
+          if (data.settings.graphicsMode === 'quality' || data.settings.graphicsMode === 'performance') {
+            state.graphicsMode = data.settings.graphicsMode;
+          }
           if (typeof data.settings.wetTileCm === 'number') {
             state.wetTileCm = THREE.MathUtils.clamp(Math.round(data.settings.wetTileCm), 20, 30);
           }
@@ -8874,6 +8930,7 @@
             invertFpLook: state.invertFpLook,
             invertFpResetV273: true,
             showFps: state.showFps,
+            graphicsMode: state.graphicsMode,
             wetTileCm: state.wetTileCm,
             klinkerTileCm: state.klinkerTileCm,
             klinkerColor: state.klinkerColor,
@@ -10372,6 +10429,41 @@
         };
       }
 
+      // Grafik & Prestanda (Kvalitet vs Prestanda)
+      const refreshGraphicsModeUI = () => {
+        const qBtn = document.getElementById('btn-mode-quality');
+        const pBtn = document.getElementById('btn-mode-performance');
+        const hint = document.getElementById('perf-mode-hint');
+        if (!qBtn || !pBtn) return;
+        const isPerf = state.graphicsMode === 'performance';
+        const actClass = 'pill-btn py-2 rounded-xl text-xs font-medium bg-[#2f3e36] text-white';
+        const inactClass = 'pill-btn py-2 rounded-xl text-xs font-medium bg-white text-[#1c2421] border border-black/10';
+        qBtn.className = isPerf ? inactClass : actClass;
+        pBtn.className = isPerf ? actClass : inactClass;
+        if (hint) hint.textContent = isPerf ? 'Genererad miljö + 3D-bilar' : 'Hög detaljnivå';
+      };
+      const setGraphicsMode = (mode) => {
+        state.graphicsMode = mode === 'performance' ? 'performance' : 'quality';
+        refreshGraphicsModeUI();
+        if (renderer) renderer.setPixelRatio(getOptimalPixelRatio());
+        updatePlotHedgeForGraphicsMode();
+        state.furniture.forEach(item => {
+          if (item.type === 'cherrytree' || item.type === 'appletree') {
+            rebuildFurnitureItem(item.id);
+          }
+        });
+        requestShadowUpdate();
+        saveState();
+        showToast(state.graphicsMode === 'performance'
+          ? 'Prestanda-läge aktivt (genererade träd & häck)'
+          : 'Kvalitetsläge aktivt (detaljerade 3D-modeller)');
+      };
+      const btnModeQuality = document.getElementById('btn-mode-quality');
+      const btnModePerf = document.getElementById('btn-mode-performance');
+      if (btnModeQuality) btnModeQuality.onclick = () => setGraphicsMode('quality');
+      if (btnModePerf) btnModePerf.onclick = () => setGraphicsMode('performance');
+      refreshGraphicsModeUI();
+
       updateWetTileSize(state.wetTileCm);
       document.getElementById('rng-wet-tile').oninput = (e) => {
         updateWetTileSize(parseInt(e.target.value, 10));
@@ -10803,6 +10895,7 @@
 
     function getOptimalPixelRatio() {
       const dpr = window.devicePixelRatio || 1;
+      if (state.graphicsMode === 'performance') return Math.min(dpr, 1.25);
       const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints > 0);
       return Math.min(dpr, isTouch ? 1.5 : 2);
     }

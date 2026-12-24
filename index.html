@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.5" />
+  <meta name="app-version" content="v1.31.6" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1348,7 +1348,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.5';
+    const APP_VERSION = 'v1.31.6';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -9331,9 +9331,9 @@
       return true;
     }
 
-    // Beräkna hinderfri körväg med A* över tomt & kvarter (prioriterar Gotö Allé, Gotö Långgata & uppfart)
+    // Beräkna hinderfri körväg med A* över tomt & kvarter (prioriterar Gotö Allé, Gotö Långgata & högertrafik)
     function findAutoparkPath(car, startX, startZ, goalX, goalZ, clearanceOverride = null) {
-      const minX = -26, maxX = 41, minZ = -18, maxZ = 72;
+      const minX = -26, maxX = 41, minZ = -18, maxZ = 78;
       const step = 1.0;
       const cols = Math.round((maxX - minX) / step) + 1;
       const rows = Math.round((maxZ - minZ) / step) + 1;
@@ -9448,7 +9448,29 @@
           // Hindra diagonal klippning genom hörn på staket/häck
           if (d >= 4 && (blocked[cr * cols + nc] || blocked[nr * cols + cc])) continue;
 
-          const tentative = gScore[cur] + dirs[d][2] * cellCost[nIdx];
+          // Högertrafik: premiera höger körfält längs Gotö Allé & Gotö Långgata och straffa mötande fil
+          const dxDir = dirs[d][0];
+          const dzDir = dirs[d][1];
+          const nxW = toX(nc);
+          const nzW = toZ(nr);
+          let lanePenalty = 0;
+          if (nxW >= 33.8 && nxW <= 40.8 && dzDir !== 0) {
+            // Gotö Långgata (mittlinje x = 37.30): söderut (+Z) -> västra filen (x < 37.3), norrut (-Z) -> östra filen (x > 37.3)
+            if (dzDir > 0 && nxW > 37.4) lanePenalty = 1.6;
+            else if (dzDir < 0 && nxW < 37.2) lanePenalty = 1.6;
+            else lanePenalty = -0.18;
+          } else if (nzW >= 17.8 && nzW <= 24.8 && nxW <= 34.5 && dxDir !== 0) {
+            // Gotö Allé: österut (+X) -> södra filen (z > mittlinje), västerut (-X) -> norra filen (z < mittlinje)
+            const alleMidZ = nxW <= 15.2
+              ? (21.85 - ((nxW + 2.2) / 17.4) * 1.45)
+              : (20.40 + ((nxW - 15.2) / 18.6) * 0.50);
+            if (dxDir > 0 && nzW < alleMidZ - 0.15) lanePenalty = 1.6;
+            else if (dxDir < 0 && nzW > alleMidZ + 0.15) lanePenalty = 1.6;
+            else lanePenalty = -0.18;
+          }
+
+          const stepCost = Math.max(0.55, cellCost[nIdx] + lanePenalty);
+          const tentative = gScore[cur] + dirs[d][2] * stepCost;
           if (tentative < gScore[nIdx]) {
             cameFrom[nIdx] = cur;
             gScore[nIdx] = tentative;
@@ -9713,21 +9735,183 @@
       return phases;
     }
 
-    function startCarAutopark(carId) {
+    // Bygg komplett FSD-rundtur i högertrafik: ut på Gotö Allé -> Gotö Långgata -> U-sväng vid Hus 65 -> tillbaka & fickparkera vid Hus 178
+    function buildFsdTourPhases(car, spot) {
+      const phases = [];
+      const rad = THREE.MathUtils.degToRad(spot.rot || 0);
+      const cosR = Math.cos(rad), sinR = Math.sin(rad);
+      const toWorld = (u, v) => new THREE.Vector3(
+        spot.x + u * cosR + v * sinR,
+        0,
+        spot.z - u * sinR + v * cosR
+      );
+
+      const buildCurvePhase = (rawPts, speed, endRotDeg = null) => {
+        const clean = [rawPts[0].clone()];
+        for (let i = 1; i < rawPts.length; i++) {
+          if (rawPts[i].distanceTo(clean[clean.length - 1]) > 0.25) {
+            clean.push(rawPts[i].clone());
+          }
+        }
+        if (clean.length < 2) clean.push(rawPts[rawPts.length - 1].clone());
+        const curve = new THREE.CatmullRomCurve3(clean, false, 'centripetal', 0.35);
+        return {
+          type: 'drive',
+          curve,
+          totalLen: Math.max(0.20, curve.getLength()),
+          traveled: 0,
+          speed,
+          endRotDeg
+        };
+      };
+
+      // 1) Ta sig ut till Gotö Allé österut i höger körfält (södra sidan)
+      const startPt = new THREE.Vector3(car.x, 0, car.z);
+      const eastLaneEntry = new THREE.Vector3(18.0, 0, 22.15);
+      let exitPts;
+      if (car.x >= 1.5 && car.x <= 15.0 && car.z >= 14.5 && car.z <= 20.0) {
+        // Mjuk utfart direkt från parkeringsfickan ut i höger körfält på Gotö Allé
+        exitPts = [
+          startPt,
+          new THREE.Vector3(Math.min(14.6, car.x + 3.2), 0, Math.max(car.z + 2.4, 19.6)),
+          new THREE.Vector3(16.2, 0, 21.75),
+          eastLaneEntry
+        ];
+      } else {
+        exitPts = findAutoparkPathRelentless(car, car.x, car.z, eastLaneEntry.x, eastLaneEntry.z);
+      }
+
+      // 2) Högertrafik längs Gotö Allé -> högersväng ned längs Gotö Långgata -> U-sväng vid röda krysset (Hus 65) -> tillbaka i höger körfält
+      const roadTourPts = [
+        ...exitPts,
+        new THREE.Vector3(25.5, 0, 22.35),
+        new THREE.Vector3(31.2, 0, 22.50),
+        new THREE.Vector3(34.3, 0, 24.30),
+        new THREE.Vector3(35.55, 0, 28.50),
+        new THREE.Vector3(35.55, 0, 42.00),
+        new THREE.Vector3(35.55, 0, 56.00),
+        new THREE.Vector3(35.55, 0, 68.50),
+        // Mjuk U-sväng längst bort vid Hus 65 (röda krysset)
+        new THREE.Vector3(35.75, 0, 71.20),
+        new THREE.Vector3(37.30, 0, 72.70),
+        new THREE.Vector3(38.85, 0, 71.20),
+        // Tillbaka norrut längs Gotö Långgata i höger körfält (östra sidan)
+        new THREE.Vector3(39.05, 0, 68.50),
+        new THREE.Vector3(39.05, 0, 56.00),
+        new THREE.Vector3(39.05, 0, 42.00),
+        new THREE.Vector3(39.05, 0, 28.00),
+        new THREE.Vector3(38.75, 0, 22.80),
+        // Vänstersväng in på Gotö Allé västerut i höger körfält (norra sidan)
+        new THREE.Vector3(36.70, 0, 19.95),
+        new THREE.Vector3(31.50, 0, 19.35),
+        new THREE.Vector3(23.50, 0, 19.15),
+        new THREE.Vector3(16.50, 0, 18.95)
+      ];
+      phases.push(buildCurvePhase(roadTourPts, 5.2, 185.5));
+
+      // 3) Sista infarten och klassisk fickparkering i första lediga rutan vid Hus 178
+      if (spot.id === 'hedge') {
+        const stagePt = new THREE.Vector3(spot.x + 0.12, 0, 20.5);
+        phases.push(buildCurvePhase([
+          new THREE.Vector3(16.50, 0, 18.95),
+          new THREE.Vector3(8.50, 0, 19.45),
+          new THREE.Vector3(2.50, 0, 20.05),
+          stagePt
+        ], 2.2, 270));
+        phases.push({ type: 'pause', elapsed: 0, duration: 0.32, label: 'Lägger i backen...' });
+        phases.push({
+          type: 'straighten',
+          startX: stagePt.x,
+          startZ: stagePt.z,
+          startRot: 270,
+          endX: spot.x,
+          endZ: spot.z - 0.22,
+          endRot: 270,
+          elapsed: 0,
+          duration: Math.max(2.6, Math.hypot(stagePt.x - spot.x, stagePt.z - (spot.z - 0.22)) / 1.35)
+        });
+        phases.push({ type: 'pause', elapsed: 0, duration: 0.25 });
+        phases.push({
+          type: 'straighten',
+          startX: spot.x,
+          startZ: spot.z - 0.22,
+          startRot: 270,
+          endX: spot.x,
+          endZ: spot.z,
+          endRot: 270,
+          elapsed: 0,
+          duration: 0.65
+        });
+        return phases;
+      }
+
+      const leftCarPresent = state.furniture.some(f =>
+        f.id !== car.id &&
+        CAR_TYPES.includes(f.type) &&
+        Math.hypot(f.x - (spot.x - 4.95), f.z - (spot.z + 0.48)) < 2.35
+      );
+      const uStage = 3.45;
+      const vStage = 3.05;
+      const uBack = leftCarPresent ? -0.16 : -0.46;
+      const stagePt = toWorld(uStage, vStage);
+
+      // Kör förbi rutan i norra filen, vänd mjukt över till österutgående högerfil och linjera upp framför rutan
+      const alignPts = [
+        new THREE.Vector3(16.50, 0, 18.95),
+        toWorld(0.6, 3.25),
+        toWorld(-3.4, 3.55),
+        toWorld(-5.4, 4.90),
+        toWorld(-3.0, 5.55),
+        toWorld(0.2, 4.45),
+        stagePt
+      ];
+      phases.push(buildCurvePhase(alignPts, 2.25, spot.rot));
+
+      phases.push({ type: 'pause', elapsed: 0, duration: 0.35, label: 'Lägger i R – fickparkerar...' });
+      phases.push({
+        type: 'parallel_reverse',
+        spot,
+        uStart: uStage,
+        vStart: vStage,
+        uEnd: uBack,
+        vEnd: 0,
+        elapsed: 0,
+        duration: 4.1
+      });
+
+      phases.push({ type: 'pause', elapsed: 0, duration: 0.28, label: 'Rättar till i rutan...' });
+      const backEndPt = toWorld(uBack, 0);
+      phases.push({
+        type: 'straighten',
+        startX: backEndPt.x,
+        startZ: backEndPt.z,
+        startRot: spot.rot,
+        endX: spot.x,
+        endZ: spot.z,
+        endRot: spot.rot,
+        elapsed: 0,
+        duration: leftCarPresent ? 0.65 : 0.95
+      });
+
+      return phases;
+    }
+
+    function startCarAutopark(carId, opts = {}) {
       const car = state.furniture.find(f => f.id === carId);
       if (!car || !CAR_TYPES.includes(car.type)) return;
+      const mode = (opts && opts.mode === 'fsd') ? 'fsd' : 'home';
 
       if (autoParkAnims.has(carId)) {
         cancelCarAutopark(carId);
         saveState();
-        showToast('Autoparkering avbruten', 1500);
+        showToast(mode === 'fsd' ? 'Self-Driving avbruten' : 'Autoparkering avbruten', 1500);
         return;
       }
 
       const spot = getAutoParkSpot(car);
       const dist = Math.hypot(car.x - spot.x, car.z - spot.z);
       const angDiff = Math.abs(shortestAngleDiffDeg(car.rot || 0, spot.rot));
-      if (dist < 0.14 && angDiff < 2.5) {
+      if (mode !== 'fsd' && dist < 0.14 && angDiff < 2.5) {
         car.x = spot.x;
         car.z = spot.z;
         car.rot = spot.rot;
@@ -9744,9 +9928,10 @@
         return;
       }
 
-      const phases = buildAutoparkPhases(car, spot);
+      const phases = mode === 'fsd' ? buildFsdTourPhases(car, spot) : buildAutoparkPhases(car, spot);
       pushUndo();
       autoParkAnims.set(carId, {
+        mode,
         phases,
         phaseIdx: 0,
         target: spot,
@@ -9755,7 +9940,12 @@
 
       updateAutoParkButtonUI(car);
       if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
-      showToast(`Fickparkerar ${car.name} i ${spot.label}...`, 2600);
+      showToast(
+        mode === 'fsd'
+          ? `FSD aktiv: Kör till vändpunkten vid Hus 65 och parkerar i ${spot.label}...`
+          : `Fickparkerar ${car.name} i ${spot.label}...`,
+        2800
+      );
     }
 
     function updateCarAutopark(dt) {
@@ -9824,7 +10014,7 @@
 
           // Mjuk kollisionskontroll under framkörningen: om något blockerar, räkna om vägen (ge aldrig upp!)
           const currentlyClear = !isCarPoseBlocked(car, car.x, car.z, curRot, 0.02);
-          const nextBlocked = anim.reroutes < 3 && currentlyClear && isCarPoseBlocked(car, pos.x, pos.z, nextRot, 0.04);
+          const nextBlocked = anim.mode !== 'fsd' && anim.reroutes < 3 && currentlyClear && isCarPoseBlocked(car, pos.x, pos.z, nextRot, 0.04);
           if (nextBlocked) {
             anim.reroutes += 1;
             const newSpot = getAutoParkSpot(car);
@@ -10607,9 +10797,15 @@
       const u = uv.u;
       const y = 1 - uv.v;
 
-      // 0) Start / Stop Self-Driving-knapp uppe till vänster på nya tesla_screen.png
+      // 0) Start / Stop Self-Driving-knapp uppe till vänster -> FSD-tur till Hus 65 + hem och parkera
       if (u >= 0.080 && u <= 0.240 && y >= 0.095 && y <= 0.195) {
-        startCarAutopark(car.id);
+        startCarAutopark(car.id, { mode: 'fsd' });
+        return;
+      }
+
+      // 0b) Home-knapp i Navigate-kortet -> vanlig direkt autoparkering hemma vid Hus 178
+      if (u >= 0.550 && u <= 0.658 && y >= 0.770 && y <= 0.860) {
+        startCarAutopark(car.id, { mode: 'home' });
         return;
       }
 
@@ -10780,7 +10976,8 @@
           if (pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
             const u = teslaSeatState.lastScreenUv.u;
             const y = 1 - teslaSeatState.lastScreenUv.v;
-            if (u >= 0.06 && u <= 0.94 && y >= 0.10 && y <= 0.86) {
+            const onFsdBtn = u >= 0.080 && u <= 0.240 && y >= 0.095 && y <= 0.195;
+            if (!onFsdBtn && u >= 0.06 && u <= 0.94 && y >= 0.10 && y <= 0.72) {
               teslaSeatState.draggingCar = true;
               teslaSeatState.carAutoReturning = false;
               teslaSeatState.carYawVel = 0;

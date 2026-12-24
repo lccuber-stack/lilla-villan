@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.32" />
+  <meta name="app-version" content="v1.31.33" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1491,7 +1491,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.32';
+    const APP_VERSION = 'v1.31.33';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4832,8 +4832,8 @@
           baseY + 1.05,
           car.z + fwdZ * 2.2
         );
-        // Exakta pixlar på 1024x640-skärmen (sätter viewport/scissor på RenderTarget direkt så Retina/iPad/iPhone aldrig skalar fel)
-        const scX = 18, scY = 78, scW = 988, scH = 508;
+        // Exakta pixlar på 1024x640-skärmen (full bredd ända ut i den svarta bezeln på desktop, iPad & iPhone)
+        const scX = 0, scY = 76, scW = 1024, scH = 510;
         teslaRealityCamera.aspect = scW / scH;
         if (teslaSeatState.realitySplit < 0.99) {
           const targetU = Math.max(0.24, teslaSeatState.realitySplit * 0.5);
@@ -5042,10 +5042,10 @@
 
     // Ritar en ren, Tesla-inspirerad realtidskarta över kvarteret med blå navigationspil (stöder Split View med Reality View)
     function drawTeslaNeighborhoodMap(ctx, W, Hc, car, splitRatio = 0.0) {
-      const mx = Math.round(W * 0.018);
-      const my = Math.round(Hc * 0.084);
-      const mw = Math.round(W * 0.965);
-      const mh = Math.round(Hc * 0.794);
+      const mx = 0;
+      const my = Math.round(Hc * 0.082);
+      const mw = W;
+      const mh = Math.round(Hc * 0.798);
       const splitX = Math.round(mx + mw * THREE.MathUtils.clamp(splitRatio, 0, 1));
       const mapLeft = splitX;
       const mapW = (mx + mw) - mapLeft;
@@ -5409,10 +5409,10 @@
         }
 
         // Vertikal delningslinje & dragbar handlebar (svep åt vänster/höger för Split View / Karta / Reality View)
-        const mx = Math.round(W * 0.018);
-        const my = Math.round(Hc * 0.084);
-        const mw = Math.round(W * 0.965);
-        const mh = Math.round(Hc * 0.794);
+        const mx = 0;
+        const my = Math.round(Hc * 0.082);
+        const mw = W;
+        const mh = Math.round(Hc * 0.798);
         const rawSplitX = mx + mw * split;
         const handleX = THREE.MathUtils.clamp(rawSplitX, mx + 16, mx + mw - 16);
         const handleY = my + mh * 0.50;
@@ -12454,29 +12454,8 @@
       overlay.style.opacity = '1';
       overlay.style.pointerEvents = 'auto';
       overlay.style.transform = m3d;
-
-      // Lättviktig GPU-mask som låter 3D-ratten ligga framför vänsterkanten på YouTube, Spotify & Grok
-      if (carMesh) {
-        _wheelCenterW.set(0.36, 1.03, -0.36).applyMatrix4(carMesh.matrixWorld).project(camera);
-        _wheelRightW.set(0.36, 1.03, -0.178).applyMatrix4(carMesh.matrixWorld).project(camera);
-        _wheelTopW.set(0.36, 1.212, -0.36).applyMatrix4(carMesh.matrixWorld).project(camera);
-        const wCx = (_wheelCenterW.x * 0.5 + 0.5) * vw;
-        const wCy = (-_wheelCenterW.y * 0.5 + 0.5) * vh;
-        const wRx = Math.hypot(((_wheelRightW.x * 0.5 + 0.5) * vw) - wCx, ((-_wheelRightW.y * 0.5 + 0.5) * vh) - wCy);
-        const wRy = Math.hypot(((_wheelTopW.x * 0.5 + 0.5) * vw) - wCx, ((-_wheelTopW.y * 0.5 + 0.5) * vh) - wCy);
-        if (_wheelCenterW.z < 1 && wCx + wRx > minX + 1 && wCx - wRx < maxX && w > 1 && h > 1) {
-          const lx = ((wCx - minX) / w) * 640;
-          const ly = ((wCy - minY) / h) * 400;
-          const lrx = (wRx / w) * 640;
-          const lry = (wRy / h) * 400;
-          const maskStr = `radial-gradient(ellipse ${lrx.toFixed(1)}px ${lry.toFixed(1)}px at ${lx.toFixed(1)}px ${ly.toFixed(1)}px, transparent 98.2%, #000 100%)`;
-          overlay.style.webkitMaskImage = maskStr;
-          overlay.style.maskImage = maskStr;
-        } else {
-          overlay.style.webkitMaskImage = 'none';
-          overlay.style.maskImage = 'none';
-        }
-      }
+      overlay.style.webkitMaskImage = 'none';
+      overlay.style.maskImage = 'none';
     }
 
     function updateTeslaAppOverlay() {
@@ -13218,8 +13197,8 @@
             if (pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
               const u = teslaSeatState.lastScreenUv.u;
               const y = 1 - teslaSeatState.lastScreenUv.v;
-              const splitU = 0.018 + 0.965 * teslaSeatState.realitySplit;
-              if (u >= 0.018 && u <= splitU && y >= 0.084 && y <= 0.878) {
+              const splitU = teslaSeatState.realitySplit;
+              if (u >= 0 && u <= splitU && y >= 0.082 && y <= 0.880) {
                 const f = e.deltaY > 0 ? 1.09 : 0.915;
                 teslaSeatState.realityTargetDist = THREE.MathUtils.clamp(teslaSeatState.realityTargetDist * f, 4.5, 22.0);
                 teslaSeatState.realityTargetHeight = THREE.MathUtils.clamp(teslaSeatState.realityTargetHeight * f, 1.6, 10.5);
@@ -13259,9 +13238,9 @@
             const y = 1 - teslaSeatState.lastScreenUv.v;
             const onLeftHud = u >= 0.032 && u <= 0.220 && y >= 0.092 && y <= 0.460;
             if (drv && !teslaSeatState.appOpen && !teslaSeatState.grokOpen) {
-              const splitU = 0.018 + 0.965 * teslaSeatState.realitySplit;
-              const handleU = THREE.MathUtils.clamp(splitU, 0.034, 0.966);
-              if (!onLeftHud && y >= 0.084 && y <= 0.878 && Math.abs(u - handleU) <= 0.075) {
+              const splitU = teslaSeatState.realitySplit;
+              const handleU = THREE.MathUtils.clamp(splitU, 0.025, 0.975);
+              if (!onLeftHud && y >= 0.082 && y <= 0.880 && Math.abs(u - handleU) <= 0.075) {
                 teslaSeatState.draggingSplit = true;
                 teslaSeatState.draggingCar = false;
                 teslaSeatState.draggingReality = false;
@@ -13269,7 +13248,7 @@
                 redrawTeslaScreenOverlay(teslaSeatState.carId);
                 return;
               }
-              if (!onLeftHud && teslaSeatState.realitySplit > 0.05 && u >= 0.018 && u <= splitU && y >= 0.084 && y <= 0.878) {
+              if (!onLeftHud && teslaSeatState.realitySplit > 0.05 && u >= 0 && u <= splitU && y >= 0.082 && y <= 0.880) {
                 teslaSeatState.draggingReality = true;
                 teslaSeatState.realityYawVel = 0;
                 teslaSeatState.draggingSplit = false;
@@ -13364,7 +13343,7 @@
           if (teslaSeatState.draggingSplit) {
             if (pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
               const u = teslaSeatState.lastScreenUv.u;
-              teslaSeatState.realitySplit = THREE.MathUtils.clamp((u - 0.018) / 0.965, 0, 1);
+              teslaSeatState.realitySplit = THREE.MathUtils.clamp(u, 0, 1);
             } else {
               teslaSeatState.realitySplit = THREE.MathUtils.clamp(teslaSeatState.realitySplit + dx * 0.0028, 0, 1);
             }

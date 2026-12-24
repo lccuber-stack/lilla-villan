@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.21" />
+  <meta name="app-version" content="v1.31.23" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1491,7 +1491,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.21';
+    const APP_VERSION = 'v1.31.23';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -2394,8 +2394,8 @@
       panScreen(dx, dy) {
         if (this.camera && this.camera.isOrthographicCamera) {
           const panSpeed = this.desiredRadius * 0.0011;
-          this.desiredTarget.x = THREE.MathUtils.clamp(this.desiredTarget.x - dx * panSpeed, -34, 96);
-          this.desiredTarget.z = THREE.MathUtils.clamp(this.desiredTarget.z - dy * panSpeed, -35, 86);
+          this.desiredTarget.x = THREE.MathUtils.clamp(this.desiredTarget.x - dx * panSpeed, -62, 98);
+          this.desiredTarget.z = THREE.MathUtils.clamp(this.desiredTarget.z - dy * panSpeed, -118, 96);
           return;
         }
         const panSpeed = this.desiredRadius * 0.00072; // Lugn, exakt panorering med högerklick/tvåfingrar
@@ -2408,8 +2408,8 @@
 
         this.desiredTarget.addScaledVector(right, -dx * panSpeed);
         this.desiredTarget.addScaledVector(forward, dy * panSpeed);
-        this.desiredTarget.x = THREE.MathUtils.clamp(this.desiredTarget.x, -34, 96);
-        this.desiredTarget.z = THREE.MathUtils.clamp(this.desiredTarget.z, -35, 86);
+        this.desiredTarget.x = THREE.MathUtils.clamp(this.desiredTarget.x, -62, 98);
+        this.desiredTarget.z = THREE.MathUtils.clamp(this.desiredTarget.z, -118, 96);
       }
 
       update(damp = 0.14) {
@@ -4960,16 +4960,30 @@
       fillPoly([[15.2, -13.0], [33.75, -13.0], [33.75, 18.0], [15.2, 17.35]], '#e4ece2');
       fillPoly([[-2.2, 25.0], [33.75, 23.75], [33.75, 71.0], [-2.2, 71.0]], '#e4ece2');
 
-      // 2) Vägar: Gotö Allé (förlängd österut) + Gotö Långgata + kvartersgator runt hela 8:an
-      fillRectWorld(-9.2, -20.0, 40.8, -13.0, '#ffffff', '#cfd6de', 1.5); // Norra kvartersgatan
-      fillRectWorld(-9.2, 71.0, 40.8, 78.0, '#ffffff', '#cfd6de', 1.5);   // Södra kvartersgatan
-      fillRectWorld(-9.2, -20.0, -2.2, 78.0, '#ffffff', '#cfd6de', 1.5);  // Västra kvartersgatan
-      fillRectWorld(40.5, 17.9, 92.0, 23.9, '#ffffff', '#cfd6de', 1.5);   // Gotö Allé förlängning österut
-      fillPoly([
-        [-28.0, 21.0], [-2.2, 18.75], [15.2, 17.35], [28.8, 18.0], [33.8, 17.8],
-        [33.8, -20.0], [40.8, -20.0], [40.8, 78.0], [33.8, 78.0],
-        [33.8, 24.0], [28.8, 23.7], [15.2, 23.45], [-2.2, 24.95], [-28.0, 27.2]
-      ], '#ffffff', '#cfd6de', 1.8);
+      // 2) Vägar: Svängd Gotö Allé + Gotö Långgata + nya röda slingan enligt överlappningsbilden
+      const strokeRoadSamples = (samples, widthM, color, dashed = false) => {
+        if (!samples || samples.length < 2) return;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(1.4, widthM * scale);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (dashed) ctx.setLineDash([7, 7]);
+        ctx.beginPath();
+        ctx.moveTo(toSx(samples[0].x), toSy(samples[0].z));
+        for (let i = 1; i < samples.length; i++) {
+          ctx.lineTo(toSx(samples[i].x), toSy(samples[i].z));
+        }
+        ctx.stroke();
+        ctx.restore();
+      };
+      const langgataWestSamples = [{ x: 37.3, z: 18.0 }, { x: 37.3, z: 92.0 }];
+      strokeRoadSamples(ROAD_LOOP_SAMPLES, 7.2, '#cfd6de');
+      strokeRoadSamples(ROAD_ALLE_SOUTH_SAMPLES, 6.4, '#cfd6de');
+      strokeRoadSamples(langgataWestSamples, 7.4, '#cfd6de');
+      strokeRoadSamples(ROAD_LOOP_SAMPLES, 6.6, '#ffffff');
+      strokeRoadSamples(ROAD_ALLE_SOUTH_SAMPLES, 5.8, '#ffffff');
+      strokeRoadSamples(langgataWestSamples, 6.8, '#ffffff');
 
       // Parkeringsfickor (Hus 178, 177, 176, 175, 174 & 65)
       fillPoly([[0.15, 18.56], [2.52, 15.48], [12.47, 14.52], [15.2, 17.35], [15.2, 18.8], [0.15, 18.8]], '#f7f9fb', '#d5dce4', 1);
@@ -4978,31 +4992,10 @@
       fillRectWorld(28.9, 34.6, 33.8, 39.8, '#f7f9fb', '#d5dce4', 1);
       fillPoly([[33.8, 44.2], [31.35, 46.2], [31.35, 66.2], [33.8, 68.2]], '#f7f9fb', '#d5dce4', 1);
 
-      // Diskreta mittlinjer på vägarna
-      ctx.save();
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([7, 7]);
-      ctx.beginPath();
-      ctx.moveTo(toSx(-26), toSy(23.95));
-      ctx.lineTo(toSx(-2.2), toSy(21.85));
-      ctx.lineTo(toSx(15.2), toSy(20.40));
-      ctx.lineTo(toSx(33.8), toSy(20.90));
-      ctx.lineTo(toSx(90.0), toSy(20.90));
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(toSx(37.3), toSy(-16.5));
-      ctx.lineTo(toSx(37.3), toSy(74.5));
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(toSx(-5.7), toSy(-16.5));
-      ctx.lineTo(toSx(37.3), toSy(-16.5));
-      ctx.moveTo(toSx(-5.7), toSy(74.5));
-      ctx.lineTo(toSx(37.3), toSy(74.5));
-      ctx.moveTo(toSx(-5.7), toSy(-16.5));
-      ctx.lineTo(toSx(-5.7), toSy(74.5));
-      ctx.stroke();
-      ctx.restore();
+      // Diskreta mittlinjer längs hela det kurviga vägnätet
+      strokeRoadSamples(ROAD_LOOP_SAMPLES, 0.22, '#cbd5e1', true);
+      strokeRoadSamples(ROAD_ALLE_SOUTH_SAMPLES, 0.22, '#cbd5e1', true);
+      strokeRoadSamples(langgataWestSamples, 0.22, '#cbd5e1', true);
 
       // 3) Byggnader: Hus 178 (Hem), altan, förråd + grannhus
       // Hus 178 (L-form + altan + eget förråd)
@@ -6740,9 +6733,9 @@
        ========================================================================= */
     function buildPlotAndNeighborhood() {
       // Stor rund omgivningsmark under kvarteret som löser upp sig mjukt i horisontdimman utan synlig kant
-      bigGroundMesh = new THREE.Mesh(new THREE.CircleGeometry(245, 72), new THREE.MeshStandardMaterial({ color: 0x628550, roughness: 0.98 }));
+      bigGroundMesh = new THREE.Mesh(new THREE.CircleGeometry(320, 72), new THREE.MeshStandardMaterial({ color: 0x628550, roughness: 0.98 }));
       bigGroundMesh.rotation.x = -Math.PI / 2;
-      bigGroundMesh.position.set(14, -0.50, 22);
+      bigGroundMesh.position.set(14, -0.50, -5);
       bigGroundMesh.receiveShadow = true;
       bigGroundMesh.userData.clayRole = 'grass';
       scene.add(bigGroundMesh);
@@ -6849,62 +6842,110 @@
       scene.add(shedRoofGroup);
       buildRoboticMower(scene);
 
-      // --- KVARTERET: GATOR & GRANNAR (Exakt enligt Situationsplan 1_2.pdf) ---
+      // --- KVARTERET: GATOR & GRANNAR (Exakt enligt Situationsplan 1_2.pdf & Google Maps-överlappning) ---
       neighborsGroup = new THREE.Group();
 
-      // Sammanhängande vägnät i en enda plan yta (Gotö Allé förlängd österut för dragrace + Gotö Långgata + kvartersgator runt hela 8:an med mjuka rundade hörn)
+      // Exakta mittlinjer enligt din överlappningsbild (blå streckade linjer + röda slingan):
+      // Bild UPP = -X, Bild NER = +X, Bild VÄNSTER = +Z, Bild HÖGER = -Z
+      const loopCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(28.80, 0, 20.85),
+        new THREE.Vector3(15.20, 0, 20.40),
+        new THREE.Vector3(-2.20, 0, 21.85),
+        new THREE.Vector3(-12.50, 0, 23.70),  // Gotö Allé svänger mjukt åt vänster (+Z)
+        new THREE.Vector3(-23.50, 0, 26.20),
+        new THREE.Vector3(-32.50, 0, 27.20),  // Inför övre vänstra kurvan
+        new THREE.Vector3(-37.80, 0, 23.80),  // Mjuk kurva in på övre Gotö Långgata
+        new THREE.Vector3(-40.20, 0, 15.00),
+        new THREE.Vector3(-43.60, 0, -6.00),  // Övre Gotö Långgata stiger svagt uppåt-höger (-X)
+        new THREE.Vector3(-46.80, 0, -32.00),
+        new THREE.Vector3(-48.40, 0, -60.00),
+        new THREE.Vector3(-47.40, 0, -84.00),
+        new THREE.Vector3(-41.50, 0, -98.00), // Mjuk övre-höger kurva
+        new THREE.Vector3(-22.00, 0, -106.00),// Bortre högra delen av slingan
+        new THREE.Vector3(6.00, 0, -107.00),
+        new THREE.Vector3(29.00, 0, -100.00), // Mjuk nedre-höger kurva
+        new THREE.Vector3(38.60, 0, -84.00),  // Nedre Gotö Långgata (röda linjen)
+        new THREE.Vector3(38.40, 0, -56.00),
+        new THREE.Vector3(36.20, 0, -28.00),
+        new THREE.Vector3(37.30, 0, -6.00),
+        new THREE.Vector3(37.30, 0, 13.00)    // In i 4-vägskorsningen
+      ], false, 'centripetal', 0.5);
+
+      // Gotö Allé nedåt (+X) efter korsningen – följer de blå streckade linjerna med mjuk sväng åt vänster (+Z)
+      const alleSouthCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(44.50, 0, 21.15),
+        new THREE.Vector3(54.00, 0, 22.90),
+        new THREE.Vector3(67.00, 0, 26.20),
+        new THREE.Vector3(80.00, 0, 29.80),
+        new THREE.Vector3(94.00, 0, 33.80)
+      ], false, 'centripetal', 0.5);
+
+      // Spara samplade punkter för markhöjd, körning & Teslaskärmens live-karta
+      ROAD_LOOP_SAMPLES.length = 0;
+      ROAD_ALLE_SOUTH_SAMPLES.length = 0;
+      const loopSteps = 120;
+      const loopOuter = [];
+      const loopInner = [];
+      for (let i = 0; i <= loopSteps; i++) {
+        const t = i / loopSteps;
+        const p = loopCurve.getPointAt(t);
+        const tan = loopCurve.getTangentAt(t);
+        const len = Math.hypot(tan.x, tan.z) || 1;
+        const tx = tan.x / len, tz = tan.z / len;
+        // Yttre normal = (tz, -tx), Inre normal = (-tz, tx)
+        const onAllePart = p.z > 16.5 && p.x > -24.0;
+        const hw = onAllePart ? 3.05 : 3.50;
+        ROAD_LOOP_SAMPLES.push({ x: p.x, z: p.z, hw });
+        loopOuter.push([p.x + tz * hw, p.z - tx * hw]);
+        loopInner.push([p.x - tz * hw, p.z + tx * hw]);
+      }
+
+      const southSteps = 28;
+      const southRight = []; // -Z sida (höger i bild)
+      const southLeft = [];  // +Z sida (vänster i bild)
+      for (let i = 0; i <= southSteps; i++) {
+        const t = i / southSteps;
+        const p = alleSouthCurve.getPointAt(t);
+        const tan = alleSouthCurve.getTangentAt(t);
+        const len = Math.hypot(tan.x, tan.z) || 1;
+        const tx = tan.x / len, tz = tan.z / len;
+        const hw = 3.00;
+        ROAD_ALLE_SOUTH_SAMPLES.push({ x: p.x, z: p.z, hw });
+        southRight.push([p.x + tz * hw, p.z - tx * hw]);
+        southLeft.push([p.x - tz * hw, p.z + tx * hw]);
+      }
+
+      // Sammanhängande vägnät i en enda plan yta (0 Z-fighting, mjuka rundade korsningshörn)
       // (OBS: efter rotateX(-PI/2) motsvarar shape-Y -> -Z i världen)
       const roadShape = new THREE.Shape();
-      // Yttre kontur (medurs): NW rundat hörn -> Norra kvartersgatan -> NE rundat hörn -> Gotö Allé österut -> SE rundat hörn -> Södra kvartersgatan -> SW rundat hörn -> Västra kvartersgatan + Gotö Allé västerut
-      roadShape.moveTo(-9.20, 15.00);
-      roadShape.quadraticCurveTo(-9.20, 20.00, -4.20, 20.00);
-      roadShape.lineTo(35.80, 20.00);
-      roadShape.quadraticCurveTo(40.80, 20.00, 40.80, 15.00);
-      roadShape.lineTo(40.80, -12.90);
-      roadShape.quadraticCurveTo(40.80, -17.90, 45.80, -17.90);
-      roadShape.lineTo(92.00, -17.90);
-      roadShape.lineTo(92.00, -23.90);
-      roadShape.lineTo(45.80, -23.90);
-      roadShape.quadraticCurveTo(40.80, -23.90, 40.80, -28.90);
-      roadShape.lineTo(40.80, -73.00);
-      roadShape.quadraticCurveTo(40.80, -78.00, 35.80, -78.00);
-      roadShape.lineTo(-4.20, -78.00);
-      roadShape.quadraticCurveTo(-9.20, -78.00, -9.20, -73.00);
-      roadShape.lineTo(-9.20, -30.56);
-      roadShape.quadraticCurveTo(-9.20, -25.56, -14.20, -26.00);
-      roadShape.lineTo(-28.00, -27.20);
-      roadShape.lineTo(-28.00, -21.00);
-      roadShape.lineTo(-14.20, -19.78);
-      roadShape.quadraticCurveTo(-9.20, -19.35, -9.20, -14.35);
+      roadShape.moveTo(33.80, -92.00);
+      roadShape.lineTo(33.80, -28.60);
+      roadShape.quadraticCurveTo(33.80, -23.90, loopOuter[0][0], -loopOuter[0][1]);
+      for (let i = 1; i < loopOuter.length; i++) {
+        roadShape.lineTo(loopOuter[i][0], -loopOuter[i][1]);
+      }
+      // Rundad korsning från nedre Gotö Långgata in på svängda Gotö Allé (+X)
+      roadShape.quadraticCurveTo(40.80, -17.90, southRight[0][0], -southRight[0][1]);
+      for (let i = 1; i < southRight.length; i++) {
+        roadShape.lineTo(southRight[i][0], -southRight[i][1]);
+      }
+      for (let i = southLeft.length - 1; i >= 0; i--) {
+        roadShape.lineTo(southLeft[i][0], -southLeft[i][1]);
+      }
+      // Rundad korsning tillbaka ut på Gotö Långgata åt vänster (+Z förbi Hus 65)
+      roadShape.quadraticCurveTo(40.80, -24.10, 40.80, -29.00);
+      roadShape.lineTo(40.80, -92.00);
       roadShape.closePath();
 
-      // Inre ö 1 (Norra kvarteret: Tomt 178 & Tomt 177) med mjuka rundade hörn (lämnar häcken på Tomt 178 helt fri)
-      const northIslandHole = new THREE.Path();
-      northIslandHole.moveTo(-2.20, 11.60);
-      northIslandHole.quadraticCurveTo(-2.20, 13.00, -0.80, 13.00);
-      northIslandHole.lineTo(30.00, 13.00);
-      northIslandHole.quadraticCurveTo(33.80, 13.00, 33.80, 9.20);
-      northIslandHole.lineTo(33.80, -13.20);
-      northIslandHole.quadraticCurveTo(33.80, -18.10, 28.80, -18.00);
-      northIslandHole.quadraticCurveTo(21.20, -17.75, 15.20, -17.35);
-      northIslandHole.lineTo(-0.80, -18.64);
-      northIslandHole.quadraticCurveTo(-2.20, -18.75, -2.20, -17.35);
-      northIslandHole.closePath();
-      roadShape.holes.push(northIslandHole);
-
-      // Inre ö 2 (Södra kvarteret: Tomt 176, 175, 174 & 65) med mjuka rundade hörn
-      const southIslandHole = new THREE.Path();
-      southIslandHole.moveTo(-2.20, -27.95);
-      southIslandHole.quadraticCurveTo(-2.20, -24.95, 0.80, -24.69);
-      southIslandHole.lineTo(15.20, -23.45);
-      southIslandHole.quadraticCurveTo(21.20, -23.70, 28.80, -23.70);
-      southIslandHole.quadraticCurveTo(33.80, -23.70, 33.80, -28.60);
-      southIslandHole.lineTo(33.80, -68.40);
-      southIslandHole.quadraticCurveTo(33.80, -71.00, 31.20, -71.00);
-      southIslandHole.lineTo(1.80, -71.00);
-      southIslandHole.quadraticCurveTo(-2.20, -71.00, -2.20, -67.00);
-      southIslandHole.closePath();
-      roadShape.holes.push(southIslandHole);
+      // Inre kvartersö inuti den nya röda slingan (Tomt 178, Tomt 177, lekplats, gräsfält & hus)
+      const loopHole = new THREE.Path();
+      loopHole.moveTo(loopInner[0][0], -loopInner[0][1]);
+      for (let i = 1; i < loopInner.length; i++) {
+        loopHole.lineTo(loopInner[i][0], -loopInner[i][1]);
+      }
+      loopHole.quadraticCurveTo(33.80, -18.00, loopInner[0][0], -loopInner[0][1]);
+      loopHole.closePath();
+      roadShape.holes.push(loopHole);
 
       const roadGeo = new THREE.ExtrudeGeometry(roadShape, { depth: 0.48, bevelEnabled: false, curveSegments: 24 });
       roadGeo.rotateX(-Math.PI / 2);
@@ -6913,7 +6954,7 @@
       roadMesh.receiveShadow = true;
       neighborsGroup.add(roadMesh);
 
-      // Vita mittlinjer längs hela 8:an & förlängda Gotö Allé (hoppar över korsningsytor)
+      // Vita mittlinjer längs hela det kurviga vägnätet
       const dashGeo = new THREE.BoxGeometry(1.85, 0.012, 0.12);
       const addCurvedDashes = (curve, count, skipFn = null) => {
         for (let i = 0; i <= count; i++) {
@@ -6927,47 +6968,12 @@
           neighborsGroup.add(dash);
         }
       };
-      // Gotö Allé väst, mitt & öst (förlängning för dragrace)
+      addCurvedDashes(loopCurve, 92, (pt) => pt.x > 33.4 && pt.z > 14.5 && pt.z < 26.5);
+      addCurvedDashes(alleSouthCurve, 13);
       addCurvedDashes(new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-25.5, 0, 23.90),
-        new THREE.Vector3(-10.5, 0, 22.55)
-      ]), 4);
-      addCurvedDashes(new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-1.20, 0, 21.76),
-        new THREE.Vector3(15.20, 0, 20.40),
-        new THREE.Vector3(28.80, 0, 20.85),
-        new THREE.Vector3(33.20, 0, 20.90)
-      ]), 9);
-      addCurvedDashes(new THREE.CatmullRomCurve3([
-        new THREE.Vector3(41.80, 0, 20.90),
-        new THREE.Vector3(89.50, 0, 20.90)
-      ]), 12);
-
-      // Gotö Långgata (hoppar över 4-vägskorsningen & slutar mjukt inne i de rundade ändkurvorna)
-      addCurvedDashes(new THREE.CatmullRomCurve3([
-        new THREE.Vector3(37.30, 0, -13.0),
-        new THREE.Vector3(37.30, 0, 71.0)
-      ]), 24, (pt) => (
-        Math.abs(pt.z - 20.9) < 3.4
-      ));
-
-      // Norra, Västra och Södra kvartersgatan (bildar 8:an med rundade hörn)
-      addCurvedDashes(new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-2.5, 0, -16.5),
-        new THREE.Vector3(33.0, 0, -16.5)
-      ]), 9);
-      addCurvedDashes(new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-2.5, 0, 74.5),
-        new THREE.Vector3(33.0, 0, 74.5)
-      ]), 9);
-      addCurvedDashes(new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-5.70, 0, -13.0),
-        new THREE.Vector3(-5.70, 0, 17.5)
-      ]), 8);
-      addCurvedDashes(new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-5.70, 0, 26.5),
-        new THREE.Vector3(-5.70, 0, 71.0)
-      ]), 11);
+        new THREE.Vector3(37.30, 0, 26.50),
+        new THREE.Vector3(37.30, 0, 90.00)
+      ]), 16);
 
       // Grannfastighet 177 (norr om Gotö Allé, öster om Tomt 178)
       const plot177Shape = new THREE.Shape();
@@ -7077,9 +7083,9 @@
       neighborsGroup.add(makeBox(4.95, 0.065, 0.11, curbMat, 31.35, 0.01, 34.60, false, true));
       neighborsGroup.add(makeBox(4.95, 0.065, 0.11, curbMat, 31.35, 0.01, 39.80, false, true));
 
-      // Hus 174 (410 kvm, upp 2 m) + uteförråd roterat 100° medurs, upp 1 m & 1 m åt vänster
+      // Hus 174 (410 kvm, upp 2 m) + uteförråd roterat 180° (enligt önskemål)
       buildNeighborHouse(neighborsGroup, 15.3, 0.005, 42.2, Math.PI / 2, true);
-      buildShed(neighborsGroup, 9.4, 0.005, 48.6, -2.325);
+      buildShed(neighborsGroup, 9.4, 0.005, 48.6, -2.325 + Math.PI);
 
       // Hus 65 (492 kvm, upp 2 m) + förråd närmare tomtgränsen mot 174
       buildNeighborHouse(neighborsGroup, 15.3, 0.005, 57.3, Math.PI / 2, true);
@@ -10103,7 +10109,7 @@
       // Hus 174 (exakt L-form) + roterat Förråd 174
       { minX: 15.30, maxX: 28.30, minZ: 42.20,  maxZ: 46.70 }, // Hus 174 långa flygeln
       { minX: 22.80, maxX: 27.90, minZ: 46.70,  maxZ: 54.70 }, // Hus 174 korta flygeln
-      { cx: 9.40,    cz: 48.60,   rotRad: -2.325, hx: 1.58, hz: 1.13 }, // Förråd 174 (roterat)
+      { cx: 9.40,    cz: 48.60,   rotRad: -2.325 + Math.PI, hx: 1.58, hz: 1.13 }, // Förråd 174 (roterat 180°)
       // Hus 65 (exakt L-form) + Förråd 65
       { minX: 15.30, maxX: 28.30, minZ: 57.30,  maxZ: 61.80 }, // Hus 65 långa flygeln
       { minX: 22.80, maxX: 27.90, minZ: 61.80,  maxZ: 69.80 }, // Hus 65 korta flygeln
@@ -10975,6 +10981,26 @@
       'alexdesk', 'alexdesk_clean', 'hemneschest', 'besta', 'tvbench',
       'alhult', 'dining', 'coffeetable', 'patioset', 'longspatio'
     ];
+    const ROAD_LOOP_SAMPLES = [];
+    const ROAD_ALLE_SOUTH_SAMPLES = [];
+
+    function isPointOnCurvedRoad(x, z) {
+      // Korsning & Gotö Långgata åt vänster (+Z förbi Hus 65)
+      if (x >= 33.75 && x <= 40.85 && z >= 12.0 && z <= 92.5) return true;
+      for (let i = 0; i < ROAD_LOOP_SAMPLES.length; i++) {
+        const s = ROAD_LOOP_SAMPLES[i];
+        const r = (s.hw || 3.5) + 0.35;
+        const dx = x - s.x, dz = z - s.z;
+        if (dx * dx + dz * dz <= r * r) return true;
+      }
+      for (let i = 0; i < ROAD_ALLE_SOUTH_SAMPLES.length; i++) {
+        const s = ROAD_ALLE_SOUTH_SAMPLES[i];
+        const r = (s.hw || 3.0) + 0.35;
+        const dx = x - s.x, dz = z - s.z;
+        if (dx * dx + dz * dz <= r * r) return true;
+      }
+      return false;
+    }
 
     function getGroundHeightAt(x, z) {
       // Inuti Hus 178
@@ -10983,14 +11009,8 @@
       }
       // Altan
       if (x >= 4.50 && x <= 8.95 && z >= 3.15 && z <= 7.50) return 0.15;
-      // Gator (Gotö Allé inkl. förlängning, Gotö Långgata & kvartersgator runt hela 8:an – höjda +6 cm till y = 0.07)
-      const onLanggata = x >= 33.75 && x <= 40.85 && z >= -26.5 && z <= 84.5;
-      const onAlle = x >= -28.5 && x <= 34.2 && z >= 17.30 && z <= 27.30;
-      const onAlleEast = x >= 40.5 && x <= 92.5 && z >= 17.85 && z <= 23.95;
-      const onWestRing = x >= -9.25 && x <= -2.15 && z >= -20.05 && z <= 78.05;
-      const onNorthRing = x >= -9.25 && x <= 40.85 && z >= -20.05 && z <= -12.95;
-      const onSouthRing = x >= -9.25 && x <= 40.85 && z >= 70.95 && z <= 78.05;
-      if (onLanggata || onAlle || onAlleEast || onWestRing || onNorthRing || onSouthRing) return 0.07;
+      // Kurviga kvartersgator (Gotö Allé, Gotö Långgata & nya röda slingan – y = 0.07)
+      if (isPointOnCurvedRoad(x, z)) return 0.07;
       // Marksten & uppfart framför Hus 178
       if (x >= -1.0 && x <= 15.20 && z >= 12.60 && z <= 18.80) return 0.045;
       // Gräsmattor & övrig mark
@@ -11269,8 +11289,8 @@
         const nz = car.z - Math.sin(nextRotRad) * teslaSeatState.speedMs * dt;
 
         if (!isCarPoseBlocked(car, nx, nz, nextRotDeg, 0.04)) {
-          car.x = THREE.MathUtils.clamp(nx, -32, 94);
-          car.z = THREE.MathUtils.clamp(nz, -30, 88);
+          car.x = THREE.MathUtils.clamp(nx, -58, 94);
+          car.z = THREE.MathUtils.clamp(nz, -114, 90);
           car.rot = nextRotDeg;
           const mesh = furnitureMeshes.get(car.id);
           if (mesh) {
@@ -12804,8 +12824,8 @@
               nz = Math.round(nz / 0.05) * 0.05;
             }
             const isCarItem = CAR_TYPES.includes(item.type);
-            nx = THREE.MathUtils.clamp(nx, isCarItem ? -28.0 : -2.0, isCarItem ? 92.0 : 14.8);
-            nz = THREE.MathUtils.clamp(nz, isCarItem ? -26.0 : -12.5, isCarItem ? 84.0 : 17.8);
+            nx = THREE.MathUtils.clamp(nx, isCarItem ? -58.0 : -2.0, isCarItem ? 94.0 : 14.8);
+            nz = THREE.MathUtils.clamp(nz, isCarItem ? -114.0 : -12.5, isCarItem ? 90.0 : 17.8);
 
             // Smart yt-snappning: små bords- & bänkobjekt fastnar automatiskt på köksbänk, skrivbord, byrå eller bord
             const isSurfaceObj = SURFACE_OBJECT_TYPES.includes(item.type);

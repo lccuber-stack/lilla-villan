@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.13" />
+  <meta name="app-version" content="v1.31.14" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -512,7 +512,8 @@
       transform: rotate(-42deg) translate(4px, -6px);
     }
     /* Projicerad YouTube / YouTube Music-app direkt över 3D-skärmen i kupén (Alternativ B) */
-    #tesla-app-overlay {
+    #tesla-app-overlay,
+    #tesla-grok-overlay {
       position: fixed;
       z-index: 35;
       border-radius: 12px;
@@ -523,8 +524,17 @@
       flex-direction: column;
       transition: opacity 0.16s ease;
     }
-    #tesla-app-overlay.hidden {
+    #tesla-app-overlay.hidden,
+    #tesla-grok-overlay.hidden {
       display: none;
+    }
+    @keyframes grokPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
+      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    }
+    .grok-mic-live {
+      animation: grokPulse 1.2s infinite;
+      background: #dc2626 !important;
     }
   </style>
 </head>
@@ -719,6 +729,47 @@
     <div class="relative flex-1 bg-black min-h-0">
       <iframe id="tapp-iframe" class="w-full h-full border-0" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
     </div>
+  </div>
+
+  <!-- Projicerad Grok AI-röstassistent direkt över 16"-skärmen i kupén -->
+  <div id="tesla-grok-overlay" class="hidden text-white select-none">
+    <!-- Toppbar -->
+    <div class="px-2.5 py-1.5 bg-[#101218] border-b border-white/10 flex items-center justify-between gap-1.5 shrink-0">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <button id="btn-grok-back" title="Tillbaka till hemskärmen" class="pill-btn px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-white shrink-0">← Hem</button>
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="inline-flex w-5 h-5 rounded-full bg-white text-black items-center justify-center text-[10px] font-black shrink-0">⊘</span>
+          <span class="text-[11px] font-bold tracking-tight truncate">Grok</span>
+          <span id="grok-mode-badge" class="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-white/10 text-white/80 shrink-0">Lokal röst</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btn-grok-tts" title="Talade svar på/av" class="pill-btn px-1.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px]">🔊</button>
+        <button id="btn-grok-close" title="Stäng Grok" class="pill-btn w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center justify-center">✕</button>
+      </div>
+    </div>
+
+    <!-- Snabbkommandon -->
+    <div class="px-2 py-1 bg-[#141720] border-b border-white/5 flex items-center gap-1 overflow-x-auto shrink-0">
+      <button data-grok-cmd="Start FSD" class="grok-chip pill-btn px-2 py-0.5 rounded-full bg-blue-600/30 hover:bg-blue-600/50 border border-blue-400/30 text-[9px] font-semibold text-blue-100 whitespace-nowrap shrink-0">Start FSD</button>
+      <button data-grok-cmd="Åk hem" class="grok-chip pill-btn px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[9px] font-medium text-white/90 whitespace-nowrap shrink-0">Åk hem</button>
+      <button data-grok-cmd="Auto park" class="grok-chip pill-btn px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[9px] font-medium text-white/90 whitespace-nowrap shrink-0">Auto park</button>
+      <button data-grok-cmd="Play YouTube Music" class="grok-chip pill-btn px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[9px] font-medium text-white/90 whitespace-nowrap shrink-0">YouTube Music</button>
+      <button data-grok-cmd="Insane mode" class="grok-chip pill-btn px-2 py-0.5 rounded-full bg-rose-600/30 hover:bg-rose-600/50 text-[9px] font-medium text-rose-100 whitespace-nowrap shrink-0">Insane</button>
+      <button data-grok-cmd="Open Frunk" class="grok-chip pill-btn px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[9px] font-medium text-white/90 whitespace-nowrap shrink-0">Frunk</button>
+    </div>
+
+    <!-- Chattlogg -->
+    <div id="grok-messages" class="flex-1 overflow-y-auto p-2.5 space-y-2 bg-gradient-to-b from-[#0d1017] to-[#080a0f] min-h-0 text-[11px]"></div>
+
+    <!-- Röst- & textinmatning -->
+    <form id="grok-form" class="p-2 bg-[#101218] border-t border-white/10 flex items-center gap-1.5 shrink-0">
+      <button id="btn-grok-mic" type="button" title="Tryck för att prata" class="pill-btn px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-[11px] font-semibold text-white flex items-center gap-1 shrink-0">
+        <span>🎙️</span><span id="grok-mic-lbl">Prata</span>
+      </button>
+      <input id="grok-input" type="text" placeholder="Säg eller skriv kommando / fråga..." class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-black/60 border border-white/15 text-[11px] text-white outline-none focus:border-blue-500" />
+      <button type="submit" class="pill-btn px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold text-white shrink-0">Skicka</button>
+    </form>
   </div>
 
   <!-- Närbild på Tesla 16"-infotainmentskärm (Juniper) – styr Frunk, Trunk & YouTube här -->
@@ -1360,6 +1411,23 @@
         </label>
       </div>
 
+      <!-- Grok AI-röstassistent (Gemini API-nyckel) -->
+      <div class="space-y-2 bg-black/[0.03] rounded-2xl p-3">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Grok AI (Gemini API)</span>
+          <span id="gemini-key-status" class="text-[10px] font-semibold text-[#5c6b64]">Lokal röst</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input id="inp-gemini-key" type="password" autocomplete="off" placeholder="Klistra in Gemini API-nyckel (AIza...)" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-white border border-black/10 text-xs text-[#1c2421] outline-none focus:border-[#2f3e36]" />
+          <button id="btn-toggle-gemini-key" type="button" title="Visa/dölj nyckel" class="pill-btn px-2 py-1.5 rounded-xl bg-white border border-black/10 text-xs text-[#1c2421]">👁</button>
+        </div>
+        <label class="flex items-center justify-between pt-0.5 cursor-pointer">
+          <span class="text-xs text-[#1c2421]">Talade röstsvar från Grok</span>
+          <input id="chk-grok-tts" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
+        </label>
+        <p class="text-[10px] text-[#5c6b64] leading-snug">Utan nyckel fungerar röststyrning av alla Tesla-funktioner lokalt. Med gratis nyckel från Google AI Studio kan Grok svara på alla AI-frågor.</p>
+      </div>
+
       <!-- Installera som app (Chrome / Docka / Hemskärm) -->
       <div class="space-y-2 bg-black/[0.03] rounded-2xl p-3">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Installera som app</div>
@@ -1394,7 +1462,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.13';
+    const APP_VERSION = 'v1.31.14';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1638,6 +1706,8 @@
       chargingCarId: 'def-tesla',
       outletMode: 'off',
       outletCarId: '',
+      geminiApiKey: '',
+      grokVoiceReply: true,
       sunHour: 14.0,
       roomLights: {},
       doorStates: {},
@@ -1716,6 +1786,10 @@
       driveModeRect: { u0: 0.086, u1: 0.258, y0: 0.244, y1: 0.300 },
       appOpen: false,
       appMode: 'youtube',
+      grokOpen: false,
+      grokListening: false,
+      grokBusy: false,
+      grokHistory: [],
       screenFaceMesh: null,
       screenOpen: false,
       screenTab: 'car',
@@ -11126,6 +11200,7 @@
       teslaSeatState.dragTimer = 0;
       teslaSeatState.dragLast0to100 = null;
       closeTeslaAppOverlay();
+      closeTeslaGrokOverlay();
       fpState.keys = {};
 
       camera.fov = 58;
@@ -11154,6 +11229,7 @@
       if (!teslaSeatState.active) return;
       const prevCarId = teslaSeatState.carId;
       closeTeslaAppOverlay();
+      closeTeslaGrokOverlay();
       closeTeslaScreenModal();
       clearTimeout(teslaHudHideTimer);
       teslaHudHideTimer = null;
@@ -11234,8 +11310,10 @@
       teslaSeatState.dragTimer = 0;
       teslaSeatState.dragLast0to100 = null;
       teslaSeatState.dragRaceActive = isInDragRaceStartZone(car);
-      // Rikta blicken lätt rakt fram över ratten när man börjar köra
+      // Rikta blicken exakt rakt fram över ratten direkt utan vänsterdrift i kameran
+      teslaSeatState.yaw = 0.0;
       teslaSeatState.targetYaw = 0.0;
+      teslaSeatState.pitch = -0.06;
       teslaSeatState.targetPitch = -0.06;
       refreshTeslaManualDriveUI();
       showTeslaSitHud(5500);
@@ -11371,21 +11449,25 @@
         }
       }
 
-      // Ackermann-styrning (Model Y hjulbas 2,89 m, vändcirkel ~12 m) – mjukare rattutslag i hög fart
+      // Ackermann-styrning (Model Y hjulbas 2,89 m, vändcirkel ~12 m) – rapp självcentrering till exakt 0° utan drift
       const steerInput = (steerLeft ? 1 : 0) - (steerRight ? 1 : 0);
       const speedDamp = THREE.MathUtils.clamp(1 - Math.abs(v) / 38, 0.28, 1.0);
       const maxSteer = 0.56 * speedDamp;
       const targetSteer = steerInput * maxSteer;
-      teslaSeatState.steerAngle += (targetSteer - teslaSeatState.steerAngle) * Math.min(1, dt * 8.5);
+      const steerRate = steerInput === 0 ? 18.0 : 8.5;
+      teslaSeatState.steerAngle += (targetSteer - teslaSeatState.steerAngle) * Math.min(1, dt * steerRate);
+      if (steerInput === 0 && Math.abs(teslaSeatState.steerAngle) < 0.004) {
+        teslaSeatState.steerAngle = 0;
+      }
 
       teslaSeatState.speedMs = v;
 
       if (Math.abs(v) > 0.004) {
         const wheelbase = 2.89;
         const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
-        const omegaRad = (v / wheelbase) * Math.tan(teslaSeatState.steerAngle);
-        const nextRotDeg = normalizeAngleDeg((car.rot || 0) + THREE.MathUtils.radToDeg(omegaRad * dt));
-        const midRad = THREE.MathUtils.degToRad((car.rot || 0) + THREE.MathUtils.radToDeg(omegaRad * dt * 0.5));
+        const omegaRad = teslaSeatState.steerAngle === 0 ? 0 : (v / wheelbase) * Math.tan(teslaSeatState.steerAngle);
+        const nextRotDeg = omegaRad === 0 ? (car.rot || 0) : normalizeAngleDeg((car.rot || 0) + THREE.MathUtils.radToDeg(omegaRad * dt));
+        const midRad = omegaRad === 0 ? rotRad : THREE.MathUtils.degToRad((car.rot || 0) + THREE.MathUtils.radToDeg(omegaRad * dt * 0.5));
         const nx = THREE.MathUtils.clamp(car.x + Math.cos(midRad) * v * dt, -27.5, 40.8);
         const nz = THREE.MathUtils.clamp(car.z - Math.sin(midRad) * v * dt, -25.5, 83.0);
 
@@ -11770,6 +11852,7 @@
 
     function openTeslaAppOverlay(mode = 'youtube') {
       if (!teslaSeatState.active) return;
+      closeTeslaGrokOverlay();
       teslaSeatState.appOpen = true;
       teslaSeatState.appMode = (mode === 'ytmusic' || mode === 'spotify') ? mode : 'youtube';
 
@@ -11891,6 +11974,434 @@
       overlay.style.height = `${Math.round(h)}px`;
     }
 
+    /* =========================================================================
+       6b. GROK AI-RÖSTASSISTENT (Lokal röststyrning + Gemini API)
+       ========================================================================= */
+    let grokRecognition = null;
+
+    function refreshGrokKeyUI() {
+      const hasKey = !!(state.geminiApiKey && state.geminiApiKey.trim().length > 10);
+      const stEl = document.getElementById('gemini-key-status');
+      if (stEl) {
+        stEl.textContent = hasKey ? 'Gemini AI aktiv' : 'Lokal röst';
+        stEl.className = hasKey ? 'text-[10px] font-semibold text-emerald-700' : 'text-[10px] font-semibold text-[#5c6b64]';
+      }
+      const badge = document.getElementById('grok-mode-badge');
+      if (badge) {
+        badge.textContent = hasKey ? 'Gemini AI' : 'Lokal röst';
+        badge.className = hasKey
+          ? 'text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 shrink-0'
+          : 'text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-white/10 text-white/80 shrink-0';
+      }
+      const ttsBtn = document.getElementById('btn-grok-tts');
+      if (ttsBtn) ttsBtn.textContent = state.grokVoiceReply ? '🔊' : '🔇';
+    }
+
+    function appendGrokMessage(role, text, actionBadge = '') {
+      const box = document.getElementById('grok-messages');
+      if (!box) return;
+      const row = document.createElement('div');
+      row.className = role === 'user' ? 'flex justify-end' : 'flex flex-col items-start gap-1';
+      const bubble = document.createElement('div');
+      bubble.className = role === 'user'
+        ? 'max-w-[85%] px-2.5 py-1.5 rounded-2xl rounded-br-sm bg-blue-600 text-white leading-snug'
+        : 'max-w-[90%] px-2.5 py-1.5 rounded-2xl rounded-bl-sm bg-white/10 text-white/95 leading-snug border border-white/10';
+      bubble.textContent = text;
+      row.appendChild(bubble);
+      if (actionBadge) {
+        const tag = document.createElement('span');
+        tag.className = 'text-[9px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/25';
+        tag.textContent = `✓ ${actionBadge}`;
+        row.appendChild(tag);
+      }
+      box.appendChild(row);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function speakGrokReply(text) {
+      if (!state.grokVoiceReply || !text || typeof window.speechSynthesis === 'undefined') return;
+      try {
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(text);
+        utt.lang = /[åäöÅÄÖ]/.test(text) ? 'sv-SE' : 'en-US';
+        utt.rate = 1.05;
+        window.speechSynthesis.speak(utt);
+      } catch (e) {}
+    }
+
+    function openTeslaGrokOverlay() {
+      if (!teslaSeatState.active) return;
+      closeTeslaAppOverlay();
+      teslaSeatState.grokOpen = true;
+      refreshGrokKeyUI();
+      const overlay = document.getElementById('tesla-grok-overlay');
+      if (overlay) overlay.classList.remove('hidden');
+      const box = document.getElementById('grok-messages');
+      if (box && box.children.length === 0) {
+        const hasKey = !!(state.geminiApiKey && state.geminiApiKey.trim().length > 10);
+        appendGrokMessage(
+          'assistant',
+          hasKey
+            ? 'Hej! Jag är Grok med Gemini AI. Säg eller skriv vad du vill göra – t.ex. "Start FSD", "Play YouTube Music", "Insane mode" eller ställ valfri fråga.'
+            : 'Hej! Jag är Grok (lokalt röstläge). Du kan styra bilen med t.ex. "Start FSD", "Åk hem", "Auto park", "Play YouTube Music", "Insane mode" eller "Open Frunk". Lägg in en gratis Gemini API-nyckel i Inställningar för full AI-chatt!'
+        );
+      }
+      updateTeslaGrokOverlay();
+    }
+
+    function closeTeslaGrokOverlay() {
+      teslaSeatState.grokOpen = false;
+      stopGrokMic();
+      const overlay = document.getElementById('tesla-grok-overlay');
+      if (overlay) overlay.classList.add('hidden');
+    }
+
+    function updateTeslaGrokOverlay() {
+      if (!teslaSeatState.active || !teslaSeatState.grokOpen || !camera) return;
+      const overlay = document.getElementById('tesla-grok-overlay');
+      const face = findActiveTeslaScreenFace();
+      if (!overlay || !face) return;
+
+      face.updateWorldMatrix(true, false);
+      const wrap = document.getElementById('canvas-wrap');
+      const vw = (wrap && wrap.clientWidth) || window.innerWidth;
+      const vh = (wrap && wrap.clientHeight) || window.innerHeight;
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      let anyBehind = false;
+      for (let i = 0; i < 4; i++) {
+        _tappProj.copy(_tappCorners[i]).applyMatrix4(face.matrixWorld).project(camera);
+        if (_tappProj.z > 1) anyBehind = true;
+        const sx = (_tappProj.x * 0.5 + 0.5) * vw;
+        const sy = (-_tappProj.y * 0.5 + 0.5) * vh;
+        if (sx < minX) minX = sx;
+        if (sx > maxX) maxX = sx;
+        if (sy < minY) minY = sy;
+        if (sy > maxY) maxY = sy;
+      }
+
+      const w = maxX - minX;
+      const h = maxY - minY;
+      if (anyBehind || w < 80 || h < 50 || maxX < 0 || minX > vw || maxY < 0 || minY > vh) {
+        overlay.style.opacity = '0';
+        overlay.style.pointerEvents = 'none';
+        return;
+      }
+
+      overlay.style.opacity = '1';
+      overlay.style.pointerEvents = 'auto';
+      overlay.style.left = `${Math.round(minX)}px`;
+      overlay.style.top = `${Math.round(minY)}px`;
+      overlay.style.width = `${Math.round(w)}px`;
+      overlay.style.height = `${Math.round(h)}px`;
+    }
+
+    function setGrokMicVisual(listening) {
+      teslaSeatState.grokListening = listening;
+      const btn = document.getElementById('btn-grok-mic');
+      const lbl = document.getElementById('grok-mic-lbl');
+      if (btn) btn.classList.toggle('grok-mic-live', listening);
+      if (lbl) lbl.textContent = listening ? 'Lyssnar...' : 'Prata';
+    }
+
+    function stopGrokMic() {
+      if (grokRecognition) {
+        try { grokRecognition.stop(); } catch (e) {}
+        grokRecognition = null;
+      }
+      setGrokMicVisual(false);
+    }
+
+    function toggleGrokMic() {
+      if (teslaSeatState.grokListening) {
+        stopGrokMic();
+        return;
+      }
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast('Din webbläsare saknar röstigenkänning – skriv i fältet istället', 2600);
+        return;
+      }
+      try {
+        const rec = new SpeechRec();
+        rec.lang = 'sv-SE';
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        grokRecognition = rec;
+        setGrokMicVisual(true);
+        rec.onresult = (ev) => {
+          const transcript = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+          setGrokMicVisual(false);
+          grokRecognition = null;
+          if (transcript.trim()) handleGrokSubmit(transcript.trim());
+        };
+        rec.onerror = (ev) => {
+          setGrokMicVisual(false);
+          grokRecognition = null;
+          if (ev.error === 'not-allowed') {
+            showToast('Mikrofonåtkomst nekades i webbläsaren', 2500);
+          }
+        };
+        rec.onend = () => {
+          setGrokMicVisual(false);
+          grokRecognition = null;
+        };
+        rec.start();
+      } catch (err) {
+        setGrokMicVisual(false);
+        showToast('Kunde inte starta mikrofonen', 2200);
+      }
+    }
+
+    function executeGrokAction(action) {
+      const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
+      if (!car || !action || action === 'none') return null;
+
+      switch (action) {
+        case 'start_fsd':
+          closeTeslaGrokOverlay();
+          startCarAutopark(car.id, { mode: 'fsd', forceSwitch: true });
+          return { badge: 'Start Self-Driving', reply: 'Startar Full Self-Driving runt kvarteret!' };
+        case 'stop_fsd':
+          cancelCarAutopark(car.id);
+          return { badge: 'Stoppade FSD', reply: 'Självkörningen är stoppad.' };
+        case 'go_home':
+          closeTeslaGrokOverlay();
+          startCarAutopark(car.id, { mode: 'home', forceSwitch: true });
+          return { badge: 'Kör hem (FSD)', reply: 'Kör hem till Hus 178 i FSD-hastighet!' };
+        case 'autopark':
+          closeTeslaGrokOverlay();
+          startCarAutopark(car.id, { mode: 'autopark', forceSwitch: true });
+          return { badge: 'Autoparkera (5 km/h)', reply: 'Startar autoparkering i 5 km/h.' };
+        case 'open_ytmusic':
+          openTeslaAppOverlay('ytmusic');
+          return { badge: 'YouTube Music', reply: 'Startar YouTube Music med Longs musik!' };
+        case 'open_youtube':
+          openTeslaAppOverlay('youtube');
+          return { badge: 'YouTube', reply: 'Öppnar YouTube på skärmen.' };
+        case 'open_spotify':
+          openTeslaAppOverlay('spotify');
+          return { badge: 'Spotify', reply: 'Öppnar Spotify på skärmen.' };
+        case 'mode_insane':
+          setTeslaDriveMode('insane');
+          return { badge: 'Körläge: Insane', reply: 'Insane-läge aktiverat! 0 till 100 på 3,7 sekunder.' };
+        case 'mode_normal':
+          setTeslaDriveMode('normal');
+          return { badge: 'Körläge: Normal', reply: 'Körläge ändrat till Normal.' };
+        case 'mode_chill':
+          setTeslaDriveMode('chill');
+          return { badge: 'Körläge: Chill', reply: 'Körläge ändrat till Chill.' };
+        case 'manual_drive':
+          closeTeslaGrokOverlay();
+          armTeslaManualDrive();
+          return { badge: 'Manuell körning', reply: 'Manuell körning aktiverad.' };
+        case 'park_mode':
+          disarmTeslaManualDrive();
+          return { badge: 'Växel P (Park)', reply: 'Bilen är nu i Park.' };
+        case 'open_frunk':
+          if (!car.teslaDoors) car.teslaDoors = {};
+          car.teslaDoors.frunk = true;
+          redrawTeslaScreenOverlay(car.id);
+          saveState();
+          return { badge: 'Öppnar Frunk', reply: 'Öppnar frunken.' };
+        case 'close_frunk':
+          if (!car.teslaDoors) car.teslaDoors = {};
+          car.teslaDoors.frunk = false;
+          redrawTeslaScreenOverlay(car.id);
+          saveState();
+          return { badge: 'Stänger Frunk', reply: 'Stänger frunken.' };
+        case 'toggle_frunk':
+          if (!car.teslaDoors) car.teslaDoors = {};
+          car.teslaDoors.frunk = !car.teslaDoors.frunk;
+          redrawTeslaScreenOverlay(car.id);
+          saveState();
+          return { badge: car.teslaDoors.frunk ? 'Öppnar Frunk' : 'Stänger Frunk', reply: car.teslaDoors.frunk ? 'Öppnar frunken.' : 'Stänger frunken.' };
+        case 'open_trunk':
+          if (!car.teslaDoors) car.teslaDoors = {};
+          car.teslaDoors.trunk = true;
+          redrawTeslaScreenOverlay(car.id);
+          saveState();
+          return { badge: 'Öppnar bagage', reply: 'Öppnar bagageluckan.' };
+        case 'close_trunk':
+          if (!car.teslaDoors) car.teslaDoors = {};
+          car.teslaDoors.trunk = false;
+          redrawTeslaScreenOverlay(car.id);
+          saveState();
+          return { badge: 'Stänger bagage', reply: 'Stänger bagageluckan.' };
+        case 'toggle_trunk':
+          if (!car.teslaDoors) car.teslaDoors = {};
+          car.teslaDoors.trunk = !car.teslaDoors.trunk;
+          redrawTeslaScreenOverlay(car.id);
+          saveState();
+          return { badge: car.teslaDoors.trunk ? 'Öppnar bagage' : 'Stänger bagage', reply: car.teslaDoors.trunk ? 'Öppnar bagageluckan.' : 'Stänger bagageluckan.' };
+        case 'open_all_doors':
+          if (!car.teslaDoors) car.teslaDoors = {};
+          TESLA_DOOR_KEYS.forEach(k => { car.teslaDoors[k] = true; });
+          redrawTeslaScreenOverlay(car.id);
+          saveState();
+          return { badge: 'Öppnar alla luckor', reply: 'Öppnar alla dörrar och luckor.' };
+        case 'close_all_doors':
+          if (!car.teslaDoors) car.teslaDoors = {};
+          TESLA_DOOR_KEYS.forEach(k => { car.teslaDoors[k] = false; });
+          redrawTeslaScreenOverlay(car.id);
+          saveState();
+          return { badge: 'Stänger alla luckor', reply: 'Stänger alla dörrar och luckor.' };
+        case 'exit_car':
+          exitTeslaSeat();
+          return { badge: 'Kliver ur', reply: 'Kliver ur Teslan.' };
+        default:
+          return null;
+      }
+    }
+
+    function matchLocalGrokCommand(rawText) {
+      const t = (rawText || '').toLowerCase().trim();
+      if (!t) return 'none';
+      if (/(stop|stoppa|stanna|avbryt).*(fsd|self|driving|själv|auto|park)|^(stop|stanna|stoppa)$/i.test(t)) return 'stop_fsd';
+      if (/(start|starta|aktivera|kör).*(fsd|self.?driving|självkör|autopilot|runt)|^fsd$|^self.?driving$/i.test(t)) return 'start_fsd';
+      if (/(auto.?park|autoparkera|fickparkera|parkera bilen)/i.test(t)) return 'autopark';
+      if (/(go home|drive home|navigate home|åk hem|kör hem|ta mig hem|^hem$|^home$)/i.test(t)) return 'go_home';
+      if (/(youtube\s*music|yt\s*music|longs?\s*musik|spela\s*musik)/i.test(t)) return 'open_ytmusic';
+      if (/(youtube|you\s*tube)/i.test(t)) return 'open_youtube';
+      if (/(spotify)/i.test(t)) return 'open_spotify';
+      if (/(insane|galet|snabbaste|dragrace)/i.test(t)) return 'mode_insane';
+      if (/(chill|lugn|mjuk)/i.test(t)) return 'mode_chill';
+      if (/(normal\s*mode|normalt?\s*läge|^normal$)/i.test(t)) return 'mode_normal';
+      if (/(manuell|manual\s*drive|kör själv)/i.test(t)) return 'manual_drive';
+      if (/(lägg i p|parkeringsläge|park mode)/i.test(t)) return 'park_mode';
+      if (/(frunk|motorhuv)/i.test(t)) {
+        if (/(stäng|close)/i.test(t)) return 'close_frunk';
+        if (/(öppna|open)/i.test(t)) return 'open_frunk';
+        return 'toggle_frunk';
+      }
+      if (/(trunk|bagage|baklucka)/i.test(t)) {
+        if (/(stäng|close)/i.test(t)) return 'close_trunk';
+        if (/(öppna|open)/i.test(t)) return 'open_trunk';
+        return 'toggle_trunk';
+      }
+      if (/(alla dörrar|all doors|alla luckor)/i.test(t)) {
+        return /(stäng|close)/i.test(t) ? 'close_all_doors' : 'open_all_doors';
+      }
+      if (/(kliv ur|gå ut|exit car|leave car|hoppa ut)/i.test(t)) return 'exit_car';
+      return 'none';
+    }
+
+    async function callGeminiGrok(userText) {
+      const apiKey = (state.geminiApiKey || '').trim();
+      const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
+      const speedKmh = autoParkAnims.has(car && car.id)
+        ? Math.round(Math.abs((autoParkAnims.get(car.id).currentSpeedMs || 0)) * 3.6)
+        : Math.round(Math.abs(teslaSeatState.speedMs || 0) * 3.6);
+      const sysPrompt =
+        `Du är Grok, en kvick, hjälpsam röstassistent inuti Longs Tesla Model Y Performance (2026) i Lilla Villan 3D vid Gotö Allé 12, Barkarö. ` +
+        `Svara kort och naturligt på samma språk som användaren (svenska eller engelska, max 2–3 meningar). ` +
+        `Bilstatus just nu: hastighet ${speedKmh} km/h, körläge ${teslaSeatState.driveMode}, FSD aktiv: ${autoParkAnims.has(car && car.id) ? 'ja' : 'nej'}. ` +
+        `Om användaren vill styra en bilfunktion, sätt "action" till exakt en av: ` +
+        `start_fsd, stop_fsd, go_home, autopark, open_ytmusic, open_youtube, open_spotify, mode_insane, mode_normal, mode_chill, manual_drive, park_mode, open_frunk, close_frunk, open_trunk, close_trunk, open_all_doors, close_all_doors, exit_car. ` +
+        `Annars sätt "action" till "none".`;
+
+      const contents = [
+        ...teslaSeatState.grokHistory.slice(-6),
+        { role: 'user', parts: [{ text: userText }] }
+      ];
+
+      const payload = {
+        contents,
+        systemInstruction: { parts: [{ text: sysPrompt }] },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              reply: { type: 'STRING' },
+              action: { type: 'STRING' }
+            },
+            required: ['reply', 'action']
+          }
+        }
+      };
+
+      const models = ['gemini-3-flash-preview', 'gemini-2.5-flash'];
+      let lastErr = null;
+      for (let mIdx = 0; mIdx < models.length; mIdx++) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${models[mIdx]}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            if (res.status === 404 && mIdx === 0) break; // Prova fallback-modell
+            if (res.status === 429 || res.status >= 500) {
+              await new Promise(r => setTimeout(r, 1000 * Math.pow(2, attempt)));
+              continue;
+            }
+            const data = await res.json();
+            if (!res.ok) throw new Error((data && data.error && data.error.message) || `HTTP ${res.status}`);
+            const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const parsed = JSON.parse(raw);
+            teslaSeatState.grokHistory.push({ role: 'user', parts: [{ text: userText }] });
+            teslaSeatState.grokHistory.push({ role: 'model', parts: [{ text: parsed.reply || '' }] });
+            if (teslaSeatState.grokHistory.length > 12) teslaSeatState.grokHistory.splice(0, 2);
+            return parsed;
+          } catch (err) {
+            lastErr = err;
+            if (attempt < 2) await new Promise(r => setTimeout(r, 800 * Math.pow(2, attempt)));
+          }
+        }
+      }
+      throw lastErr || new Error('Kunde inte nå Gemini API');
+    }
+
+    async function handleGrokSubmit(text) {
+      const q = (text || '').trim();
+      if (!q || teslaSeatState.grokBusy) return;
+      appendGrokMessage('user', q);
+
+      const hasKey = !!(state.geminiApiKey && state.geminiApiKey.trim().length > 10);
+      const localAction = matchLocalGrokCommand(q);
+
+      if (!hasKey) {
+        if (localAction !== 'none') {
+          const res = executeGrokAction(localAction);
+          if (res) {
+            appendGrokMessage('assistant', res.reply, res.badge);
+            speakGrokReply(res.reply);
+            return;
+          }
+        }
+        const hint = 'Jag kände inte igen något bilkommando. Prova t.ex. "Start FSD", "Auto park", "Play YouTube Music" eller "Insane mode" – eller lägg in en gratis Gemini API-nyckel i Inställningar för fria AI-svar!';
+        appendGrokMessage('assistant', hint);
+        speakGrokReply(hint);
+        return;
+      }
+
+      teslaSeatState.grokBusy = true;
+      try {
+        const aiRes = await callGeminiGrok(q);
+        const chosenAction = (aiRes.action && aiRes.action !== 'none') ? aiRes.action : localAction;
+        const exec = chosenAction !== 'none' ? executeGrokAction(chosenAction) : null;
+        const replyText = aiRes.reply || (exec ? exec.reply : 'Klart!');
+        appendGrokMessage('assistant', replyText, exec ? exec.badge : '');
+        speakGrokReply(replyText);
+      } catch (err) {
+        if (localAction !== 'none') {
+          const exec = executeGrokAction(localAction);
+          if (exec) {
+            appendGrokMessage('assistant', exec.reply, exec.badge);
+            speakGrokReply(exec.reply);
+            teslaSeatState.grokBusy = false;
+            return;
+          }
+        }
+        const errMsg = `Kunde inte nå Gemini API (${err.message || 'kontrollera API-nyckeln i Inställningar'}).`;
+        appendGrokMessage('assistant', errMsg);
+      } finally {
+        teslaSeatState.grokBusy = false;
+      }
+    }
+
     function toggleTeslaScreenPart(partKey) {
       const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
       if (!car) return;
@@ -11928,8 +12439,12 @@
         return;
       }
 
-      // 1) Dock-ikoner längst ned på tesla_screen.png: Spotify, YouTube & YouTube Music
+      // 1) Dock-ikoner längst ned på tesla_screen.png: Grok, Spotify, YouTube & YouTube Music
       if (y >= 0.855 && y <= 0.985) {
+        if (u >= 0.285 && u <= 0.340) {
+          openTeslaGrokOverlay();
+          return;
+        }
         if (u >= 0.340 && u <= 0.396) {
           openTeslaAppOverlay('spotify');
           return;
@@ -12655,6 +13170,12 @@
           if (data.settings.outletCarId !== undefined) {
             state.outletCarId = data.settings.outletCarId;
           }
+          if (typeof data.settings.geminiApiKey === 'string') {
+            state.geminiApiKey = data.settings.geminiApiKey;
+          }
+          if (typeof data.settings.grokVoiceReply === 'boolean') {
+            state.grokVoiceReply = data.settings.grokVoiceReply;
+          }
           if (typeof data.settings.sunHour === 'number') state.sunHour = data.settings.sunHour;
           if (data.settings.roomLights && typeof data.settings.roomLights === 'object') {
             state.roomLights = { ...data.settings.roomLights };
@@ -12711,6 +13232,8 @@
             chargingCarId: state.chargingCarId,
             outletMode: state.outletMode,
             outletCarId: state.outletCarId,
+            geminiApiKey: state.geminiApiKey,
+            grokVoiceReply: state.grokVoiceReply,
             sunHour: state.sunHour,
             roomLights: state.roomLights,
             doorStates: state.doorStates
@@ -14096,6 +14619,37 @@
       if (btnTappBack) btnTappBack.onclick = closeTeslaAppOverlay;
       const btnTappClose = document.getElementById('btn-tapp-close');
       if (btnTappClose) btnTappClose.onclick = closeTeslaAppOverlay;
+      const btnGrokBack = document.getElementById('btn-grok-back');
+      if (btnGrokBack) btnGrokBack.onclick = closeTeslaGrokOverlay;
+      const btnGrokClose = document.getElementById('btn-grok-close');
+      if (btnGrokClose) btnGrokClose.onclick = closeTeslaGrokOverlay;
+      const btnGrokMic = document.getElementById('btn-grok-mic');
+      if (btnGrokMic) btnGrokMic.onclick = toggleGrokMic;
+      const btnGrokTts = document.getElementById('btn-grok-tts');
+      if (btnGrokTts) {
+        btnGrokTts.onclick = () => {
+          state.grokVoiceReply = !state.grokVoiceReply;
+          const chk = document.getElementById('chk-grok-tts');
+          if (chk) chk.checked = state.grokVoiceReply;
+          refreshGrokKeyUI();
+          saveState();
+        };
+      }
+      document.querySelectorAll('.grok-chip').forEach(btn => {
+        btn.onclick = () => handleGrokSubmit(btn.dataset.grokCmd || btn.textContent);
+      });
+      const grokForm = document.getElementById('grok-form');
+      if (grokForm) {
+        grokForm.onsubmit = (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('grok-input');
+          const val = inp ? inp.value.trim() : '';
+          if (val) {
+            if (inp) inp.value = '';
+            handleGrokSubmit(val);
+          }
+        };
+      }
       const tappForm = document.getElementById('tapp-url-form');
       if (tappForm) {
         tappForm.onsubmit = (e) => {
@@ -14460,6 +15014,33 @@
         saveState();
       };
 
+      // Grok AI (Gemini API-nyckel) i Inställningar
+      const inpGeminiKey = document.getElementById('inp-gemini-key');
+      if (inpGeminiKey) {
+        inpGeminiKey.value = state.geminiApiKey || '';
+        inpGeminiKey.oninput = (e) => {
+          state.geminiApiKey = e.target.value.trim();
+          refreshGrokKeyUI();
+          saveState();
+        };
+      }
+      const btnToggleKey = document.getElementById('btn-toggle-gemini-key');
+      if (btnToggleKey && inpGeminiKey) {
+        btnToggleKey.onclick = () => {
+          inpGeminiKey.type = inpGeminiKey.type === 'password' ? 'text' : 'password';
+        };
+      }
+      const chkGrokTts = document.getElementById('chk-grok-tts');
+      if (chkGrokTts) {
+        chkGrokTts.checked = state.grokVoiceReply;
+        chkGrokTts.onchange = (e) => {
+          state.grokVoiceReply = e.target.checked;
+          refreshGrokKeyUI();
+          saveState();
+        };
+      }
+      refreshGrokKeyUI();
+
       // Installera som app
       document.getElementById('btn-install-app').onclick = async () => {
         if (deferredInstallPrompt) {
@@ -14518,7 +15099,8 @@
         if (teslaSeatState.active && !inInput) {
           if (key === 'escape') {
             e.preventDefault();
-            if (teslaSeatState.appOpen) closeTeslaAppOverlay();
+            if (teslaSeatState.grokOpen) closeTeslaGrokOverlay();
+            else if (teslaSeatState.appOpen) closeTeslaAppOverlay();
             else if (teslaSeatState.screenOpen) closeTeslaScreenModal();
             else exitTeslaSeat();
             return;
@@ -14923,6 +15505,7 @@
         updateTeslaSeatCamera(dt);
         updateTeslaMiniScreen(dt);
         updateTeslaAppOverlay();
+        updateTeslaGrokOverlay();
       } else if (state.firstPerson) {
         updateFirstPerson(dt);
       } else {

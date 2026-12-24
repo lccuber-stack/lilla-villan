@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.15" />
+  <meta name="app-version" content="v1.31.16" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -515,11 +515,17 @@
     #tesla-app-overlay,
     #tesla-grok-overlay {
       position: fixed;
+      left: 0;
+      top: 0;
+      width: 640px;
+      height: 400px;
+      transform-origin: 0 0;
+      will-change: transform;
       z-index: 35;
-      border-radius: 12px;
+      border-radius: 14px;
       overflow: hidden;
       background: #0b0d11;
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(15, 18, 24, 0.95);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
       display: flex;
       flex-direction: column;
       transition: opacity 0.16s ease;
@@ -1161,6 +1167,9 @@
         <button id="btn-tesla-sit" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
           Sätt dig i Teslan (förarplats)
         </button>
+        <button id="btn-tesla-fsd-ext" class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold pill-btn">
+          Start Self-Driving (FSD)
+        </button>
         <div class="flex items-center justify-between text-[11px] text-[#3b4742]">
           <span class="font-semibold text-[#1c2421]">Tesla-kontroller</span>
           <button id="btn-tesla-all" class="text-[10px] font-semibold text-[#2f3e36] hover:underline">Öppna alla</button>
@@ -1471,7 +1480,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.15';
+    const APP_VERSION = 'v1.31.16';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -10357,741 +10366,388 @@
 
     function updateAutoParkButtonUI(item) {
       const btn = document.getElementById('btn-car-autopark');
-      if (!btn || !item) return;
-      const running = autoParkAnims.has(item.id);
-      btn.textContent = running ? 'Avbryt autoparkering' : 'Autoparkera (5 km/h)';
-      btn.className = running
-        ? 'w-full py-2 rounded-xl bg-amber-600 text-white text-xs font-medium pill-btn'
-        : 'w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn';
+      if (btn && item) {
+        const running = autoParkAnims.has(item.id);
+        btn.textContent = running ? 'Avbryt autoparkering' : 'Autoparkera (5 km/h)';
+        btn.className = running
+          ? 'w-full py-2 rounded-xl bg-amber-600 text-white text-xs font-medium pill-btn'
+          : 'w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn';
+      }
+      const fsdBtn = document.getElementById('btn-tesla-fsd-ext');
+      if (fsdBtn && item && item.type === 'teslay') {
+        const anim = autoParkAnims.get(item.id);
+        const fsdRunning = !!(anim && anim.mode === 'fsd');
+        fsdBtn.textContent = fsdRunning ? 'Stop Self-Driving (FSD)' : 'Start Self-Driving (FSD)';
+        fsdBtn.className = fsdRunning
+          ? 'w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold pill-btn'
+          : 'w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold pill-btn';
+      }
     }
 
     function cancelCarAutopark(carId) {
-      if (!autoParkAnims.has(carId)) return;
+      if (!carId || !autoParkAnims.has(carId)) return;
       autoParkAnims.delete(carId);
       const item = state.furniture.find(f => f.id === carId);
       if (item && state.selectedId === carId) updateAutoParkButtonUI(item);
-      if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
+      if (teslaSeatState.active && teslaSeatState.carId === carId) {
+        redrawTeslaScreenOverlay(carId);
+      }
     }
 
-    // Bygg en komplett 3-stegs fickparkering (1: Kör fram förbi rutan -> 2: Backa in i S-kurva -> 3: Rätta till framåt)
-    // driveSpeed: 1.39 m/s (5 km/h) för Autoparkera, ~4.4 m/s för Home-knappen i FSD-hastighet
-    function buildAutoparkPhases(car, spot, driveSpeed = 1.39, modeLabel = 'Autopark') {
+    function buildDrivePhase(pts, speedMs, gear = 'D', statusText = 'FSD • Kör', reverse = false) {
+      if (!pts || pts.length < 2) return null;
+      const clean = [pts[0].clone()];
+      for (let i = 1; i < pts.length; i++) {
+        if (pts[i].distanceTo(clean[clean.length - 1]) > 0.15) clean.push(pts[i].clone());
+      }
+      if (clean.length < 2) return null;
+      const curve = new THREE.CatmullRomCurve3(clean, false, 'centripetal', 0.5);
+      const totalLen = Math.max(0.1, curve.getLength());
+      return { type: 'drive', curve, totalLen, traveled: 0, speedMs, gear, statusText, reverse };
+    }
+
+    function buildPausePhase(durationSec, gear = 'D', statusText = 'Växlar...') {
+      return { type: 'pause', duration: durationSec, elapsed: 0, gear, statusText };
+    }
+
+    function buildParallelParkPhases(car, spot, speedMs) {
       const phases = [];
-      const rad = THREE.MathUtils.degToRad(spot.rot || 0);
-      const cosR = Math.cos(rad), sinR = Math.sin(rad);
-      const turnSpeed = Math.min(driveSpeed, 2.25);
-      const revSpeed = Math.min(driveSpeed, 1.55);
-      // Lokal (u, v) -> värld: +u = framåt i rutans riktning, +v = ut mot Gotö Allé
-      const toWorld = (u, v) => new THREE.Vector3(
-        spot.x + u * cosR + v * sinR,
-        0,
-        spot.z - u * sinR + v * cosR
-      );
+      const parkSpeed = Math.min(speedMs, 1.39); // Lugn fickparkering
+      const rad = THREE.MathUtils.degToRad(spot.rot || 5.5);
+      const fwdX = Math.cos(rad), fwdZ = -Math.sin(rad);
+      const outX = Math.sin(rad), outZ = Math.cos(rad); // Mot gatan (+Z vid 5.5°)
 
-      const buildCurvePhase = (rawPts, speed, endRotDeg = null, reverse = false, statusText = '') => {
-        const clean = [rawPts[0].clone()];
-        for (let i = 1; i < rawPts.length; i++) {
-          if (rawPts[i].distanceTo(clean[clean.length - 1]) > 0.20) {
-            clean.push(rawPts[i].clone());
-          }
-        }
-        if (clean.length < 2) clean.push(rawPts[rawPts.length - 1].clone());
-        const curve = new THREE.CatmullRomCurve3(clean, false, 'centripetal', 0.30);
-        return {
-          type: 'drive',
-          curve,
-          totalLen: Math.max(0.20, curve.getLength()),
-          traveled: 0,
-          speed,
-          endRotDeg,
-          reverse,
-          gear: reverse ? 'R' : 'D',
-          statusText: statusText || (reverse ? `${modeLabel} • Backar` : `${modeLabel} • Kör hem`)
-        };
-      };
-
-      const distToSpot = Math.hypot(car.x - spot.x, car.z - spot.z);
-      const angDiff = Math.abs(shortestAngleDiffDeg(car.rot || 0, spot.rot));
-
-      // Om bilen redan står nästan på plats i rutan -> bara finjustera mjukt rakt in
-      if (distToSpot < 1.35 && angDiff < 28) {
-        phases.push({
-          type: 'straighten',
-          startX: car.x,
-          startZ: car.z,
-          startRot: normalizeAngleDeg(car.rot || 0),
-          endX: spot.x,
-          endZ: spot.z,
-          endRot: spot.rot,
-          elapsed: 0,
-          duration: Math.max(0.8, distToSpot / 1.1),
-          gear: 'D',
-          statusText: `${modeLabel} • Rättar till`
-        });
+      if (spot.reverseIn) {
+        // Plats vid häcken: kör fram och backa rakt in
+        const stagingX = spot.x, stagingZ = Math.max(spot.z + 3.6, 19.2);
+        const approachPts = findAutoparkPathRelentless(car, car.x, car.z, stagingX, stagingZ);
+        const pApp = buildDrivePhase(approachPts, speedMs, 'D', 'Kör fram till platsen', false);
+        if (pApp) phases.push(pApp);
+        phases.push(buildPausePhase(0.45, 'R', 'Lägger i R • Backar in'));
+        const revPhase = buildDrivePhase([
+          new THREE.Vector3(stagingX, 0, stagingZ),
+          new THREE.Vector3(spot.x, 0, spot.z)
+        ], parkSpeed, 'R', 'Backar in vid häcken', true);
+        if (revPhase) phases.push(revPhase);
         return phases;
       }
 
-      if (spot.id === 'hedge') {
-        // Häckplats (rot 270°, front mot Gotö Allé): kör till gatan framför, backa rakt in, räta upp
-        const stagePt = new THREE.Vector3(spot.x + 0.12, 0, 20.5);
-        const approachPts = findAutoparkPathRelentless(car, car.x, car.z, stagePt.x, stagePt.z);
-        phases.push(buildCurvePhase(approachPts, driveSpeed, 270, false, `${modeLabel} • Kör hem`));
-        phases.push({ type: 'pause', elapsed: 0, duration: 0.32, label: 'Lägger i backen...', gear: 'R', statusText: `${modeLabel} • Lägger i R` });
-        phases.push({
-          type: 'straighten',
-          startX: stagePt.x,
-          startZ: stagePt.z,
-          startRot: 270,
-          endX: spot.x,
-          endZ: spot.z - 0.22,
-          endRot: 270,
-          elapsed: 0,
-          duration: Math.max(2.6, Math.hypot(stagePt.x - spot.x, stagePt.z - (spot.z - 0.22)) / 1.35),
-          gear: 'R',
-          statusText: `${modeLabel} • Backar in`
-        });
-        phases.push({ type: 'pause', elapsed: 0, duration: 0.25, gear: 'D', statusText: `${modeLabel} • Rättar till` });
-        phases.push({
-          type: 'straighten',
-          startX: spot.x,
-          startZ: spot.z - 0.22,
-          startRot: 270,
-          endX: spot.x,
-          endZ: spot.z,
-          endRot: 270,
-          elapsed: 0,
-          duration: 0.65,
-          gear: 'D',
-          statusText: `${modeLabel} • Rättar till`
-        });
-        return phases;
-      }
+      // Klassisk 3-stegs fickparkering för 1P-rutorna:
+      // 1) Kör fram förbi rutan i höger körfält
+      const stageX = spot.x + fwdX * 3.4 + outX * 2.5;
+      const stageZ = spot.z + fwdZ * 3.4 + outZ * 2.5;
+      const appPts = findAutoparkPathRelentless(car, car.x, car.z, stageX, stageZ);
+      const pApp = buildDrivePhase(appPts, speedMs, 'D', 'Kör fram förbi rutan', false);
+      if (pApp) phases.push(pApp);
 
-      // KLASSISK FICKPARKERING FÖR 1P-RUTOR (höger & vänster längs Gotö Allé)
-      // Kolla om det står en bil direkt bakom (till vänster om) målrutan så vi anpassar backutrymmet
-      const leftCarPresent = state.furniture.some(f =>
-        f.id !== car.id &&
-        CAR_TYPES.includes(f.type) &&
-        Math.hypot(f.x - (spot.x - 4.95), f.z - (spot.z + 0.48)) < 2.35
-      );
+      // 2) Lägg i R och backa in i S-kurva
+      phases.push(buildPausePhase(0.45, 'R', 'Lägger i R • Fickparkerar'));
+      const backDepth = spot.id === 'right' ? 0.55 : 0.40;
+      const revEndX = spot.x - fwdX * backDepth;
+      const revEndZ = spot.z - fwdZ * backDepth;
+      const mid1X = THREE.MathUtils.lerp(stageX, revEndX, 0.38) + outX * 0.45;
+      const mid1Z = THREE.MathUtils.lerp(stageZ, revEndZ, 0.38) + outZ * 0.45;
+      const mid2X = THREE.MathUtils.lerp(stageX, revEndX, 0.72) - outX * 0.12;
+      const mid2Z = THREE.MathUtils.lerp(stageZ, revEndZ, 0.72) - outZ * 0.12;
+      const pRev = buildDrivePhase([
+        new THREE.Vector3(stageX, 0, stageZ),
+        new THREE.Vector3(mid1X, 0, mid1Z),
+        new THREE.Vector3(mid2X, 0, mid2Z),
+        new THREE.Vector3(revEndX, 0, revEndZ)
+      ], parkSpeed, 'R', 'Fickparkerar (backar)', true);
+      if (pRev) phases.push(pRev);
 
-      const uStage = 3.45;                     // Kör fram ~3,45 m förbi rutan
-      const vStage = 3.05;                     // Ute i filen på Gotö Allé (helt fritt från staket & bilar)
-      const uBack  = leftCarPresent ? -0.16 : -0.46; // Backa in aningen längre än målet innan vi rätar upp
-      const stagePt = toWorld(uStage, vStage);
-
-      // Fas 1: Kör via A* med högertrafik runt staket/hinder ut på Gotö Allé & gör smart 3-punktsvändning (via Hus 176:s lediga ruta eller gräsmatta vid nödfall)
-      if (car.x > spot.x + 1.2) {
-        const dynList = getAutoparkDynamicObstacles(car.id, 0.08);
-        const bay176Free = !isCarPoseBlocked(car, 5.0, 25.4, 240, 0.12, dynList);
-        if (bay176Free) {
-          // Använd grannens lediga parkeringsficka (Hus 176) för rymlig 3-punktsvändning (~12 m vändcirkel)
-          const entryPt = new THREE.Vector3(7.6, 0, 19.65);
-          const toEntry = findAutoparkPathRelentless(car, car.x, car.z, entryPt.x, entryPt.z);
-          phases.push(buildCurvePhase(toEntry, driveSpeed, 180, false, `${modeLabel} • Kör hem`));
-          phases.push(buildCurvePhase([
-            entryPt,
-            new THREE.Vector3(5.8, 0, 22.50),
-            new THREE.Vector3(4.9, 0, 25.35)
-          ], turnSpeed, 242, false, '3-punktsvändning (grannruta)'));
-          phases.push({ type: 'pause', elapsed: 0, duration: 0.36, label: '3-punktsvändning i grannficka: R...', gear: 'R', statusText: '3-punktsvändning (R)' });
-          phases.push(buildCurvePhase([
-            new THREE.Vector3(4.9, 0, 25.35),
-            new THREE.Vector3(3.1, 0, 22.85),
-            new THREE.Vector3(1.2, 0, 20.65)
-          ], revSpeed, 322, true, '3-punktsvändning (R)'));
-          phases.push({ type: 'pause', elapsed: 0, duration: 0.30, label: 'Lägger i D – linjerar mot ruta...', gear: 'D', statusText: `${modeLabel} • Linjerar` });
-          phases.push(buildCurvePhase([
-            new THREE.Vector3(1.2, 0, 20.65),
-            new THREE.Vector3(3.6, 0, 21.65),
-            toWorld(-0.4, vStage + 0.30),
-            stagePt
-          ], turnSpeed, spot.rot, false, `${modeLabel} • Kör fram`));
-        } else {
-          // Grannrutan upptagen -> 3-punktsvändning väster om Hus 176 (använder gräsmatta vid nödfall)
-          const westLanePt = new THREE.Vector3(-1.2, 0, 20.15);
-          const toWest = findAutoparkPathRelentless(car, car.x, car.z, westLanePt.x, westLanePt.z);
-          const southTurnZ = !isCarPoseBlocked(car, -5.2, 26.2, 232, 0.10, dynList) ? 26.0 : 24.1;
-          phases.push(buildCurvePhase(toWest, driveSpeed, 185, false, `${modeLabel} • Kör hem`));
-          phases.push(buildCurvePhase([
-            westLanePt,
-            new THREE.Vector3(-3.4, 0, 22.10),
-            new THREE.Vector3(-5.1, 0, southTurnZ)
-          ], turnSpeed, 235, false, '3-punktsvändning (D)'));
-          phases.push({ type: 'pause', elapsed: 0, duration: 0.38, label: '3-punktsvändning: Lägger i R...', gear: 'R', statusText: '3-punktsvändning (R)' });
-          phases.push(buildCurvePhase([
-            new THREE.Vector3(-5.1, 0, southTurnZ),
-            new THREE.Vector3(-4.2, 0, 22.40),
-            new THREE.Vector3(-5.4, 0, 20.15)
-          ], revSpeed, 325, true, '3-punktsvändning (R)'));
-          phases.push({ type: 'pause', elapsed: 0, duration: 0.32, label: '3-punktsvändning: Lägger i D...', gear: 'D', statusText: `${modeLabel} • Linjerar` });
-          phases.push(buildCurvePhase([
-            new THREE.Vector3(-5.4, 0, 20.15),
-            new THREE.Vector3(-1.8, 0, 22.35),
-            new THREE.Vector3(3.2, 0, 21.65),
-            toWorld(-0.4, vStage + 0.35),
-            stagePt
-          ], turnSpeed, spot.rot, false, `${modeLabel} • Kör fram`));
-        }
-      } else {
-        // Kommer från väster eller söder: håll höger körfält på Gotö Allé och rulla fram förbi rutan
-        const preStagePt = toWorld(-0.8, vStage + 0.35);
-        const toPre = findAutoparkPathRelentless(car, car.x, car.z, preStagePt.x, preStagePt.z);
-        phases.push(buildCurvePhase(toPre, driveSpeed, spot.rot, false, `${modeLabel} • Kör hem`));
-        phases.push(buildCurvePhase([preStagePt, stagePt], turnSpeed, spot.rot, false, `${modeLabel} • Förbereder ruta`));
-      }
-
-      // Fas 2: Kort realistisk paus (lägger i R) + klassisk S-kurva bakåt in i fickan
-      phases.push({ type: 'pause', elapsed: 0, duration: 0.35, label: 'Lägger i R – fickparkerar...', gear: 'R', statusText: 'Fickparkerar (R)' });
-      phases.push({
-        type: 'parallel_reverse',
-        spot,
-        uStart: uStage,
-        vStart: vStage,
-        uEnd: uBack,
-        vEnd: 0,
-        elapsed: 0,
-        duration: driveSpeed <= 1.6 ? 5.2 : 4.0,
-        gear: 'R',
-        statusText: 'Fickparkerar (R)'
-      });
-
-      // Fas 3: Kort paus (lägger i D) + rulla fram sista decimetrarna och räta upp exakt i rutan
-      phases.push({ type: 'pause', elapsed: 0, duration: 0.28, label: 'Rättar till i rutan...', gear: 'D', statusText: 'Rättar till (D)' });
-      const backEndPt = toWorld(uBack, 0);
-      phases.push({
-        type: 'straighten',
-        startX: backEndPt.x,
-        startZ: backEndPt.z,
-        startRot: spot.rot,
-        endX: spot.x,
-        endZ: spot.z,
-        endRot: spot.rot,
-        elapsed: 0,
-        duration: leftCarPresent ? 0.70 : 1.0,
-        gear: 'D',
-        statusText: 'Rättar till i ruta'
-      });
-
+      // 3) Lägg i D och rulla fram sista decimetrarna rakt in i rutan
+      phases.push(buildPausePhase(0.38, 'D', 'Lägger i D • Rättar till'));
+      const pAdj = buildDrivePhase([
+        new THREE.Vector3(revEndX, 0, revEndZ),
+        new THREE.Vector3(spot.x, 0, spot.z)
+      ], Math.min(parkSpeed, 0.95), 'D', 'Rättar till i rutan', false);
+      if (pAdj) phases.push(pAdj);
       return phases;
     }
 
-    // Bygg oändlig FSD-loop över ALLA vägar i kvarteret (Gotö Allé + Gotö Långgata söder & norr) med 3-punktsvändning vid varje vägslut
-    function makeFsdCurvePhase(rawPts, speed, endRotDeg = null, reverse = false, statusText = '') {
-      const clean = [rawPts[0].clone()];
-      for (let i = 1; i < rawPts.length; i++) {
-        if (rawPts[i].distanceTo(clean[clean.length - 1]) > 0.22) {
-          clean.push(rawPts[i].clone());
-        }
-      }
-      if (clean.length < 2) clean.push(rawPts[rawPts.length - 1].clone());
-      const curve = new THREE.CatmullRomCurve3(clean, false, 'centripetal', 0.32);
-      return {
-        type: 'drive',
-        curve,
-        totalLen: Math.max(0.20, curve.getLength()),
-        traveled: 0,
-        speed,
-        endRotDeg,
-        reverse,
-        gear: reverse ? 'R' : 'D',
-        statusText: statusText || (reverse ? 'FSD • Backar (R)' : 'FSD • Aktiv körning')
-      };
-    }
-
-    // En komplett loop som startar och slutar vid Gotö Allé österut (X = 31.2, Z = 22.45) och täcker alla tre vägslut
-    function buildFsdLoopCyclePhases(car) {
+    function buildFsdLoopPhases(car, startX, startZ, speedMs) {
       const phases = [];
-      const dynList = getAutoparkDynamicObstacles(car.id, 0.08);
+      const turnSpd = Math.min(speedMs * 0.45, 2.2);
+      const ptsOut = findAutoparkPathRelentless(car, startX, startZ, 35.6, 72.0);
+      const p1 = buildDrivePhase(ptsOut, speedMs, 'D', 'FSD • Gotö Långgata söderut', false);
+      if (p1) phases.push(p1);
 
-      // 1) T-korsning -> Högersväng söderut längs Gotö Långgata ända ned till södra vägslutet (förbi Hus 65)
-      phases.push({ type: 'pause', elapsed: 0, duration: 0.35, gear: 'D', statusText: 'FSD • Korsning' });
-      phases.push(makeFsdCurvePhase([
-        new THREE.Vector3(31.2, 0, 22.45),
-        new THREE.Vector3(34.3, 0, 24.30),
-        new THREE.Vector3(35.55, 0, 28.50),
-        new THREE.Vector3(35.55, 0, 46.00),
-        new THREE.Vector3(35.55, 0, 64.00),
-        new THREE.Vector3(35.55, 0, 75.50)
-      ], 5.4, 270, false, 'FSD • Gotö Långgata (söderut)'));
+      // 3-punktsvändning vid södra vägslutet (Hus 65)
+      phases.push(buildPausePhase(0.35, 'D', 'FSD • 3-punktsvändning'));
+      const sTurn1 = buildDrivePhase([new THREE.Vector3(35.6, 0, 72.0), new THREE.Vector3(39.4, 0, 75.5)], turnSpd, 'D', 'FSD • 3-punktsvändning (1/3)', false);
+      if (sTurn1) phases.push(sTurn1);
+      phases.push(buildPausePhase(0.30, 'R', 'FSD • 3-punktsvändning (2/3)'));
+      const sTurn2 = buildDrivePhase([new THREE.Vector3(39.4, 0, 75.5), new THREE.Vector3(35.4, 0, 78.2)], turnSpd * 0.85, 'R', 'FSD • 3-punktsvändning (2/3)', true);
+      if (sTurn2) phases.push(sTurn2);
+      phases.push(buildPausePhase(0.30, 'D', 'FSD • 3-punktsvändning (3/3)'));
 
-      // 3-punktsvändning vid södra vägslutet (Z ≈ 75..81)
-      const southEastX = !isCarPoseBlocked(car, 41.2, 79.4, 340, 0.10, dynList) ? 40.4 : 39.4;
-      phases.push(makeFsdCurvePhase([
-        new THREE.Vector3(35.55, 0, 75.50),
-        new THREE.Vector3(37.60, 0, 78.30),
-        new THREE.Vector3(southEastX, 0, 79.50)
-      ], 2.1, 342, false, 'FSD • Vänder (södra slutet)'));
-      phases.push({ type: 'pause', elapsed: 0, duration: 0.36, gear: 'R', statusText: 'FSD • 3-punktsvändning (R)' });
-      phases.push(makeFsdCurvePhase([
-        new THREE.Vector3(southEastX, 0, 79.50),
-        new THREE.Vector3(37.60, 0, 80.10),
-        new THREE.Vector3(35.10, 0, 81.20)
-      ], 1.65, 32, true, 'FSD • 3-punktsvändning (R)'));
-      phases.push({ type: 'pause', elapsed: 0, duration: 0.30, gear: 'D', statusText: 'FSD • Gotö Långgata (norrut)' });
+      // Gotö Långgata norrut i höger fil (x = 39.0)
+      const pNorth = buildDrivePhase([
+        new THREE.Vector3(35.4, 0, 78.2),
+        new THREE.Vector3(38.9, 0, 72.0),
+        new THREE.Vector3(39.0, 0, 22.0),
+        new THREE.Vector3(39.0, 0, -18.0)
+      ], speedMs, 'D', 'FSD • Gotö Långgata norrut', false);
+      if (pNorth) phases.push(pNorth);
 
-      // 2) Kör norrut längs HELA Gotö Långgata (förbi T-korsningen & Hus 177 ända upp till norra vägslutet)
-      phases.push(makeFsdCurvePhase([
-        new THREE.Vector3(35.10, 0, 81.20),
-        new THREE.Vector3(38.15, 0, 79.00),
-        new THREE.Vector3(39.05, 0, 74.50),
-        new THREE.Vector3(39.05, 0, 52.00),
-        new THREE.Vector3(39.05, 0, 22.00),
-        new THREE.Vector3(39.05, 0, 2.00),
-        new THREE.Vector3(39.05, 0, -18.50)
-      ], 5.6, 90, false, 'FSD • Gotö Långgata (norrut)'));
+      // 3-punktsvändning vid norra vägslutet
+      phases.push(buildPausePhase(0.35, 'D', 'FSD • 3-punktsvändning'));
+      const nTurn1 = buildDrivePhase([new THREE.Vector3(39.0, 0, -18.0), new THREE.Vector3(35.2, 0, -21.5)], turnSpd, 'D', 'FSD • 3-punktsvändning (1/3)', false);
+      if (nTurn1) phases.push(nTurn1);
+      phases.push(buildPausePhase(0.30, 'R', 'FSD • 3-punktsvändning (2/3)'));
+      const nTurn2 = buildDrivePhase([new THREE.Vector3(35.2, 0, -21.5), new THREE.Vector3(39.2, 0, -23.8)], turnSpd * 0.85, 'R', 'FSD • 3-punktsvändning (2/3)', true);
+      if (nTurn2) phases.push(nTurn2);
+      phases.push(buildPausePhase(0.30, 'D', 'FSD • 3-punktsvändning (3/3)'));
 
-      // 3-punktsvändning vid norra vägslutet (Z ≈ -18..-24)
-      const northWestX = !isCarPoseBlocked(car, 34.4, -22.2, 162, 0.10, dynList) ? 34.4 : 35.1;
-      phases.push(makeFsdCurvePhase([
-        new THREE.Vector3(39.05, 0, -18.50),
-        new THREE.Vector3(37.20, 0, -21.20),
-        new THREE.Vector3(northWestX, 0, -22.30)
-      ], 2.1, 162, false, 'FSD • Vänder (norra slutet)'));
-      phases.push({ type: 'pause', elapsed: 0, duration: 0.36, gear: 'R', statusText: 'FSD • 3-punktsvändning (R)' });
-      phases.push(makeFsdCurvePhase([
-        new THREE.Vector3(northWestX, 0, -22.30),
-        new THREE.Vector3(37.20, 0, -22.90),
-        new THREE.Vector3(39.45, 0, -23.90)
-      ], 1.65, 212, true, 'FSD • 3-punktsvändning (R)'));
-      phases.push({ type: 'pause', elapsed: 0, duration: 0.30, gear: 'D', statusText: 'FSD • Gotö Långgata (söderut)' });
+      // Gotö Långgata söderut -> sväng höger in på Gotö Allé västerut i höger fil
+      const pWest = buildDrivePhase([
+        new THREE.Vector3(39.2, 0, -23.8),
+        new THREE.Vector3(35.6, 0, -17.5),
+        new THREE.Vector3(35.6, 0, 17.5),
+        new THREE.Vector3(31.0, 0, 19.3),
+        new THREE.Vector3(15.2, 0, 19.1),
+        new THREE.Vector3(-2.2, 0, 20.5),
+        new THREE.Vector3(-20.0, 0, 22.1)
+      ], speedMs, 'D', 'FSD • Gotö Allé västerut', false);
+      if (pWest) phases.push(pWest);
 
-      // 3) Kör söderut i västra filen -> högersväng in på Gotö Allé västerut ända till västra vägslutet
-      phases.push(makeFsdCurvePhase([
-        new THREE.Vector3(39.45, 0, -23.90),
-        new THREE.Vector3(36.45, 0, -21.80),
-        new THREE.Vector3(35.55, 0, -16.50),
-        new THREE.Vector3(35.55, 0, 2.00),
-        new THREE.Vector3(35.55, 0, 15.20),
-        new THREE.Vector3(33.20, 0, 18.80),
-        new THREE.Vector3(26.00, 0, 19.25),
-        new THREE.Vector3(15.20, 0, 19.00),
-        new THREE.Vector3(-2.20, 0, 20.35),
-        new THREE.Vector3(-19.50, 0, 21.85)
-      ], 5.2, 186, false, 'FSD • Gotö Allé (västerut)'));
+      // 3-punktsvändning vid västra vägslutet
+      phases.push(buildPausePhase(0.35, 'D', 'FSD • 3-punktsvändning'));
+      const wTurn1 = buildDrivePhase([new THREE.Vector3(-20.0, 0, 22.1), new THREE.Vector3(-23.5, 0, 25.6)], turnSpd, 'D', 'FSD • 3-punktsvändning (1/3)', false);
+      if (wTurn1) phases.push(wTurn1);
+      phases.push(buildPausePhase(0.30, 'R', 'FSD • 3-punktsvändning (2/3)'));
+      const wTurn2 = buildDrivePhase([new THREE.Vector3(-23.5, 0, 25.6), new THREE.Vector3(-25.4, 0, 22.0)], turnSpd * 0.85, 'R', 'FSD • 3-punktsvändning (2/3)', true);
+      if (wTurn2) phases.push(wTurn2);
+      phases.push(buildPausePhase(0.30, 'D', 'FSD • 3-punktsvändning (3/3)'));
 
-      // 3-punktsvändning vid västra vägslutet (X ≈ -20..-26)
-      phases.push(makeFsdCurvePhase([
-        new THREE.Vector3(-19.50, 0, 21.85),
-        new THREE.Vector3(-22.20, 0, 23.60),
-        new THREE.Vector3(-23.40, 0, 25.55)
-      ], 2.1, 245, false, 'FSD • Vänder (västra slutet)'));
-      phases.push({ type: 'pause', elapsed: 0, duration: 0.36, gear: 'R', statusText: 'FSD • 3-punktsvändning (R)' });
-      phases.push(makeFsdCurvePhase([
-        new THREE.Vector3(-23.40, 0, 25.55),
-        new THREE.Vector3(-24.30, 0, 23.20),
-        new THREE.Vector3(-25.40, 0, 21.35)
-      ], 1.65, 325, true, 'FSD • 3-punktsvändning (R)'));
-      phases.push({ type: 'pause', elapsed: 0, duration: 0.30, gear: 'D', statusText: 'FSD • Gotö Allé (österut)' });
-
-      // 4) Kör österut i höger (södra) körfält på Gotö Allé tillbaka till T-korsningen för nästa varv
-      phases.push(makeFsdCurvePhase([
-        new THREE.Vector3(-25.40, 0, 21.35),
-        new THREE.Vector3(-22.20, 0, 24.45),
-        new THREE.Vector3(-16.00, 0, 24.65),
-        new THREE.Vector3(-2.20, 0, 23.35),
-        new THREE.Vector3(15.20, 0, 22.00),
-        new THREE.Vector3(24.50, 0, 22.30),
-        new THREE.Vector3(31.20, 0, 22.45)
-      ], 5.2, 0, false, 'FSD • Gotö Allé (österut)'));
+      // Gotö Allé österut i höger fil tillbaka mot korsningen
+      const pEast = buildDrivePhase([
+        new THREE.Vector3(-25.4, 0, 22.0),
+        new THREE.Vector3(-19.5, 0, 24.8),
+        new THREE.Vector3(-2.2, 0, 23.3),
+        new THREE.Vector3(15.2, 0, 21.8),
+        new THREE.Vector3(31.5, 0, 22.3),
+        new THREE.Vector3(35.6, 0, 26.5)
+      ], speedMs, 'D', 'FSD • Gotö Allé österut', false);
+      if (pEast) phases.push(pEast);
 
       return phases;
-    }
-
-    function buildFsdLoopStartPhases(car) {
-      // Anslut mjukt och kollisionsfritt från bilens nuvarande position till Gotö Allé österut (X = 31.2, Z = 22.45)
-      const entryTarget = new THREE.Vector3(18.0, 0, 22.15);
-      const toRoad = findAutoparkPathRelentless(car, car.x, car.z, entryTarget.x, entryTarget.z);
-      return [
-        makeFsdCurvePhase([
-          ...toRoad,
-          new THREE.Vector3(24.5, 0, 22.30),
-          new THREE.Vector3(31.2, 0, 22.45)
-        ], 4.4, 0, false, 'FSD • Ansluter till Gotö Allé'),
-        ...buildFsdLoopCyclePhases(car)
-      ];
     }
 
     function startCarAutopark(carId, opts = {}) {
-      const car = state.furniture.find(f => f.id === carId);
-      if (!car || !CAR_TYPES.includes(car.type)) return;
-      const mode = (opts && opts.mode) ? opts.mode : 'autopark'; // 'autopark' (5 km/h) | 'home' (FSD hem) | 'fsd' (oändlig loop)
-      const forceSwitch = !!(opts && opts.forceSwitch);
-
-      if (teslaSeatState.active && teslaSeatState.carId === carId && teslaSeatState.manualArmed) {
-        teslaSeatState.manualArmed = false;
-        teslaSeatState.speedMs = 0;
-        teslaSeatState.steerAngle = 0;
-        teslaSeatState.dragRaceActive = false;
-        teslaSeatState.dragRunning = false;
-        refreshTeslaManualDriveUI();
-      }
+      const car = state.furniture.find(f => f.id === carId && CAR_TYPES.includes(f.type));
+      if (!car) return;
+      const mode = opts.mode || 'autopark';
 
       if (autoParkAnims.has(carId)) {
-        const existing = autoParkAnims.get(carId);
-        if (!forceSwitch || existing.mode === mode) {
+        const cur = autoParkAnims.get(carId);
+        if (!opts.forceSwitch && cur.mode === mode) {
           cancelCarAutopark(carId);
-          saveState();
-          showToast(existing.mode === 'fsd' ? 'Self-Driving stoppad' : 'Autoparkering avbruten', 1500);
+          showToast(mode === 'fsd' ? 'Self-Driving stoppad' : 'Autoparkering avbruten', 1800);
           return;
         }
         cancelCarAutopark(carId);
       }
 
-      const spot = getAutoParkSpot(car);
-      const dist = Math.hypot(car.x - spot.x, car.z - spot.z);
-      const angDiff = Math.abs(shortestAngleDiffDeg(car.rot || 0, spot.rot));
-      if (mode !== 'fsd' && dist < 0.14 && angDiff < 2.5) {
-        car.x = spot.x;
-        car.z = spot.z;
-        car.rot = spot.rot;
-        const m = furnitureMeshes.get(car.id);
-        if (m) {
-          m.position.set(car.x, getGroundHeightAt(car.x, car.z), car.z);
-          m.rotation.y = THREE.MathUtils.degToRad(car.rot);
-        }
-        updateSelectionRing();
-        updateInspectorReadout();
-        requestShadowUpdate();
-        saveState();
-        showToast(`${car.name} står redan parkerad i ${spot.label}`, 1800);
-        return;
-      }
-
-      let phases;
-      if (mode === 'fsd') {
-        phases = buildFsdLoopStartPhases(car);
-      } else if (mode === 'home') {
-        phases = buildAutoparkPhases(car, spot, 4.4, 'FSD Hem');
-      } else {
-        phases = buildAutoparkPhases(car, spot, 1.39, 'Autopark');
+      if (teslaSeatState.active && teslaSeatState.carId === carId && teslaSeatState.manualArmed) {
+        disarmTeslaManualDrive(true);
       }
 
       pushUndo();
+      const spot = getAutoParkSpot(car);
+      const speedMs = mode === 'autopark' ? 1.39 : 5.8; // 5 km/h för autoparkera, ~21 km/h för FSD/Home
+      const phases = mode === 'fsd'
+        ? buildFsdLoopPhases(car, car.x, car.z, speedMs)
+        : buildParallelParkPhases(car, spot, speedMs);
+
+      if (!phases || phases.length === 0) {
+        showToast('Kunde inte beräkna rutt just nu', 2000);
+        return;
+      }
+
       autoParkAnims.set(carId, {
         mode,
-        loop: mode === 'fsd',
+        target: spot,
         phases,
         phaseIdx: 0,
-        target: spot,
-        reroutes: 0,
-        blockedTimer: 0,
-        currentSpeedMs: 0
+        currentSpeedMs: 0,
+        rerouteCount: 0
       });
 
-      updateAutoParkButtonUI(car);
-      if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
-      showToast(
-        mode === 'fsd'
-          ? 'FSD-loop aktiv: Kör kvarterets alla vägar tills du stoppar'
-          : (mode === 'home'
-            ? `FSD Hem: Kör hem och parkerar i ${spot.label}...`
-            : `Autoparkerar ${car.name} i 5 km/h till ${spot.label}...`),
-        2800
-      );
+      if (state.selectedId === carId) updateAutoParkButtonUI(car);
+      if (teslaSeatState.active && teslaSeatState.carId === carId) {
+        redrawTeslaScreenOverlay(carId);
+      }
+      const msg = mode === 'fsd'
+        ? 'Full Self-Driving aktiv (kvartersloop)'
+        : (mode === 'home' ? `FSD kör hem till ${spot.label}` : `Autoparkerar i 5 km/h (${spot.label})`);
+      showToast(msg, 2200);
     }
 
     function updateCarAutopark(dt) {
       if (autoParkAnims.size === 0) return;
-      let anyMoved = false;
-
+      const nowMs = performance.now();
       autoParkAnims.forEach((anim, carId) => {
         const car = state.furniture.find(f => f.id === carId);
         if (!car) {
           autoParkAnims.delete(carId);
           return;
         }
-
-        const phase = anim.phases[anim.phaseIdx];
-        if (!phase) {
-          if (anim.loop) {
-            // Oändlig FSD-loop: starta nästa varv sömlöst över alla vägar i kvarteret
-            anim.phases = buildFsdLoopCyclePhases(car);
+        if (anim.phaseIdx >= anim.phases.length) {
+          if (anim.mode === 'fsd') {
+            anim.phases = buildFsdLoopPhases(car, car.x, car.z, 5.8);
             anim.phaseIdx = 0;
-            anim.reroutes = 0;
-            if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
             return;
           }
-          // Alla faser klara – lås in exakt målposition & vinkel (endast om målet är fritt från hus & bilar)
-          if (!isCarPoseBlocked(car, anim.target.x, anim.target.z, anim.target.rot, 0.02)) {
-            car.x = anim.target.x;
-            car.z = anim.target.z;
-            car.rot = anim.target.rot;
-          }
+          // Klar med parkering
+          car.x = anim.target.x;
+          car.z = anim.target.z;
+          car.rot = anim.target.rot;
           const mesh = furnitureMeshes.get(carId);
           if (mesh) {
             mesh.position.set(car.x, getGroundHeightAt(car.x, car.z), car.z);
             mesh.rotation.y = THREE.MathUtils.degToRad(car.rot);
           }
           autoParkAnims.delete(carId);
+          if (state.selectedId === carId) updateAutoParkButtonUI(car);
           if (state.chargingCarId === carId) updateChargerCable();
           if (state.outletCarId === carId) updateOutletCable();
-          if (state.selectedId === carId) {
-            updateSelectionRing();
-            updateInspectorReadout();
-            updateAutoParkButtonUI(car);
+          if (teslaSeatState.active && teslaSeatState.carId === carId) {
+            redrawTeslaScreenOverlay(carId);
           }
-          if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
           requestShadowUpdate();
           saveState();
-          showToast(`${car.name} fickparkerad i ${anim.target.label}`, 2200);
+          showToast(`${car.name} parkerad (${anim.target.label})`, 2200);
           return;
         }
 
-        let phaseDone = false;
-
-        if (phase.type === 'pause') {
+        const ph = anim.phases[anim.phaseIdx];
+        if (ph.type === 'pause') {
           anim.currentSpeedMs = 0;
-          if (phase.elapsed === 0) {
-            if (phase.label) showToast(phase.label, 1400);
-            if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
+          ph.elapsed += dt;
+          if (ph.elapsed >= ph.duration) {
+            anim.phaseIdx++;
           }
-          phase.elapsed += dt;
-          if (phase.elapsed >= phase.duration) phaseDone = true;
-        } else if (phase.type === 'drive') {
-          const rem = Math.max(0, phase.totalLen - phase.traveled);
-          const uCur = THREE.MathUtils.clamp(phase.traveled / phase.totalLen, 0, 1);
-
-          // Kurvhastighetsanpassning: sänk farten mjukt inför snäva svängar & korsningar
-          let curveFactor = 1.0;
-          if (phase.totalLen > 1.2 && uCur < 0.94) {
-            const tanNow = phase.curve.getTangentAt(uCur);
-            const tanAhead = phase.curve.getTangentAt(Math.min(1, uCur + 0.08));
-            const turnDot = THREE.MathUtils.clamp(tanNow.x * tanAhead.x + tanNow.z * tanAhead.z, -1, 1);
-            const turnAngle = Math.acos(turnDot);
-            curveFactor = THREE.MathUtils.clamp(1.0 - turnAngle * 1.15, 0.38, 1.0);
+        } else if (ph.type === 'drive') {
+          const remaining = Math.max(0, ph.totalLen - ph.traveled);
+          const modeMult = anim.mode === 'autopark'
+            ? 1.0
+            : (teslaSeatState.driveMode === 'insane' ? 1.35 : (teslaSeatState.driveMode === 'chill' ? 0.72 : 1.0));
+          let targetSpd = ph.speedMs * modeMult;
+          if (remaining < 2.2) {
+            targetSpd = Math.max(0.45, targetSpd * (remaining / 2.2));
           }
+          anim.currentSpeedMs += (targetSpd - anim.currentSpeedMs) * Math.min(1, dt * 4.5);
 
-          const startRamp = THREE.MathUtils.clamp(phase.traveled / 0.55, 0.38, 1.0);
-          const endRamp = THREE.MathUtils.clamp(rem / 0.85, 0.28, 1.0);
-          const curSpeed = phase.speed * Math.min(startRamp, endRamp) * curveFactor;
-          const nextTraveled = Math.min(phase.totalLen, phase.traveled + curSpeed * dt);
-          const u = THREE.MathUtils.clamp(nextTraveled / phase.totalLen, 0, 1);
-          const pos = phase.curve.getPointAt(u);
-          const tan = phase.curve.getTangentAt(u);
+          const nextTraveled = Math.min(ph.totalLen, ph.traveled + anim.currentSpeedMs * dt);
+          const u = THREE.MathUtils.clamp(nextTraveled / ph.totalLen, 0, 1);
+          const pt = ph.curve.getPointAt(u);
+          const tan = ph.curve.getTangentAt(u);
+          let desiredRot = THREE.MathUtils.radToDeg(Math.atan2(-tan.z, tan.x));
+          if (ph.reverse) desiredRot = normalizeAngleDeg(desiredRot + 180);
+          const diff = shortestAngleDiffDeg(car.rot || 0, desiredRot);
+          const nextRot = normalizeAngleDeg((car.rot || 0) + diff * Math.min(1, dt * 7.5));
 
-          let desiredRot = phase.reverse
-            ? THREE.MathUtils.radToDeg(Math.atan2(tan.z, -tan.x))
-            : THREE.MathUtils.radToDeg(Math.atan2(-tan.z, tan.x));
-          if (phase.endRotDeg !== null && u > 0.78) {
-            const blend = THREE.MathUtils.smoothstep(u, 0.78, 1.0);
-            desiredRot = normalizeAngleDeg(desiredRot + shortestAngleDiffDeg(desiredRot, phase.endRotDeg) * blend);
-          }
-
-          const curRot = normalizeAngleDeg(car.rot || 0);
-          const nextRot = normalizeAngleDeg(curRot + shortestAngleDiffDeg(curRot, desiredRot) * Math.min(1, dt * 6.5));
-
-          // Full kollisionsdetektering i BÅDE FSD och Autoparkering (framåt + bakåt, mot bilar, hus & alla hinder)
-          const dynList = getAutoparkDynamicObstacles(car.id, 0.05);
-          const moveSign = phase.reverse ? -1 : 1;
-          const rotRad = THREE.MathUtils.degToRad(nextRot);
-          const lookX = pos.x + moveSign * Math.cos(rotRad) * 0.42;
-          const lookZ = pos.z - moveSign * Math.sin(rotRad) * 0.42;
-          const stepBlocked = isCarPoseBlocked(car, pos.x, pos.z, nextRot, 0.05, dynList) ||
-            (rem > 0.65 && isCarPoseBlocked(car, lookX, lookZ, nextRot, 0.04, dynList));
-
-          if (stepBlocked) {
-            const curBlocked = isCarPoseBlocked(car, car.x, car.z, curRot, 0.02, dynList);
-            if (!curBlocked) {
-              if (!phase.reverse && anim.reroutes < 6) {
-                // Dynamisk hinderväjning (Overtake/Reroute): beräkna fri omkörningsbåge runt bilen/hindret via A*
-                anim.reroutes += 1;
-                const endPt = phase.curve.getPointAt(1.0);
-                // Om själva slutpunkten på etappen är blockerad av en bil, flytta målet till närmaste fria punkt eller nästa etapp
-                let rejoinPt = endPt;
-                if (isCarPoseBlocked(car, endPt.x, endPt.z, phase.endRotDeg || nextRot, 0.05, dynList)) {
-                  const nextDrive = anim.phases.slice(anim.phaseIdx + 1).find(p => p.type === 'drive');
-                  if (nextDrive) rejoinPt = nextDrive.curve.getPointAt(0.5);
-                }
-                const detourPts = findAutoparkPathRelentless(car, car.x, car.z, rejoinPt.x, rejoinPt.z);
-                const clean = [detourPts[0].clone()];
-                for (let i = 1; i < detourPts.length; i++) {
-                  if (detourPts[i].distanceTo(clean[clean.length - 1]) > 0.22) clean.push(detourPts[i].clone());
-                }
-                if (clean.length >= 2) {
-                  phase.curve = new THREE.CatmullRomCurve3(clean, false, 'centripetal', 0.30);
-                  phase.totalLen = Math.max(0.25, phase.curve.getLength());
-                  phase.traveled = 0;
-                  phase.statusText = anim.mode === 'fsd' ? 'FSD • Väjer runt hinder' : 'Autopark • Väjer runt';
-                  if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
-                  showToast('Väjer runt hinder i vägen...', 1500);
-                  return;
-                }
-              }
-              // Under backning (t.ex. 3-punktsvändning) eller när ingen omväg finns -> stanna säkert före kollision med hus/bil
-              anim.currentSpeedMs = 0;
-              if (phase.reverse) {
-                phaseDone = true;
-              } else {
-                anim.blockedTimer = (anim.blockedTimer || 0) + dt;
-                if (anim.blockedTimer > 0.9) {
-                  cancelCarAutopark(carId);
-                  showToast('FSD stannade säkert – hinder blockerar vägen', 2400);
-                  return;
-                }
-              }
-            }
-          } else {
-            anim.blockedTimer = 0;
-            anim.currentSpeedMs = curSpeed;
-            phase.traveled = nextTraveled;
-            car.x = pos.x;
-            car.z = pos.z;
-            car.rot = nextRot;
-            anyMoved = true;
-            if (u >= 0.999) phaseDone = true;
-          }
-        } else if (phase.type === 'parallel_reverse') {
-          // Klassisk fickparkerings-S-kurva bakåt in i rutan (med kollisionsskydd mot hus & andra bilar)
-          const nextElapsed = Math.min(phase.duration, phase.elapsed + dt);
-          const t = THREE.MathUtils.clamp(nextElapsed / phase.duration, 0, 1);
-          const s = t * t * (3 - 2 * t);
-          const uProg = t * t * (2.2 - 1.2 * t);
-          const uCur = THREE.MathUtils.lerp(phase.uStart, phase.uEnd, THREE.MathUtils.clamp(uProg, 0, 1));
-          const vCur = phase.vStart * (1 - s);
-
-          const rad = THREE.MathUtils.degToRad(phase.spot.rot || 0);
-          const cosR = Math.cos(rad), sinR = Math.sin(rad);
-          const nx = phase.spot.x + uCur * cosR + vCur * sinR;
-          const nz = phase.spot.z - uCur * sinR + vCur * cosR;
-          const swingBell = Math.sin(Math.PI * t);
-          const steerAngleDeg = -28 * swingBell * Math.sin(Math.PI * Math.pow(t, 0.85));
-          const nRot = normalizeAngleDeg((phase.spot.rot || 0) + steerAngleDeg);
-
-          if (isCarPoseBlocked(car, nx, nz, nRot, 0.04)) {
-            // Stanna direkt innan kontakt med hus eller bil och gå vidare till framåträttning
-            anim.currentSpeedMs = 0;
-            const nextStr = anim.phases[anim.phaseIdx + 2];
-            if (nextStr && nextStr.type === 'straighten') {
-              nextStr.startX = car.x;
-              nextStr.startZ = car.z;
-              nextStr.startRot = car.rot;
-            }
-            phaseDone = true;
-          } else {
-            anim.currentSpeedMs = Math.hypot(nx - car.x, nz - car.z) / Math.max(0.001, dt);
-            phase.elapsed = nextElapsed;
-            car.x = nx;
-            car.z = nz;
-            car.rot = nRot;
-            anyMoved = true;
-            if (t >= 1) {
-              car.rot = phase.spot.rot;
-              phaseDone = true;
+          // Kollisionskontroll mot hus & övriga bilar under körning
+          const blocked = !ph.reverse && anim.phaseIdx < anim.phases.length - 1 && isCarPoseBlocked(car, pt.x, pt.z, nextRot, 0.04);
+          if (blocked && anim.rerouteCount < 6) {
+            anim.rerouteCount++;
+            const goalPt = ph.curve.getPointAt(1);
+            const newPts = findAutoparkPathRelentless(car, car.x, car.z, goalPt.x, goalPt.z);
+            const repl = buildDrivePhase(newPts, ph.speedMs, ph.gear, 'Väjer runt hinder', ph.reverse);
+            if (repl) {
+              anim.phases[anim.phaseIdx] = repl;
+              anim.currentSpeedMs *= 0.3;
+              return;
             }
           }
-        } else if (phase.type === 'straighten') {
-          // Rulla mjukt fram sista biten & räta upp exakt i rutan (med kollisionsskydd mot hus & bilar)
-          const nextElapsed = Math.min(phase.duration, phase.elapsed + dt);
-          const t = THREE.MathUtils.clamp(nextElapsed / phase.duration, 0, 1);
-          const s = t * t * (3 - 2 * t);
-          const nx = THREE.MathUtils.lerp(phase.startX, phase.endX, s);
-          const nz = THREE.MathUtils.lerp(phase.startZ, phase.endZ, s);
-          const nRot = normalizeAngleDeg(phase.startRot + shortestAngleDiffDeg(phase.startRot, phase.endRot) * s);
 
-          if (isCarPoseBlocked(car, nx, nz, nRot, 0.03)) {
-            anim.currentSpeedMs = 0;
-            phaseDone = true;
-          } else {
-            anim.currentSpeedMs = Math.hypot(nx - car.x, nz - car.z) / Math.max(0.001, dt);
-            phase.elapsed = nextElapsed;
-            car.x = nx;
-            car.z = nz;
-            car.rot = nRot;
-            anyMoved = true;
-            if (t >= 1) phaseDone = true;
-          }
-        }
+          ph.traveled = nextTraveled;
+          car.x = pt.x;
+          car.z = pt.z;
+          car.rot = nextRot;
 
-        if (anyMoved) {
           const mesh = furnitureMeshes.get(carId);
           if (mesh) {
             mesh.position.set(car.x, getGroundHeightAt(car.x, car.z), car.z);
             mesh.rotation.y = THREE.MathUtils.degToRad(car.rot);
           }
+          if (state.selectedId === carId) updateSelectionRing();
           if (state.chargingCarId === carId) updateChargerCable();
           if (state.outletCarId === carId) updateOutletCable();
-          if (state.selectedId === carId) {
-            updateSelectionRing();
-            updateInspectorReadout();
-          }
-          if (teslaSeatState.active && teslaSeatState.carId === carId) {
-            const nowMs = performance.now();
-            if (nowMs - teslaSeatState.lastHudDrawMs >= 50) {
-              teslaSeatState.lastHudDrawMs = nowMs;
-              redrawTeslaScreenOverlay(carId);
-            }
+          if (nextTraveled >= ph.totalLen - 0.01) {
+            anim.phaseIdx++;
           }
         }
 
-        if (phaseDone) {
-          anim.phaseIdx += 1;
-          if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
+        if (teslaSeatState.active && teslaSeatState.carId === carId && nowMs - teslaSeatState.lastHudDrawMs > 80) {
+          teslaSeatState.lastHudDrawMs = nowMs;
+          redrawTeslaScreenOverlay(carId);
         }
       });
-
-      if (anyMoved && (frameCounter & 3) === 0) requestShadowUpdate();
     }
 
     /* =========================================================================
-       6. MARKHÖJD, YT-SNAPPNING, KOLLISION & FÖRSTAPERSONSLÄGE (1ST PERSON)
+       6. KOLLISIONSSKYDD, MARKHÖJD, 1ST PERSON & TESLA MANUELL KÖRNING
        ========================================================================= */
     const SURFACE_OBJECT_TYPES = [
-      'ricecooker', 'airfryer', 'toaster', 'knifeblock', 'mbp16', 'imac27',
-      'ps5', 'ps5dock', 'speedcube', 'homepod', 'pilea', 'terracottaplant',
-      'bambulab', 'airpurifier'
+      'pilea', 'terracottaplant', 'homepod', 'imac27', 'ricecooker',
+      'airfryer', 'toaster', 'knifeblock', 'mbp16', 'ps5', 'ps5dock', 'speedcube'
     ];
-
     const SUPPORT_FURNITURE_TYPES = [
-      'alexdesk', 'alexdesk_clean', 'besta', 'hemneschest', 'tvbench',
-      'alhult', 'dining', 'coffeetable', 'patioset', 'bookshelf'
+      'alexdesk', 'alexdesk_clean', 'hemneschest', 'besta', 'tvbench',
+      'alhult', 'dining', 'coffeetable', 'patioset', 'longspatio'
     ];
 
     function getGroundHeightAt(x, z) {
-      // Inne i Hus 178 (långa flygeln, korta flygeln, altan & entrétrappa)
+      // Inuti Hus 178
       if ((x >= 0 && x <= 4.50 && z >= 0 && z <= 13.00) || (x >= 4.50 && x <= 12.50 && z >= 7.50 && z <= 12.60)) {
         return H.FLOOR_Y;
       }
+      // Altan
       if (x >= 4.50 && x <= 8.95 && z >= 3.15 && z <= 7.50) return 0.15;
+      // Entrétrappa
       if (x >= 2.53 && x <= 4.33 && z >= 13.00 && z <= 14.40) return 0.15;
-      // Inne i eget uteförråd
-      if (x >= 11.92 && x <= 14.18 && z >= -1.68 && z <= 1.48) return 0.145;
-      // Gator (Gotö Långgata & Gotö Allé, höjda +6 cm till y = 0.070)
-      if (x >= 33.8 && x <= 40.8) return 0.070;
-      const alleNorthZ = x <= 15.2 ? (18.75 - ((x + 2.2) / 17.4) * 1.40) : 17.80;
-      const alleSouthZ = x <= 15.2 ? (24.95 - ((x + 2.2) / 17.4) * 1.50) : 23.70;
-      if (x <= 33.8 && z >= alleNorthZ && z <= alleSouthZ) return 0.070;
-      // Marksten & parkeringsfickor
-      if (x >= -0.90 && x <= 14.15 && z >= 12.60 && z <= 15.48) return 0.047;
-      if (z >= 15.0 || x >= 33.2) return 0.036;
-      return 0.015;
+      // Eget uteförråd
+      if (x >= 11.90 && x <= 14.20 && z >= -1.70 && z <= 1.50) return 0.145;
+      // Gator (Gotö Allé & Gotö Långgata – höjda +6 cm till y = 0.07)
+      const onLanggata = x >= 33.75 && x <= 40.85 && z >= -26.5 && z <= 84.5;
+      const onAlle = x >= -28.5 && x <= 34.2 && z >= 17.30 && z <= 27.30;
+      if (onLanggata || onAlle) return 0.07;
+      // Marksten & uppfart framför Hus 178
+      if (x >= -1.0 && x <= 15.20 && z >= 12.60 && z <= 18.80) return 0.045;
+      // Gräsmattor & övrig mark
+      return 0.01;
     }
 
     function isPointInFootprint(px, pz, furn, pad = 0) {
       if (!furn) return false;
-      const dx = px - furn.x;
-      const dz = pz - furn.z;
-      const rad = -THREE.MathUtils.degToRad(furn.rot || 0);
+      const rad = THREE.MathUtils.degToRad(furn.rot || 0);
       const cosR = Math.cos(rad), sinR = Math.sin(rad);
+      const dx = px - furn.x, dz = pz - furn.z;
       const lx = dx * cosR - dz * sinR;
       const lz = dx * sinR + dz * cosR;
-      return Math.abs(lx) <= (furn.w / 200 + pad) && Math.abs(lz) <= (furn.d / 200 + pad);
+      return Math.abs(lx) <= (furn.w || 60) / 200 + pad && Math.abs(lz) <= (furn.d || 60) / 200 + pad;
     }
 
     function getSupportSurfaceY(item, x, z) {
-      if (item && (item.outdoor || item.shed)) return 0;
+      if (!item || item.outdoor || item.shed) return 0;
       let bestY = 0;
-      // Köksbänk (västra bänkraden & L-hörnet)
-      if ((x >= 0.30 && x <= 0.94 && z >= 4.48 && z <= 8.52) || (x >= 0.90 && x <= 1.33 && z >= 7.86 && z <= 8.52)) {
-        bestY = Math.max(bestY, 0.902);
-      }
+      // Köksbänkskiva (höjd 90,2 cm över färdigt golv)
+      const onWestCounter = x >= 0.31 && x <= 0.94 && z >= 4.50 && z <= 8.50;
+      const onSouthCounter = x >= 0.90 && x <= 1.32 && z >= 7.88 && z <= 8.50;
+      if (onWestCounter || onSouthCounter) bestY = Math.max(bestY, 0.902);
+      // Tvättbänk (höjd 89 cm)
+      if (x >= 0.31 && x <= 0.94 && z >= 11.46 && z <= 12.50) bestY = Math.max(bestY, 0.89);
+
       for (let i = 0; i < state.furniture.length; i++) {
-        const other = state.furniture[i];
-        if (!other || (item && other.id === item.id)) continue;
-        if (!SUPPORT_FURNITURE_TYPES.includes(other.type)) continue;
-        if (isPointInFootprint(x, z, other, 0.02)) {
-          const topY = (other.y || 0) + (other.h || 75) / 100;
-          if (topY > bestY) bestY = topY;
+        const f = state.furniture[i];
+        if (!f || f.id === item.id || !SUPPORT_FURNITURE_TYPES.includes(f.type)) continue;
+        if (isPointInFootprint(x, z, f, 0.02)) {
+          const topY = (f.y || 0) + (f.h || 75) / 100;
+          if (topY > bestY && topY <= 1.45) bestY = topY;
         }
       }
       return bestY;
@@ -11099,101 +10755,70 @@
 
     function checkFurnitureCollision(item, x, z, rotDeg) {
       if (!state.collisionEnabled || !item) return false;
-      if (item.type === 'rug' || item.type === 'curtains') return false;
-      if (CAR_TYPES.includes(item.type)) {
-        return isCarPoseBlocked(item, x, z, rotDeg, 0.03);
+      if (item.outdoor || item.shed || item.type === 'rug' || item.type === 'curtains' || SURFACE_OBJECT_TYPES.includes(item.type)) {
+        return false;
       }
-      if (item.outdoor || item.shed) return false;
-      if ((item.y || 0) >= 0.65) return false;
-
-      const myObb = makeCarObb(x, z, rotDeg || 0, item.w, item.d, -0.02);
-      const myBot = item.y || 0;
-      const myTop = myBot + (item.h || 75) / 100;
-
-      // Kontrollera mot andra möbler på överlappande höjd
-      for (let i = 0; i < state.furniture.length; i++) {
-        const other = state.furniture[i];
-        if (!other || other.id === item.id || other.outdoor || other.shed) continue;
-        if (other.type === 'rug' || other.type === 'curtains') continue;
-        if (SURFACE_OBJECT_TYPES.includes(item.type) && SUPPORT_FURNITURE_TYPES.includes(other.type)) continue;
-        const oBot = other.y || 0;
-        const oTop = oBot + (other.h || 75) / 100;
-        if (myTop <= oBot + 0.04 || myBot >= oTop - 0.04) continue;
-        const oObb = makeCarObb(other.x, other.z, other.rot || 0, other.w, other.d, -0.02);
-        if (obbIntersects(myObb, oObb)) return true;
-      }
-
-      // Kontrollera mot ytterväggar & fasta innerväggar (med respekt för dörröppningar)
+      if ((item.y || 0) >= 0.60) return false;
+      const obb = makeCarObb(x, z, rotDeg, item.w, item.d, -0.02);
+      // Kontrollera mot Hus 178:s inner- och ytterväggar (förenklade väggsegment)
       const wallBoxes = [
-        [0.0, 0.312, 0.0, 13.0],        // Västra ytterväggen
-        [0.0, 4.50, 0.0, 0.312],        // Norra gaveln
-        [4.188, 4.50, 0.0, 7.50],       // Östra innergårdsväggen långa flygeln
-        [4.50, 12.50, 7.50, 7.812],     // Norra väggen korta flygeln
-        [12.188, 12.50, 7.50, 12.60],   // Östra gaveln
-        [4.50, 12.50, 12.288, 12.60],   // Södra väggen korta flygeln
-        [0.0, 4.50, 12.688, 13.00],     // Södra entréväggen
-        [0.312, 3.18, 3.90, 4.00],      // Sovrum 1 vägg (väster om dörr)
-        [0.312, 2.66, 8.50, 8.60],      // WC/Dusch norra vägg
-        [0.312, 2.66, 10.72, 10.82],    // Skiljevägg WC/Dusch & Tvätt
-        [3.93, 5.63, 9.35, 9.45],       // Lilla WC norra vägg
-        [3.93, 5.63, 10.42, 10.52],     // Lilla WC södra vägg
-        [5.53, 5.63, 9.40, 12.29],      // TV-vägg
-        [9.50, 12.19, 10.00, 10.10]     // Skiljevägg 1/2-Rum 1 & 2
+        [0.0, 0.31, 0.0, 13.0],
+        [0.0, 4.50, 0.0, 0.31],
+        [4.19, 4.50, 0.0, 7.50],
+        [4.50, 12.50, 7.50, 7.81],
+        [12.19, 12.50, 7.50, 12.60],
+        [4.50, 12.50, 12.29, 12.60],
+        [0.0, 4.50, 12.69, 13.00]
       ];
       for (let i = 0; i < wallBoxes.length; i++) {
-        const w = wallBoxes[i];
-        if (obbIntersects(myObb, makeAabbObb(w[0], w[1], w[2], w[3], 0))) return true;
+        const wb = wallBoxes[i];
+        if (obbIntersects(obb, makeAabbObb(wb[0], wb[1], wb[2], wb[3], 0))) return true;
       }
       return false;
     }
 
     function checkFPCollision(x, z) {
-      if (x < -28 || x > 42 || z < -20 || z > 82) return true;
-      const r = 0.22;
-      const inBox = (minX, maxX, minZ, maxZ) => (x >= minX - r && x <= maxX + r && z >= minZ - r && z <= maxZ + r);
-      const doorOpen = (id) => (state.doorStates[id] || 0) > 0;
-
-      // Ytterväggar (med öppning vid ytterdörr & altandörr om öppna)
-      if (inBox(0.0, 0.312, 0.0, 13.0)) return true;
-      if (inBox(0.0, 4.50, 0.0, 0.312)) return true;
-      if (inBox(4.188, 4.50, 0.0, 7.50)) return true;
-      if (inBox(12.188, 12.50, 7.50, 12.60)) return true;
-      if (inBox(4.50, 12.50, 12.288, 12.60)) return true;
-      if (inBox(4.50, 12.50, 7.50, 7.812)) {
-        if (!(doorOpen('door-altan') && x >= 6.70 && x <= 8.20)) return true;
-      }
-      if (inBox(0.0, 4.50, 12.688, 13.00)) {
-        if (!(doorOpen('door-entre') && x >= 3.15 && x <= 4.15)) return true;
+      if (!state.collisionEnabled) return false;
+      const r = 0.24;
+      const segs = [
+        [0.0, 0.312, 0.0, 13.0],
+        [0.0, 4.50, 0.0, 0.312],
+        [4.188, 4.50, 0.0, 7.50],
+        [4.50, 6.70, 7.50, 7.812],   // Vänster om altandörr
+        [8.20, 12.50, 7.50, 7.812],  // Höger om altandörr
+        [12.188, 12.50, 7.50, 12.60],
+        [4.50, 12.50, 12.288, 12.60],
+        [0.0, 3.15, 12.688, 13.00],  // Vänster om ytterdörr
+        [4.15, 4.50, 12.688, 13.00], // Höger om ytterdörr
+        [0.31, 3.18, 3.90, 4.00],    // Sovrum 1 vägg (lämnar dörröppning fri)
+        [0.31, 2.66, 8.50, 8.60],    // WC/Dusch norr
+        [0.31, 2.66, 10.72, 10.82],  // WC/Tvätt skiljevägg
+        [5.53, 5.63, 9.40, 12.30],   // TV-vägg
+        [9.50, 12.20, 10.00, 10.10]  // 1/2-Rum 1/2 skiljevägg
+      ];
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        if (x >= s[0] - r && x <= s[1] + r && z >= s[2] - r && z <= s[3] + r) return true;
       }
       return false;
     }
 
     function enterFirstPerson() {
       exitTeslaSeat();
+      closeAllDrawers();
       setOrthoMode(false);
       setRoofVisible(true);
-      closeAllDrawers();
-      selectFurniture(null);
-      selectDoor(null);
-
       state.firstPerson = true;
-      fpState.keys = {};
-      fpState.joyX = 0;
-      fpState.joyY = 0;
+      setActiveViewBtn('view-fp');
+      const hud = document.getElementById('fp-hud');
+      if (hud) hud.classList.remove('hidden');
+      fpState.groundY = getGroundHeightAt(fpState.pos.x, fpState.pos.z);
       fpState.jumpOffset = 0;
       fpState.velY = 0;
       fpState.grounded = true;
-      fpState.groundY = getGroundHeightAt(fpState.pos.x, fpState.pos.z);
-
-      camera.fov = 62;
-      camera.updateProjectionMatrix();
-      setActiveViewBtn('view-fp');
-
-      const fpHud = document.getElementById('fp-hud');
-      if (fpHud) fpHud.classList.remove('hidden');
-      const zoomBtns = document.querySelector('.zoom-pos');
-      if (zoomBtns) zoomBtns.classList.add('hidden');
+      lastLabelStateKey = '';
       updateIndoorLights();
+      showToast('1st Person aktivt – WASD eller joystick för att gå', 2200);
     }
 
     function exitFirstPerson() {
@@ -11202,139 +10827,34 @@
       fpState.keys = {};
       fpState.joyX = 0;
       fpState.joyY = 0;
-      fpState.jumpOffset = 0;
-      fpState.velY = 0;
-      fpState.grounded = true;
-
-      camera.fov = 44;
-      camera.updateProjectionMatrix();
-
-      const fpHud = document.getElementById('fp-hud');
-      if (fpHud) fpHud.classList.add('hidden');
-      const zoomBtns = document.querySelector('.zoom-pos');
-      if (zoomBtns) zoomBtns.classList.remove('hidden');
+      const hud = document.getElementById('fp-hud');
+      if (hud) hud.classList.add('hidden');
+      lastLabelStateKey = '';
       updateIndoorLights();
     }
 
-    let teslaHudHideTimer = null;
-
+    let teslaSitHudTimer = null;
     function showTeslaSitHud(durationMs = 4500) {
       const hud = document.getElementById('tesla-sit-hud');
       if (!hud || !teslaSeatState.active) return;
-      hud.classList.remove('hud-faded');
-      clearTimeout(teslaHudHideTimer);
-      teslaHudHideTimer = setTimeout(() => {
-        if (teslaSeatState.active) hud.classList.add('hud-faded');
-      }, durationMs);
-    }
-
-    function enterTeslaSeat(carId) {
-      const car = state.furniture.find(f => f.id === carId && f.type === 'teslay');
-      if (!car) return;
-      exitFirstPerson();
-      setOrthoMode(false);
-      setRoofVisible(true);
-      closeAllDrawers();
-      selectFurniture(null);
-      selectDoor(null);
-
-      teslaSeatState.active = true;
-      teslaSeatState.carId = car.id;
-      teslaSeatState.yaw = 0.26; // Lätt vriden mot 16"-skärmen i mittkonsolen
-      teslaSeatState.pitch = -0.14;
-      teslaSeatState.targetYaw = 0.26;
-      teslaSeatState.targetPitch = -0.14;
-      teslaSeatState.carYaw = teslaSeatState.carDefaultYaw;
-      teslaSeatState.carTargetYaw = teslaSeatState.carDefaultYaw;
-      teslaSeatState.carYawVel = 0;
-      teslaSeatState.carPitch = 0.085;
-      teslaSeatState.carTargetPitch = 0.085;
-      teslaSeatState.carLastInteractTime = 0;
-      teslaSeatState.carAutoReturning = false;
-      teslaSeatState.draggingCar = false;
-      teslaSeatState.lastOverlayYaw = null;
-      teslaSeatState.screenFaceMesh = null;
-      teslaSeatState.manualArmed = false;
-      teslaSeatState.driveMode = 'normal';
-      teslaSeatState.speedMs = 0;
-      teslaSeatState.steerAngle = 0;
-      teslaSeatState.gear = 'P';
-      teslaSeatState.brakeHoldTimer = 0;
-      teslaSeatState.dragRaceActive = false;
-      teslaSeatState.dragRunning = false;
-      teslaSeatState.dragTimer = 0;
-      teslaSeatState.dragLast0to100 = null;
-      closeTeslaAppOverlay();
-      closeTeslaGrokOverlay();
-      fpState.keys = {};
-
-      camera.fov = 58;
-      camera.updateProjectionMatrix();
-
-      document.body.classList.add('tesla-immersive');
-      const hud = document.getElementById('tesla-sit-hud');
-      if (hud) {
-        hud.classList.remove('hidden', 'hud-faded');
-        showTeslaSitHud(4500);
+      hud.classList.remove('hidden', 'hud-faded');
+      clearTimeout(teslaSitHudTimer);
+      if (durationMs > 0) {
+        teslaSitHudTimer = setTimeout(() => {
+          if (teslaSeatState.active) hud.classList.add('hud-faded');
+        }, durationMs);
       }
-      updateTeslaInvertHudBtn();
-      refreshTeslaManualDriveUI();
-      const zoomBtns = document.querySelector('.zoom-pos');
-      if (zoomBtns) zoomBtns.classList.add('hidden');
-
-      redrawTeslaScreenOverlay(car.id);
-      syncTeslaMiniCarModel(car);
-      setTeslaInteriorGlassClarity(car.id, true);
-      updateTeslaCabinLighting();
-      updateTeslaSeatCamera(1);
-      showToast('360° kupévy • Tryck S / ↓ (broms) för manuell körning', 2800);
     }
 
-    function exitTeslaSeat() {
-      if (!teslaSeatState.active) return;
-      const prevCarId = teslaSeatState.carId;
-      closeTeslaAppOverlay();
-      closeTeslaGrokOverlay();
-      closeTeslaScreenModal();
-      clearTimeout(teslaHudHideTimer);
-      teslaHudHideTimer = null;
-      teslaSeatState.active = false;
-      teslaSeatState.carId = null;
-      teslaSeatState.screenFaceMesh = null;
-      teslaSeatState.manualArmed = false;
-      teslaSeatState.speedMs = 0;
-      teslaSeatState.steerAngle = 0;
-      teslaSeatState.gear = 'P';
-      teslaSeatState.dragRaceActive = false;
-      teslaSeatState.dragRunning = false;
-      fpState.keys = {};
-      setTeslaInteriorGlassClarity(prevCarId, false);
-      updateTeslaCabinLighting();
-
-      camera.fov = 44;
-      camera.updateProjectionMatrix();
-
-      document.body.classList.remove('tesla-immersive');
-      const hud = document.getElementById('tesla-sit-hud');
-      if (hud) hud.classList.add('hidden', 'hud-faded');
-      const zoomBtns = document.querySelector('.zoom-pos');
-      if (zoomBtns) zoomBtns.classList.remove('hidden');
-      saveState();
-    }
-
-    function refreshTeslaManualDriveUI() {
+    function updateTeslaDriveModeUI() {
       const modesWrap = document.getElementById('tesla-drive-modes');
       const hintEl = document.getElementById('tesla-drive-hint');
-      const armed = teslaSeatState.active && teslaSeatState.manualArmed;
-      if (modesWrap) modesWrap.classList.toggle('hidden', !armed);
-      if (hintEl) hintEl.classList.toggle('hidden', armed);
+      if (modesWrap) modesWrap.classList.toggle('hidden', !teslaSeatState.manualArmed);
+      if (hintEl) hintEl.classList.toggle('hidden', teslaSeatState.manualArmed);
       document.querySelectorAll('.tesla-dmode-btn').forEach(btn => {
-        const isAct = btn.dataset.dmode === teslaSeatState.driveMode;
-        const activeBg = btn.dataset.dmode === 'insane'
-          ? 'bg-rose-600 text-white'
-          : (btn.dataset.dmode === 'chill' ? 'bg-emerald-600 text-white' : 'bg-[#2f3e36] text-white');
-        btn.className = isAct
-          ? `tesla-dmode-btn pill-btn px-2 py-1 rounded-full ${activeBg} text-[10px] font-semibold`
+        const act = btn.dataset.dmode === teslaSeatState.driveMode;
+        btn.className = act
+          ? 'tesla-dmode-btn pill-btn px-2 py-1 rounded-full bg-[#2f3e36] text-[10px] font-semibold text-white'
           : 'tesla-dmode-btn pill-btn px-2 py-1 rounded-full bg-black/5 hover:bg-black/10 text-[10px] font-semibold text-[#1c2421]';
       });
     }
@@ -11342,85 +10862,56 @@
     function setTeslaDriveMode(mode) {
       if (!['chill', 'normal', 'insane'].includes(mode)) return;
       teslaSeatState.driveMode = mode;
-      refreshTeslaManualDriveUI();
+      updateTeslaDriveModeUI();
+      if (teslaSeatState.active && teslaSeatState.carId) {
+        redrawTeslaScreenOverlay(teslaSeatState.carId);
+      }
       showTeslaSitHud(4500);
-      if (teslaSeatState.carId) redrawTeslaScreenOverlay(teslaSeatState.carId);
-      const labels = {
-        chill: 'Körläge: Chill (mjuk acceleration)',
-        normal: 'Körläge: Normal (balanserad)',
-        insane: 'Körläge: Insane (0–100 km/h på 3,7 s!)'
-      };
-      showToast(labels[mode], 1900);
+      showToast(`Körläge: ${mode.toUpperCase()}`, 1400);
     }
 
     function cycleTeslaDriveMode() {
       const order = ['normal', 'insane', 'chill'];
       const idx = order.indexOf(teslaSeatState.driveMode);
-      const next = order[(idx + 1) % order.length];
-      setTeslaDriveMode(next);
+      setTeslaDriveMode(order[(idx + 1) % order.length]);
     }
 
     function armTeslaManualDrive() {
-      if (!teslaSeatState.active || teslaSeatState.manualArmed) return;
+      if (!teslaSeatState.active) return;
       const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
       if (!car) return;
       if (autoParkAnims.has(car.id)) cancelCarAutopark(car.id);
-      pushUndo();
       teslaSeatState.manualArmed = true;
       teslaSeatState.gear = 'D';
       teslaSeatState.speedMs = 0;
       teslaSeatState.steerAngle = 0;
-      teslaSeatState.brakeHoldTimer = 0.45;
-      teslaSeatState.dragRunning = false;
-      teslaSeatState.dragTimer = 0;
-      teslaSeatState.dragLast0to100 = null;
-      teslaSeatState.dragRaceActive = isInDragRaceStartZone(car);
-      // Rikta blicken exakt rakt fram över ratten direkt utan vänsterdrift i kameran
-      teslaSeatState.yaw = 0.0;
-      teslaSeatState.targetYaw = 0.0;
-      teslaSeatState.pitch = -0.06;
+      teslaSeatState.targetYaw = 0;
       teslaSeatState.targetPitch = -0.06;
-      refreshTeslaManualDriveUI();
-      showTeslaSitHud(5500);
+      updateTeslaDriveModeUI();
       redrawTeslaScreenOverlay(car.id);
-      showToast(
-        teslaSeatState.dragRaceActive
-          ? 'Manuell körning aktiv (Normal) • 🏁 Dragrace-zon upplåst!'
-          : 'Manuell körning aktiv (Normal) • W/↑ gas, S/↓ broms/back, A/D styr',
-        2800
-      );
+      showTeslaSitHud(4500);
+      showToast('Manuell körning aktiv (WASD / Piltangenter, P = Park)', 2400);
     }
 
-    function disarmTeslaManualDrive() {
-      if (!teslaSeatState.manualArmed) return;
+    function disarmTeslaManualDrive(silent = false) {
       teslaSeatState.manualArmed = false;
       teslaSeatState.speedMs = 0;
       teslaSeatState.steerAngle = 0;
       teslaSeatState.gear = 'P';
-      teslaSeatState.dragRaceActive = false;
       teslaSeatState.dragRunning = false;
-      refreshTeslaManualDriveUI();
-      showTeslaSitHud(4500);
-      if (teslaSeatState.carId) redrawTeslaScreenOverlay(teslaSeatState.carId);
-      saveState();
-      showToast('Växel P (Park) – manuell körning avstängd', 1800);
+      updateTeslaDriveModeUI();
+      if (teslaSeatState.active && teslaSeatState.carId) {
+        redrawTeslaScreenOverlay(teslaSeatState.carId);
+        saveState();
+      }
+      if (!silent) showToast('Växel P (Park)', 1400);
     }
 
-    // Dragrace-zon: vid änden av Gotö Långgata (norr eller söder) eller änden av Gotö Allé (väst eller öst)
-    function isInDragRaceStartZone(car) {
+    function isCarInDragRaceZone(car) {
       if (!car) return false;
-      const x = car.x, z = car.z;
-      const onLanggataEnd = (x >= 33.4 && x <= 41.2) && (z <= -6.0 || z >= 56.0);
-      const onAlleEnd = (z >= 17.4 && z <= 27.6) && (x <= -6.0 || x >= 24.0);
+      const onLanggataEnd = car.x >= 33.5 && car.x <= 41.0 && (car.z <= -10 || car.z >= 62);
+      const onAlleEnd = car.z >= 17.5 && car.z <= 27.5 && (car.x <= -12 || car.x >= 24);
       return onLanggataEnd || onAlleEnd;
-    }
-
-    function isOnDragRaceRoad(car) {
-      if (!car) return false;
-      const x = car.x, z = car.z;
-      const onLanggata = (x >= 33.2 && x <= 41.4) && (z >= -26.0 && z <= 84.0);
-      const onAlle = (z >= 17.0 && z <= 28.0) && (x >= -28.0 && x <= 41.4);
-      return onLanggata || onAlle;
     }
 
     function updateTeslaManualDrive(dt) {
@@ -11428,120 +10919,82 @@
       const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
       if (!car) return;
 
-      const throttle = !!(fpState.keys['w'] || fpState.keys['arrowup']);
-      const brakeOrRev = !!(fpState.keys['s'] || fpState.keys['arrowdown']);
-      const hardBrake = !!fpState.keys[' '];
-      const steerLeft = !!(fpState.keys['a'] || fpState.keys['arrowleft']);
-      const steerRight = !!(fpState.keys['d'] || fpState.keys['arrowright']);
+      const throttle = (fpState.keys['w'] || fpState.keys['arrowup']) ? 1 : 0;
+      const reverseKey = (fpState.keys['s'] || fpState.keys['arrowdown']) ? 1 : 0;
+      const brakeKey = fpState.keys[' '] ? 1 : 0;
+      const steerInput = ((fpState.keys['a'] || fpState.keys['arrowleft']) ? 1 : 0) - ((fpState.keys['d'] || fpState.keys['arrowright']) ? 1 : 0);
 
-      // Uppdatera dragrace-tillstånd: aktiveras när man står/startar i vägände, kvarstår längs hela raksträckan
-      if (Math.abs(teslaSeatState.speedMs) < 0.8) {
-        teslaSeatState.dragRaceActive = isInDragRaceStartZone(car);
-        if (!throttle) {
-          teslaSeatState.dragRunning = false;
-          teslaSeatState.dragTimer = 0;
-        }
-      } else if (teslaSeatState.dragRaceActive && !isOnDragRaceRoad(car)) {
+      // Kontrollera om bilen befinner sig i Dragrace-zon (upplåst maxfart & 0–100 på 3,7 s i Insane)
+      const inZone = isCarInDragRaceZone(car);
+      if (inZone && Math.abs(teslaSeatState.speedMs) < 0.8) {
+        teslaSeatState.dragRaceActive = true;
+      } else if (!inZone && Math.abs(teslaSeatState.speedMs) < 0.4) {
         teslaSeatState.dragRaceActive = false;
-        teslaSeatState.dragRunning = false;
       }
 
-      // Acceleration per körläge: Insane = 0–100 km/h (27.78 m/s) på exakt 3,7 s -> 7.508 m/s²
-      const modeAccel = teslaSeatState.driveMode === 'insane'
-        ? 7.508
-        : (teslaSeatState.driveMode === 'chill' ? 3.25 : 5.40);
-      const maxFwdSpeed = teslaSeatState.dragRaceActive
-        ? (teslaSeatState.driveMode === 'insane' ? 44.5 : (teslaSeatState.driveMode === 'chill' ? 28.0 : 36.0))
-        : (30 / 3.6); // Max 30 km/h i kvarteret
-      const maxRevSpeed = 15 / 3.6; // Max 15 km/h bakåt
+      const mode = teslaSeatState.driveMode || 'normal';
+      const maxFwdMs = teslaSeatState.dragRaceActive ? (mode === 'insane' ? 42.0 : 32.0) : (30 / 3.6);
+      const accelRate = mode === 'insane' ? 7.51 : (mode === 'chill' ? 2.6 : 4.8); // 27.78 m/s / 3.7s = 7.51 m/s²
+      const maxRevMs = 12 / 3.6;
 
-      let v = teslaSeatState.speedMs;
-
-      if (teslaSeatState.brakeHoldTimer > 0) {
-        teslaSeatState.brakeHoldTimer = Math.max(0, teslaSeatState.brakeHoldTimer - dt);
-      }
-
-      if (hardBrake) {
-        // Kraftig fotbroms ned till 0
-        const dec = 12.5 * dt;
-        v = Math.abs(v) <= dec ? 0 : (v - Math.sign(v) * dec);
-        teslaSeatState.brakeHoldTimer = 0.25;
-      } else if (throttle && !brakeOrRev) {
-        if (v < -0.15) {
-          // Bromsar upp från backning innan framåtväxel
-          v = Math.min(0, v + 9.5 * dt);
+      if (brakeKey) {
+        const dec = 11.5 * dt;
+        if (Math.abs(teslaSeatState.speedMs) <= dec) teslaSeatState.speedMs = 0;
+        else teslaSeatState.speedMs -= Math.sign(teslaSeatState.speedMs) * dec;
+      } else if (throttle && !reverseKey) {
+        teslaSeatState.gear = 'D';
+        teslaSeatState.speedMs = Math.min(maxFwdMs, teslaSeatState.speedMs + accelRate * dt);
+      } else if (reverseKey && !throttle) {
+        if (teslaSeatState.speedMs > 0.25) {
+          teslaSeatState.speedMs = Math.max(0, teslaSeatState.speedMs - 10.5 * dt);
         } else {
-          teslaSeatState.gear = 'D';
-          v = Math.min(maxFwdSpeed, v + modeAccel * dt);
-          if (teslaSeatState.dragRaceActive && !teslaSeatState.dragRunning && v > 0.25 && v < 4.0) {
-            teslaSeatState.dragRunning = true;
-            teslaSeatState.dragTimer = 0;
-            teslaSeatState.dragLast0to100 = null;
-          }
-        }
-      } else if (brakeOrRev && !throttle) {
-        if (v > 0.12) {
-          // Bromsar ned framåtfart
-          v = Math.max(0, v - 10.5 * dt);
-          if (v === 0) teslaSeatState.brakeHoldTimer = 0.35;
-        } else if (teslaSeatState.brakeHoldTimer <= 0) {
-          // Lägger i backen (R) efter kort stopp
           teslaSeatState.gear = 'R';
-          v = Math.max(-maxRevSpeed, v - 3.2 * dt);
+          teslaSeatState.speedMs = Math.max(-maxRevMs, teslaSeatState.speedMs - 2.8 * dt);
         }
       } else {
-        // Tesla regenerativ enpedalsbroms till fullt stopp (Hold)
-        const regen = 3.8 * dt;
-        v = Math.abs(v) <= regen ? 0 : (v - Math.sign(v) * regen);
-      }
-
-      // Mjuk hastighetsbegränsning om bilen lämnar dragrace-zonen över 30 km/h
-      if (v > maxFwdSpeed) {
-        v = Math.max(maxFwdSpeed, v - 7.5 * dt);
+        // Regenerativ enpedalsbroms
+        const regen = 4.2 * dt;
+        if (Math.abs(teslaSeatState.speedMs) <= regen) teslaSeatState.speedMs = 0;
+        else teslaSeatState.speedMs -= Math.sign(teslaSeatState.speedMs) * regen;
       }
 
       // 0–100 km/h-tidtagning i Dragrace-läge
+      if (teslaSeatState.dragRaceActive && throttle && !teslaSeatState.dragRunning && teslaSeatState.speedMs > 0.3 && teslaSeatState.speedMs < 3.0) {
+        teslaSeatState.dragRunning = true;
+        teslaSeatState.dragTimer = 0;
+      }
       if (teslaSeatState.dragRunning) {
-        if (v <= 0.1) {
+        teslaSeatState.dragTimer += dt;
+        if (teslaSeatState.speedMs >= 27.778) {
+          teslaSeatState.dragLast0to100 = teslaSeatState.dragTimer;
           teslaSeatState.dragRunning = false;
-        } else {
-          teslaSeatState.dragTimer += dt;
-          if (v >= 100 / 3.6) {
-            teslaSeatState.dragLast0to100 = teslaSeatState.dragTimer;
-            teslaSeatState.dragRunning = false;
-            showToast(`🏁 0–100 km/h på ${teslaSeatState.dragLast0to100.toFixed(2)} s (${teslaSeatState.driveMode.toUpperCase()})!`, 3200);
-          }
+          showToast(`🏁 0–100 km/h på ${teslaSeatState.dragLast0to100.toFixed(2)} s!`, 3200);
+        } else if (teslaSeatState.speedMs <= 0.05) {
+          teslaSeatState.dragRunning = false;
         }
       }
 
-      // Ackermann-styrning (Model Y hjulbas 2,89 m, vändcirkel ~12 m) – rapp självcentrering till exakt 0° utan drift
-      const steerInput = (steerLeft ? 1 : 0) - (steerRight ? 1 : 0);
-      const speedDamp = THREE.MathUtils.clamp(1 - Math.abs(v) / 38, 0.28, 1.0);
-      const maxSteer = 0.56 * speedDamp;
-      const targetSteer = steerInput * maxSteer;
-      const steerRate = steerInput === 0 ? 18.0 : 8.5;
-      teslaSeatState.steerAngle += (targetSteer - teslaSeatState.steerAngle) * Math.min(1, dt * steerRate);
-      if (steerInput === 0 && Math.abs(teslaSeatState.steerAngle) < 0.004) {
-        teslaSeatState.steerAngle = 0;
+      // Självcentrerande ratt till exakt 0° (ingen vänsterdrift)
+      const maxSteer = 0.54;
+      if (steerInput !== 0) {
+        teslaSeatState.steerAngle = THREE.MathUtils.clamp(teslaSeatState.steerAngle + steerInput * dt * 2.4, -maxSteer, maxSteer);
+      } else {
+        teslaSeatState.steerAngle *= Math.exp(-12.0 * dt);
+        if (Math.abs(teslaSeatState.steerAngle) < 0.002) teslaSeatState.steerAngle = 0;
       }
 
-      teslaSeatState.speedMs = v;
-
-      if (Math.abs(v) > 0.004) {
-        const wheelbase = 2.89;
+      if (Math.abs(teslaSeatState.speedMs) > 0.005) {
+        const wheelBase = 2.89;
         const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
-        const omegaRad = teslaSeatState.steerAngle === 0 ? 0 : (v / wheelbase) * Math.tan(teslaSeatState.steerAngle);
-        const nextRotDeg = omegaRad === 0 ? (car.rot || 0) : normalizeAngleDeg((car.rot || 0) + THREE.MathUtils.radToDeg(omegaRad * dt));
-        const midRad = omegaRad === 0 ? rotRad : THREE.MathUtils.degToRad((car.rot || 0) + THREE.MathUtils.radToDeg(omegaRad * dt * 0.5));
-        const nx = THREE.MathUtils.clamp(car.x + Math.cos(midRad) * v * dt, -27.5, 40.8);
-        const nz = THREE.MathUtils.clamp(car.z - Math.sin(midRad) * v * dt, -25.5, 83.0);
+        const omega = (teslaSeatState.speedMs / wheelBase) * Math.tan(teslaSeatState.steerAngle);
+        const nextRotRad = rotRad + omega * dt;
+        const nextRotDeg = normalizeAngleDeg(THREE.MathUtils.radToDeg(nextRotRad));
+        const nx = car.x + Math.cos(nextRotRad) * teslaSeatState.speedMs * dt;
+        const nz = car.z - Math.sin(nextRotRad) * teslaSeatState.speedMs * dt;
 
-        if (isCarPoseBlocked(car, nx, nz, nextRotDeg, 0.04)) {
-          teslaSeatState.speedMs = 0;
-          teslaSeatState.dragRunning = false;
-        } else {
-          car.x = nx;
-          car.z = nz;
+        if (!isCarPoseBlocked(car, nx, nz, nextRotDeg, 0.04)) {
+          car.x = THREE.MathUtils.clamp(nx, -34, 48);
+          car.z = THREE.MathUtils.clamp(nz, -30, 86);
           car.rot = nextRotDeg;
           const mesh = furnitureMeshes.get(car.id);
           if (mesh) {
@@ -11550,16 +11003,74 @@
           }
           if (state.chargingCarId === car.id) updateChargerCable();
           if (state.outletCarId === car.id) updateOutletCable();
-          if ((frameCounter & 3) === 0) requestShadowUpdate();
+        } else {
+          teslaSeatState.speedMs = 0;
         }
       }
 
-      // Uppdatera live hastighetsmätare & kvarterskarta på 16"-skärmen (~20 gånger/sek)
       const nowMs = performance.now();
-      if (nowMs - teslaSeatState.lastHudDrawMs >= 50) {
+      if (nowMs - teslaSeatState.lastHudDrawMs > 70) {
         teslaSeatState.lastHudDrawMs = nowMs;
         redrawTeslaScreenOverlay(car.id);
       }
+    }
+
+    function enterTeslaSeat(carId) {
+      const car = state.furniture.find(f => f.id === carId && f.type === 'teslay');
+      if (!car) return;
+      exitFirstPerson();
+      closeAllDrawers();
+      selectFurniture(null);
+      setOrthoMode(false);
+      setRoofVisible(true);
+
+      teslaSeatState.active = true;
+      teslaSeatState.carId = car.id;
+      teslaSeatState.screenFaceMesh = null;
+      teslaSeatState.yaw = 0.26;
+      teslaSeatState.pitch = -0.14;
+      teslaSeatState.targetYaw = 0.26;
+      teslaSeatState.targetPitch = -0.14;
+      teslaSeatState.carYaw = teslaSeatState.carDefaultYaw;
+      teslaSeatState.carTargetYaw = teslaSeatState.carDefaultYaw;
+      teslaSeatState.lastOverlayYaw = null;
+      teslaSeatState.manualArmed = false;
+      teslaSeatState.speedMs = 0;
+      teslaSeatState.steerAngle = 0;
+      teslaSeatState.gear = 'P';
+
+      document.body.classList.add('tesla-immersive');
+      updateTeslaInvertHudBtn();
+      updateTeslaDriveModeUI();
+      showTeslaSitHud(4500);
+      setTeslaInteriorGlassClarity(car.id, true);
+      updateTeslaCabinLighting();
+      ensureTeslaFsdButtonImg();
+      updateTeslaSeatCamera(1);
+      redrawTeslaScreenOverlay(car.id);
+      lastLabelStateKey = '';
+      showToast('Sitter i Tesla Model Y • Klicka på 16"-skärmen eller tryck S för att köra', 2800);
+    }
+
+    function exitTeslaSeat() {
+      if (!teslaSeatState.active) return;
+      const prevCarId = teslaSeatState.carId;
+      closeTeslaAppOverlay();
+      closeTeslaGrokOverlay();
+      closeTeslaScreenModal();
+      disarmTeslaManualDrive(true);
+      teslaSeatState.active = false;
+      teslaSeatState.carId = null;
+      teslaSeatState.screenFaceMesh = null;
+      clearTimeout(teslaSitHudTimer);
+
+      document.body.classList.remove('tesla-immersive');
+      const hud = document.getElementById('tesla-sit-hud');
+      if (hud) hud.classList.add('hidden', 'hud-faded');
+      if (prevCarId) setTeslaInteriorGlassClarity(prevCarId, false);
+      updateTeslaCabinLighting();
+      lastLabelStateKey = '';
+      if (camCtrl) camCtrl.update(1);
     }
 
     function updateFirstPerson(dt) {
@@ -11992,31 +11503,81 @@
     }
 
     const _tappCorners = [
-      new THREE.Vector3(-0.188,  0.118, 0),
-      new THREE.Vector3( 0.188,  0.118, 0),
-      new THREE.Vector3( 0.188, -0.118, 0),
-      new THREE.Vector3(-0.188, -0.118, 0)
+      new THREE.Vector3(-0.178,  0.110, 0),
+      new THREE.Vector3( 0.178,  0.110, 0),
+      new THREE.Vector3( 0.178, -0.110, 0),
+      new THREE.Vector3(-0.178, -0.110, 0)
     ];
     const _tappProj = new THREE.Vector3();
 
-    function updateTeslaAppOverlay() {
-      if (!teslaSeatState.active || !teslaSeatState.appOpen || !camera) return;
-      const overlay = document.getElementById('tesla-app-overlay');
-      const face = findActiveTeslaScreenFace();
-      if (!overlay || !face) return;
+    // Löser exakt 2D-homografi från (0..w, 0..h) till 4 skärmhörn -> CSS matrix3d för äkta 3D-perspektiv
+    function computePerspectiveMatrix3d(w, h, pts) {
+      const src = [[0, 0], [w, 0], [w, h], [0, h]];
+      const A = [];
+      const b = [];
+      for (let i = 0; i < 4; i++) {
+        const sx = src[i][0], sy = src[i][1];
+        const dx = pts[i][0], dy = pts[i][1];
+        A.push([sx, sy, 1, 0, 0, 0, -dx * sx, -dx * sy]);
+        b.push(dx);
+        A.push([0, 0, 0, sx, sy, 1, -dy * sx, -dy * sy]);
+        b.push(dy);
+      }
+      // Gaussisk eliminering med partial pivoting (8x8)
+      const n = 8;
+      for (let col = 0; col < n; col++) {
+        let maxRow = col;
+        let maxVal = Math.abs(A[col][col]);
+        for (let r = col + 1; r < n; r++) {
+          const v = Math.abs(A[r][col]);
+          if (v > maxVal) { maxVal = v; maxRow = r; }
+        }
+        if (maxVal < 1e-10) return null;
+        if (maxRow !== col) {
+          const tmpR = A[col]; A[col] = A[maxRow]; A[maxRow] = tmpR;
+          const tmpB = b[col]; b[col] = b[maxRow]; b[maxRow] = tmpB;
+        }
+        const pivot = A[col][col];
+        for (let r = col + 1; r < n; r++) {
+          const f = A[r][col] / pivot;
+          if (f === 0) continue;
+          for (let c = col; c < n; c++) A[r][c] -= f * A[col][c];
+          b[r] -= f * b[col];
+        }
+      }
+      const x = new Array(n);
+      for (let i = n - 1; i >= 0; i--) {
+        let sum = b[i];
+        for (let j = i + 1; j < n; j++) sum -= A[i][j] * x[j];
+        x[i] = sum / A[i][i];
+      }
+      const [m0, m1, m2, m3, m4, m5, m6, m7] = x;
+      return `matrix3d(${m0.toFixed(6)},${m3.toFixed(6)},0,${m6.toFixed(8)},${m1.toFixed(6)},${m4.toFixed(6)},0,${m7.toFixed(8)},0,0,1,0,${m2.toFixed(3)},${m5.toFixed(3)},0,1)`;
+    }
 
+    function positionTeslaOverlayElement(overlay) {
+      const face = findActiveTeslaScreenFace();
+      if (!overlay || !face || !camera) return;
+
+      // Synka både kamera- och bilmatris i samma bildruta för 0 vibration/glitch under FSD & manuell körning
+      camera.updateMatrixWorld(true);
+      const carMesh = teslaSeatState.carId ? furnitureMeshes.get(teslaSeatState.carId) : null;
+      if (carMesh) carMesh.updateMatrixWorld(true);
       face.updateWorldMatrix(true, false);
+
       const wrap = document.getElementById('canvas-wrap');
       const vw = (wrap && wrap.clientWidth) || window.innerWidth;
       const vh = (wrap && wrap.clientHeight) || window.innerHeight;
 
+      const pts = [];
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
       let anyBehind = false;
       for (let i = 0; i < 4; i++) {
         _tappProj.copy(_tappCorners[i]).applyMatrix4(face.matrixWorld).project(camera);
-        if (_tappProj.z > 1) anyBehind = true;
+        if (_tappProj.z > 1 || _tappProj.z < -1) anyBehind = true;
         const sx = (_tappProj.x * 0.5 + 0.5) * vw;
         const sy = (-_tappProj.y * 0.5 + 0.5) * vh;
+        pts.push([sx, sy]);
         if (sx < minX) minX = sx;
         if (sx > maxX) maxX = sx;
         if (sy < minY) minY = sy;
@@ -12025,7 +11586,16 @@
 
       const w = maxX - minX;
       const h = maxY - minY;
-      if (anyBehind || w < 80 || h < 50 || maxX < 0 || minX > vw || maxY < 0 || minY > vh) {
+      // Backface-check i skärmkoordinater (medurs area > 0 när man ser framsidan av skärmen)
+      const signedArea = (pts[1][0] - pts[0][0]) * (pts[2][1] - pts[0][1]) - (pts[1][1] - pts[0][1]) * (pts[2][0] - pts[0][0]);
+      if (anyBehind || signedArea <= 0 || w < 60 || h < 40 || maxX < 0 || minX > vw || maxY < 0 || minY > vh) {
+        overlay.style.opacity = '0';
+        overlay.style.pointerEvents = 'none';
+        return;
+      }
+
+      const m3d = computePerspectiveMatrix3d(640, 400, pts);
+      if (!m3d) {
         overlay.style.opacity = '0';
         overlay.style.pointerEvents = 'none';
         return;
@@ -12033,10 +11603,12 @@
 
       overlay.style.opacity = '1';
       overlay.style.pointerEvents = 'auto';
-      overlay.style.left = `${Math.round(minX)}px`;
-      overlay.style.top = `${Math.round(minY)}px`;
-      overlay.style.width = `${Math.round(w)}px`;
-      overlay.style.height = `${Math.round(h)}px`;
+      overlay.style.transform = m3d;
+    }
+
+    function updateTeslaAppOverlay() {
+      if (!teslaSeatState.active || !teslaSeatState.appOpen || !camera) return;
+      positionTeslaOverlayElement(document.getElementById('tesla-app-overlay'));
     }
 
     /* =========================================================================
@@ -12132,42 +11704,7 @@
 
     function updateTeslaGrokOverlay() {
       if (!teslaSeatState.active || !teslaSeatState.grokOpen || !camera) return;
-      const overlay = document.getElementById('tesla-grok-overlay');
-      const face = findActiveTeslaScreenFace();
-      if (!overlay || !face) return;
-
-      face.updateWorldMatrix(true, false);
-      const wrap = document.getElementById('canvas-wrap');
-      const vw = (wrap && wrap.clientWidth) || window.innerWidth;
-      const vh = (wrap && wrap.clientHeight) || window.innerHeight;
-
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-      let anyBehind = false;
-      for (let i = 0; i < 4; i++) {
-        _tappProj.copy(_tappCorners[i]).applyMatrix4(face.matrixWorld).project(camera);
-        if (_tappProj.z > 1) anyBehind = true;
-        const sx = (_tappProj.x * 0.5 + 0.5) * vw;
-        const sy = (-_tappProj.y * 0.5 + 0.5) * vh;
-        if (sx < minX) minX = sx;
-        if (sx > maxX) maxX = sx;
-        if (sy < minY) minY = sy;
-        if (sy > maxY) maxY = sy;
-      }
-
-      const w = maxX - minX;
-      const h = maxY - minY;
-      if (anyBehind || w < 80 || h < 50 || maxX < 0 || minX > vw || maxY < 0 || minY > vh) {
-        overlay.style.opacity = '0';
-        overlay.style.pointerEvents = 'none';
-        return;
-      }
-
-      overlay.style.opacity = '1';
-      overlay.style.pointerEvents = 'auto';
-      overlay.style.left = `${Math.round(minX)}px`;
-      overlay.style.top = `${Math.round(minY)}px`;
-      overlay.style.width = `${Math.round(w)}px`;
-      overlay.style.height = `${Math.round(h)}px`;
+      positionTeslaOverlayElement(document.getElementById('tesla-grok-overlay'));
     }
 
     function setGrokMicVisual(listening) {
@@ -14793,6 +14330,12 @@
       if (btnTeslaSit) {
         btnTeslaSit.onclick = () => {
           if (state.selectedId) enterTeslaSeat(state.selectedId);
+        };
+      }
+      const btnTeslaFsdExt = document.getElementById('btn-tesla-fsd-ext');
+      if (btnTeslaFsdExt) {
+        btnTeslaFsdExt.onclick = () => {
+          if (state.selectedId) startCarAutopark(state.selectedId, { mode: 'fsd' });
         };
       }
       const btnTeslaExit = document.getElementById('btn-tesla-exit');

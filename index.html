@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.8" />
+  <meta name="app-version" content="v1.31.9" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1383,7 +1383,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.8';
+    const APP_VERSION = 'v1.31.9';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1450,6 +1450,7 @@
       { type: 'rug',         name: 'Matta',                w: 240, d: 170, h: 2,   color: '#546b60', icon: '🟩' },
       { type: 'hallmirror',  name: 'Hallspegel (lutande)', w: 62,  d: 18,  h: 168, color: '#f4f4f0', icon: '🪞' },
       { type: 'banhcan',     name: 'Bánh căn-ugn + kanna', w: 100, d: 80,  h: 55,  color: '#b85d38', icon: '🔥' },
+      { type: 'longspatio',  name: 'Longs utemöbler',      w: 185, d: 80,  h: 78,  color: '#222529', icon: '☕' },
       { type: 'patioset',    name: 'Utemöbelgrupp',        w: 180, d: 100, h: 75,  color: '#b89f82', icon: '☀️' },
       { type: 'ecoride',     name: 'Ecoride Elcykel',      w: 185, d: 65,  h: 112, color: '#1b1d20', icon: '🚲', shed: true },
       { type: 'ausom',       name: 'Ausom K20 Pro',        w: 117, d: 72,  h: 133, color: '#272a2e', icon: '🛴', shed: true },
@@ -1505,7 +1506,7 @@
       { label: 'Soffor & fåtölj', types: ['grunnarp', 'lsofa', 'armchair'] },
       { label: 'Skrivbord & stol', types: ['alexdesk', 'alexdesk_clean', 'hattefjall'] },
       { label: 'Förvaring', types: ['hemneschest', 'besta', 'tvbench', 'bookshelf', 'hejne'] },
-      { label: 'Bord & matgrupp', types: ['alhult', 'dining', 'coffeetable', 'patioset'] },
+      { label: 'Bord & matgrupp', types: ['alhult', 'dining', 'coffeetable', 'patioset', 'longspatio'] },
       { label: 'Bilar', types: ['teslay', 'volvoex40', 'volvov60', 'bmwm3cs', 'jesko', 'porsche911'] },
       { label: 'Fordon', types: ['ecoride', 'ausom'] },
       { label: 'Teknik', types: ['tv', 'tv65', 'tv55', 'imac27', 'sonossub', 'homepod', 'bambulab'] },
@@ -1558,16 +1559,17 @@
       { id: 'def-bed140', type: 'storklintabed',name:'STORKLINTA säng 140',  x: 11.42, z: 8.86, y: 0,    rot: 0,   w: 149, d: 209, h: 101, color: '#f5f5f2', beddingColor: '#f3f2ee' },
       // 1/2-Rum 2: Hemnes dagbädd
       { id: 'def-hemnes', type: 'hemnesbed',   name: 'Hemnes dagbädd',       x: 11.70, z: 11.18,y: 0,    rot: 270, w: 209, d: 89,  h: 83,  color: '#f5f5f2', beddingColor: '#f3f2ee' },
-      // Entré: Flytt- och roterbar lutande hallspegel
-      { id: 'def-hallmirror', type: 'hallmirror', name: 'Hallspegel (lutande)', x: 4.45, z: 10.62, y: 0, rot: 0, w: 62, d: 18, h: 168, color: '#f4f4f0' },
-      // Uteplats (Altan): Bánh căn-ugn på plåtunderlag med vattenkanna bredvid & Trädgård
-      { id: 'def-banhcan',type: 'banhcan',     name: 'Bánh căn-ugn + kanna', x: 6.85,  z: 5.55, y: 0,    rot: 0,   w: 100, d: 80,  h: 55,  color: '#b85d38' },
+      // Entré: Flytt- och roterbar lutande hallspegel (helt fri från väggen)
+      { id: 'def-hallmirror', type: 'hallmirror', name: 'Hallspegel (lutande)', x: 4.42, z: 10.70, y: 0, rot: 0, w: 62, d: 18, h: 168, color: '#f4f4f0' },
+      // Uteplats (Altan): Longs utemöbler centrerade på altandäcket & Trädgård
+      { id: 'def-longspatio', type: 'longspatio', name: 'Longs utemöbler',   x: 6.72,  z: 5.32, y: 0,    rot: 0,   w: 185, d: 80,  h: 78,  color: '#222529' },
       { id: 'def-cherry', type: 'cherrytree',  name: 'Körsbärsträd',         x: 8.40,  z: -6.20,y: 0,    rot: 0,   w: 260, d: 260, h: 340, color: '#f3b7c8', outdoor: true },
       { id: 'def-greenhouse', type: 'greenhouse', name: 'Glasväxthus (tomater)', x: 1.33, z: -9.18, y: 0, rot: 0, w: 240, d: 300, h: 235, color: '#2b3036', outdoor: true },
-      // Uteförråd (4,9 m²): Hejne hylla, Ecoride elcykel & Ausom K20 Pro elskoter
-      { id: 'def-hejne',  type: 'hejne',       name: 'Hejne hylla 78',       x: 12.60, z: -2.70,y: 0,    rot: 0,   w: 78,  d: 50,  h: 172, color: '#dfc59a', shed: true },
-      { id: 'def-ecoride',type: 'ecoride',     name: 'Ecoride Elcykel',      x: 11.85, z: -1.15,y: 0,    rot: 0,   w: 185, d: 65,  h: 112, color: '#1b1d20', shed: true },
-      { id: 'def-ausom',  type: 'ausom',       name: 'Ausom K20 Pro',        x: 11.65, z: -2.15,y: 0,    rot: 15,  w: 117, d: 72,  h: 133, color: '#272a2e', shed: true },
+      // Uteförråd (4,9 m²): 2x Hejne hyllor mot södra väggen (närmast gatan), Ecoride & Ausom på norra sidan (närmast robotgräsklipparens laddstation)
+      { id: 'def-hejne',  type: 'hejne',       name: 'Hejne hylla 78',       x: 12.66, z: 0.98, y: 0,    rot: 180, w: 78,  d: 50,  h: 172, color: '#dfc59a', shed: true },
+      { id: 'def-hejne2', type: 'hejne',       name: 'Hejne hylla 78',       x: 13.48, z: 0.98, y: 0,    rot: 180, w: 78,  d: 50,  h: 172, color: '#dfc59a', shed: true },
+      { id: 'def-ecoride',type: 'ecoride',     name: 'Ecoride Elcykel',      x: 13.05, z: -1.10,y: 0,    rot: 0,   w: 185, d: 65,  h: 112, color: '#1b1d20', shed: true },
+      { id: 'def-ausom',  type: 'ausom',       name: 'Ausom K20 Pro',        x: 13.25, z: -0.58,y: 0,    rot: 10,  w: 117, d: 72,  h: 133, color: '#272a2e', shed: true },
       // Krukväxter: Monstera till höger om pianot + övriga krukväxter utplacerade i huset
       { id: 'def-monstera',   type: 'monstera',        name: 'Monstera Deliciosa',   x: 6.32, z: 8.28,  y: 0,    rot: 15,  w: 115, d: 105, h: 135, color: '#2f6a39' },
       { id: 'def-pilea',      type: 'pilea',           name: 'Elefantöra (Pilea)',   x: 0.58, z: 2.22,  y: 0.96, rot: 90,  w: 40,  d: 38,  h: 34,  color: '#5a9443' },
@@ -1581,9 +1583,9 @@
       { id: 'def-tv-rum1',    type: 'tv55',            name: 'TV 55"',               x: 11.42, z: 9.95, y: 1.20, rot: 180, w: 123, d: 6,   h: 71,  color: '#17191c' },
       { id: 'def-imac',       type: 'imac27',          name: 'iMac 27" (2015)',      x: 2.04, z: 4.22,  y: 0.76, rot: 0,   w: 65,  d: 20,  h: 52,  color: '#d4d8dd' },
       { id: 'def-sonossub',   type: 'sonossub',        name: 'Sonos Subwoofer',      x: 5.87, z: 9.70,  y: 0,    rot: 90,  w: 40,  d: 16,  h: 39,  color: '#15171b' },
-      { id: 'def-floorlamp',  type: 'floorlamp',       name: 'Golvlampa vardagsrum', x: 9.28, z: 11.90, y: 0,    rot: 0,   w: 30,  d: 30,  h: 142, color: '#f3ebd8' },
-      // Parkering: Flytt- & roterbar vit Tesla Model Y Performance 2026 (1P #2)
-      { id: 'def-tesla',      type: 'teslay',          name: 'Tesla Model Y (2026)', x: 9.10, z: 16.88, y: 0,    rot: 0,   w: 480, d: 192, h: 161, color: '#f4f6f9', outdoor: true },
+      { id: 'def-floorlamp',  type: 'floorlamp',       name: 'Golvlampa vardagsrum', x: 5.85, z: 12.06, y: 0,    rot: 0,   w: 30,  d: 30,  h: 142, color: '#f3ebd8' },
+      // Parkering: Flytt- & roterbar vit Tesla Model Y Performance 2026 (korrekt parkerad i höger 1P-ruta)
+      { id: 'def-tesla',      type: 'teslay',          name: 'Tesla Model Y (2026)', x: 10.11, z: 16.10, y: 0,   rot: 5.5, w: 480, d: 192, h: 161, color: '#f4f6f9', outdoor: true },
       // Vita gardiner i Sovrum 1, Kök och Vardagsrum
       { id: 'def-curt-bed1',  type: 'curtains',        name: 'Vita gardiner (Sovrum 1)',   x: 4.10, z: 2.04, y: 0.15, rot: 270, w: 260, d: 12, h: 225, color: '#f7f7f4' },
       { id: 'def-curt-kok',   type: 'curtains',        name: 'Vita gardiner (Kök)',        x: 4.10, z: 5.50, y: 0.15, rot: 270, w: 260, d: 12, h: 225, color: '#f7f7f4' },
@@ -7972,6 +7974,113 @@
         grp.add(makeRoundedBox(w - 0.08, h * 0.30, d * 0.72, duvetMat, 0, h * 0.70, d * 0.10, 0.030));
         const pillows = item.type === 'singlebed' ? [0] : [-w * 0.24, w * 0.24];
         pillows.forEach(px => grp.add(makeRoundedBox(w * 0.38, 0.14, 0.42, pillowMat, px, h * 0.72, -d / 2 + 0.34, 0.044)));
+      } else if (item.type === 'longspatio') {
+        // Longs utemöbler: Runt svart kafébord i metall + två svarta caféstolar med svängda armstöd & senapsgula sammetskuddar
+        const metalBlk = new THREE.MeshStandardMaterial({ color: item.color || '#222529', roughness: 0.44, metalness: 0.58 });
+        const meshSeat = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.76, metalness: 0.22 });
+        const mustardCush = new THREE.MeshStandardMaterial({ color: 0xc98212, roughness: 0.88, metalness: 0.02 });
+        mustardCush.userData.maxEnvIntensity = 0.18;
+        const cupWhite = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.25 });
+        const flameMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+
+        // 1) Runt svart kafébord i mitten (Ø 66 cm, höjd 72 cm) med 4 smala mittstolpar som svänger ut i 4 ben
+        const tR = Math.min(0.34, d * 0.42);
+        const tH = Math.min(0.74, h * 0.92);
+        const topRim = new THREE.Mesh(new THREE.CylinderGeometry(tR, tR * 0.99, 0.024, 28), metalBlk);
+        topRim.position.y = tH - 0.012;
+        topRim.castShadow = true; topRim.receiveShadow = true;
+        grp.add(topRim);
+
+        // 4 samlade mittben med övre/nedre ring & utåtsvängda bordsfötter
+        for (let i = 0; i < 4; i++) {
+          const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, tH * 0.58, 8), metalBlk);
+          col.position.set(ca * 0.042, tH * 0.66, sa * 0.042);
+          col.castShadow = true;
+          grp.add(col);
+          // Snett utåtgående nedre bordsben
+          const footCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(ca * 0.042, tH * 0.38, sa * 0.042),
+            new THREE.Vector3(ca * 0.14, tH * 0.24, sa * 0.14),
+            new THREE.Vector3(ca * 0.27, 0.01, sa * 0.27)
+          ]);
+          const footLeg = new THREE.Mesh(new THREE.TubeGeometry(footCurve, 8, 0.011, 6, false), metalBlk);
+          footLeg.castShadow = true;
+          grp.add(footLeg);
+        }
+        // Två tvärgående fästringar runt mittpelaren
+        [tH * 0.80, tH * 0.42].forEach(ry => {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.008, 6, 16), metalBlk);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = ry;
+          grp.add(ring);
+        });
+
+        // Ljusstake med vitt ljus + 2 små kaffekoppar på fat på bordsskivan
+        const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.012, 14), metalBlk);
+        holder.position.set(0, tH + 0.006, 0);
+        grp.add(holder);
+        const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.14, 10), cupWhite);
+        candle.position.set(0, tH + 0.082, 0);
+        grp.add(candle);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.026, 8), flameMat);
+        flame.position.set(0, tH + 0.165, 0);
+        grp.add(flame);
+        [-0.14, 0.14].forEach(cx => {
+          const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.038, 0.008, 14), cupWhite);
+          saucer.position.set(cx, tH + 0.004, 0.03);
+          grp.add(saucer);
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.024, 0.046, 14), cupWhite);
+          cup.position.set(cx, tH + 0.030, 0.03);
+          grp.add(cup);
+        });
+
+        // 2) Två svarta metallstolar (vänster & höger om bordet, lätt invinklade) med senapsgula kuddar
+        const chairOffX = Math.max(0.56, w * 0.34);
+        [-1, 1].forEach(side => {
+          const cg = new THREE.Group();
+          cg.position.set(side * chairOffX, 0, 0.04);
+          cg.rotation.y = side * -0.22;
+
+          // Sits & lätt bakåtlutat ryggstöd i mörkt metallnät
+          cg.add(makeRoundedBox(0.45, 0.028, 0.43, meshSeat, 0, 0.42, 0.01, 0.010));
+          const back = makeRoundedBox(0.44, 0.36, 0.024, meshSeat, 0, 0.44, -0.20, 0.010);
+          back.rotation.x = -0.18;
+          cg.add(back);
+
+          // 4 slanka utåtställda metallben + tvärstag under sitsen
+          [[-0.20, 0.19, 0.08, -0.06], [0.20, 0.19, 0.08, 0.06], [-0.20, -0.19, -0.10, -0.06], [0.20, -0.19, -0.10, 0.06]].forEach(([lx, lz, rx, rz]) => {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.010, 0.45, 8), metalBlk);
+            leg.position.set(lx, 0.22, lz);
+            leg.rotation.set(rx, 0, rz);
+            leg.castShadow = true;
+            cg.add(leg);
+          });
+          cg.add(makeBox(0.40, 0.016, 0.016, metalBlk, 0, 0.30, 0.18, false, false));
+          cg.add(makeBox(0.40, 0.016, 0.016, metalBlk, 0, 0.30, -0.18, false, false));
+
+          // Svängda svarta metallarmstöd på båda sidor av stolen
+          [-0.225, 0.225].forEach(ax => {
+            const armCurve = new THREE.CatmullRomCurve3([
+              new THREE.Vector3(ax, 0.42, 0.21),
+              new THREE.Vector3(ax, 0.61, 0.14),
+              new THREE.Vector3(ax, 0.65, -0.05),
+              new THREE.Vector3(ax, 0.60, -0.21)
+            ]);
+            const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 10, 0.011, 6, false), metalBlk);
+            arm.castShadow = true;
+            cg.add(arm);
+          });
+
+          // Stor mjuk senapsgul / ockragul sammetskudde lutad i stolen
+          const cushion = makeRoundedBox(0.39, 0.37, 0.11, mustardCush, 0, 0.45, -0.07, 0.042);
+          cushion.rotation.x = -0.24;
+          cushion.rotation.z = side * 0.05;
+          cg.add(cushion);
+
+          grp.add(cg);
+        });
       } else if (item.type === 'dining' || item.type === 'patioset') {
         // Bordsskiva + 4 kraftiga bordsben
         grp.add(makeBox(w, 0.05, d, mainMat, 0, h - 0.05, 0));
@@ -12821,7 +12930,7 @@
       const getCatalogCat = (def) => {
         if (PERSON_TYPES.includes(def.type)) return 'people';
         if (CAR_TYPES.includes(def.type) || ['ecoride', 'ausom'].includes(def.type)) return 'vehicles';
-        if (TREE_TYPES.includes(def.type) || ['monstera', 'pilea', 'terracottaplant', 'bushyplant', 'tallplant', 'greenhouse', 'patioset', 'banhcan', 'grill'].includes(def.type)) return 'outdoor';
+        if (TREE_TYPES.includes(def.type) || ['monstera', 'pilea', 'terracottaplant', 'bushyplant', 'tallplant', 'greenhouse', 'patioset', 'longspatio', 'banhcan', 'grill'].includes(def.type)) return 'outdoor';
         if (['alhult', 'dining', 'ricecooker', 'airfryer', 'toaster', 'knifeblock'].includes(def.type)) return 'kitchen';
         if (['tv', 'tv65', 'tv55', 'sonossub', 'homepod', 'imac27', 'bambulab', 'mbp16', 'ps5', 'ps5dock', 'boschvac', 'airpurifier', 'heater', 'walkingpad'].includes(def.type)) return 'tech';
         if (['piano', 'rug', 'hallmirror', 'floorlamp', 'curtains', 'jacket', 'speedcube', 'laundryrack'].includes(def.type)) return 'decor';
@@ -13824,14 +13933,16 @@
           placedHint = ' på skrivbordet';
         }
       } else if (['ps5', 'ps5dock'].includes(def.type)) {
-        // Placera spelkonsol smart på TV-bänken (om den finns utplacerad)
-        const tvb = state.furniture.find(f => f.type === 'tvbench');
-        if (tvb) {
-          px = tvb.x;
-          pz = tvb.z + (def.type === 'ps5dock' ? 0.35 : -0.25);
-          py = (tvb.y || 0) + (tvb.h || 57) / 100;
-          prot = tvb.rot || 0;
-          placedHint = ' på TV-bänken';
+        // Placera spelkonsol & laddstation smart på Hemnes-byrån i Sovrum 1 (om den finns utplacerad)
+        const chest = state.furniture.find(f => f.type === 'hemneschest');
+        if (chest) {
+          const rad = THREE.MathUtils.degToRad(chest.rot || 0);
+          const offU = def.type === 'ps5dock' ? 0.30 : -0.18;
+          px = chest.x + offU * Math.cos(rad);
+          pz = chest.z - offU * Math.sin(rad);
+          py = (chest.y || 0) + (chest.h || 96) / 100;
+          prot = chest.rot || 0;
+          placedHint = ' på Hemnes-byrån';
         }
       } else if (SURFACE_OBJECT_TYPES.includes(def.type) && !isOutdoor && !isShed) {
         // Övriga bords-/bänkobjekt: snappa automatiskt upp om kamerafokus ligger över en bänk eller möbel

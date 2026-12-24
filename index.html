@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.36" />
+  <meta name="app-version" content="v1.31.37" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1491,7 +1491,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.36';
+    const APP_VERSION = 'v1.31.37';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4120,6 +4120,7 @@
         }
       });
       car.add(clone);
+      setupCarWheelRig(clone, parent);
       rebuildSceneCaches();
       updateEnvironmentBrightness(lastDayFactor);
       updateSelectionRing();
@@ -4569,27 +4570,34 @@
 
       // 5) 4 st 19" 5-ekrade diamantfrästa Volvo-hjul (hjulbas 2,70 m)
       const wheelR = 0.355;
+      const fbEx40Wheels = [];
       [[1.35, -W / 2 + 0.10, -1], [1.35, W / 2 - 0.10, 1], [-1.35, -W / 2 + 0.10, -1], [-1.35, W / 2 - 0.10, 1]].forEach(([wx, wz, side]) => {
         const wg = new THREE.Group();
         wg.position.set(wx, wheelR, wz);
         const arch = new THREE.Mesh(new THREE.TorusGeometry(wheelR + 0.04, 0.032, 8, 20, Math.PI), darkTrim);
         arch.position.set(0, 0.02, side * 0.08);
         wg.add(arch);
+        const steerPivot = new THREE.Group();
+        const spinPivot = new THREE.Group();
+        steerPivot.add(spinPivot);
+        wg.add(steerPivot);
         const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, 0.25, 26), tireMat);
         tire.rotation.x = Math.PI / 2; tire.castShadow = true;
-        wg.add(tire);
+        spinPivot.add(tire);
         const backing = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.66, wheelR * 0.66, 0.04, 20), rimDark);
         backing.rotation.x = Math.PI / 2; backing.position.z = side * 0.10;
-        wg.add(backing);
+        spinPivot.add(backing);
         for (let i = 0; i < 5; i++) {
           const a = (i / 5) * Math.PI * 2;
           const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.055, wheelR * 0.66, 0.022), rimAlloy);
           spoke.position.set(Math.cos(a) * wheelR * 0.33, Math.sin(a) * wheelR * 0.33, side * 0.118);
           spoke.rotation.z = a + Math.PI / 2;
-          wg.add(spoke);
+          spinPivot.add(spoke);
         }
+        fbEx40Wheels.push({ steerPivot, spinPivot, isFront: wx > 0, radius: wheelR });
         car.add(wg);
       });
+      if (parent && parent.userData) parent.userData.carWheels = fbEx40Wheels;
 
       parent.add(car);
       requestEx40Glb(car, parent);
@@ -6187,6 +6195,149 @@
       }
     }
 
+    // Automatisk hjulrigg för alla bilar (.glb) så alla 4 hjul rullar i verklig fart och framhjulen svänger
+    function setupCarWheelRig(clone, parent) {
+      if (!clone || !parent) return;
+      parent.updateMatrixWorld(true);
+      const invClone = new THREE.Matrix4().copy(clone.matrixWorld).invert();
+      const wheelNameRe = /wheel|tire|tyre|rim|alloy|spoke|hub|lug|cap|aero|insert|falg|hjul|dack/i;
+      const excludeWheelRe = /caliper|brake.?pad|brembo|fender|arch|liner|well|body|door|bumper|skirt|sill|mud|chassis|mirror|glass|window|light|lamp|steer|steering|seat|dash|interior/i;
+
+      const getLocalBox = (obj) => {
+        const wb = new THREE.Box3().setFromObject(obj);
+        if (wb.isEmpty()) return null;
+        const lb = new THREE.Box3();
+        const pts = [
+          new THREE.Vector3(wb.min.x, wb.min.y, wb.min.z),
+          new THREE.Vector3(wb.min.x, wb.min.y, wb.max.z),
+          new THREE.Vector3(wb.min.x, wb.max.y, wb.min.z),
+          new THREE.Vector3(wb.min.x, wb.max.y, wb.max.z),
+          new THREE.Vector3(wb.max.x, wb.min.y, wb.min.z),
+          new THREE.Vector3(wb.max.x, wb.min.y, wb.max.z),
+          new THREE.Vector3(wb.max.x, wb.max.y, wb.min.z),
+          new THREE.Vector3(wb.max.x, wb.max.y, wb.max.z)
+        ];
+        for (let i = 0; i < 8; i++) {
+          pts[i].applyMatrix4(invClone);
+          lb.expandByPoint(pts[i]);
+        }
+        return lb;
+      };
+
+      const buckets = { FL: [], FR: [], RL: [], RR: [] };
+      const allFound = new Set();
+
+      clone.traverse(ch => {
+        if (!ch.isMesh) return;
+        const matNames = Array.isArray(ch.material)
+          ? ch.material.map(m => (m && m.name) || '').join(' ')
+          : ((ch.material && ch.material.name) || '');
+        const pName = (ch.parent && ch.parent.name) || '';
+        const combined = `${ch.name || ''} ${pName} ${matNames}`;
+        if (excludeWheelRe.test(combined)) return;
+
+        const lb = getLocalBox(ch);
+        if (!lb) return;
+        const sz = lb.getSize(new THREE.Vector3());
+        const c = lb.getCenter(new THREE.Vector3());
+        const inWheelZone = lb.max.y < 0.90 && lb.min.y < 0.42 && Math.abs(c.z) > 0.42 && Math.abs(c.x) > 0.72 && Math.max(sz.x, sz.y) < 0.96 && sz.z < 0.56;
+        if (!inWheelZone) return;
+
+        const isNamedWheel = wheelNameRe.test(combined);
+        const isWheelSized = Math.max(sz.x, sz.y) > 0.22 && Math.abs(sz.x - sz.y) < 0.16 && sz.z < 0.44;
+        if (!isNamedWheel && !isWheelSized) return;
+
+        const qKey = (c.x >= 0 ? 'F' : 'R') + (c.z >= 0 ? 'R' : 'L');
+        buckets[qKey].push({ mesh: ch, lb });
+        allFound.add(ch);
+      });
+
+      const wheels = [];
+      ['FL', 'FR', 'RL', 'RR'].forEach(key => {
+        const list = buckets[key].filter(entry => {
+          let cur = entry.mesh.parent;
+          while (cur && cur !== clone) {
+            if (allFound.has(cur)) return false;
+            cur = cur.parent;
+          }
+          return true;
+        });
+        if (list.length === 0) return;
+
+        const combinedBox = new THREE.Box3();
+        list.forEach(entry => combinedBox.union(entry.lb));
+        const center = combinedBox.getCenter(new THREE.Vector3());
+        const size = combinedBox.getSize(new THREE.Vector3());
+        const radius = THREE.MathUtils.clamp((size.x + size.y) * 0.25, 0.28, 0.44);
+
+        const steerPivot = new THREE.Group();
+        steerPivot.name = 'car_wheel_steer_' + key;
+        steerPivot.position.copy(center);
+        const spinPivot = new THREE.Group();
+        spinPivot.name = 'car_wheel_spin_' + key;
+        steerPivot.add(spinPivot);
+        clone.add(steerPivot);
+        clone.updateMatrixWorld(true);
+
+        list.forEach(entry => spinPivot.attach(entry.mesh));
+        wheels.push({
+          steerPivot,
+          spinPivot,
+          isFront: key === 'FL' || key === 'FR',
+          radius
+        });
+      });
+
+      if (wheels.length > 0) {
+        parent.userData.carWheels = wheels;
+      }
+    }
+
+    function updateCarWheelsAnim(dt) {
+      const steerDamp = 1 - Math.exp(-10.0 * dt);
+      for (let i = 0; i < state.furniture.length; i++) {
+        const car = state.furniture[i];
+        if (!car || !CAR_TYPES.includes(car.type)) continue;
+        const grp = furnitureMeshes.get(car.id);
+        const wheels = grp && grp.userData && grp.userData.carWheels;
+        if (!wheels || wheels.length === 0) continue;
+
+        let ws = grp.userData.wheelState;
+        if (!ws) {
+          ws = { prevX: car.x, prevZ: car.z, spinAngle: 0, steerRad: 0 };
+          grp.userData.wheelState = ws;
+        }
+
+        const dx = car.x - ws.prevX;
+        const dz = car.z - ws.prevZ;
+        ws.prevX = car.x;
+        ws.prevZ = car.z;
+
+        const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
+        const signedDist = dx * Math.cos(rotRad) - dz * Math.sin(rotRad);
+        const avgR = wheels[0].radius || 0.35;
+        if (Math.abs(signedDist) > 0.0001 && Math.abs(signedDist) < 4.0) {
+          ws.spinAngle -= signedDist / avgR;
+        }
+
+        let targetSteer = 0;
+        if (teslaSeatState.active && teslaSeatState.carId === car.id && teslaSeatState.manualArmed) {
+          targetSteer = THREE.MathUtils.clamp((teslaSeatState.steerAngle || 0) * 1.45, -0.52, 0.52);
+        } else if (autoParkAnims.has(car.id)) {
+          const anim = autoParkAnims.get(car.id);
+          targetSteer = THREE.MathUtils.clamp((anim.steerNorm || 0) * 0.46, -0.48, 0.48);
+        }
+        ws.steerRad += (targetSteer - ws.steerRad) * steerDamp;
+        if (Math.abs(ws.steerRad) < 0.0005 && targetSteer === 0) ws.steerRad = 0;
+
+        for (let w = 0; w < wheels.length; w++) {
+          const wh = wheels[w];
+          if (wh.isFront && wh.steerPivot) wh.steerPivot.rotation.y = ws.steerRad;
+          if (wh.spinPivot) wh.spinPivot.rotation.z = ws.spinAngle;
+        }
+      }
+    }
+
     function updateTeslaDoorsAnim(dt) {
       const step = Math.min(1, dt * 6.5);
       const upVec = new THREE.Vector3(0, 1, 0);
@@ -6259,6 +6410,7 @@
       car.add(clone);
       const item = furnId ? state.furniture.find(f => f.id === furnId) : null;
       setupTeslaDoorPivots(clone, parent, item);
+      setupCarWheelRig(clone, parent);
       car.add(createTeslaInteriorScreenMesh(furnId));
       if (teslaSeatState.active && furnId && furnId === teslaSeatState.carId) {
         setTeslaInteriorGlassClarity(furnId, true);
@@ -6761,18 +6913,25 @@
 
       // Enkla reservhjul tills tesla.glb laddats
       const fbWheelR = 0.36;
+      const fbTeslaWheels = [];
       [[1.44, -W / 2 + 0.11], [1.44, W / 2 - 0.11], [-1.44, -W / 2 + 0.11], [-1.44, W / 2 - 0.11]].forEach(([wx, wz]) => {
         const wg = new THREE.Group();
         wg.position.set(wx, fbWheelR, wz);
+        const steerPivot = new THREE.Group();
+        const spinPivot = new THREE.Group();
+        steerPivot.add(spinPivot);
+        wg.add(steerPivot);
         const tire = new THREE.Mesh(new THREE.CylinderGeometry(fbWheelR, fbWheelR, 0.25, 22), tireMat);
         tire.rotation.x = Math.PI / 2;
         tire.castShadow = true;
-        wg.add(tire);
+        spinPivot.add(tire);
         const rim = new THREE.Mesh(new THREE.CylinderGeometry(fbWheelR * 0.68, fbWheelR * 0.68, 0.26, 16), rimMat);
         rim.rotation.x = Math.PI / 2;
-        wg.add(rim);
+        spinPivot.add(rim);
+        fbTeslaWheels.push({ steerPivot, spinPivot, isFront: wx > 0, radius: fbWheelR });
         car.add(wg);
       });
+      if (parent && parent.userData) parent.userData.carWheels = fbTeslaWheels;
 
       parent.add(car);
       requestTeslaGlb(car, parent);
@@ -6804,6 +6963,7 @@
         }
       });
       car.add(clone);
+      setupCarWheelRig(clone, parent);
       rebuildSceneCaches();
       updateEnvironmentBrightness(lastDayFactor);
       updateSelectionRing();
@@ -6971,17 +7131,23 @@
       car.add(makeBox(isSports ? 1.15 : 2.05, 0.045, W - 0.38, paintMat, isSports ? -0.35 : -0.74, isSports ? 1.17 : 1.37, 0));
 
       const wheelR = 0.335;
+      const fbEstateWheels = [];
       [[1.42, -W / 2 + 0.10], [1.42, W / 2 - 0.10], [-1.42, -W / 2 + 0.10], [-1.42, W / 2 - 0.10]].forEach(([wx, wz]) => {
+        const steerPivot = new THREE.Group();
+        steerPivot.position.set(wx, wheelR, wz);
+        const spinPivot = new THREE.Group();
+        steerPivot.add(spinPivot);
         const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, 0.23, 22), tireMat);
         tire.rotation.x = Math.PI / 2;
-        tire.position.set(wx, wheelR, wz);
         tire.castShadow = true;
-        car.add(tire);
+        spinPivot.add(tire);
         const rim = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.65, wheelR * 0.65, 0.24, 16), rimMat);
         rim.rotation.x = Math.PI / 2;
-        rim.position.set(wx, wheelR, wz);
-        car.add(rim);
+        spinPivot.add(rim);
+        fbEstateWheels.push({ steerPivot, spinPivot, isFront: wx > 0, radius: wheelR });
+        car.add(steerPivot);
       });
+      if (parent && parent.userData) parent.userData.carWheels = fbEstateWheels;
       car.add(makeBox(0.05, 0.06, W - 0.30, new THREE.MeshBasicMaterial({ color: 0xffffff }), L / 2 - 0.02, 0.64, 0, false, false));
       car.add(makeBox(0.05, 0.08, W - 0.28, new THREE.MeshBasicMaterial({ color: 0xee1c25 }), -L / 2 - 0.01, 0.76, 0, false, false));
       car.add(makeBox(L - 0.30, 0.08, W - 0.10, darkTrim, 0, 0.15, 0));
@@ -12376,14 +12542,14 @@
       let appliedMask = false;
       if (carMesh) {
         const sw = getTeslaSteeringWheelLocal(carMesh);
-        const rMask = sw.radius * 0.89;
+        const rMask = sw.radius * 0.965;
         _invFaceMat.copy(face.matrixWorld).invert();
         _camLocalFace.copy(camera.position).applyMatrix4(_invFaceMat);
         const tilt = 0.34;
         const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
         let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
         let hitCount = 0;
-        const segs = 12;
+        const segs = 16;
         for (let i = 0; i < segs; i++) {
           const ang = (i / segs) * Math.PI * 2;
           const ca = Math.cos(ang), sa = Math.sin(ang);
@@ -12409,12 +12575,12 @@
             }
           }
         }
-        if (hitCount >= 6 && maxU > 2 && minU < 640 && maxV > 0 && minV < 400) {
-          const cx = (minU + maxU) * 0.5 - 8.0;
-          const cy = (minV + maxV) * 0.5 - 6.0;
-          const rx = Math.max(4, (maxU - minU) * 0.5 - 14.0);
-          const ry = Math.max(4, (maxV - minV) * 0.5 - 14.0);
-          const maskStr = `radial-gradient(ellipse ${rx.toFixed(1)}px ${ry.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, transparent 98%, #000 100%)`;
+        if (hitCount >= 6 && maxU > 0 && minU < 640 && maxV > 0 && minV < 400) {
+          const cx = (minU + maxU) * 0.5 - 2.0;
+          const cy = (minV + maxV) * 0.5 - 1.5;
+          const rx = Math.max(8, (maxU - minU) * 0.5 - 2.0);
+          const ry = Math.max(8, (maxV - minV) * 0.5 - 2.0);
+          const maskStr = `radial-gradient(ellipse ${rx.toFixed(1)}px ${ry.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, transparent 98.5%, #000 100%)`;
           overlay.style.webkitMaskImage = maskStr;
           overlay.style.maskImage = maskStr;
           appliedMask = true;
@@ -16185,6 +16351,7 @@
       updateRoboticMower(dt);
       updateTeslaDoorsAnim(dt);
       updateTeslaSteeringWheel(dt);
+      updateCarWheelsAnim(dt);
       updateInteractiveDoorsAnim(dt);
       updateCarAutopark(dt);
       if (sunMesh && camera) sunMesh.lookAt(camera.position);

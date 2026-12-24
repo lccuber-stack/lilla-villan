@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.34" />
+  <meta name="app-version" content="v1.31.35" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1491,7 +1491,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.34';
+    const APP_VERSION = 'v1.31.35';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4832,8 +4832,8 @@
           baseY + 1.05,
           car.z + fwdZ * 2.2
         );
-        // Exakta pixlar på 1024x640-skärmen (precis under statusraden & innanför inre skärmkanterna på alla enheter)
-        const scX = 20, scY = 76, scW = 984, scH = 504;
+        // Exakta pixlar på 1024x640-skärmen (precis under statusraden & 5 mm innanför på varje sida i linje med vita skärmen)
+        const scX = 34, scY = 76, scW = 956, scH = 504;
         teslaRealityCamera.aspect = scW / scH;
         if (teslaSeatState.realitySplit < 0.99) {
           const targetU = Math.max(0.24, teslaSeatState.realitySplit * 0.5);
@@ -5042,9 +5042,9 @@
 
     // Ritar en ren, Tesla-inspirerad realtidskarta över kvarteret med blå navigationspil (stöder Split View med Reality View)
     function drawTeslaNeighborhoodMap(ctx, W, Hc, car, splitRatio = 0.0) {
-      const mx = 20;
+      const mx = 34;
       const my = 60;
-      const mw = 984;
+      const mw = 956;
       const mh = 504;
       const splitX = Math.round(mx + mw * THREE.MathUtils.clamp(splitRatio, 0, 1));
       const mapLeft = splitX;
@@ -5409,9 +5409,9 @@
         }
 
         // Vertikal delningslinje & dragbar handlebar (svep åt vänster/höger för Split View / Karta / Reality View)
-        const mx = 20;
+        const mx = 34;
         const my = 60;
-        const mw = 984;
+        const mw = 956;
         const mh = 504;
         const rawSplitX = mx + mw * split;
         const handleX = THREE.MathUtils.clamp(rawSplitX, mx + 16, mx + mw - 16);
@@ -6133,6 +6133,58 @@
       });
 
       parent.userData.teslaParts = parts;
+
+      // Sätt upp rörlig ratt-pivot runt rattcentrum & rattstångsaxeln så ratten roterar mjukt när bilen svänger
+      const steerMeshes = [];
+      const steerBox = new THREE.Box3();
+      clone.traverse(ch => {
+        if (!ch.isMesh) return;
+        const nm = `${ch.name || ''} ${(ch.material && !Array.isArray(ch.material) && ch.material.name) || ''}`;
+        if (!/steer|steering|ratt/i.test(nm)) return;
+        const lb = getLocalBox(ch);
+        if (!lb) return;
+        const c = lb.getCenter(new THREE.Vector3());
+        if (c.y > 0.82 && c.z < -0.10 && c.x > -0.10 && c.x < 0.85) {
+          steerMeshes.push(ch);
+          steerBox.union(lb);
+        }
+      });
+      if (steerMeshes.length > 0 && !steerBox.isEmpty()) {
+        const sc = steerBox.getCenter(new THREE.Vector3());
+        const steerMount = new THREE.Group();
+        steerMount.name = 'tesla_steering_mount';
+        steerMount.position.copy(sc);
+        steerMount.rotation.z = -0.34;
+        const steerSpin = new THREE.Group();
+        steerSpin.name = 'tesla_steering_spin';
+        steerMount.add(steerSpin);
+        clone.add(steerMount);
+        clone.updateMatrixWorld(true);
+        steerMeshes.forEach(m => steerSpin.attach(m));
+        parent.userData.teslaSteering = { spinGroup: steerSpin, axis: 'x', sign: -1, currentAngle: 0 };
+      }
+    }
+
+    function updateTeslaSteeringWheel(dt) {
+      const step = 1 - Math.exp(-9.5 * dt);
+      for (let i = 0; i < state.furniture.length; i++) {
+        const item = state.furniture[i];
+        if (!item || item.type !== 'teslay') continue;
+        const grp = furnitureMeshes.get(item.id);
+        const ts = grp && grp.userData && grp.userData.teslaSteering;
+        if (!ts || !ts.spinGroup) continue;
+        let steerNorm = 0;
+        if (teslaSeatState.active && teslaSeatState.carId === item.id && teslaSeatState.manualArmed) {
+          steerNorm = THREE.MathUtils.clamp((teslaSeatState.steerAngle || 0) / 0.32, -1, 1);
+        } else if (autoParkAnims.has(item.id)) {
+          const anim = autoParkAnims.get(item.id);
+          steerNorm = THREE.MathUtils.clamp(anim.steerNorm || 0, -1, 1);
+        }
+        const targetAngle = steerNorm * THREE.MathUtils.degToRad(340);
+        ts.currentAngle += (targetAngle - ts.currentAngle) * step;
+        if (Math.abs(ts.currentAngle) < 0.0005 && Math.abs(targetAngle) < 0.0005) ts.currentAngle = 0;
+        ts.spinGroup.rotation[ts.axis] = ts.sign * ts.currentAngle;
+      }
     }
 
     function updateTeslaDoorsAnim(dt) {
@@ -6695,146 +6747,30 @@
       wheelGrp.position.set(0.36, 1.08, -0.38);
       wheelGrp.rotation.y = Math.PI / 2;
       wheelGrp.rotation.x = 0.28;
+      const wheelSpin = new THREE.Group();
       const steerRim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.022, 10, 22), dashDark);
-      wheelGrp.add(steerRim);
-      wheelGrp.add(makeBox(0.11, 0.08, 0.04, dashDark, 0, -0.02, 0, false, false));
-      wheelGrp.add(makeBox(0.30, 0.028, 0.025, dashDark, 0, -0.02, 0, false, false));
-      wheelGrp.add(makeBox(0.03, 0.15, 0.025, dashDark, 0, -0.10, 0, false, false));
+      wheelSpin.add(steerRim);
+      wheelSpin.add(makeBox(0.11, 0.08, 0.04, dashDark, 0, -0.02, 0, false, false));
+      wheelSpin.add(makeBox(0.30, 0.028, 0.025, dashDark, 0, -0.02, 0, false, false));
+      wheelSpin.add(makeBox(0.03, 0.15, 0.025, dashDark, 0, -0.10, 0, false, false));
+      wheelGrp.add(wheelSpin);
       car.add(wheelGrp);
+      if (parent && parent.userData) {
+        parent.userData.teslaSteering = { spinGroup: wheelSpin, axis: 'z', sign: 1, currentAngle: 0 };
+      }
 
-      // 2 st vita sportstolar fram (sits, lätt bakåtlutat ryggstöd & nackstöd)
-      [-0.38, 0.38].forEach(sz => {
-        car.add(makeBox(0.46, 0.10, 0.48, interiorWhite, -0.04, 0.92, sz, false, false));
-        const back = makeBox(0.11, 0.46, 0.46, interiorWhite, -0.25, 0.95, sz, false, false);
-        back.rotation.z = 0.22;
-        car.add(back);
-        const head = makeBox(0.09, 0.15, 0.22, interiorWhite, -0.33, 1.34, sz, false, false);
-        head.rotation.z = 0.14;
-        car.add(head);
-      });
-
-      // Vitt baksäte (hel dyna, ryggstöd & 3 nackstöd)
-      car.add(makeBox(0.48, 0.10, 1.24, interiorWhite, -0.84, 0.94, 0, false, false));
-      const rearBack = makeBox(0.12, 0.40, 1.24, interiorWhite, -1.06, 0.96, 0, false, false);
-      rearBack.rotation.z = 0.24;
-      car.add(rearBack);
-      [-0.42, 0, 0.42].forEach(rz => {
-        car.add(makeBox(0.08, 0.13, 0.22, interiorWhite, -1.12, 1.30, rz, false, false));
-      });
-
-      // 3) ENHETLIGT GENOMSKINLIGT MÖRKTONAT GLASTAK, FRAMRUTA, BAKRUTA & SIDORUTOR
-      const glassProfile = new THREE.Shape();
-      glassProfile.moveTo(0.98, 0.95);
-      glassProfile.quadraticCurveTo(0.44, 1.39, 0.10, 1.555);
-      glassProfile.quadraticCurveTo(-0.35, 1.622, -0.94, 1.55);
-      glassProfile.quadraticCurveTo(-1.54, 1.40, -L / 2 + 0.18, 1.05);
-      glassProfile.lineTo(-1.60, 0.97);
-      glassProfile.closePath();
-
-      const glassGeo = new THREE.ExtrudeGeometry(glassProfile, {
-        depth: W - 0.56,
-        bevelEnabled: true,
-        bevelThickness: 0.15,
-        bevelSize: 0.04,
-        bevelSegments: 4
-      });
-      glassGeo.translate(0, 0, -(W - 0.56) / 2);
-      const glassMesh = new THREE.Mesh(glassGeo, tintedGlass);
-      glassMesh.renderOrder = 2;
-      car.add(glassMesh);
-
-      // Slanka vita takbågar på sidorna (A- till C-stolpe) + diskret svart B-stolpe
-      const railPts = [
-        new THREE.Vector3(0.92, 0.96, 0),
-        new THREE.Vector3(0.32, 1.42, 0),
-        new THREE.Vector3(-0.35, 1.59, 0),
-        new THREE.Vector3(-1.02, 1.50, 0),
-        new THREE.Vector3(-1.82, 1.15, 0)
-      ];
-      const railCurve = new THREE.CatmullRomCurve3(railPts);
-      const railGeo = new THREE.TubeGeometry(railCurve, 24, 0.032, 8, false);
-      [-W / 2 + 0.24, W / 2 - 0.24].forEach(rz => {
-        const rail = new THREE.Mesh(railGeo, pearlWhite);
-        rail.position.z = rz;
-        car.add(rail);
-        // Diskret svart B-stolpe mellan främre & bakre sidoruta
-        const bPillar = makeBox(0.06, 0.54, 0.025, darkTrim, -0.32, 1.01, rz + (rz > 0 ? 0.02 : -0.02), false, false);
-        bPillar.rotation.x = rz > 0 ? 0.28 : -0.28;
-        car.add(bPillar);
-      });
-
-      // Svart nedre tröskellist, frontsplitter & bakre Performance-diffusor
-      car.add(makeBox(L - 0.30, 0.11, W - 0.10, darkTrim, 0, 0.17, 0));
-      car.add(makeBox(0.28, 0.22, W - 0.28, darkTrim, -L / 2 + 0.10, 0.20, 0));
-
-      // Juniper framlykta: slank fullbredd vit LED-list + sportiga mörka sidointag
-      car.add(makeBox(0.05, 0.036, W - 0.36, frontLED, L / 2 - 0.01, 0.67, 0, false, false));
-      car.add(makeBox(0.06, 0.15, 0.26, darkTrim, L / 2 - 0.02, 0.36, 0.62));
-      car.add(makeBox(0.06, 0.15, 0.26, darkTrim, L / 2 - 0.02, 0.36, -0.62));
-      // Registreringsskylt fram & bak
-      car.add(makeBox(0.02, 0.11, 0.48, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), L / 2 + 0.03, 0.35, 0));
-      car.add(makeBox(0.02, 0.11, 0.48, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), -L / 2 - 0.02, 0.46, 0));
-
-      // Juniper baklykta: bredare, intensivt lysande röd fullbredds-lightbar + röd glöd & kolfiber-spoiler
-      car.add(makeBox(0.055, 0.115, W - 0.20, darkTrim, -L / 2 - 0.01, 0.855, 0));
-      car.add(makeBox(0.062, 0.058, W - 0.24, rearLED, -L / 2 - 0.018, 0.885, 0, false, false));
-      car.add(makeBox(0.075, 0.095, W - 0.20, rearGlow, -L / 2 - 0.026, 0.866, 0, false, false));
-      car.add(makeBox(0.14, 0.03, W - 0.46, darkTrim, -L / 2 + 0.12, 1.07, 0));
-
-      // Aerodynamiska sidospeglar & infällda svarta dörrhandtag
-      [-W / 2 - 0.06, W / 2 + 0.06].forEach(mz => {
-        const mirror = makeBox(0.18, 0.095, 0.17, darkTrim, 0.66, 0.98, mz);
-        mirror.rotation.y = mz > 0 ? -0.18 : 0.18;
-        car.add(mirror);
-      });
-      [-W / 2 - 0.005, W / 2 + 0.005].forEach(hz => {
-        car.add(makeBox(0.14, 0.022, 0.015, darkTrim, 0.08, 0.87, hz, false, false));
-        car.add(makeBox(0.14, 0.022, 0.015, darkTrim, -0.78, 0.89, hz, false, false));
-      });
-
-      // 4 st detaljerade 21" Performance-hjul (hjulbas 2,890 m) med 5 dubbelekrar, bromsskiva & röda bromsok
-      const wheelR = 0.365;
-      const wheelPositions = [
-        [1.445, -W / 2 + 0.10, -1], [1.445, W / 2 - 0.10, 1],
-        [-1.445, -W / 2 + 0.10, -1], [-1.445, W / 2 - 0.10, 1]
-      ];
-      wheelPositions.forEach(([wx, wz, side]) => {
+      // Enkla reservhjul tills tesla.glb laddats
+      const fbWheelR = 0.36;
+      [[1.44, -W / 2 + 0.11], [1.44, W / 2 - 0.11], [-1.44, -W / 2 + 0.11], [-1.44, W / 2 - 0.11]].forEach(([wx, wz]) => {
         const wg = new THREE.Group();
-        wg.position.set(wx, wheelR, wz);
-
-        // Skärmkant (svart hjulhuslist)
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(wheelR + 0.035, 0.028, 8, 22, Math.PI), darkTrim);
-        arch.position.set(0, 0.02, side * 0.08);
-        wg.add(arch);
-
-        // Rundat däck + fälgbana
-        const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, 0.26, 28), tireMat);
+        wg.position.set(wx, fbWheelR, wz);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(fbWheelR, fbWheelR, 0.25, 22), tireMat);
         tire.rotation.x = Math.PI / 2;
         tire.castShadow = true;
         wg.add(tire);
-        const rimLip = new THREE.Mesh(new THREE.TorusGeometry(wheelR * 0.72, 0.024, 10, 24), rimMat);
-        rimLip.position.z = side * 0.125;
-        wg.add(rimLip);
-        // Bromsskiva + rött Performance-bromsok bakom ekrarna
-        const disc = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.56, wheelR * 0.56, 0.04, 20), discMat);
-        disc.rotation.x = Math.PI / 2;
-        disc.position.z = side * 0.06;
-        wg.add(disc);
-        const cal = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.19, 0.07), caliperRed);
-        cal.position.set(-0.11, 0.02, side * 0.09);
-        wg.add(cal);
-        // 5 st sportiga mörka Y-ekrar + centrumkåpa
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.05, 14), rimMat);
-        hub.rotation.x = Math.PI / 2;
-        hub.position.z = side * 0.115;
-        wg.add(hub);
-        for (let i = 0; i < 5; i++) {
-          const a = (i / 5) * Math.PI * 2;
-          const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.034, wheelR * 0.68, 0.022), rimMat);
-          spoke.position.set(Math.cos(a) * wheelR * 0.34, Math.sin(a) * wheelR * 0.34, side * 0.122);
-          spoke.rotation.z = a + Math.PI / 2;
-          wg.add(spoke);
-        }
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(fbWheelR * 0.68, fbWheelR * 0.68, 0.26, 16), rimMat);
+        rim.rotation.x = Math.PI / 2;
+        wg.add(rim);
         car.add(wg);
       });
 
@@ -11406,18 +11342,14 @@
           const maxStepDeg = maxTurnDegPerSec * dt;
           const steerDelta = THREE.MathUtils.clamp(diff * Math.min(1, dt * 5.2), -maxStepDeg, maxStepDeg);
           const nextRot = normalizeAngleDeg((car.rot || 0) + steerDelta);
-
-          // Om ett hinder dyker upp framför under körning -> planera om runt hindret
+          const rawSteerNorm = dt > 0.001 ? THREE.MathUtils.clamp((steerDelta / dt) / 48, -1, 1) : 0;
+          anim.steerNorm = THREE.MathUtils.lerp(anim.steerNorm || 0, ph.reverse ? -rawSteerNorm : rawSteerNorm, Math.min(1, dt * 8));
           if (anim.mode !== 'fsd' && !ph.reverse && anim.rerouteCount < 3 && isCarPoseBlocked(car, pt.x, pt.z, nextRot, 0.04)) {
             anim.rerouteCount++;
-            const goalPt = ph.curve.getPointAt(1);
-            const newPts = findAutoparkPathRelentless(car, car.x, car.z, goalPt.x, goalPt.z);
-            const repl = buildDrivePhase(newPts, ph.speedMs, ph.gear, 'Väjer runt hinder', ph.reverse);
-            if (repl) {
-              anim.phases[anim.phaseIdx] = repl;
-              anim.currentSpeedMs *= 0.3;
-              return;
-            }
+            anim.phases = buildParallelParkPhases(car, anim.target, anim.mode === 'autopark' ? 2.78 : cfg.baseMs);
+            anim.phaseIdx = 0;
+            anim.currentSpeedMs = 0;
+            return;
           }
 
           ph.traveled = nextTraveled;
@@ -11604,6 +11536,46 @@
       updateIndoorLights();
     }
 
+    function updateFirstPerson(dt) {
+      if (!state.firstPerson || !camera) return;
+      const fwd = ((fpState.keys['w'] || fpState.keys['arrowup']) ? 1 : 0) - ((fpState.keys['s'] || fpState.keys['arrowdown']) ? 1 : 0) - fpState.joyY;
+      const strafe = ((fpState.keys['d'] || fpState.keys['arrowright']) ? 1 : 0) - ((fpState.keys['a'] || fpState.keys['arrowleft']) ? 1 : 0) + fpState.joyX;
+      const spd = fpState.keys['shift'] ? fpState.sprintSpeed : fpState.speed;
+
+      let moveX = (-Math.sin(fpState.yaw) * fwd + Math.cos(fpState.yaw) * strafe);
+      let moveZ = (-Math.cos(fpState.yaw) * fwd - Math.sin(fpState.yaw) * strafe);
+      const len = Math.hypot(moveX, moveZ);
+      if (len > 0.01) {
+        const scale = Math.min(1, len) * spd * dt / len;
+        const nx = THREE.MathUtils.clamp(fpState.pos.x + moveX * scale, -58, 94);
+        const nz = THREE.MathUtils.clamp(fpState.pos.z + moveZ * scale, -114, 90);
+        if (!checkFPCollision(nx, fpState.pos.z)) fpState.pos.x = nx;
+        if (!checkFPCollision(fpState.pos.x, nz)) fpState.pos.z = nz;
+      }
+
+      if (fpState.keys[' '] && fpState.grounded) {
+        fpState.velY = 4.6;
+        fpState.grounded = false;
+      }
+      const targetGround = getGroundHeightAt(fpState.pos.x, fpState.pos.z);
+      fpState.groundY += (targetGround - fpState.groundY) * Math.min(1, dt * 14);
+      if (!fpState.grounded || fpState.jumpOffset > 0) {
+        fpState.velY -= 13.5 * dt;
+        fpState.jumpOffset += fpState.velY * dt;
+        if (fpState.jumpOffset <= 0) {
+          fpState.jumpOffset = 0;
+          fpState.velY = 0;
+          fpState.grounded = true;
+        }
+      }
+      fpState.pos.y = fpState.groundY;
+      camera.position.set(fpState.pos.x, fpState.pos.y + fpState.eyeHeight + fpState.jumpOffset, fpState.pos.z);
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = fpState.yaw;
+      camera.rotation.x = fpState.pitch;
+      camera.rotation.z = 0;
+    }
+
     let teslaSitHudTimer = null;
     function showTeslaSitHud(durationMs = 4500) {
       const hud = document.getElementById('tesla-sit-hud');
@@ -11746,14 +11718,14 @@
           teslaSeatState.dragRunning = false;
         }
       }
-
-      // Självcentrerande ratt till exakt 0° (ingen vänsterdrift)
-      const maxSteer = 0.54;
+      // Självcentrerande, mjuk och hastighetsanpassad styrning (drastiskt minskat utslag)
+      const speedDamp = 1 / (1 + Math.abs(teslaSeatState.speedMs) * 0.095);
+      const maxSteer = 0.32 * speedDamp;
       if (steerInput !== 0) {
-        teslaSeatState.steerAngle = THREE.MathUtils.clamp(teslaSeatState.steerAngle + steerInput * dt * 2.4, -maxSteer, maxSteer);
+        teslaSeatState.steerAngle = THREE.MathUtils.clamp(teslaSeatState.steerAngle + steerInput * dt * 1.05, -maxSteer, maxSteer);
       } else {
-        teslaSeatState.steerAngle *= Math.exp(-12.0 * dt);
-        if (Math.abs(teslaSeatState.steerAngle) < 0.002) teslaSeatState.steerAngle = 0;
+        teslaSeatState.steerAngle *= Math.exp(-8.0 * dt);
+        if (Math.abs(teslaSeatState.steerAngle) < 0.0015) teslaSeatState.steerAngle = 0;
       }
 
       if (Math.abs(teslaSeatState.speedMs) > 0.005) {
@@ -11837,6 +11809,7 @@
     function exitTeslaSeat() {
       if (!teslaSeatState.active) return;
       const prevCarId = teslaSeatState.carId;
+      const prevCar = prevCarId ? state.furniture.find(f => f.id === prevCarId) : null;
       closeTeslaAppOverlay();
       closeTeslaGrokOverlay();
       closeTeslaScreenModal();
@@ -11852,63 +11825,27 @@
       if (prevCarId) setTeslaInteriorGlassClarity(prevCarId, false);
       updateTeslaCabinLighting();
       lastLabelStateKey = '';
-      if (camCtrl) camCtrl.update(1);
-    }
+      // Kliv ur precis bredvid bilens förardörr istället för att hoppa tillbaka till gammal kameraposition
+      if (prevCar && camCtrl) {
+        const rot = THREE.MathUtils.degToRad(prevCar.rot || 0);
+        const cosR = Math.cos(rot), sinR = Math.sin(rot);
+        const baseY = getGroundHeightAt(prevCar.x, prevCar.z);
+        const sideX = prevCar.x + (-0.25) * cosR + (-2.15) * sinR;
+        const sideZ = prevCar.z - (-0.25) * sinR + (-2.15) * cosR;
+        fpState.pos.set(sideX, baseY, sideZ);
+        fpState.yaw = Math.atan2(sideX - prevCar.x, sideZ - prevCar.z);
+        fpState.pitch = -0.06;
 
-    function updateFirstPerson(dt) {
-      if (!state.firstPerson || !camera) return;
-
-      let moveFwd = 0;
-      let moveRight = 0;
-      if (fpState.keys['w'] || fpState.keys['arrowup']) moveFwd += 1;
-      if (fpState.keys['s'] || fpState.keys['arrowdown']) moveFwd -= 1;
-      if (fpState.keys['d'] || fpState.keys['arrowright']) moveRight += 1;
-      if (fpState.keys['a'] || fpState.keys['arrowleft']) moveRight -= 1;
-
-      moveFwd += -fpState.joyY;
-      moveRight += fpState.joyX;
-
-      const mag = Math.hypot(moveFwd, moveRight);
-      if (mag > 0.01) {
-        const norm = mag > 1 ? 1 / mag : 1;
-        const f = moveFwd * norm;
-        const r = moveRight * norm;
-        const spd = fpState.keys['shift'] ? fpState.sprintSpeed : fpState.speed;
-
-        const sinY = Math.sin(fpState.yaw);
-        const cosY = Math.cos(fpState.yaw);
-        const dx = (-sinY * f + cosY * r) * spd * dt;
-        const dz = (-cosY * f - sinY * r) * spd * dt;
-
-        const nx = fpState.pos.x + dx;
-        const nz = fpState.pos.z + dz;
-        if (!checkFPCollision(nx, fpState.pos.z)) fpState.pos.x = nx;
-        if (!checkFPCollision(fpState.pos.x, nz)) fpState.pos.z = nz;
+        const standTheta = Math.atan2(sideX - prevCar.x, sideZ - prevCar.z);
+        camCtrl.target.set(prevCar.x, baseY + 1.0, prevCar.z);
+        camCtrl.desiredTarget.set(prevCar.x, baseY + 1.0, prevCar.z);
+        camCtrl.radius = camCtrl.desiredRadius = 4.4;
+        camCtrl.phi = camCtrl.desiredPhi = 1.24;
+        camCtrl.theta = camCtrl.desiredTheta = standTheta;
+        camCtrl.update(1);
+      } else if (camCtrl) {
+        camCtrl.update(1);
       }
-
-      const targetGround = getGroundHeightAt(fpState.pos.x, fpState.pos.z);
-      fpState.groundY += (targetGround - fpState.groundY) * Math.min(1, dt * 14);
-
-      if (fpState.keys[' '] && fpState.grounded) {
-        fpState.velY = 4.6;
-        fpState.grounded = false;
-      }
-      if (!fpState.grounded || fpState.jumpOffset > 0) {
-        fpState.velY -= 14.5 * dt;
-        fpState.jumpOffset += fpState.velY * dt;
-        if (fpState.jumpOffset <= 0) {
-          fpState.jumpOffset = 0;
-          fpState.velY = 0;
-          fpState.grounded = true;
-        }
-      }
-
-      const eyeY = fpState.groundY + fpState.eyeHeight + fpState.jumpOffset;
-      camera.position.set(fpState.pos.x, eyeY, fpState.pos.z);
-      const lookX = fpState.pos.x - Math.sin(fpState.yaw) * Math.cos(fpState.pitch);
-      const lookY = eyeY + Math.sin(fpState.pitch);
-      const lookZ = fpState.pos.z - Math.cos(fpState.yaw) * Math.cos(fpState.pitch);
-      camera.lookAt(lookX, lookY, lookZ);
     }
 
     function updateTeslaInvertHudBtn() {
@@ -11918,6 +11855,82 @@
       if (chk) chk.checked = !!state.invertTeslaLook;
     }
 
+    function setTeslaInteriorGlassClarity(carId, sittingInside) {
+      const grp = carId ? furnitureMeshes.get(carId) : null;
+      if (!grp) return;
+      grp.updateMatrixWorld(true);
+      const invCar = new THREE.Matrix4().copy(grp.matrixWorld).invert();
+      const tmpB = new THREE.Box3();
+      const touched = new Set();
+      grp.traverse(ch => {
+        if (!ch.isMesh || !ch.material) return;
+        if (ch.userData && (ch.userData.isTeslaScreen || ch.userData.isContactShadow)) return;
+
+        // Dölj original-skärmen från tesla.glb när man sitter i bilen så inga skarpa hörn sticker fram
+        const nm = `${ch.name || ''} ${(!Array.isArray(ch.material) && ch.material.name) || ''}`;
+        if (ch.userData.isOrigTeslaScreen === undefined) {
+          let isOrigScr = /screen|display|monitor|tablet|infotainment|navi|lcd/i.test(nm);
+          if (!isOrigScr) {
+            tmpB.setFromObject(ch);
+            if (!tmpB.isEmpty()) {
+              tmpB.applyMatrix4(invCar);
+              const c = tmpB.getCenter(new THREE.Vector3());
+              const s = tmpB.getSize(new THREE.Vector3());
+              if (c.x > 0.30 && c.x < 0.65 && c.y > 0.90 && c.y < 1.25 && Math.abs(c.z) < 0.24 && s.x < 0.14 && s.z > 0.22 && s.z < 0.50 && s.y > 0.14 && s.y < 0.36) {
+                isOrigScr = true;
+              }
+            }
+          }
+          ch.userData.isOrigTeslaScreen = isOrigScr;
+        }
+        if (ch.userData.isOrigTeslaScreen) {
+          ch.visible = !sittingInside;
+        }
+
+        const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+        for (let i = 0; i < mats.length; i++) {
+          const mat = mats[i];
+          if (!mat || touched.has(mat)) continue;
+          const mName = `${ch.name || ''} ${mat.name || ''}`;
+          const isGlass = (mat.transparent || (typeof mat.opacity === 'number' && mat.opacity < 0.95) || /glass|window|windshield|windscreen|sunroof|pano/i.test(mName))
+            && !/headlight|taillight|lamp|light|lens|mirror|screen/i.test(mName);
+          if (!isGlass) continue;
+          touched.add(mat);
+          if (!mat.userData.origGlassState) {
+            mat.userData.origGlassState = {
+              opacity: typeof mat.opacity === 'number' ? mat.opacity : 0.5,
+              colorHex: mat.color ? mat.color.getHex() : 0x101820
+            };
+          }
+          if (sittingInside) {
+            mat.transparent = true;
+            mat.opacity = Math.min(mat.userData.origGlassState.opacity, 0.08);
+            if (mat.color) mat.color.setHex(0xd8e8f4);
+          } else {
+            mat.opacity = mat.userData.origGlassState.opacity;
+            if (mat.color) mat.color.setHex(mat.userData.origGlassState.colorHex);
+          }
+        }
+      });
+    }
+
+    function updateTeslaCabinLighting() {
+      if (!teslaCabinLight) return;
+      if (!teslaSeatState.active || !teslaSeatState.carId) {
+        teslaCabinLight.intensity = 0;
+        return;
+      }
+      const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
+      if (!car) {
+        teslaCabinLight.intensity = 0;
+        return;
+      }
+      const baseY = getGroundHeightAt(car.x, car.z);
+      const nightAmt = 1.0 - lastDayFactor;
+      teslaCabinLight.position.set(car.x, baseY + 1.38, car.z);
+      teslaCabinLight.intensity = 0.25 + nightAmt * 0.55;
+    }
+
     function updateTeslaSeatCamera(dt = 0.016) {
       if (!teslaSeatState.active || !camera) return;
       const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
@@ -11925,155 +11938,41 @@
         exitTeslaSeat();
         return;
       }
-
-      // Mjuk tangentbordsstyrning (piltangenter eller WASD) för att titta runt i kupén – ENDAST i Park (aldrig vid manuell körning)
-      if (dt < 1 && !teslaSeatState.manualArmed) {
-        let keyH = 0;
-        let keyV = 0;
-        if (fpState.keys['arrowright'] || fpState.keys['d']) keyH += 1;
-        if (fpState.keys['arrowleft'] || fpState.keys['a']) keyH -= 1;
-        if (fpState.keys['arrowup'] || fpState.keys['w']) keyV += 1;
-        if (fpState.keys['arrowdown'] || fpState.keys['s']) keyV -= 1;
-        if (keyH !== 0) {
-          const hDir = state.invertTeslaLook ? -1 : 1;
-          teslaSeatState.targetYaw += keyH * dt * 1.45 * hDir;
-        }
-        if (keyV !== 0) {
-          teslaSeatState.targetPitch = THREE.MathUtils.clamp(teslaSeatState.targetPitch + keyV * dt * 1.15, -0.72, 0.58);
-        }
-      }
-
-      // Mjuk exponentiell kameradämpning likt SmoothCameraController
       const damp = dt >= 1 ? 1 : (1 - Math.exp(-10.5 * dt));
       teslaSeatState.yaw += (teslaSeatState.targetYaw - teslaSeatState.yaw) * damp;
       teslaSeatState.pitch += (teslaSeatState.targetPitch - teslaSeatState.pitch) * damp;
 
-      const rot = THREE.MathUtils.degToRad(car.rot || 0);
-      const cosR = Math.cos(rot), sinR = Math.sin(rot);
-      const baseY = getGroundHeightAt(car.x, car.z) + 0.015;
-      // Förarplatsens ögonposition i bilens lokala koordinater (front = +X, förarsida = -Z)
-      const lx = -0.18, ly = 1.24, lz = -0.36;
-      const wx = car.x + lx * cosR + lz * sinR;
-      const wy = baseY + ly;
-      const wz = car.z - lx * sinR + lz * cosR;
-      camera.position.set(wx, wy, wz);
+      const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
+      const cosR = Math.cos(rotRad), sinR = Math.sin(rotRad);
+      const baseY = getGroundHeightAt(car.x, car.z);
 
-      if (teslaCabinLight) {
-        const clx = 0.14, cly = 1.34, clz = -0.08;
-        teslaCabinLight.position.set(
-          car.x + clx * cosR + clz * sinR,
-          baseY + cly,
-          car.z - clx * sinR + clz * cosR
-        );
-      }
+      // Förarplatsens ögonposition i bilens lokala koordinatsystem (front = +X, vänster = -Z)
+      const lx = -0.14, ly = 1.23, lz = -0.37;
+      const eyeX = car.x + lx * cosR + lz * sinR;
+      const eyeY = baseY + ly;
+      const eyeZ = car.z - lx * sinR + lz * cosR;
 
-      // Riktning utifrån förarplatsen (lokalt +X framåt, vriden med yaw/pitch)
-      const localDirX = Math.cos(teslaSeatState.pitch) * Math.cos(teslaSeatState.yaw);
-      const localDirY = Math.sin(teslaSeatState.pitch);
-      const localDirZ = Math.cos(teslaSeatState.pitch) * Math.sin(teslaSeatState.yaw);
-      const dirX = localDirX * cosR + localDirZ * sinR;
-      const dirZ = -localDirX * sinR + localDirZ * cosR;
-      camera.lookAt(wx + dirX, wy + localDirY, wz + dirZ);
-    }
+      const lookYaw = rotRad - teslaSeatState.yaw;
+      const cosP = Math.cos(teslaSeatState.pitch);
+      const dirX = Math.cos(lookYaw) * cosP;
+      const dirY = Math.sin(teslaSeatState.pitch);
+      const dirZ = -Math.sin(lookYaw) * cosP;
 
-    const TESLA_CABIN_NIGHT = new THREE.Color(0xaec8e8);
-    const TESLA_CABIN_WARM  = new THREE.Color(0xffe2be);
-    const TESLA_CABIN_DAY   = new THREE.Color(0xf7faff);
-
-    function setTeslaInteriorGlassClarity(carId, inside) {
-      if (!carId) return;
-      const grp = furnitureMeshes.get(carId);
-      if (!grp) return;
-      grp.updateMatrixWorld(true);
-      const invGrp = new THREE.Matrix4().copy(grp.matrixWorld).invert();
-      const touched = new Set();
-      grp.traverse(ch => {
-        if (!ch.isMesh || !ch.material) return;
-        if (ch.userData && (ch.userData.isTeslaScreen || ch.userData.isContactShadow)) return;
-
-        // Dölj den fysiska 3D-skärmen från tesla.glb när man sitter i kupén så inga skarpa hörn sticker fram
-        if (inside) {
-          const nm = `${ch.name || ''} ${(ch.material && !Array.isArray(ch.material) && ch.material.name) || ''}`;
-          let isPhysScreen = /screen|display|monitor|navi|infotainment|tablet/i.test(nm);
-          if (!isPhysScreen) {
-            const wb = new THREE.Box3().setFromObject(ch);
-            if (!wb.isEmpty()) {
-              const lb = wb.clone().applyMatrix4(invGrp);
-              const lc = lb.getCenter(new THREE.Vector3());
-              const ls = lb.getSize(new THREE.Vector3());
-              if (lc.x > 0.28 && lc.x < 0.66 && lc.y > 0.90 && lc.y < 1.26 && Math.abs(lc.z) < 0.24 && ls.x < 0.26 && ls.y < 0.36 && ls.z < 0.50) {
-                isPhysScreen = true;
-              }
-            }
-          }
-          if (isPhysScreen) {
-            if (ch.userData.wasVisibleBeforeSit === undefined) ch.userData.wasVisibleBeforeSit = ch.visible;
-            ch.visible = false;
-          }
-        } else if (ch.userData.wasVisibleBeforeSit !== undefined) {
-          ch.visible = ch.userData.wasVisibleBeforeSit;
-          delete ch.userData.wasVisibleBeforeSit;
-        }
-
-        const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
-        for (let i = 0; i < mats.length; i++) {
-          const mat = mats[i];
-          if (!mat || touched.has(mat)) continue;
-          const isGlass = !!mat.transparent && typeof mat.opacity === 'number' && mat.opacity < 0.95;
-          if (!isGlass) continue;
-          touched.add(mat);
-          if (!mat.userData.origGlassState) {
-            mat.userData.origGlassState = {
-              opacity: mat.opacity,
-              colorHex: mat.color ? mat.color.getHex() : 0x101820,
-              maxEnv: mat.userData.maxEnvIntensity
-            };
-          }
-          const orig = mat.userData.origGlassState;
-          if (inside) {
-            mat.opacity = Math.min(orig.opacity, 0.08);
-            if (mat.color) mat.color.setHex(0xd8e8f4);
-            mat.userData.maxEnvIntensity = 0.12;
-          } else {
-            mat.opacity = orig.opacity;
-            if (mat.color) mat.color.setHex(orig.colorHex);
-            if (orig.maxEnv !== undefined) mat.userData.maxEnvIntensity = orig.maxEnv;
-            else delete mat.userData.maxEnvIntensity;
-          }
-          mat.needsUpdate = true;
-        }
-      });
-      updateEnvironmentBrightness(lastDayFactor);
-    }
-
-    function updateTeslaCabinLighting() {
-      if (!teslaCabinLight) return;
-      if (!teslaSeatState.active) {
-        teslaCabinLight.intensity = 0;
-        return;
-      }
-      const d = THREE.MathUtils.clamp(lastDayFactor, 0, 1);
-      const twilight = THREE.MathUtils.clamp(1.0 - Math.abs(d - 0.5) * 2.0, 0, 1);
-      teslaCabinLight.color
-        .copy(TESLA_CABIN_NIGHT)
-        .lerp(TESLA_CABIN_DAY, d)
-        .lerp(TESLA_CABIN_WARM, twilight * 0.45);
-      // Ljust och luftigt i fullt dagsljus, mörkt och stämningsfullt på kvällen/natten
-      teslaCabinLight.intensity = THREE.MathUtils.lerp(0.16, 2.45, Math.pow(d, 0.85));
+      camera.position.set(eyeX, eyeY, eyeZ);
+      camera.lookAt(eyeX + dirX * 5, eyeY + dirY * 5, eyeZ + dirZ * 5);
+      if (teslaCabinLight) teslaCabinLight.position.set(car.x, baseY + 1.38, car.z);
     }
 
     function pickTeslaScreen(clientX, clientY) {
-      if (!teslaSeatState.active || !furnitureGroup) return false;
+      const face = findActiveTeslaScreenFace();
+      if (!face || !camera || !raycaster) return false;
       getNDC(clientX, clientY);
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(furnitureGroup.children, true);
-      for (let i = 0; i < hits.length; i++) {
-        if (hits[i].object && hits[i].object.userData && hits[i].object.userData.isTeslaScreen) {
-          teslaSeatState.lastScreenUv = hits[i].uv ? { u: hits[i].uv.x, v: hits[i].uv.y } : null;
-          return true;
-        }
+      const hits = raycaster.intersectObject(face, false);
+      if (hits.length > 0 && hits[0].uv) {
+        teslaSeatState.lastScreenUv = { u: hits[0].uv.x, v: hits[0].uv.y };
+        return true;
       }
-      teslaSeatState.lastScreenUv = null;
       return false;
     }
 
@@ -12081,44 +11980,38 @@
       const s = (input || '').trim();
       if (!s) return null;
       if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
-      const m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+      const m = s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
       return m ? m[1] : null;
     }
 
     function renderTeslaScreenState() {
       const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
       const doors = (car && car.teslaDoors) || {};
-      const frunkOpen = !!doors.frunk;
-      const trunkOpen = !!doors.trunk;
+      const frunkSvg = document.getElementById('ts-svg-frunk');
+      const trunkSvg = document.getElementById('ts-svg-trunk');
+      const frunkLbl = document.getElementById('ts-frunk-lbl');
+      const trunkLbl = document.getElementById('ts-trunk-lbl');
+      if (frunkSvg) frunkSvg.classList.toggle('open', !!doors.frunk);
+      if (trunkSvg) trunkSvg.classList.toggle('open', !!doors.trunk);
+      if (frunkLbl) frunkLbl.innerHTML = doors.frunk ? 'Close<br/>Frunk' : 'Open<br/>Frunk';
+      if (trunkLbl) trunkLbl.innerHTML = doors.trunk ? 'Close<br/>Trunk' : 'Open<br/>Trunk';
+      const vCar = document.getElementById('ts-view-car');
+      const vYt = document.getElementById('ts-view-youtube');
+      if (vCar) vCar.classList.toggle('hidden', teslaSeatState.screenTab !== 'car');
+      if (vYt) vYt.classList.toggle('hidden', teslaSeatState.screenTab === 'car');
+      if (car) redrawTeslaScreenOverlay(car.id);
+    }
 
-      const svgFrunk = document.getElementById('ts-svg-frunk');
-      const svgTrunk = document.getElementById('ts-svg-trunk');
-      if (svgFrunk) svgFrunk.classList.toggle('open', frunkOpen);
-      if (svgTrunk) svgTrunk.classList.toggle('open', trunkOpen);
-
-      const fLbl = document.getElementById('ts-frunk-lbl');
-      const tLbl = document.getElementById('ts-trunk-lbl');
-      if (fLbl) fLbl.innerHTML = frunkOpen ? 'Close<br/>Frunk' : 'Open<br/>Frunk';
-      if (tLbl) tLbl.innerHTML = trunkOpen ? 'Close<br/>Trunk' : 'Open<br/>Trunk';
-
-      const clk = document.getElementById('ts-clock');
-      const badge = document.getElementById('sun-time-badge');
-      if (clk && badge) clk.textContent = badge.textContent;
-
-      const viewCar = document.getElementById('ts-view-car');
-      const viewYt = document.getElementById('ts-view-youtube');
-      const isYt = teslaSeatState.screenTab === 'youtube';
-      if (viewCar) viewCar.classList.toggle('hidden', isYt);
-      if (viewYt) viewYt.classList.toggle('hidden', !isYt);
-
-      const tabCar = document.getElementById('btn-ts-tab-car');
-      if (tabCar) tabCar.className = isYt
-        ? 'pill-btn px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-white/80 text-xs font-medium'
-        : 'pill-btn px-2.5 py-1.5 rounded-lg bg-white/20 text-white text-xs font-medium';
+    function loadTeslaYouTube(vid) {
+      if (!vid) return;
+      teslaSeatState.ytVideoId = vid;
+      teslaSeatState.screenTab = 'youtube';
+      const iframe = document.getElementById('ts-yt-iframe');
+      if (iframe) iframe.src = `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0&playsinline=1&cc_load_policy=0&iv_load_policy=3`;
+      renderTeslaScreenState();
     }
 
     function openTeslaScreenModal(tab = 'car') {
-      if (!teslaSeatState.active) return;
       teslaSeatState.screenOpen = true;
       teslaSeatState.screenTab = tab;
       const modal = document.getElementById('tesla-screen-modal');
@@ -12132,17 +12025,6 @@
       if (modal) modal.classList.add('hidden');
       const iframe = document.getElementById('ts-yt-iframe');
       if (iframe) iframe.src = '';
-    }
-
-    function loadTeslaYouTube(videoId) {
-      const vid = extractYouTubeId(videoId) || 'jfKfPfyJRdk';
-      teslaSeatState.ytVideoId = vid;
-      teslaSeatState.screenTab = 'youtube';
-      renderTeslaScreenState();
-      const iframe = document.getElementById('ts-yt-iframe');
-      if (iframe) {
-        iframe.src = `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0&cc_load_policy=0&iv_load_policy=3`;
-      }
     }
 
     const TESLA_APP_PRESETS = {
@@ -12490,11 +12372,11 @@
       overlay.style.opacity = '1';
       overlay.style.pointerEvents = 'auto';
       overlay.style.transform = m3d;
-
-      // Exakt 3D-projicerad rattmask i overlayens egna 640x400-koordinater (så ratten alltid ligger framför appen utan grå skuggkant)
+      // Exakt 3D-projicerad rattmask i overlayens egna 640x400-koordinater (tajtare radie som kramar rattkransen även nedtill)
       let appliedMask = false;
       if (carMesh) {
         const sw = getTeslaSteeringWheelLocal(carMesh);
+        const rMask = sw.radius * 0.955;
         _invFaceMat.copy(face.matrixWorld).invert();
         _camLocalFace.copy(camera.position).applyMatrix4(_invFaceMat);
         const tilt = 0.34;
@@ -12506,9 +12388,9 @@
           const ang = (i / segs) * Math.PI * 2;
           const ca = Math.cos(ang), sa = Math.sin(ang);
           // 3D-punkt på rattkransen i bilens lokala koordinatsystem
-          const lx = sw.center.x + sw.radius * sa * sinT;
-          const ly = sw.center.y + sw.radius * sa * cosT;
-          const lz = sw.center.z + sw.radius * ca;
+          const lx = sw.center.x + rMask * sa * sinT;
+          const ly = sw.center.y + rMask * sa * cosT;
+          const lz = sw.center.z + rMask * ca;
           _ptLocalFace.set(lx, ly, lz).applyMatrix4(carMesh.matrixWorld).applyMatrix4(_invFaceMat);
           // Endast punkter framför skärmplanet (mellan kamera och skärm)
           if (_camLocalFace.z * _ptLocalFace.z > 0 && Math.abs(_ptLocalFace.z) < Math.abs(_camLocalFace.z) - 0.01) {
@@ -12528,11 +12410,11 @@
           }
         }
         if (hitCount >= 6 && maxU > 2 && minU < 640 && maxV > 0 && minV < 400) {
-          const cx = (minU + maxU) * 0.5;
-          const cy = (minV + maxV) * 0.5;
-          const rx = Math.max(4, (maxU - minU) * 0.5 - 3.0);
-          const ry = Math.max(4, (maxV - minV) * 0.5 - 3.0);
-          const maskStr = `radial-gradient(ellipse ${rx.toFixed(1)}px ${ry.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, transparent 97.5%, #000 100%)`;
+          const cx = (minU + maxU) * 0.5 - 3.5;
+          const cy = (minV + maxV) * 0.5 - 5.5;
+          const rx = Math.max(4, (maxU - minU) * 0.5 - 7.5);
+          const ry = Math.max(4, (maxV - minV) * 0.5 - 11.0);
+          const maskStr = `radial-gradient(ellipse ${rx.toFixed(1)}px ${ry.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, transparent 98%, #000 100%)`;
           overlay.style.webkitMaskImage = maskStr;
           overlay.style.maskImage = maskStr;
           appliedMask = true;
@@ -13283,8 +13165,8 @@
             if (pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
               const u = teslaSeatState.lastScreenUv.u;
               const y = 1 - teslaSeatState.lastScreenUv.v;
-              const uSplit = 0.0195 + teslaSeatState.realitySplit * 0.961;
-              if (u >= 0.0195 && u <= uSplit && y >= 0.094 && y <= 0.881) {
+              const uSplit = 0.0332 + teslaSeatState.realitySplit * 0.9336;
+              if (u >= 0.0332 && u <= uSplit && y >= 0.094 && y <= 0.881) {
                 const f = e.deltaY > 0 ? 1.09 : 0.915;
                 teslaSeatState.realityTargetDist = THREE.MathUtils.clamp(teslaSeatState.realityTargetDist * f, 4.5, 22.0);
                 teslaSeatState.realityTargetHeight = THREE.MathUtils.clamp(teslaSeatState.realityTargetHeight * f, 1.6, 10.5);
@@ -13324,8 +13206,8 @@
             const y = 1 - teslaSeatState.lastScreenUv.v;
             const onLeftHud = u >= 0.032 && u <= 0.220 && y >= 0.092 && y <= 0.460;
             if (drv && !teslaSeatState.appOpen && !teslaSeatState.grokOpen) {
-              const uSplit = 0.0195 + teslaSeatState.realitySplit * 0.961;
-              const handleU = THREE.MathUtils.clamp(uSplit, 0.035, 0.965);
+              const uSplit = 0.0332 + teslaSeatState.realitySplit * 0.9336;
+              const handleU = THREE.MathUtils.clamp(uSplit, 0.048, 0.952);
               if (!onLeftHud && y >= 0.094 && y <= 0.881 && Math.abs(u - handleU) <= 0.075) {
                 teslaSeatState.draggingSplit = true;
                 teslaSeatState.draggingCar = false;
@@ -13334,7 +13216,7 @@
                 redrawTeslaScreenOverlay(teslaSeatState.carId);
                 return;
               }
-              if (!onLeftHud && teslaSeatState.realitySplit > 0.05 && u >= 0.0195 && u <= uSplit && y >= 0.094 && y <= 0.881) {
+              if (!onLeftHud && teslaSeatState.realitySplit > 0.05 && u >= 0.0332 && u <= uSplit && y >= 0.094 && y <= 0.881) {
                 teslaSeatState.draggingReality = true;
                 teslaSeatState.realityYawVel = 0;
                 teslaSeatState.draggingSplit = false;
@@ -13429,7 +13311,7 @@
           if (teslaSeatState.draggingSplit) {
             if (pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
               const u = teslaSeatState.lastScreenUv.u;
-              teslaSeatState.realitySplit = THREE.MathUtils.clamp((u - 0.0195) / 0.961, 0, 1);
+              teslaSeatState.realitySplit = THREE.MathUtils.clamp((u - 0.0332) / 0.9336, 0, 1);
             } else {
               teslaSeatState.realitySplit = THREE.MathUtils.clamp(teslaSeatState.realitySplit + dx * 0.0028, 0, 1);
             }
@@ -16302,6 +16184,7 @@
       }
       updateRoboticMower(dt);
       updateTeslaDoorsAnim(dt);
+      updateTeslaSteeringWheel(dt);
       updateInteractiveDoorsAnim(dt);
       updateCarAutopark(dt);
       if (cloudsGroup) {

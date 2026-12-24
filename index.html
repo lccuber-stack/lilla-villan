@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.12" />
+  <meta name="app-version" content="v1.31.13" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1394,7 +1394,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.12';
+    const APP_VERSION = 'v1.31.13';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1712,6 +1712,8 @@
       draggingCar: false,
       lastOverlayYaw: null,
       hotspots: { frunk: null, trunk: null },
+      fsdBtnRect: { u0: 0.086, u1: 0.258, y0: 0.312, y1: 0.392 },
+      driveModeRect: { u0: 0.086, u1: 0.258, y0: 0.244, y1: 0.300 },
       appOpen: false,
       appMode: 'youtube',
       screenFaceMesh: null,
@@ -4478,6 +4480,8 @@
     let teslaScreenTexCache = null;
     let teslaScreenImgStatus = 'idle'; // 'idle' | 'loading' | 'loaded' | 'failed'
     const teslaScreenMaterials = new Set();
+    let teslaFsdBtnImg = null;
+    let teslaFsdBtnStatus = 'idle'; // 'idle' | 'loading' | 'loaded' | 'failed'
     let teslaOverlayCanvas = null;
     let teslaOverlayTex = null;
     let teslaMiniRT = null;
@@ -4752,6 +4756,23 @@
       return teslaOverlayTex;
     }
 
+    function ensureTeslaFsdButtonImg() {
+      if (teslaFsdBtnStatus !== 'idle') return;
+      teslaFsdBtnStatus = 'loading';
+      const img = new Image();
+      img.onload = () => {
+        teslaFsdBtnImg = img;
+        teslaFsdBtnStatus = 'loaded';
+        if (teslaSeatState.active && teslaSeatState.carId) {
+          redrawTeslaScreenOverlay(teslaSeatState.carId);
+        }
+      };
+      img.onerror = () => {
+        teslaFsdBtnStatus = 'failed';
+      };
+      img.src = './FSD_knapp.png?v=' + encodeURIComponent(APP_VERSION);
+    }
+
     function isTeslaDriving(car) {
       if (!car) return false;
       const isActiveCar = teslaSeatState.active && teslaSeatState.carId === car.id;
@@ -5018,6 +5039,7 @@
       const frunkOpen = !!doors.frunk;
       const trunkOpen = !!doors.trunk;
       const driving = isTeslaDriving(car);
+      ensureTeslaFsdButtonImg();
 
       if (car) setTeslaMiniCarVisible(car.id, !driving);
 
@@ -5119,110 +5141,178 @@
         ctx.fill();
       }
 
-      // 5) Aktiv FSD-status & live växelindikator (P / R / D) på Teslaskärmen när bilen kör själv
-      if (car && autoParkAnims.has(car.id)) {
-        const anim = autoParkAnims.get(car.id);
+      // 5) Fast Tesla-instrumentpanel i övre vänstra hörnet (alltid synlig i Park, Manuell körning & FSD)
+      if (car) {
+        const anim = autoParkAnims.has(car.id) ? autoParkAnims.get(car.id) : null;
         const curPhase = anim && anim.phases ? anim.phases[anim.phaseIdx] : null;
-        const gear = (curPhase && curPhase.gear) || (curPhase && (curPhase.reverse || curPhase.type === 'parallel_reverse') ? 'R' : 'D');
-        const statusTxt = (curPhase && curPhase.statusText) || (anim.mode === 'fsd' ? 'FSD • Aktiv körning' : 'Autopark • Kör');
+        const isManual = teslaSeatState.active && teslaSeatState.manualArmed;
 
-        const bx0 = W * 0.090, by0 = Hc * 0.107, bw = W * 0.136, bh = Hc * 0.068;
-        ctx.fillStyle = '#dc2626';
+        // Live hastighet (km/h) & aktiv växel (P / R / D) – alltid 0 när bilen står stilla
+        let speedKmh = 0;
+        let gear = 'P';
+        if (anim) {
+          speedKmh = Math.round(Math.abs(anim.currentSpeedMs || 0) * 3.6);
+          gear = (curPhase && curPhase.gear) || (curPhase && (curPhase.reverse || curPhase.type === 'parallel_reverse') ? 'R' : 'D');
+        } else if (isManual) {
+          speedKmh = Math.round(Math.abs(teslaSeatState.speedMs || 0) * 3.6);
+          gear = teslaSeatState.gear || 'D';
+        }
+
+        const panelX = 88;
+        const panelY = 66;
+        const panelW = 196;
+
+        // A) Övre vänstra hastighetsmätaren (exakt Tesla-stil: stor siffra + km/h + växelbricka)
+        ctx.save();
+        ctx.fillStyle = driving ? 'rgba(255, 255, 255, 0.94)' : 'rgba(248, 250, 252, 0.96)';
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.10)';
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') ctx.roundRect(bx0, by0, bw, bh, 9);
-        else ctx.rect(bx0, by0, bw, bh);
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(panelX, panelY, panelW, 82, 12);
+        else ctx.rect(panelX, panelY, panelW, 82);
         ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '600 16px Inter, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('Stop Self-Driving', bx0 + bw * 0.5, by0 + bh * 0.52);
+        ctx.stroke();
 
-        // Blå FSD-statusbanner med aktiv växel (D / R / P) direkt under knappen
-        const pillX = bx0, pillY = by0 + bh + 10, pillW = W * 0.255, pillH = 34;
-        ctx.fillStyle = 'rgba(17, 24, 39, 0.88)';
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') ctx.roundRect(pillX, pillY, pillW, pillH, 9);
-        else ctx.rect(pillX, pillY, pillW, pillH);
-        ctx.fill();
-
-        // Växelbricka (blå för D, röd/orange för R, grå för P)
-        ctx.fillStyle = gear === 'R' ? '#f59e0b' : (gear === 'D' ? '#2563eb' : '#6b7280');
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') ctx.roundRect(pillX + 6, pillY + 5, 24, 24, 6);
-        else ctx.rect(pillX + 6, pillY + 5, 24, 24);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '700 15px Inter, -apple-system, sans-serif';
-        ctx.fillText(gear, pillX + 18, pillY + 18);
-
+        // Stor hastighetssiffra (t.ex. 0, 24, 100)
+        ctx.fillStyle = '#111827';
+        ctx.font = '700 46px Inter, -apple-system, sans-serif';
         ctx.textAlign = 'left';
-        ctx.font = '600 13px Inter, -apple-system, sans-serif';
-        ctx.fillStyle = '#f3f4f6';
-        ctx.fillText(statusTxt.slice(0, 28), pillX + 38, pillY + 18);
-        ctx.textBaseline = 'alphabetic';
-      } else if (car && teslaSeatState.active && teslaSeatState.manualArmed) {
-        // Live hastighetsmätare (km/h), växel (P/R/D), körläge & Dragrace-indikator vid manuell körning
-        const bx0 = W * 0.088, by0 = Hc * 0.105;
-        const speedKmh = Math.round(Math.abs(teslaSeatState.speedMs) * 3.6);
-        const gear = teslaSeatState.gear || 'D';
-        const modeLabel = teslaSeatState.driveMode === 'insane'
-          ? 'INSANE'
-          : (teslaSeatState.driveMode === 'chill' ? 'CHILL' : 'NORMAL');
-        const inDrag = teslaSeatState.dragRaceActive;
-        const cardW = W * 0.245;
-        const cardH = inDrag || teslaSeatState.dragLast0to100 ? 116 : 90;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(speedKmh), panelX + 14, panelY + 38);
 
-        ctx.fillStyle = 'rgba(15, 20, 28, 0.90)';
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') ctx.roundRect(bx0, by0, cardW, cardH, 12);
-        else ctx.rect(bx0, by0, cardW, cardH);
-        ctx.fill();
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '600 12px Inter, -apple-system, sans-serif';
+        ctx.fillText('km/h', panelX + 16, panelY + 68);
 
-        // Växelbricka
-        ctx.fillStyle = gear === 'R' ? '#f59e0b' : (gear === 'D' ? '#2563eb' : '#6b7280');
+        // Växelbricka till höger (P / R / D)
+        ctx.fillStyle = gear === 'R' ? '#f59e0b' : (gear === 'D' ? '#2563eb' : '#374151');
         ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') ctx.roundRect(bx0 + 10, by0 + 10, 28, 28, 7);
-        else ctx.rect(bx0 + 10, by0 + 10, 28, 28);
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(panelX + panelW - 42, panelY + 14, 30, 30, 8);
+        else ctx.rect(panelX + panelW - 42, panelY + 14, 30, 30);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.font = '700 16px Inter, -apple-system, sans-serif';
         ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(gear, bx0 + 24, by0 + 25);
+        ctx.fillText(gear, panelX + panelW - 27, panelY + 30);
 
-        // Stor hastighetssiffra i km/h
+        // Liten maxfart- eller FSD-indikator under växelbrickan
+        ctx.textAlign = 'right';
+        ctx.fillStyle = anim ? '#2563eb' : (teslaSeatState.dragRaceActive ? '#d97706' : '#6b7280');
+        ctx.font = '700 10px Inter, -apple-system, sans-serif';
+        const subTag = anim
+          ? 'FSD AKTIV'
+          : (isManual ? (teslaSeatState.dragRaceActive ? 'DRAGRACE' : 'MAX 30') : 'PARK');
+        ctx.fillText(subTag, panelX + panelW - 12, panelY + 66);
+
+        // B) Klickbar körlägesknapp (Normal -> Insane -> Chill) direkt under hastighetsmätaren
+        const modeY = panelY + 90;
+        const modeH = 34;
+        const modeName = teslaSeatState.driveMode === 'insane'
+          ? 'INSANE'
+          : (teslaSeatState.driveMode === 'chill' ? 'CHILL' : 'NORMAL');
+        const modeAccent = teslaSeatState.driveMode === 'insane'
+          ? '#dc2626'
+          : (teslaSeatState.driveMode === 'chill' ? '#059669' : '#1f2937');
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(panelX, modeY, panelW, modeH, 9);
+        else ctx.rect(panelX, modeY, panelW, modeH);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = modeAccent;
+        ctx.beginPath();
+        ctx.arc(panelX + 16, modeY + modeH * 0.5, 5, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.textAlign = 'left';
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '700 34px Inter, -apple-system, sans-serif';
-        ctx.fillText(String(speedKmh), bx0 + 48, by0 + 30);
-        ctx.font = '500 13px Inter, -apple-system, sans-serif';
-        ctx.fillStyle = '#9ca3af';
-        ctx.fillText('km/h', bx0 + 114, by0 + 34);
+        ctx.fillStyle = '#111827';
+        ctx.font = '700 13px Inter, -apple-system, sans-serif';
+        ctx.fillText(modeName, panelX + 28, modeY + modeH * 0.5 + 1);
 
-        // Körläge + maxgräns
-        const modeColor = teslaSeatState.driveMode === 'insane'
-          ? '#f87171'
-          : (teslaSeatState.driveMode === 'chill' ? '#34d399' : '#60a5fa');
-        ctx.fillStyle = modeColor;
-        ctx.font = '700 12px Inter, -apple-system, sans-serif';
-        ctx.fillText(modeLabel, bx0 + 12, by0 + 68);
-        ctx.fillStyle = '#d1d5db';
-        ctx.font = '500 11px Inter, -apple-system, sans-serif';
-        ctx.fillText(inDrag ? '• FULL KRAFT' : '• MAX 30 KM/H', bx0 + 74, by0 + 68);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '600 11px Inter, -apple-system, sans-serif';
+        ctx.fillText('Byt ▸', panelX + panelW - 12, modeY + modeH * 0.5 + 1);
 
-        // Dragrace-status eller senaste 0–100-tid
-        if (inDrag || teslaSeatState.dragLast0to100) {
-          ctx.fillStyle = inDrag ? '#fbbf24' : '#34d399';
-          ctx.font = '700 12px Inter, -apple-system, sans-serif';
-          const dragTxt = teslaSeatState.dragRunning
-            ? `🏁 DRAGRACE 0–100: ${teslaSeatState.dragTimer.toFixed(2)} s`
-            : (teslaSeatState.dragLast0to100
-              ? `🏁 0–100 km/h: ${teslaSeatState.dragLast0to100.toFixed(2)} s`
-              : '🏁 DRAGRACE REDO – FULL GAS!');
-          ctx.fillText(dragTxt, bx0 + 12, by0 + 96);
+        teslaSeatState.driveModeRect = {
+          u0: panelX / W,
+          u1: (panelX + panelW) / W,
+          y0: modeY / Hc,
+          y1: (modeY + modeH) / Hc
+        };
+
+        // C) FSD-knapp (alltid synlig – använder din uppladdade FSD_knapp.png eller röd Stop Self-Driving när FSD kör)
+        const fsdY = modeY + modeH + 8;
+        const fsdH = 48;
+        if (anim) {
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') ctx.roundRect(panelX, fsdY, panelW, fsdH, 10);
+          else ctx.rect(panelX, fsdY, panelW, fsdH);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '600 17px Inter, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Stop Self-Driving', panelX + panelW * 0.5, fsdY + fsdH * 0.52);
+        } else if (teslaFsdBtnImg && teslaFsdBtnStatus === 'loaded') {
+          // Beskär bort den vita ytterkanten på FSD_knapp.png och skala exakt till knappytan
+          ctx.save();
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') ctx.roundRect(panelX, fsdY, panelW, fsdH, 10);
+          else ctx.rect(panelX, fsdY, panelW, fsdH);
+          ctx.clip();
+          const iw = teslaFsdBtnImg.naturalWidth || teslaFsdBtnImg.width;
+          const ih = teslaFsdBtnImg.naturalHeight || teslaFsdBtnImg.height;
+          ctx.drawImage(teslaFsdBtnImg, iw * 0.06, ih * 0.248, iw * 0.88, ih * 0.504, panelX, fsdY, panelW, fsdH);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = '#1458f5';
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') ctx.roundRect(panelX, fsdY, panelW, fsdH, 10);
+          else ctx.rect(panelX, fsdY, panelW, fsdH);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '600 17px Inter, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Start Self-Driving', panelX + panelW * 0.5, fsdY + fsdH * 0.52);
         }
+
+        teslaSeatState.fsdBtnRect = {
+          u0: panelX / W,
+          u1: (panelX + panelW) / W,
+          y0: fsdY / Hc,
+          y1: (fsdY + fsdH) / Hc
+        };
+
+        // D) Diskret statusrad under FSD-knappen (aktiv FSD-manöver eller Dragrace 0–100-tid)
+        const extraTxt = anim
+          ? ((curPhase && curPhase.statusText) || 'FSD • Aktiv körning')
+          : (isManual && (teslaSeatState.dragRaceActive || teslaSeatState.dragLast0to100)
+            ? (teslaSeatState.dragRunning
+              ? `🏁 0–100: ${teslaSeatState.dragTimer.toFixed(2)} s`
+              : (teslaSeatState.dragLast0to100
+                ? `🏁 0–100: ${teslaSeatState.dragLast0to100.toFixed(2)} s`
+                : '🏁 DRAGRACE REDO – FULL GAS!'))
+            : '');
+        if (extraTxt) {
+          const stY = fsdY + fsdH + 8;
+          ctx.fillStyle = 'rgba(17, 24, 39, 0.88)';
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') ctx.roundRect(panelX, stY, panelW, 28, 8);
+          else ctx.rect(panelX, stY, panelW, 28);
+          ctx.fill();
+          ctx.fillStyle = anim ? '#f3f4f6' : '#fbbf24';
+          ctx.font = '600 11px Inter, -apple-system, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(extraTxt.slice(0, 26), panelX + 10, stY + 15);
+        }
+
         ctx.textBaseline = 'alphabetic';
+        ctx.restore();
       }
 
       teslaOverlayTex.needsUpdate = true;
@@ -10489,6 +10579,15 @@
       const mode = (opts && opts.mode) ? opts.mode : 'autopark'; // 'autopark' (5 km/h) | 'home' (FSD hem) | 'fsd' (oändlig loop)
       const forceSwitch = !!(opts && opts.forceSwitch);
 
+      if (teslaSeatState.active && teslaSeatState.carId === carId && teslaSeatState.manualArmed) {
+        teslaSeatState.manualArmed = false;
+        teslaSeatState.speedMs = 0;
+        teslaSeatState.steerAngle = 0;
+        teslaSeatState.dragRaceActive = false;
+        teslaSeatState.dragRunning = false;
+        refreshTeslaManualDriveUI();
+      }
+
       if (autoParkAnims.has(carId)) {
         const existing = autoParkAnims.get(carId);
         if (!forceSwitch || existing.mode === mode) {
@@ -10537,7 +10636,8 @@
         phaseIdx: 0,
         target: spot,
         reroutes: 0,
-        blockedTimer: 0
+        blockedTimer: 0,
+        currentSpeedMs: 0
       });
 
       updateAutoParkButtonUI(car);
@@ -10602,6 +10702,7 @@
         let phaseDone = false;
 
         if (phase.type === 'pause') {
+          anim.currentSpeedMs = 0;
           if (phase.elapsed === 0) {
             if (phase.label) showToast(phase.label, 1400);
             if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
@@ -10679,6 +10780,7 @@
                 }
               }
               // Under backning (t.ex. 3-punktsvändning) eller när ingen omväg finns -> stanna säkert före kollision med hus/bil
+              anim.currentSpeedMs = 0;
               if (phase.reverse) {
                 phaseDone = true;
               } else {
@@ -10692,6 +10794,7 @@
             }
           } else {
             anim.blockedTimer = 0;
+            anim.currentSpeedMs = curSpeed;
             phase.traveled = nextTraveled;
             car.x = pos.x;
             car.z = pos.z;
@@ -10718,6 +10821,7 @@
 
           if (isCarPoseBlocked(car, nx, nz, nRot, 0.04)) {
             // Stanna direkt innan kontakt med hus eller bil och gå vidare till framåträttning
+            anim.currentSpeedMs = 0;
             const nextStr = anim.phases[anim.phaseIdx + 2];
             if (nextStr && nextStr.type === 'straighten') {
               nextStr.startX = car.x;
@@ -10726,6 +10830,7 @@
             }
             phaseDone = true;
           } else {
+            anim.currentSpeedMs = Math.hypot(nx - car.x, nz - car.z) / Math.max(0.001, dt);
             phase.elapsed = nextElapsed;
             car.x = nx;
             car.z = nz;
@@ -10746,8 +10851,10 @@
           const nRot = normalizeAngleDeg(phase.startRot + shortestAngleDiffDeg(phase.startRot, phase.endRot) * s);
 
           if (isCarPoseBlocked(car, nx, nz, nRot, 0.03)) {
+            anim.currentSpeedMs = 0;
             phaseDone = true;
           } else {
+            anim.currentSpeedMs = Math.hypot(nx - car.x, nz - car.z) / Math.max(0.001, dt);
             phase.elapsed = nextElapsed;
             car.x = nx;
             car.z = nz;
@@ -11103,6 +11210,13 @@
         insane: 'Körläge: Insane (0–100 km/h på 3,7 s!)'
       };
       showToast(labels[mode], 1900);
+    }
+
+    function cycleTeslaDriveMode() {
+      const order = ['normal', 'insane', 'chill'];
+      const idx = order.indexOf(teslaSeatState.driveMode);
+      const next = order[(idx + 1) % order.length];
+      setTeslaDriveMode(next);
     }
 
     function armTeslaManualDrive() {
@@ -11794,8 +11908,16 @@
       const u = uv.u;
       const y = 1 - uv.v;
 
-      // 0) Start / Stop Self-Driving-knapp uppe till vänster -> oändlig FSD-loop över alla vägar i kvarteret
-      if (u >= 0.080 && u <= 0.240 && y >= 0.095 && y <= 0.195) {
+      // 0) Körlägesknapp på Teslaskärmen (stegar Normal -> Insane -> Chill)
+      const dm = teslaSeatState.driveModeRect;
+      if (dm && u >= dm.u0 && u <= dm.u1 && y >= dm.y0 && y <= dm.y1) {
+        cycleTeslaDriveMode();
+        return;
+      }
+
+      // 0a) Start / Stop Self-Driving-knapp (alltid synlig – även under manuell körning)
+      const fb = teslaSeatState.fsdBtnRect;
+      if (fb && u >= fb.u0 && u <= fb.u1 && y >= fb.y0 && y <= fb.y1) {
         startCarAutopark(car.id, { mode: 'fsd' });
         return;
       }
@@ -11974,8 +12096,8 @@
           if (!isTeslaDriving(activeCar) && pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
             const u = teslaSeatState.lastScreenUv.u;
             const y = 1 - teslaSeatState.lastScreenUv.v;
-            const onFsdBtn = u >= 0.080 && u <= 0.240 && y >= 0.095 && y <= 0.195;
-            if (!onFsdBtn && u >= 0.06 && u <= 0.94 && y >= 0.10 && y <= 0.72) {
+            const onLeftHud = u >= 0.075 && u <= 0.295 && y >= 0.095 && y <= 0.440;
+            if (!onLeftHud && u >= 0.06 && u <= 0.94 && y >= 0.10 && y <= 0.72) {
               teslaSeatState.draggingCar = true;
               teslaSeatState.carAutoReturning = false;
               teslaSeatState.carYawVel = 0;

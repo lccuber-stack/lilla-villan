@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.3" />
+  <meta name="app-version" content="v1.31.4" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -625,8 +625,8 @@
   <!-- Förstapersons-HUD: Touch-joystick (iPhone/iPad) & diskret kontrolltips (Mac/PC) -->
   <div id="fp-hud" class="hidden">
     <div id="fp-joy-base" class="fixed fp-joy-pos z-30 w-28 h-28 rounded-full glass flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing">
-      <div class="w-16 h-16 rounded-full border border-[#2f3e36]/15 pointer-events-none"></div>
-      <div id="fp-joy-knob" class="w-10 h-10 rounded-full bg-[#2f3e36] shadow-md pointer-events-none"></div>
+      <div class="absolute w-16 h-16 rounded-full border border-[#2f3e36]/15 pointer-events-none"></div>
+      <div id="fp-joy-knob" class="relative z-10 w-10 h-10 rounded-full bg-[#2f3e36] shadow-md pointer-events-none"></div>
     </div>
     <div class="fixed fp-hint-pos z-30 glass rounded-full px-3.5 py-1.5 text-[11px] font-medium text-[#1c2421] pointer-events-none whitespace-nowrap">
       WASD gå • Mellanslag hoppa • Högerklick titta • Esc avsluta
@@ -1348,7 +1348,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.3';
+    const APP_VERSION = 'v1.31.4';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6186,7 +6186,7 @@
       const roadGeo = new THREE.ExtrudeGeometry(roadShape, { depth: 0.48, bevelEnabled: false, curveSegments: 24 });
       roadGeo.rotateX(-Math.PI / 2);
       const roadMesh = new THREE.Mesh(roadGeo, MATS.asphalt);
-      roadMesh.position.y = -0.47;
+      roadMesh.position.y = -0.41;
       roadMesh.receiveShadow = true;
       neighborsGroup.add(roadMesh);
 
@@ -6199,7 +6199,7 @@
           if (skipFn && skipFn(pt)) continue;
           const tan = curve.getTangentAt(t);
           const dash = new THREE.Mesh(dashGeo, lineMat);
-          dash.position.set(pt.x, 0.021, pt.z);
+          dash.position.set(pt.x, 0.081, pt.z);
           dash.rotation.y = Math.atan2(-tan.z, tan.x);
           neighborsGroup.add(dash);
         }
@@ -9918,7 +9918,12 @@
       if (x >= 2.53 && x <= 4.33 && z >= 13.00 && z <= 14.40) return 0.15;
       // Inne i eget uteförråd
       if (x >= 11.92 && x <= 14.18 && z >= -1.68 && z <= 1.48) return 0.145;
-      // Marksten & uppfart / gata
+      // Gator (Gotö Långgata & Gotö Allé, höjda +6 cm till y = 0.070)
+      if (x >= 33.8 && x <= 40.8) return 0.070;
+      const alleNorthZ = x <= 15.2 ? (18.75 - ((x + 2.2) / 17.4) * 1.40) : 17.80;
+      const alleSouthZ = x <= 15.2 ? (24.95 - ((x + 2.2) / 17.4) * 1.50) : 23.70;
+      if (x <= 33.8 && z >= alleNorthZ && z <= alleSouthZ) return 0.070;
+      // Marksten & parkeringsfickor
       if (x >= -0.90 && x <= 14.15 && z >= 12.60 && z <= 15.48) return 0.047;
       if (z >= 15.0 || x >= 33.2) return 0.036;
       return 0.015;
@@ -10791,8 +10796,9 @@
             teslaSeatState.carLastInteractTime = performance.now();
           } else if (isOrbiting) {
             const hDir = state.invertTeslaLook ? 1 : -1;
+            const vDir = state.invertTeslaLook ? -1 : 1;
             teslaSeatState.targetYaw = THREE.MathUtils.clamp(teslaSeatState.targetYaw + dx * 0.0022 * hDir, -1.35, 1.35);
-            teslaSeatState.targetPitch = THREE.MathUtils.clamp(teslaSeatState.targetPitch - dy * 0.0018, -0.70, 0.50);
+            teslaSeatState.targetPitch = THREE.MathUtils.clamp(teslaSeatState.targetPitch + dy * 0.0018 * vDir, -0.70, 0.50);
           }
           return;
         }

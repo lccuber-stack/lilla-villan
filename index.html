@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.23" />
+  <meta name="app-version" content="v1.31.28" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1491,7 +1491,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.23';
+    const APP_VERSION = 'v1.31.28';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1813,6 +1813,7 @@
       hotspots: { frunk: null, trunk: null },
       fsdBtnRect: { u0: 0.074, u1: 0.248, y0: 0.312, y1: 0.384 },
       driveModeRect: { u0: 0.074, u1: 0.248, y0: 0.244, y1: 0.297 },
+      dragBtnRect: { u0: 0.074, u1: 0.248, y0: 0.392, y1: 0.445 },
       appOpen: false,
       appMode: 'youtube',
       grokOpen: false,
@@ -1829,6 +1830,7 @@
       steerAngle: 0,
       gear: 'P',
       brakeHoldTimer: 0,
+      dragRaceForced: false,
       dragRaceActive: false,
       dragRunning: false,
       dragTimer: 0,
@@ -4959,6 +4961,34 @@
       fillPoly([[-2.2, -13.0], [15.2, -13.0], [15.2, 17.35], [-2.2, 18.75]], '#dce9d8', '#c3d7be', 1.2);
       fillPoly([[15.2, -13.0], [33.75, -13.0], [33.75, 18.0], [15.2, 17.35]], '#e4ece2');
       fillPoly([[-2.2, 25.0], [33.75, 23.75], [33.75, 71.0], [-2.2, 71.0]], '#e4ece2');
+      // Stora gräsfältet (innanför hela mörkgröna markeringen) & vinklad lekplats
+      fillPoly([
+        [-2.5, 18.6], [-18.5, 21.8], [-22.5, 10.0], [-25.2, -16.0], [-26.5, -45.0],
+        [-24.5, -67.0], [-14.0, -76.5], [12.5, -83.5], [13.5, -56.0], [13.0, -28.0],
+        [12.5, -13.4], [-2.5, -13.4]
+      ], '#d6e7d1', '#bfd5b8', 1.0);
+      ctx.save();
+      ctx.translate(toSx(-14.35), toSy(-4.75));
+      ctx.rotate(-THREE.MathUtils.degToRad(11));
+      ctx.fillStyle = '#e8dfd0';
+      ctx.strokeStyle = '#cfc3af';
+      ctx.lineWidth = 1.0;
+      ctx.fillRect(-4.2 * scale, -13.6 * scale, 8.4 * scale, 27.2 * scale);
+      ctx.strokeRect(-4.2 * scale, -13.6 * scale, 8.4 * scale, 27.2 * scale);
+      ctx.restore();
+      // De 14 grå husboxarna innanför Gotö Långgata
+      INNER_LOOP_HOUSES.forEach(h => {
+        ctx.save();
+        ctx.translate(toSx(h.cx), toSy(h.cz));
+        ctx.rotate(-THREE.MathUtils.degToRad(h.rotDeg || 0));
+        const rw = h.w * scale, rd = h.d * scale;
+        ctx.fillStyle = '#cfd5dc';
+        ctx.strokeStyle = '#aeb7c2';
+        ctx.lineWidth = 1.1;
+        ctx.fillRect(-rw / 2, -rd / 2, rw, rd);
+        ctx.strokeRect(-rw / 2, -rd / 2, rw, rd);
+        ctx.restore();
+      });
 
       // 2) Vägar: Svängd Gotö Allé + Gotö Långgata + nya röda slingan enligt överlappningsbilden
       const strokeRoadSamples = (samples, widthM, color, dashed = false) => {
@@ -5009,10 +5039,10 @@
       const neighborBoxes = [
         [16.8, -9.45, 29.8, 3.1],    // Hus 177
         [16.1, 3.15, 18.35, 6.35],   // Förråd 177
-        [-1.3, 30.5, 11.2, 43.5],    // Hus 176
-        [13.9, 27.8, 26.4, 40.8],    // Hus 175
-        [15.3, 42.2, 28.3, 54.7],    // Hus 174
-        [15.3, 57.3, 28.3, 69.8]     // Hus 65
+        [-1.55, 32.25, 11.45, 44.75],// Hus 176 (roterat 90° moturs)
+        [13.65, 29.55, 26.65, 42.05],// Hus 175 (roterat 90° moturs)
+        [15.3, 45.2, 28.3, 57.7],    // Hus 174
+        [15.3, 60.3, 28.3, 72.8]     // Hus 65
       ];
       neighborBoxes.forEach(([x0, z0, x1, z1]) => {
         fillRectWorld(x0, z0, x1, z1, '#d7dde3', '#b8c2cc', 1.2);
@@ -5463,7 +5493,34 @@
           y1: (fsdY + fsdH) / Hc
         };
 
-        // D) Diskret statusrad under FSD-knappen (aktiv FSD-manöver eller Dragrace 0–100-tid)
+        // C2) Klickbar Dragrace-knapp (aktiverar Dragrace överallt vid manuell körning)
+        const dragY = fsdY + fsdH + 8;
+        const dragH = 34;
+        const dragOn = !!teslaSeatState.dragRaceForced;
+        ctx.shadowColor = dragOn ? 'rgba(217, 119, 6, 0.32)' : 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 2;
+        ctx.fillStyle = dragOn ? '#d97706' : 'rgba(255, 255, 255, 0.96)';
+        rrPath(panelX, dragY, panelW, dragH, 10);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = dragOn ? 'rgba(255, 255, 255, 0.35)' : 'rgba(15, 23, 42, 0.12)';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+
+        ctx.fillStyle = dragOn ? '#ffffff' : '#0f172a';
+        ctx.font = '700 12px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(dragOn ? '🏁 DRAGRACE: PÅ' : '🏁 Dragrace', panelX + panelW * 0.5, dragY + dragH * 0.52);
+
+        teslaSeatState.dragBtnRect = {
+          u0: panelX / W,
+          u1: (panelX + panelW) / W,
+          y0: dragY / Hc,
+          y1: (dragY + dragH) / Hc
+        };
+
+        // D) Diskret statusrad under Dragrace-knappen (aktiv FSD-manöver eller Dragrace 0–100-tid)
         const extraTxt = anim
           ? ((curPhase && curPhase.statusText) || 'FSD • Aktiv körning')
           : (isManual && (teslaSeatState.dragRaceActive || teslaSeatState.dragLast0to100)
@@ -5474,7 +5531,7 @@
                 : '🏁 DRAGRACE REDO'))
             : '');
         if (extraTxt) {
-          const stY = fsdY + fsdH + 8;
+          const stY = dragY + dragH + 8;
           ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
           rrPath(panelX, stY, panelW, 27, 8);
           ctx.fill();
@@ -6732,10 +6789,10 @@
        Exakt enligt Situationsplan 1_2.pdf & Tillval marksten 3_178.pdf
        ========================================================================= */
     function buildPlotAndNeighborhood() {
-      // Stor rund omgivningsmark under kvarteret som löser upp sig mjukt i horisontdimman utan synlig kant
+      // Stor rund omgivningsmark under kvarteret i jämn marknivå så inga hus svävar
       bigGroundMesh = new THREE.Mesh(new THREE.CircleGeometry(320, 72), new THREE.MeshStandardMaterial({ color: 0x628550, roughness: 0.98 }));
       bigGroundMesh.rotation.x = -Math.PI / 2;
-      bigGroundMesh.position.set(14, -0.50, -5);
+      bigGroundMesh.position.set(14, -0.025, -5);
       bigGroundMesh.receiveShadow = true;
       bigGroundMesh.userData.clayRole = 'grass';
       scene.add(bigGroundMesh);
@@ -6851,39 +6908,39 @@
         new THREE.Vector3(28.80, 0, 20.85),
         new THREE.Vector3(15.20, 0, 20.40),
         new THREE.Vector3(-2.20, 0, 21.85),
-        new THREE.Vector3(-12.50, 0, 23.70),  // Gotö Allé svänger mjukt åt vänster (+Z)
-        new THREE.Vector3(-23.50, 0, 26.20),
-        new THREE.Vector3(-32.50, 0, 27.20),  // Inför övre vänstra kurvan
-        new THREE.Vector3(-37.80, 0, 23.80),  // Mjuk kurva in på övre Gotö Långgata
-        new THREE.Vector3(-40.20, 0, 15.00),
-        new THREE.Vector3(-43.60, 0, -6.00),  // Övre Gotö Långgata stiger svagt uppåt-höger (-X)
-        new THREE.Vector3(-46.80, 0, -32.00),
-        new THREE.Vector3(-48.40, 0, -60.00),
-        new THREE.Vector3(-47.40, 0, -84.00),
-        new THREE.Vector3(-41.50, 0, -98.00), // Mjuk övre-höger kurva
-        new THREE.Vector3(-22.00, 0, -106.00),// Bortre högra delen av slingan
+        new THREE.Vector3(-15.50, 0, 24.40),  // Gotö Allé svänger mjukt åt vänster (+Z)
+        new THREE.Vector3(-28.50, 0, 27.20),
+        new THREE.Vector3(-37.20, 0, 27.40),  // Mjuk ingång i övre vänstra kurvan
+        new THREE.Vector3(-42.20, 0, 23.60),  // Naturlig rundad kurva in på övre Gotö Långgata
+        new THREE.Vector3(-45.00, 0, 14.50),
+        new THREE.Vector3(-48.00, 0, -6.00),  // Övre Gotö Långgata (+4 m uppåt enligt blå markering)
+        new THREE.Vector3(-50.80, 0, -32.00),
+        new THREE.Vector3(-52.20, 0, -60.00),
+        new THREE.Vector3(-51.00, 0, -84.00),
+        new THREE.Vector3(-44.00, 0, -98.00), // Mjuk övre-höger kurva
+        new THREE.Vector3(-23.00, 0, -106.50),// Bortre högra delen av slingan
         new THREE.Vector3(6.00, 0, -107.00),
-        new THREE.Vector3(29.00, 0, -100.00), // Mjuk nedre-höger kurva
-        new THREE.Vector3(38.60, 0, -84.00),  // Nedre Gotö Långgata (röda linjen)
-        new THREE.Vector3(38.40, 0, -56.00),
-        new THREE.Vector3(36.20, 0, -28.00),
+        new THREE.Vector3(29.00, 0, -99.50),  // Mjuk nedre-höger kurva
+        new THREE.Vector3(38.40, 0, -83.50),  // Nedre Gotö Långgata (röda linjen)
+        new THREE.Vector3(38.20, 0, -56.00),
+        new THREE.Vector3(36.80, 0, -28.00),
         new THREE.Vector3(37.30, 0, -6.00),
         new THREE.Vector3(37.30, 0, 13.00)    // In i 4-vägskorsningen
       ], false, 'centripetal', 0.5);
 
-      // Gotö Allé nedåt (+X) efter korsningen – följer de blå streckade linjerna med mjuk sväng åt vänster (+Z)
+      // Gotö Allé nedåt (+X) efter korsningen – mjuk, naturlig sväng åt vänster (+Z) enligt blå riktlinjer
       const alleSouthCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(44.50, 0, 21.15),
-        new THREE.Vector3(54.00, 0, 22.90),
-        new THREE.Vector3(67.00, 0, 26.20),
-        new THREE.Vector3(80.00, 0, 29.80),
-        new THREE.Vector3(94.00, 0, 33.80)
+        new THREE.Vector3(43.40, 0, 21.85),
+        new THREE.Vector3(49.50, 0, 24.80),
+        new THREE.Vector3(59.00, 0, 30.80),
+        new THREE.Vector3(72.50, 0, 39.80),
+        new THREE.Vector3(89.00, 0, 51.20)
       ], false, 'centripetal', 0.5);
 
       // Spara samplade punkter för markhöjd, körning & Teslaskärmens live-karta
       ROAD_LOOP_SAMPLES.length = 0;
       ROAD_ALLE_SOUTH_SAMPLES.length = 0;
-      const loopSteps = 120;
+      const loopSteps = 260;
       const loopOuter = [];
       const loopInner = [];
       for (let i = 0; i <= loopSteps; i++) {
@@ -6900,7 +6957,7 @@
         loopInner.push([p.x - tz * hw, p.z + tx * hw]);
       }
 
-      const southSteps = 28;
+      const southSteps = 56;
       const southRight = []; // -Z sida (höger i bild)
       const southLeft = [];  // +Z sida (vänster i bild)
       for (let i = 0; i <= southSteps; i++) {
@@ -6925,7 +6982,7 @@
         roadShape.lineTo(loopOuter[i][0], -loopOuter[i][1]);
       }
       // Rundad korsning från nedre Gotö Långgata in på svängda Gotö Allé (+X)
-      roadShape.quadraticCurveTo(40.80, -17.90, southRight[0][0], -southRight[0][1]);
+      roadShape.quadraticCurveTo(40.80, -17.80, southRight[0][0], -southRight[0][1]);
       for (let i = 1; i < southRight.length; i++) {
         roadShape.lineTo(southRight[i][0], -southRight[i][1]);
       }
@@ -6933,7 +6990,7 @@
         roadShape.lineTo(southLeft[i][0], -southLeft[i][1]);
       }
       // Rundad korsning tillbaka ut på Gotö Långgata åt vänster (+Z förbi Hus 65)
-      roadShape.quadraticCurveTo(40.80, -24.10, 40.80, -29.00);
+      roadShape.quadraticCurveTo(40.80, -24.80, 40.80, -29.80);
       roadShape.lineTo(40.80, -92.00);
       roadShape.closePath();
 
@@ -6947,7 +7004,7 @@
       loopHole.closePath();
       roadShape.holes.push(loopHole);
 
-      const roadGeo = new THREE.ExtrudeGeometry(roadShape, { depth: 0.48, bevelEnabled: false, curveSegments: 24 });
+      const roadGeo = new THREE.ExtrudeGeometry(roadShape, { depth: 0.48, bevelEnabled: false, curveSegments: 36 });
       roadGeo.rotateX(-Math.PI / 2);
       const roadMesh = new THREE.Mesh(roadGeo, MATS.asphalt);
       roadMesh.position.y = -0.41;
@@ -7006,28 +7063,14 @@
         p177RoadS,
         [33.92, 9.60]
       ], 0.008, parkMat, 0.022));
-      [-1.16, 3.30, 7.76].forEach(lz => {
-        neighborsGroup.add(makeBox(2.45, 0.028, 0.08, lineMat, 32.55, 0.008, lz, false, false));
-      });
-      [
-        [p177RoadN, p177N],
-        [p177N, p177S],
-        [p177S, p177RoadS]
-      ].forEach(([[x1, z1], [x2, z2]]) => {
-        const len = Math.hypot(x2 - x1, z2 - z1);
-        const curb = makeBox(len, 0.065, 0.11, curbMat, (x1 + x2) / 2, 0.01, (z1 + z2) / 2, false, true);
-        curb.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
-        neighborsGroup.add(curb);
-      });
 
-      // Södra kvarteret (Tomt 176, 175, 174 & 65)
+      // Västra kvarteret (Tomt 176, 175, 174 & 65) söder om Gotö Allé
       const plotWestShape = new THREE.Shape();
-      plotWestShape.moveTo(-2.20, -24.95);
-      plotWestShape.lineTo(15.20, -23.45);
-      plotWestShape.quadraticCurveTo(21.20, -23.70, 28.80, -23.70);
-      plotWestShape.quadraticCurveTo(33.75, -23.70, 33.75, -28.60);
-      plotWestShape.lineTo(33.75, -71.00);
-      plotWestShape.lineTo(-2.20, -71.00);
+      plotWestShape.moveTo(-2.20, -25.00);
+      plotWestShape.lineTo(28.80, -23.90);
+      plotWestShape.quadraticCurveTo(33.75, -23.90, 33.75, -28.60);
+      plotWestShape.lineTo(33.75, -74.50);
+      plotWestShape.lineTo(-2.20, -74.50);
       plotWestShape.closePath();
       const plotWestGeo = new THREE.ExtrudeGeometry(plotWestShape, { depth: 0.505, bevelEnabled: false, curveSegments: 24 });
       plotWestGeo.rotateX(-Math.PI / 2);
@@ -7037,87 +7080,209 @@
       plotWestMesh.userData.clayRole = 'grass';
       neighborsGroup.add(plotWestMesh);
 
-      // Hus 176 (332 kvm, upp 2 m & 3,5 m åt vänster) + förråd 3,5 m åt vänster
-      buildNeighborHouse(neighborsGroup, -1.3, 0.005, 43.5, Math.PI, true);
-      buildShed(neighborsGroup, 1.2, 0.005, 46.5, Math.PI / 2);
-      // 2x 1P längs Gotö Allé med sneda asfaltstrianglar, vita linjer & kantsten
-      const p176SW = [2.40, 27.05];
-      const p176SE = [p176SW[0] + 10.00 * cosA, p176SW[1] - 10.00 * sinA];
-      const p176RoadW = [0.10, 24.75];
-      const p176RoadE = [14.70, 23.58];
+      // Hus 176 & 175 (roterade 90° moturs inkl. altandäck)
+      buildNeighborHouse(neighborsGroup, 11.45, 0.005, 32.25, -Math.PI / 2, false);
+      buildShed(neighborsGroup, 1.20, 0.005, 48.00, Math.PI / 2);
+
+      buildNeighborHouse(neighborsGroup, 26.65, 0.005, 29.55, -Math.PI / 2, false);
+      buildShed(neighborsGroup, 26.20, 0.005, 40.30, Math.PI / 2);
+
+      // Hus 174 (uteförråd roterat 180°) & 65 – flyttade 3 m åt vänster (+Z)
+      buildNeighborHouse(neighborsGroup, 15.30, 0.005, 45.20, Math.PI / 2, true);
+      buildShed(neighborsGroup, 9.40, 0.005, 51.60, -2.325 + Math.PI);
+
+      buildNeighborHouse(neighborsGroup, 15.30, 0.005, 60.30, Math.PI / 2, true);
+      buildShed(neighborsGroup, 13.00, 0.005, 61.20, 0);
+      // Parkeringsfickor för Hus 176, 175, 174 & 65
       neighborsGroup.add(makeFlatPolygon([
-        p176RoadW,
-        p176SW,
-        p176SE,
-        p176RoadE,
-        [14.70, 23.45],
-        [0.10, 24.62]
+        [0.10, 24.75], [2.40, 27.05], [12.35, 26.09], [14.70, 23.58]
       ], 0.008, parkMat, 0.022));
-      [0.04, 5.00, 9.96].forEach(uOff => {
-        const lx = p176SW[0] + uOff * cosA - 1.28 * sinA;
-        const lz = p176SW[1] - uOff * sinA - 1.28 * cosA;
-        const line = makeBox(0.08, 0.028, 2.55, lineMat, lx, 0.008, lz, false, false);
-        line.rotation.y = pAng;
-        neighborsGroup.add(line);
-      });
-      [
-        [p176RoadW, p176SW],
-        [p176SW, p176SE],
-        [p176SE, p176RoadE]
-      ].forEach(([[x1, z1], [x2, z2]]) => {
-        const len = Math.hypot(x2 - x1, z2 - z1);
-        const curb = makeBox(len, 0.065, 0.11, curbMat, (x1 + x2) / 2, 0.01, (z1 + z2) / 2, false, true);
-        curb.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
-        neighborsGroup.add(curb);
-      });
-
-      // Hus 175 (343 kvm, upp 1 m & 1,5 m åt vänster) + förråd 1 m åt höger
-      buildNeighborHouse(neighborsGroup, 13.9, 0.005, 40.8, Math.PI, true);
-      buildShed(neighborsGroup, 26.2, 0.005, 38.8, Math.PI / 2);
-      // 2x parallella 1P-rutor vinkelrätt in från Gotö Långgata (nedflyttade 2 m & linjerade under förråd 175)
-      neighborsGroup.add(makeBox(4.90, 0.022, 5.20, parkMat, 31.35, 0.008, 37.20, false, true));
-      [34.64, 37.20, 39.76].forEach(lz => {
-        neighborsGroup.add(makeBox(4.80, 0.028, 0.08, lineMat, 31.35, 0.008, lz, false, false));
-      });
-      neighborsGroup.add(makeBox(0.11, 0.065, 5.30, curbMat, 28.90, 0.01, 37.20, false, true));
-      neighborsGroup.add(makeBox(4.95, 0.065, 0.11, curbMat, 31.35, 0.01, 34.60, false, true));
-      neighborsGroup.add(makeBox(4.95, 0.065, 0.11, curbMat, 31.35, 0.01, 39.80, false, true));
-
-      // Hus 174 (410 kvm, upp 2 m) + uteförråd roterat 180° (enligt önskemål)
-      buildNeighborHouse(neighborsGroup, 15.3, 0.005, 42.2, Math.PI / 2, true);
-      buildShed(neighborsGroup, 9.4, 0.005, 48.6, -2.325 + Math.PI);
-
-      // Hus 65 (492 kvm, upp 2 m) + förråd närmare tomtgränsen mot 174
-      buildNeighborHouse(neighborsGroup, 15.3, 0.005, 57.3, Math.PI / 2, true);
-      buildShed(neighborsGroup, 13.0, 0.005, 58.2, 0);
-
-      // Sammanhängande 4x 1P-parkering längs Gotö Långgata för Hus 174 & Hus 65 (nedflyttade 2 m)
-      const p174N = [31.35, 46.20];
-      const p65S  = [31.35, 66.20];
-      const p174RoadN = [33.80, 44.20];
-      const p65RoadS  = [33.80, 68.20];
       neighborsGroup.add(makeFlatPolygon([
-        [33.92, 44.20],
-        p174RoadN,
-        p174N,
-        p65S,
-        p65RoadS,
-        [33.92, 68.20]
+        [28.90, 34.60], [33.85, 34.60], [33.85, 39.80], [28.90, 39.80]
       ], 0.008, parkMat, 0.022));
-      for (let i = 0; i <= 4; i++) {
-        const t = i / 4;
-        const lz = THREE.MathUtils.lerp(46.24, 66.16, t);
-        neighborsGroup.add(makeBox(2.45, 0.028, 0.08, lineMat, 32.58, 0.008, lz, false, false));
+      neighborsGroup.add(makeFlatPolygon([
+        [33.85, 44.20], [31.35, 46.20], [31.35, 66.20], [33.85, 68.20]
+      ], 0.008, parkMat, 0.022));
+
+      // --- STORA GRÄSFÄLTET (MÖRKGRÖN MARKERING), VINKLAD LEKPLATS & DE 14 GRÅ HUSBOXARNA ---
+      const innerFieldMat = new THREE.MeshStandardMaterial({ color: 0x6b9158, roughness: 0.96 });
+      innerFieldMat.userData.maxEnvIntensity = 0.08;
+      const innerFieldPts = [
+        [-2.50,  18.60],
+        [-18.50, 21.80],
+        [-22.50, 10.00],
+        [-25.20, -16.00],
+        [-26.50, -45.00],
+        [-24.50, -67.00],
+        [-14.00, -76.50],
+        [12.50,  -83.50],
+        [13.50,  -56.00],
+        [13.00,  -28.00],
+        [12.50,  -13.40],
+        [-2.50,  -13.40]
+      ];
+      neighborsGroup.add(makeFlatPolygon(innerFieldPts, -0.495, innerFieldMat, 0.508));
+
+      // Vinklad rektangulär lekplats (grön markering: förlängd åt höger till lila linjen, vinklad +11°, grus/sand enbart inuti)
+      const pgGroup = new THREE.Group();
+      const pgCx = -14.35, pgCz = -4.75, pgW = 8.4, pgD = 27.2;
+      pgGroup.position.set(pgCx, 0, pgCz);
+      pgGroup.rotation.y = THREE.MathUtils.degToRad(11);
+
+      const pgSandMat = new THREE.MeshStandardMaterial({ color: 0xd9ccb2, roughness: 0.96 });
+      const pgWoodMat = new THREE.MeshStandardMaterial({ color: 0x8b6745, roughness: 0.85 });
+      const pgWoodLight = new THREE.MeshStandardMaterial({ color: 0xa6835c, roughness: 0.82 });
+      const pgMetalMat = new THREE.MeshStandardMaterial({ color: 0x3b424c, roughness: 0.42, metalness: 0.52 });
+      const pgChainMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.30, metalness: 0.82 });
+      const pgSlideMat = new THREE.MeshStandardMaterial({ color: 0xc84b3a, roughness: 0.34, metalness: 0.14 });
+      const pgSeatMat = new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.72 });
+
+      // Grus-/sandyta inuti lekplatsen (ligger rent ovanpå gräsmattan) + låg träsarg runtom
+      pgGroup.add(makeBox(pgW, 0.032, pgD, pgSandMat, 0, 0.018, 0, false, true));
+      pgGroup.add(makeBox(pgW + 0.24, 0.16, 0.16, pgWoodMat, 0, 0.02, -pgD / 2, false, true));
+      pgGroup.add(makeBox(pgW + 0.24, 0.16, 0.16, pgWoodMat, 0, 0.02,  pgD / 2, false, true));
+      pgGroup.add(makeBox(0.16, 0.16, pgD, pgWoodMat, -pgW / 2, 0.02, 0, false, true));
+      pgGroup.add(makeBox(0.16, 0.16, pgD, pgWoodMat,  pgW / 2, 0.02, 0, false, true));
+
+      // Hjälpare för exakta rör/stänger mellan två punkter (garanterar att ben möter bommen utan glapp!)
+      const addStrut = (p1, p2, rad, mat) => {
+        const dir = new THREE.Vector3().subVectors(p2, p1);
+        const len = dir.length();
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, len, 10), mat);
+        mesh.position.copy(p1).addScaledVector(dir, 0.5);
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        mesh.castShadow = true;
+        pgGroup.add(mesh);
+      };
+
+      // 1) Gungställning med fast kopplad A-ram, rund tvärbom, kopplingshylsor, kedjor & 2 gungor
+      const swX = -0.8, swZ = 8.0, beamY = 2.58, beamHalfZ = 2.10;
+      addStrut(new THREE.Vector3(swX, beamY, swZ - beamHalfZ - 0.12), new THREE.Vector3(swX, beamY, swZ + beamHalfZ + 0.12), 0.052, pgMetalMat);
+      [-beamHalfZ, beamHalfZ].forEach(dz => {
+        const apex = new THREE.Vector3(swX, beamY, swZ + dz);
+        addStrut(new THREE.Vector3(swX - 0.92, 0.04, swZ + dz), apex, 0.042, pgMetalMat);
+        addStrut(new THREE.Vector3(swX + 0.92, 0.04, swZ + dz), apex, 0.042, pgMetalMat);
+        // Horisontellt sidostag på halva höjden + rund kopplingshylsa i toppen
+        addStrut(new THREE.Vector3(swX - 0.52, 1.15, swZ + dz), new THREE.Vector3(swX + 0.52, 1.15, swZ + dz), 0.024, pgMetalMat);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), pgSlideMat);
+        cap.position.copy(apex);
+        pgGroup.add(cap);
+      });
+      // Två gungor med hängbeslag, stålkedjor & skålad sits (en vanlig + en bredare kompisgunga)
+      [-0.82, 0.82].forEach((sz, idx) => {
+        const seatW = idx === 0 ? 0.46 : 0.72;
+        const seatD = idx === 0 ? 0.22 : 0.58;
+        const seatY = 0.58;
+        const halfChain = seatW * 0.44;
+        [-halfChain, halfChain].forEach(cz => {
+          const hook = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.012, 6, 12), pgChainMat);
+          hook.position.set(swX, beamY, swZ + sz + cz);
+          pgGroup.add(hook);
+          addStrut(
+            new THREE.Vector3(swX, beamY - 0.04, swZ + sz + cz),
+            new THREE.Vector3(swX, seatY + 0.03, swZ + sz + cz),
+            0.009, pgChainMat
+          );
+        });
+        if (idx === 0) {
+          pgGroup.add(makeRoundedBox(seatD, 0.038, seatW, pgSeatMat, swX, seatY, swZ + sz, 0.012));
+        } else {
+          // Rund kompisgunga (fågelbo)
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.045, 10, 22), pgSlideMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(swX, seatY + 0.03, swZ + sz);
+          ring.castShadow = true;
+          pgGroup.add(ring);
+          const net = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.016, 18), pgSeatMat);
+          net.position.set(swX, seatY + 0.02, swZ + sz);
+          pgGroup.add(net);
+        }
+      });
+
+      // 2) Detaljerat klättertorn med sadeltak, skyddsräcke, klätterstege & riktig U-formad röd rutschkana (flyttad längre åt höger)
+      const twX = 0.3, twZ = -7.2, platY = 1.38, twS = 1.75;
+      [[-twS / 2, -twS / 2], [twS / 2, -twS / 2], [-twS / 2, twS / 2], [twS / 2, twS / 2]].forEach(([dx, dz]) => {
+        pgGroup.add(makeBox(0.11, 2.75, 0.11, pgWoodMat, twX + dx, 0.04, twZ + dz));
+      });
+      // Träplattform + skyddsräcke på 3 sidor (öppet mot rutschkanan -Z)
+      pgGroup.add(makeBox(twS + 0.12, 0.10, twS + 0.12, pgWoodLight, twX, platY, twZ));
+      // Höger & vänster räcke (med spjälor)
+      [-twS / 2, twS / 2].forEach(dx => {
+        pgGroup.add(makeBox(0.06, 0.07, twS, pgWoodMat, twX + dx, platY + 0.72, twZ));
+        for (let r = -2; r <= 2; r++) {
+          pgGroup.add(makeBox(0.045, 0.68, 0.045, pgWoodLight, twX + dx, platY + 0.08, twZ + r * 0.34, false, false));
+        }
+      });
+      // Bakre räcke (+Z) med öppning för stege
+      pgGroup.add(makeBox(0.55, 0.07, 0.06, pgWoodMat, twX + 0.56, platY + 0.72, twZ + twS / 2));
+      pgGroup.add(makeBox(0.55, 0.68, 0.045, pgWoodLight, twX + 0.56, platY + 0.08, twZ + twS / 2, false, false));
+      // Klätterstege (+Z vänster sida)
+      const ladX = twX - 0.38;
+      addStrut(new THREE.Vector3(ladX - 0.24, 0.04, twZ + twS / 2 + 0.58), new THREE.Vector3(ladX - 0.24, platY + 0.12, twZ + twS / 2), 0.028, pgWoodMat);
+      addStrut(new THREE.Vector3(ladX + 0.24, 0.04, twZ + twS / 2 + 0.58), new THREE.Vector3(ladX + 0.24, platY + 0.12, twZ + twS / 2), 0.028, pgWoodMat);
+      for (let s = 1; s <= 5; s++) {
+        const f = s / 6;
+        const ry = 0.04 + f * (platY + 0.08);
+        const rz = twZ + twS / 2 + 0.58 * (1 - f);
+        addStrut(new THREE.Vector3(ladX - 0.24, ry, rz), new THREE.Vector3(ladX + 0.24, ry, rz), 0.022, pgWoodLight);
       }
-      [
-        [p174RoadN, p174N],
-        [p174N, p65S],
-        [p65S, p65RoadS]
-      ].forEach(([[x1, z1], [x2, z2]]) => {
-        const len = Math.hypot(x2 - x1, z2 - z1);
-        const curb = makeBox(len, 0.065, 0.11, curbMat, (x1 + x2) / 2, 0.01, (z1 + z2) / 2, false, true);
-        curb.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
-        neighborsGroup.add(curb);
+      // Sadeltak på klättertornet + tät nockbräda
+      [-1, 1].forEach(side => {
+        const roofPanel = makeBox(1.28, 0.08, twS + 0.42, pgSlideMat, twX + side * 0.54, 2.94, twZ);
+        roofPanel.rotation.z = side * -0.44;
+        pgGroup.add(roofPanel);
+      });
+      pgGroup.add(makeBox(0.14, 0.09, twS + 0.44, pgSlideMat, twX, 3.22, twZ));
+      // Riktig U-formad röd rutschkana som lutar nedåt mot sanden med höga sidokanter & stödben (-Z)
+      const slW = 0.58, slLen = 2.45;
+      const slideGrp = new THREE.Group();
+      slideGrp.position.set(twX, platY + 0.04, twZ - twS / 2 - 0.02);
+      const chute = new THREE.Group();
+      chute.rotation.x = -0.52;
+      chute.add(makeBox(slW, 0.05, slLen, pgSlideMat, 0, -0.02, -slLen / 2));
+      chute.add(makeBox(0.06, 0.19, slLen, pgSlideMat, -slW / 2 + 0.03, 0.02, -slLen / 2));
+      chute.add(makeBox(0.06, 0.19, slLen, pgSlideMat,  slW / 2 - 0.03, 0.02, -slLen / 2));
+      slideGrp.add(chute);
+      // Plan utglidningsdel längst ned + 2 stödben ned i sanden
+      const endZ = -Math.cos(0.52) * slLen;
+      const endY = -Math.sin(0.52) * slLen;
+      slideGrp.add(makeBox(slW, 0.05, 0.52, pgSlideMat, 0, endY - 0.01, endZ - 0.22));
+      slideGrp.add(makeBox(0.06, 0.16, 0.52, pgSlideMat, -slW / 2 + 0.03, endY + 0.02, endZ - 0.22));
+      slideGrp.add(makeBox(0.06, 0.16, 0.52, pgSlideMat,  slW / 2 - 0.03, endY + 0.02, endZ - 0.22));
+      slideGrp.add(makeBox(0.06, 0.24, 0.06, pgMetalMat, -slW / 2 + 0.06, endY - 0.22, endZ - 0.16));
+      slideGrp.add(makeBox(0.06, 0.24, 0.06, pgMetalMat,  slW / 2 - 0.06, endY - 0.22, endZ - 0.16));
+      pgGroup.add(slideGrp);
+      // Ingångsbåge i metall över rutschkanan
+      addStrut(new THREE.Vector3(twX - 0.34, platY + 0.08, twZ - twS / 2), new THREE.Vector3(twX - 0.34, platY + 0.72, twZ - twS / 2), 0.022, pgMetalMat);
+      addStrut(new THREE.Vector3(twX + 0.34, platY + 0.08, twZ - twS / 2), new THREE.Vector3(twX + 0.34, platY + 0.72, twZ - twS / 2), 0.022, pgMetalMat);
+      addStrut(new THREE.Vector3(twX - 0.34, platY + 0.72, twZ - twS / 2), new THREE.Vector3(twX + 0.34, platY + 0.72, twZ - twS / 2), 0.022, pgMetalMat);
+
+      // 3) Gungbräda i mitten mellan gungor och lektorn + två parkbänkar
+      const seeX = -1.6, seeZ = 1.2;
+      pgGroup.add(makeBox(0.18, 0.42, 0.24, pgMetalMat, seeX, 0.04, seeZ));
+      const plank = makeBox(0.24, 0.07, 2.60, pgWoodLight, seeX, 0.46, seeZ);
+      plank.rotation.x = 0.14;
+      pgGroup.add(plank);
+      [-7.2, 7.2].forEach(bz => {
+        pgGroup.add(makeBox(0.52, 0.07, 1.75, pgWoodLight, 2.9, 0.46, bz));
+        pgGroup.add(makeBox(0.07, 0.42, 1.75, pgWoodLight, 3.14, 0.52, bz));
+        pgGroup.add(makeBox(0.46, 0.44, 0.08, pgMetalMat, 2.9, 0.04, bz - 0.68));
+        pgGroup.add(makeBox(0.46, 0.44, 0.08, pgMetalMat, 2.9, 0.04, bz + 0.68));
+      });
+      neighborsGroup.add(pgGroup);
+      // De 14 husen innanför Gotö Långgata ritade som stilrena grå boxar med betongsockel i marknivå
+      const boxHouseMat = new THREE.MeshStandardMaterial({ color: 0xbec3c9, roughness: 0.90, metalness: 0.02 });
+      boxHouseMat.userData.maxEnvIntensity = 0.08;
+      const boxRoofMat = new THREE.MeshStandardMaterial({ color: 0x8f959d, roughness: 0.86, metalness: 0.04 });
+      boxRoofMat.userData.maxEnvIntensity = 0.08;
+      INNER_LOOP_HOUSES.forEach(h => {
+        const hg = new THREE.Group();
+        hg.position.set(h.cx, 0.0, h.cz);
+        hg.rotation.y = THREE.MathUtils.degToRad(h.rotDeg || 0);
+        hg.add(makeBox(h.w + 0.14, 0.24, h.d + 0.14, MATS.foundation, 0, -0.18, 0, false, true));
+        hg.add(makeBox(h.w, h.h, h.d, boxHouseMat, 0, 0.04, 0, true, true));
+        hg.add(makeBox(h.w + 0.14, 0.26, h.d + 0.14, boxRoofMat, 0, h.h + 0.04, 0, false, true));
+        neighborsGroup.add(hg);
       });
 
       scene.add(neighborsGroup);
@@ -10066,23 +10231,40 @@
         if (selectionBox) selectionBox.visible = false;
         return;
       }
-      const r = Math.max(item.w, item.d) / 200 + 0.18;
-      selectionRing.scale.set(r, 1, r);
-      const ringY = CAR_TYPES.includes(item.type)
-        ? getGroundHeightAt(item.x, item.z) + 0.03
-        : (item.outdoor ? 0.04 : (item.shed ? 0.16 : H.FLOOR_Y + 0.025));
-      selectionRing.position.set(item.x, ringY, item.z);
+      const mesh = furnitureMeshes.get(item.id);
+      const rad = Math.max(0.45, Math.hypot((item.w || 80) / 200, (item.d || 80) / 200) * 0.92);
+      const baseY = CAR_TYPES.includes(item.type)
+        ? getGroundHeightAt(item.x, item.z)
+        : (item.outdoor ? 0.02 : (item.shed ? 0.145 : H.FLOOR_Y + (item.y || 0)));
+      selectionRing.position.set(item.x, baseY + 0.025, item.z);
+      selectionRing.scale.set(rad, 1, rad);
       selectionRing.visible = true;
-      if (selectionBox) {
-        const mesh = furnitureMeshes.get(item.id);
-        if (mesh) {
-          selectionBox.setFromObject(mesh);
-          selectionBox.visible = true;
-        } else {
-          selectionBox.visible = false;
-        }
+      if (selectionBox && mesh) {
+        selectionBox.setFromObject(mesh);
+        selectionBox.visible = true;
       }
     }
+
+    // De 14 grå husboxarna innanför Gotö Långgata (enligt Google Maps-överlappningsbilden)
+    const INNER_LOOP_HOUSES = [
+      // Övre raden (5 hus längs övre Gotö Långgata, upplyfta +4 m för att följa den nya väglinjen)
+      { cx: -32.0, cz:  10.0, w: 9.2, d: 8.6, h: 5.4, rotDeg:  8 },
+      { cx: -34.5, cz:  -8.0, w: 9.2, d: 8.6, h: 5.4, rotDeg:  8 },
+      { cx: -36.8, cz: -26.0, w: 9.2, d: 8.6, h: 5.4, rotDeg:  6 },
+      { cx: -38.5, cz: -44.0, w: 9.2, d: 8.6, h: 5.4, rotDeg:  4 },
+      { cx: -39.2, cz: -62.0, w: 9.2, d: 8.6, h: 5.4, rotDeg:  0 },
+      // Högra bågen (3 hus längs den rundade högra delen av slingan)
+      { cx: -29.5, cz: -81.0, w: 9.2, d: 8.6, h: 5.4, rotDeg: -28 },
+      { cx: -13.5, cz: -90.0, w: 9.2, d: 8.6, h: 5.4, rotDeg: -65 },
+      { cx:   4.5, cz: -92.5, w: 9.2, d: 8.6, h: 5.4, rotDeg: -85 },
+      // Nedre raden (6 hus längs nedre Gotö Långgata tillbaka mot Tomt 177)
+      { cx:  23.0, cz: -88.0, w: 9.2, d: 8.6, h: 5.4, rotDeg: -16 },
+      { cx:  25.0, cz: -72.0, w: 9.2, d: 8.6, h: 5.4, rotDeg:   0 },
+      { cx:  24.8, cz: -57.0, w: 9.2, d: 8.6, h: 5.4, rotDeg:   2 },
+      { cx:  24.5, cz: -42.0, w: 9.2, d: 8.6, h: 5.4, rotDeg:   3 },
+      { cx:  24.2, cz: -27.5, w: 9.2, d: 8.6, h: 5.4, rotDeg:   4 },
+      { cx:  24.0, cz: -16.5, w: 9.2, d: 8.6, h: 5.4, rotDeg:   0 }
+    ];
 
     // Fasta hinder på Tomt 178 & kvarteret (staket, häckar, hus, förråd, altan & exakta L-formade grannhus)
     const AUTOPARK_STATIC_OBSTACLES = [
@@ -10098,31 +10280,45 @@
       { minX: 16.80, maxX: 29.80, minZ: -9.45,  maxZ: -4.95 }, // Hus 177 långa flygeln
       { minX: 24.30, maxX: 29.40, minZ: -4.95,  maxZ: 3.05  }, // Hus 177 korta flygeln
       { minX: 16.08, maxX: 18.36, minZ: 3.16,   maxZ: 6.34  }, // Förråd 177
-      // Hus 176 (exakt L-form) + Förråd 176
-      { minX: -1.30, maxX: 3.20,  minZ: 30.50,  maxZ: 43.50 }, // Hus 176 långa flygeln
-      { minX: 3.20,  maxX: 11.20, minZ: 30.90,  maxZ: 36.00 }, // Hus 176 korta flygeln
-      { minX: 0.06,  maxX: 2.34,  minZ: 44.91,  maxZ: 48.09 }, // Förråd 176
-      // Hus 175 (exakt L-form) + Förråd 175
-      { minX: 13.90, maxX: 18.40, minZ: 27.80,  maxZ: 40.80 }, // Hus 175 långa flygeln
-      { minX: 18.40, maxX: 26.40, minZ: 28.20,  maxZ: 33.30 }, // Hus 175 korta flygeln
-      { minX: 25.06, maxX: 27.34, minZ: 37.21,  maxZ: 40.39 }, // Förråd 175
-      // Hus 174 (exakt L-form) + roterat Förråd 174
-      { minX: 15.30, maxX: 28.30, minZ: 42.20,  maxZ: 46.70 }, // Hus 174 långa flygeln
-      { minX: 22.80, maxX: 27.90, minZ: 46.70,  maxZ: 54.70 }, // Hus 174 korta flygeln
-      { cx: 9.40,    cz: 48.60,   rotRad: -2.325 + Math.PI, hx: 1.58, hz: 1.13 }, // Förråd 174 (roterat 180°)
-      // Hus 65 (exakt L-form) + Förråd 65
-      { minX: 15.30, maxX: 28.30, minZ: 57.30,  maxZ: 61.80 }, // Hus 65 långa flygeln
-      { minX: 22.80, maxX: 27.90, minZ: 61.80,  maxZ: 69.80 }, // Hus 65 korta flygeln
-      { minX: 11.41, maxX: 14.59, minZ: 57.06,  maxZ: 59.34 }  // Förråd 65
+      // Hus 176 (exakt L-form, roterat 90° moturs) + Förråd 176
+      { minX: -1.55, maxX: 11.45, minZ: 32.25,  maxZ: 36.75 }, // Hus 176 långa flygeln
+      { minX: -1.15, maxX: 3.95,  minZ: 36.75,  maxZ: 44.75 }, // Hus 176 korta flygeln
+      { minX: 0.06,  maxX: 2.34,  minZ: 46.41,  maxZ: 49.59 }, // Förråd 176
+      // Hus 175 (exakt L-form, roterat 90° moturs) + Förråd 175
+      { minX: 13.65, maxX: 26.65, minZ: 29.55,  maxZ: 34.05 }, // Hus 175 långa flygeln
+      { minX: 14.05, maxX: 19.15, minZ: 34.05,  maxZ: 42.05 }, // Hus 175 korta flygeln
+      { minX: 25.06, maxX: 27.34, minZ: 38.71,  maxZ: 41.89 }, // Förråd 175
+      // Hus 174 + Förråd 174 (roterat 180°)
+      { minX: 15.30, maxX: 28.30, minZ: 45.20,  maxZ: 49.70 }, // Hus 174 långa flygeln
+      { minX: 22.80, maxX: 27.90, minZ: 49.70,  maxZ: 57.70 }, // Hus 174 korta flygeln
+      { cx: 9.40,    cz: 51.60,   hx: 1.60,     hz: 1.15, rotRad: -2.325 + Math.PI }, // Förråd 174
+      // Hus 65 + Förråd 65
+      { minX: 15.30, maxX: 28.30, minZ: 60.30,  maxZ: 64.80 }, // Hus 65 långa flygeln
+      { minX: 22.80, maxX: 27.90, minZ: 64.80,  maxZ: 72.80 }, // Hus 65 korta flygeln
+      { minX: 11.42, maxX: 14.58, minZ: 60.06,  maxZ: 62.34 }, // Förråd 65
+      // Vinklad lekplats (grön markering)
+      { cx: -14.35,  cz: -4.75,   hx: 4.30,     hz: 13.70, rotRad: THREE.MathUtils.degToRad(11) },
+      // De 14 grå husboxarna innanför Gotö Långgata
+      ...INNER_LOOP_HOUSES.map(h => ({
+        cx: h.cx,
+        cz: h.cz,
+        hx: h.w / 2,
+        hz: h.d / 2,
+        rotRad: THREE.MathUtils.degToRad(h.rotDeg || 0)
+      }))
     ];
 
     function makeCarObb(x, z, rotDeg, wCm, dCm, pad = 0) {
-      const r = THREE.MathUtils.degToRad(rotDeg || 0);
-      const cosR = Math.cos(r), sinR = Math.sin(r);
+      const rad = THREE.MathUtils.degToRad(rotDeg || 0);
+      const cosR = Math.cos(rad);
+      const sinR = Math.sin(rad);
       return {
-        x, z,
-        axX: cosR, axZ: -sinR, // Lokal +X (längdriktning)
-        azX: sinR, azZ:  cosR, // Lokal +Z (breddriktning)
+        x,
+        z,
+        axX: cosR,
+        axZ: -sinR,
+        azX: sinR,
+        azZ: cosR,
         hx: (wCm || 475) / 200 + pad,
         hz: (dCm || 190) / 200 + pad
       };
@@ -10720,71 +10916,109 @@
       return phases;
     }
 
-    // Kontinuerlig 8-loop runt hela kvarteret i högertrafik (södra slingan medurs + norra slingan moturs via Gotö Allé)
+    // Kontinuerlig FSD-rutt i högertrafik runt den nya röda slingan (Gotö Allé -> övre/högra/nedre Gotö Långgata -> tillbaka)
+    function buildRedLoopRingPoints() {
+      const ring = [];
+      if (ROAD_LOOP_SAMPLES.length >= 20) {
+        const n = ROAD_LOOP_SAMPLES.length;
+        const step = Math.max(1, Math.floor(n / 44));
+        const laneOff = 1.55; // Höger körfält inåt längs slingan
+        for (let i = 0; i < n; i += step) {
+          const prev = ROAD_LOOP_SAMPLES[Math.max(0, i - 1)];
+          const curr = ROAD_LOOP_SAMPLES[i];
+          const next = ROAD_LOOP_SAMPLES[Math.min(n - 1, i + 1)];
+          const dx = next.x - prev.x;
+          const dz = next.z - prev.z;
+          const len = Math.hypot(dx, dz) || 1;
+          const tx = dx / len, tz = dz / len;
+          // Höger sida av färdriktningen (tx, tz) i Y-upp XZ-plan = (-tz, tx)
+          ring.push(new THREE.Vector3(curr.x - tz * laneOff, 0, curr.z + tx * laneOff));
+        }
+        // Mjuk korsningsbåge från nedre Gotö Långgata tillbaka in på Gotö Allé
+        ring.push(new THREE.Vector3(35.6, 0, 17.6));
+        ring.push(new THREE.Vector3(33.2, 0, 19.2));
+      } else {
+        ring.push(
+          new THREE.Vector3(28.8, 0, 19.3),
+          new THREE.Vector3(-2.2, 0, 20.3),
+          new THREE.Vector3(-43.0, 0, 21.0),
+          new THREE.Vector3(-49.0, 0, -50.0),
+          new THREE.Vector3(-20.0, 0, -104.0),
+          new THREE.Vector3(35.8, 0, -82.0),
+          new THREE.Vector3(35.8, 0, 14.0),
+          new THREE.Vector3(33.2, 0, 19.2)
+        );
+      }
+      return ring;
+    }
+
     function buildFsdLoopPhases(car, startX, startZ, speedMs, isContinuation = false) {
       const phases = [];
+      const ring = buildRedLoopRingPoints();
+      if (ring.length < 4) return phases;
 
-      // Södra slingan (medurs): Gotö Allé österut -> Gotö Långgata söderut -> Södra gatan västerut -> Västra gatan norrut -> Gotö Allé österut
-      const southEntryX = 24.0, southEntryZ = 22.15;
-      if (!isContinuation) {
-        const entryPts = buildSmartDepartureWaypoints(car, southEntryX, southEntryZ);
-        const pEntry = buildDrivePhase(entryPts, speedMs, 'D', 'FSD • Kör ut på Gotö Allé', false);
-        if (pEntry) phases.push(pEntry);
+      const rad = THREE.MathUtils.degToRad(car.rot || 0);
+      const fwdX = Math.cos(rad);
+      const fwdZ = -Math.sin(rad);
+
+      let bestIdx = 0;
+      let bestScore = Infinity;
+      for (let i = 0; i < ring.length; i++) {
+        const p = ring[i];
+        const pNext = ring[(i + 1) % ring.length];
+        const dist = Math.hypot(p.x - startX, p.z - startZ);
+        const segLen = Math.hypot(pNext.x - p.x, pNext.z - p.z) || 1;
+        const align = ((pNext.x - p.x) / segLen) * fwdX + ((pNext.z - p.z) / segLen) * fwdZ;
+        const score = dist + (isContinuation ? 0 : (1 - align) * 6.0);
+        if (score < bestScore) {
+          bestScore = score;
+          bestIdx = i;
+        }
       }
 
-      const southLoopPts = [
-        new THREE.Vector3(isContinuation ? startX : southEntryX, 0, isContinuation ? startZ : southEntryZ),
-        new THREE.Vector3(32.5, 0, 22.35),
-        new THREE.Vector3(35.3, 0, 25.0),
-        new THREE.Vector3(35.6, 0, 42.0),
-        new THREE.Vector3(35.6, 0, 68.5),
-        new THREE.Vector3(33.2, 0, 72.3),
-        new THREE.Vector3(28.0, 0, 72.8),
-        new THREE.Vector3(1.5, 0, 72.8),
-        new THREE.Vector3(-3.3, 0, 71.8),
-        new THREE.Vector3(-4.0, 0, 67.0),
-        new THREE.Vector3(-4.0, 0, 30.0),
-        new THREE.Vector3(-3.4, 0, 24.4),
-        new THREE.Vector3(1.2, 0, 23.0),
-        new THREE.Vector3(15.2, 0, 21.85),
-        new THREE.Vector3(24.0, 0, 22.15)
-      ];
-      const pSouth = buildDrivePhase(southLoopPts, speedMs, 'D', 'FSD • 8-loop (Södra slingan)', false);
-      if (pSouth) phases.push(pSouth);
+      const joinIdx = (bestIdx + (isContinuation ? 0 : 2)) % ring.length;
+      const joinPt = ring[joinIdx];
 
-      // Norra slingan (moturs): Gotö Allé österut -> Gotö Långgata norrut -> Norra gatan västerut -> Västra gatan söderut -> Gotö Allé österut
-      const northLoopPts = [
-        new THREE.Vector3(24.0, 0, 22.15),
-        new THREE.Vector3(34.5, 0, 22.25),
-        new THREE.Vector3(38.6, 0, 19.2),
-        new THREE.Vector3(39.0, 0, 13.5),
-        new THREE.Vector3(39.0, 0, -11.5),
-        new THREE.Vector3(37.6, 0, -17.2),
-        new THREE.Vector3(32.0, 0, -18.2),
-        new THREE.Vector3(-1.5, 0, -18.2),
-        new THREE.Vector3(-6.4, 0, -17.0),
-        new THREE.Vector3(-7.4, 0, -11.5),
-        new THREE.Vector3(-7.4, 0, 18.2),
-        new THREE.Vector3(-5.8, 0, 23.0),
-        new THREE.Vector3(-0.5, 0, 23.15),
-        new THREE.Vector3(15.2, 0, 21.85),
-        new THREE.Vector3(24.0, 0, 22.15)
-      ];
-      const pNorth = buildDrivePhase(northLoopPts, speedMs, 'D', 'FSD • 8-loop (Norra slingan)', false);
-      if (pNorth) phases.push(pNorth);
+      if (!isContinuation) {
+        const distToJoin = Math.hypot(joinPt.x - startX, joinPt.z - startZ);
+        if (distToJoin > 2.2) {
+          const entryPts = [];
+          entryPts.push(new THREE.Vector3(startX, 0, startZ));
+          const launch1 = new THREE.Vector3(startX + fwdX * 2.6, 0, startZ + fwdZ * 2.6);
+          if (!isCarPoseBlocked(car, launch1.x, launch1.z, car.rot || 0, 0.04)) {
+            entryPts.push(launch1);
+          }
+          const viaPts = findAutoparkPathRelentless(
+            car,
+            entryPts[entryPts.length - 1].x,
+            entryPts[entryPts.length - 1].z,
+            joinPt.x,
+            joinPt.z
+          );
+          for (let k = 1; k < viaPts.length; k++) entryPts.push(viaPts[k]);
+          const pEntry = buildDrivePhase(entryPts, speedMs, 'D', 'FSD • Ansluter till slingan', false);
+          if (pEntry) phases.push(pEntry);
+        }
+      }
 
+      const ordered = [];
+      for (let i = 0; i <= ring.length; i++) {
+        ordered.push(ring[(joinIdx + i) % ring.length].clone());
+      }
+      const pLoop = buildDrivePhase(ordered, speedMs, 'D', 'FSD • Gotö Långgata-slingan', false);
+      if (pLoop) phases.push(pLoop);
       return phases;
     }
 
     function getFsdModeSpeedConfig() {
       const mode = teslaSeatState.driveMode || 'normal';
       if (mode === 'insane') {
-        return { baseMs: 11.7, accel: 6.8, decel: 7.5, minCornerMs: 3.8 }; // ~42 km/h
+        return { baseMs: 13.89, accel: 6.8, decel: 7.8, minCornerMs: 4.4 }; // 50 km/h
       }
       if (mode === 'chill') {
-        return { baseMs: 4.4, accel: 2.6, decel: 3.4, minCornerMs: 2.2 };  // ~16 km/h
+        return { baseMs: 5.56, accel: 2.6, decel: 3.5, minCornerMs: 2.6 };  // ~20 km/h
       }
-      return { baseMs: 7.2, accel: 4.5, decel: 5.2, minCornerMs: 3.0 };   // ~26 km/h (Normal)
+      return { baseMs: 9.44, accel: 4.5, decel: 5.5, minCornerMs: 3.4 };   // ~34 km/h (Normal)
     }
 
     function startCarAutopark(carId, opts = {}) {
@@ -10834,7 +11068,7 @@
       }
       const modeName = (teslaSeatState.driveMode || 'normal').toUpperCase();
       const msg = mode === 'fsd'
-        ? `FSD aktiv (${modeName} • 8-loop)`
+        ? `FSD aktiv (${modeName} • Gotö-slingan)`
         : (mode === 'home' ? `FSD kör hem (${modeName}) till ${spot.label}` : `Autoparkerar i max 10 km/h (${spot.label})`);
       showToast(msg, 2200);
     }
@@ -10894,18 +11128,18 @@
 
           // Förutseende kurvhastighetsanpassning så bilen bromsar mjukt inför hörn & korsningar
           const uCur = THREE.MathUtils.clamp(ph.traveled / ph.totalLen, 0, 1);
-          const uLook = THREE.MathUtils.clamp((ph.traveled + Math.max(3.0, anim.currentSpeedMs * 0.75)) / ph.totalLen, 0, 1);
+          const uLook = THREE.MathUtils.clamp((ph.traveled + Math.max(4.5, anim.currentSpeedMs * 0.95)) / ph.totalLen, 0, 1);
           if (uLook > uCur + 0.002 && !ph.reverse) {
             const tanNow = ph.curve.getTangentAt(uCur);
             const tanAhead = ph.curve.getTangentAt(uLook);
             const turnAngle = Math.acos(THREE.MathUtils.clamp(tanNow.dot(tanAhead), -1, 1));
-            if (turnAngle > 0.14) {
-              const slowFactor = THREE.MathUtils.clamp(1.0 - (turnAngle - 0.14) * 0.85, 0.34, 1.0);
+            if (turnAngle > 0.12) {
+              const slowFactor = THREE.MathUtils.clamp(1.0 - (turnAngle - 0.12) * 0.85, 0.34, 1.0);
               targetSpd = Math.max(anim.mode === 'autopark' ? 1.2 : cfg.minCornerMs, targetSpd * slowFactor);
             }
           }
 
-          // Mjuk inbromsning endast inför paus/stopp (ej mellan 8-loopens södra och norra slinga)
+          // Mjuk inbromsning endast inför paus/stopp (ej mellan kontinuerliga FSD-varv)
           const nextPh = anim.phases[anim.phaseIdx + 1];
           const willStopAfter = anim.mode !== 'fsd' || (nextPh && nextPh.type === 'pause');
           if (willStopAfter && remaining < 2.6) {
@@ -10928,12 +11162,16 @@
           let desiredRot = THREE.MathUtils.radToDeg(Math.atan2(-tan.z, tan.x));
           if (ph.reverse) desiredRot = normalizeAngleDeg(desiredRot + 180);
           const diff = shortestAngleDiffDeg(car.rot || 0, desiredRot);
-          const steerRate = anim.mode === 'fsd' ? Math.max(6.5, anim.currentSpeedMs * 1.15) : 7.0;
-          const nextRot = normalizeAngleDeg((car.rot || 0) + diff * Math.min(1, dt * steerRate));
+          // Realistisk max svänghastighet (deg/s) så bilen aldrig snurrar 180° på en sekund
+          const maxTurnDegPerSec = anim.mode === 'fsd'
+            ? Math.min(82, 26 + anim.currentSpeedMs * 6.8)
+            : 95;
+          const maxStepDeg = maxTurnDegPerSec * dt;
+          const steerDelta = THREE.MathUtils.clamp(diff * Math.min(1, dt * 5.2), -maxStepDeg, maxStepDeg);
+          const nextRot = normalizeAngleDeg((car.rot || 0) + steerDelta);
 
-          // Kollisionskontroll mot hus & övriga bilar under körning
-          const blocked = !ph.reverse && anim.phaseIdx < anim.phases.length - 1 && isCarPoseBlocked(car, pt.x, pt.z, nextRot, 0.04);
-          if (blocked && anim.rerouteCount < 6) {
+          // Om ett hinder dyker upp framför under körning -> planera om runt hindret
+          if (anim.mode !== 'fsd' && !ph.reverse && anim.rerouteCount < 3 && isCarPoseBlocked(car, pt.x, pt.z, nextRot, 0.04)) {
             anim.rerouteCount++;
             const goalPt = ph.curve.getPointAt(1);
             const newPts = findAutoparkPathRelentless(car, car.x, car.z, goalPt.x, goalPt.z);
@@ -11218,11 +11456,13 @@
       const throttle = (fpState.keys['w'] || fpState.keys['arrowup']) ? 1 : 0;
       const reverseKey = (fpState.keys['s'] || fpState.keys['arrowdown']) ? 1 : 0;
       const brakeKey = fpState.keys[' '] ? 1 : 0;
-      const steerInput = ((fpState.keys['a'] || fpState.keys['arrowleft']) ? 1 : 0) - ((fpState.keys['d'] || fpState.keys['arrowright']) ? 1 : 0);
-
-      // Kontrollera om bilen befinner sig i Dragrace-zon (upplåst maxfart & 0–100 på 3,7 s i Insane)
+      const steerInput = ((fpState.keys['a'] || fpState.keys['arrowleft']) ? 1 : 0)
+        - ((fpState.keys['d'] || fpState.keys['arrowright']) ? 1 : 0);
+      // Kontrollera om bilen befinner sig i Dragrace-zon eller om Dragrace slagits på manuellt via Teslaskärmen
       const inZone = isCarInDragRaceZone(car);
-      if (inZone && Math.abs(teslaSeatState.speedMs) < 0.8) {
+      if (teslaSeatState.dragRaceForced) {
+        teslaSeatState.dragRaceActive = true;
+      } else if (inZone && Math.abs(teslaSeatState.speedMs) < 0.8) {
         teslaSeatState.dragRaceActive = true;
       } else if (!inZone && Math.abs(teslaSeatState.speedMs) < 0.4) {
         teslaSeatState.dragRaceActive = false;
@@ -12495,6 +12735,22 @@
       const fb = teslaSeatState.fsdBtnRect;
       if (fb && u >= fb.u0 && u <= fb.u1 && y >= fb.y0 && y <= fb.y1) {
         startCarAutopark(car.id, { mode: 'fsd' });
+        return;
+      }
+
+      // 0a2) Dragrace-knapp på Teslaskärmen -> aktiverar Dragrace-läge överallt vid manuell körning
+      const db = teslaSeatState.dragBtnRect;
+      if (db && u >= db.u0 && u <= db.u1 && y >= db.y0 && y <= db.y1) {
+        teslaSeatState.dragRaceForced = !teslaSeatState.dragRaceForced;
+        teslaSeatState.dragRaceActive = teslaSeatState.dragRaceForced || isCarInDragRaceZone(car);
+        teslaSeatState.dragRunning = false;
+        redrawTeslaScreenOverlay(car.id);
+        showToast(
+          teslaSeatState.dragRaceForced
+            ? '🏁 Dragrace PÅ – fri maxfart överallt vid manuell körning!'
+            : 'Dragrace AV (standard 30 km/h)',
+          2200
+        );
         return;
       }
 

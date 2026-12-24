@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.19" />
+  <meta name="app-version" content="v1.31.20" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -697,6 +697,14 @@
     <button id="btn-tesla-exit" class="pill-btn px-3 py-1 rounded-full bg-[#2f3e36] text-white text-[11px] font-semibold">Kliv ur</button>
   </div>
 
+  <!-- Drönarvy-HUD när kameran följer en bil i FSD eller autoparkering -->
+  <div id="drone-follow-hud" class="hidden fixed tesla-sit-pos z-40 glass rounded-2xl px-3 py-1.5 flex items-center gap-2 text-[11px] font-medium text-[#1c2421] whitespace-nowrap">
+    <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+    <span id="drone-follow-label" class="font-semibold">Drönarvy</span>
+    <span class="hidden sm:inline text-[10px] text-[#5c6b64]">• Dra för vinkel • Scrolla zoom</span>
+    <button id="btn-drone-exit" class="pill-btn px-2.5 py-1 rounded-full bg-[#2f3e36] text-white text-[11px] font-semibold">Avsluta</button>
+  </div>
+
   <!-- Projicerad helskärmsapp (YouTube / YouTube Music / Spotify) direkt över 16"-skärmen i kupén -->
   <div id="tesla-app-overlay" class="hidden text-white select-none">
     <!-- Toppbar med tillbakapil, appnamn, länkfält & kryssknapp -->
@@ -1136,6 +1144,9 @@
         <button id="btn-car-autopark" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
           Autoparkera (10 km/h)
         </button>
+        <button id="btn-car-drone" class="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold pill-btn">
+          Följ med drönare
+        </button>
         <button id="btn-car-align-1p" class="w-full py-1.5 rounded-xl bg-black/5 hover:bg-black/10 text-xs font-medium text-[#1c2421] pill-btn">
           Linjera med 1P-ruta (5,5°)
         </button>
@@ -1480,7 +1491,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.19';
+    const APP_VERSION = 'v1.31.20';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1823,6 +1834,14 @@
       dragTimer: 0,
       dragLast0to100: null,
       lastHudDrawMs: 0
+    };
+    const droneFollowState = {
+      active: false,
+      carId: null,
+      dist: 8.6,
+      height: 3.3,
+      yawOffset: 0,
+      lookPos: new THREE.Vector3()
     };
     const furnitureMeshes = new Map();
     const interactiveDoors = new Map();
@@ -6720,8 +6739,8 @@
        Exakt enligt Situationsplan 1_2.pdf & Tillval marksten 3_178.pdf
        ========================================================================= */
     function buildPlotAndNeighborhood() {
-      // Stor rund omgivningsmark under kvarteret (sänkt till -0.50 så alla grannhusens altaner syns tydligt)
-      bigGroundMesh = new THREE.Mesh(new THREE.CircleGeometry(145, 72), new THREE.MeshStandardMaterial({ color: 0x628550, roughness: 0.98 }));
+      // Stor rund omgivningsmark under kvarteret som löser upp sig mjukt i horisontdimman utan synlig kant
+      bigGroundMesh = new THREE.Mesh(new THREE.CircleGeometry(245, 72), new THREE.MeshStandardMaterial({ color: 0x628550, roughness: 0.98 }));
       bigGroundMesh.rotation.x = -Math.PI / 2;
       bigGroundMesh.position.set(14, -0.50, 22);
       bigGroundMesh.receiveShadow = true;
@@ -10461,6 +10480,109 @@
           ? 'w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold pill-btn'
           : 'w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold pill-btn';
       }
+      const droneBtn = document.getElementById('btn-car-drone');
+      if (droneBtn && item) {
+        const following = droneFollowState.active && droneFollowState.carId === item.id;
+        droneBtn.textContent = following ? 'Avsluta drönarvy' : 'Följ med drönare';
+        droneBtn.className = following
+          ? 'w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold pill-btn'
+          : 'w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold pill-btn';
+      }
+    }
+
+    function startDroneFollow(carId) {
+      const car = state.furniture.find(f => f.id === carId && CAR_TYPES.includes(f.type));
+      if (!car) return;
+      exitTeslaSeat();
+      exitFirstPerson();
+      closeAllDrawers();
+      setOrthoMode(false);
+      setRoofVisible(true);
+
+      droneFollowState.active = true;
+      droneFollowState.carId = car.id;
+      droneFollowState.dist = 8.6;
+      droneFollowState.height = 3.3;
+      droneFollowState.yawOffset = 0;
+
+      const baseY = getGroundHeightAt(car.x, car.z);
+      droneFollowState.lookPos.set(car.x, baseY + 1.0, car.z);
+
+      const hud = document.getElementById('drone-follow-hud');
+      const lbl = document.getElementById('drone-follow-label');
+      if (lbl) lbl.textContent = `Drönare • ${car.name}`;
+      if (hud) hud.classList.remove('hidden');
+
+      if (state.selectedId === car.id) updateAutoParkButtonUI(car);
+      updateDroneFollowCamera(1);
+      lastLabelStateKey = '';
+      showToast(`Drönarvy låst på ${car.name}`, 2000);
+    }
+
+    function exitDroneFollow(silent = false) {
+      if (!droneFollowState.active) return;
+      const prevCarId = droneFollowState.carId;
+      droneFollowState.active = false;
+      droneFollowState.carId = null;
+
+      const hud = document.getElementById('drone-follow-hud');
+      if (hud) hud.classList.add('hidden');
+
+      const prevCar = prevCarId ? state.furniture.find(f => f.id === prevCarId) : null;
+      if (prevCar && camCtrl) {
+        // Synka orbit-kameran mjukt från drönarens sista position så utgången blir helt ryckfri
+        const off = camera.position.clone().sub(droneFollowState.lookPos);
+        const rad = THREE.MathUtils.clamp(off.length(), camCtrl.minRadius, camCtrl.maxRadius);
+        const phi = THREE.MathUtils.clamp(Math.acos(THREE.MathUtils.clamp(off.y / Math.max(0.01, rad), -1, 1)), 0.08, 1.45);
+        const theta = Math.atan2(off.x, off.z);
+        camCtrl.target.copy(droneFollowState.lookPos);
+        camCtrl.desiredTarget.copy(droneFollowState.lookPos);
+        camCtrl.radius = camCtrl.desiredRadius = rad;
+        camCtrl.phi = camCtrl.desiredPhi = phi;
+        camCtrl.theta = camCtrl.desiredTheta = theta;
+      }
+      if (prevCar && state.selectedId === prevCarId) updateAutoParkButtonUI(prevCar);
+      lastLabelStateKey = '';
+      if (!silent) showToast('Avslutade drönarvy', 1400);
+    }
+
+    function updateDroneFollowCamera(dt = 0.016) {
+      if (!droneFollowState.active || !camera) return;
+      const car = state.furniture.find(f => f.id === droneFollowState.carId && CAR_TYPES.includes(f.type));
+      if (!car) {
+        exitDroneFollow(true);
+        return;
+      }
+
+      const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
+      const fwdX = Math.cos(rotRad);
+      const fwdZ = -Math.sin(rotRad);
+      const camAng = rotRad + droneFollowState.yawOffset;
+      const backX = -Math.cos(camAng);
+      const backZ = Math.sin(camAng);
+      const baseY = getGroundHeightAt(car.x, car.z);
+
+      const desiredPos = new THREE.Vector3(
+        car.x + backX * droneFollowState.dist,
+        Math.max(baseY + 1.1, baseY + droneFollowState.height),
+        car.z + backZ * droneFollowState.dist
+      );
+      const desiredLook = new THREE.Vector3(
+        car.x + fwdX * 2.2,
+        baseY + 1.05,
+        car.z + fwdZ * 2.2
+      );
+
+      if (dt >= 1) {
+        camera.position.copy(desiredPos);
+        droneFollowState.lookPos.copy(desiredLook);
+      } else {
+        const posDamp = 1 - Math.exp(-5.8 * dt);
+        const lookDamp = 1 - Math.exp(-7.5 * dt);
+        camera.position.lerp(desiredPos, posDamp);
+        droneFollowState.lookPos.lerp(desiredLook, lookDamp);
+      }
+      camera.lookAt(droneFollowState.lookPos);
     }
 
     function cancelCarAutopark(carId) {
@@ -10948,6 +11070,7 @@
     }
 
     function enterFirstPerson() {
+      exitDroneFollow(true);
       exitTeslaSeat();
       closeAllDrawers();
       setOrthoMode(false);
@@ -11162,6 +11285,7 @@
     function enterTeslaSeat(carId) {
       const car = state.furniture.find(f => f.id === carId && f.type === 'teslay');
       if (!car) return;
+      exitDroneFollow(true);
       exitFirstPerson();
       closeAllDrawers();
       selectFurniture(null);
@@ -12509,6 +12633,12 @@
       dom.addEventListener('wheel', e => {
         e.preventDefault();
         if (state.firstPerson) return;
+        if (droneFollowState.active) {
+          const f = e.deltaY > 0 ? 1.08 : 0.92;
+          droneFollowState.dist = THREE.MathUtils.clamp(droneFollowState.dist * f, 4.5, 22.0);
+          droneFollowState.height = THREE.MathUtils.clamp(droneFollowState.height * f, 1.6, 10.5);
+          return;
+        }
         camCtrl.zoomBy(e.deltaY > 0 ? 1.10 : 0.91);
       }, { passive: false });
 
@@ -12740,7 +12870,12 @@
         if (isPanning) {
           camCtrl.panScreen(dx, dy);
         } else if (isOrbiting) {
-          camCtrl.rotateBy(dx, dy);
+          if (droneFollowState.active) {
+            droneFollowState.yawOffset -= dx * 0.0045;
+            droneFollowState.height = THREE.MathUtils.clamp(droneFollowState.height + dy * 0.022, 1.4, 11.0);
+          } else {
+            camCtrl.rotateBy(dx, dy);
+          }
         }
       });
 
@@ -13867,8 +14002,8 @@
         if (sunRafId) {
           cancelAnimationFrame(sunRafId);
           sunRafId = null;
-          updateSunPosition(state.sunHour);
         }
+        updateSunPosition(state.sunHour);
         saveState();
       };
       document.querySelectorAll('.sun-preset').forEach(btn => {
@@ -13880,14 +14015,26 @@
         };
       });
 
-      // Zoom & återställ (använder husets exakta tyngdpunkt när kvarteret är dolt)
-      const getFocusOrigin = () => state.showNeighbors
-        ? { x: 6.2, y: 1.1, z: 7.2 }
-        : { x: HOUSE_COG.x, y: HOUSE_COG.y, z: HOUSE_COG.z };
+      const getFocusOrigin = () => HOUSE_COG;
 
-      document.getElementById('btn-zoom-in').onclick = () => camCtrl.zoomBy(0.80);
-      document.getElementById('btn-zoom-out').onclick = () => camCtrl.zoomBy(1.25);
+      document.getElementById('btn-zoom-in').onclick = () => {
+        if (droneFollowState.active) {
+          droneFollowState.dist = THREE.MathUtils.clamp(droneFollowState.dist * 0.84, 4.5, 22.0);
+          droneFollowState.height = THREE.MathUtils.clamp(droneFollowState.height * 0.84, 1.6, 10.5);
+          return;
+        }
+        camCtrl.zoomBy(0.80);
+      };
+      document.getElementById('btn-zoom-out').onclick = () => {
+        if (droneFollowState.active) {
+          droneFollowState.dist = THREE.MathUtils.clamp(droneFollowState.dist * 1.18, 4.5, 22.0);
+          droneFollowState.height = THREE.MathUtils.clamp(droneFollowState.height * 1.18, 1.6, 10.5);
+          return;
+        }
+        camCtrl.zoomBy(1.25);
+      };
       document.getElementById('btn-reset-cam').onclick = () => {
+        exitDroneFollow(true);
         setOrthoMode(false);
         setRoofVisible(true);
         setActiveViewBtn('view-ext');
@@ -13897,6 +14044,7 @@
 
       // Vylägen
       document.getElementById('view-ext').onclick = () => {
+        exitDroneFollow(true);
         exitTeslaSeat();
         exitFirstPerson();
         setOrthoMode(false);
@@ -13906,6 +14054,7 @@
         camCtrl.setView(o.x, o.y, o.z, 22, 0.72, 1.05);
       };
       document.getElementById('view-plan').onclick = () => {
+        exitDroneFollow(true);
         exitTeslaSeat();
         exitFirstPerson();
         setOrthoMode(false);
@@ -13915,6 +14064,7 @@
         camCtrl.setView(o.x, 0.5, o.z, 17.5, 0.45, 0.52);
       };
       document.getElementById('view-top').onclick = () => {
+        exitDroneFollow(true);
         exitTeslaSeat();
         exitFirstPerson();
         setRoofVisible(false);
@@ -13925,6 +14075,7 @@
         camCtrl.update(1);
       };
       document.getElementById('view-area').onclick = () => {
+        exitDroneFollow(true);
         exitTeslaSeat();
         exitFirstPerson();
         setOrthoMode(false);
@@ -14254,6 +14405,22 @@
           if (!state.selectedId) return;
           startCarAutopark(state.selectedId);
         };
+      }
+
+      const btnCarDrone = document.getElementById('btn-car-drone');
+      if (btnCarDrone) {
+        btnCarDrone.onclick = () => {
+          if (!state.selectedId) return;
+          if (droneFollowState.active && droneFollowState.carId === state.selectedId) {
+            exitDroneFollow();
+          } else {
+            startDroneFollow(state.selectedId);
+          }
+        };
+      }
+      const btnDroneExit = document.getElementById('btn-drone-exit');
+      if (btnDroneExit) {
+        btnDroneExit.onclick = () => exitDroneFollow();
       }
 
       const btnCarAlign1P = document.getElementById('btn-car-align-1p');
@@ -15052,6 +15219,11 @@
             return;
           }
         }
+        if (droneFollowState.active && key === 'escape' && !inInput) {
+          e.preventDefault();
+          exitDroneFollow();
+          return;
+        }
         if ((e.metaKey || e.ctrlKey) && ((key === 'z' && e.shiftKey) || key === 'y')) {
           e.preventDefault();
           performRedo();
@@ -15424,6 +15596,8 @@
         updateTeslaMiniScreen(dt);
         updateTeslaAppOverlay();
         updateTeslaGrokOverlay();
+      } else if (droneFollowState.active) {
+        updateDroneFollowCamera(dt);
       } else if (state.firstPerson) {
         updateFirstPerson(dt);
       } else {
@@ -15448,7 +15622,7 @@
       skyGroup.visible = false;
 
       // Stor himmelkupol med mjuk gradient (dag -> skymning -> natt)
-      const skyGeo = new THREE.SphereGeometry(185, 32, 24);
+      const skyGeo = new THREE.SphereGeometry(265, 32, 24);
       const skyMat = new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
@@ -15568,7 +15742,7 @@
         const radiusAtY = Math.sqrt(Math.max(0, 1 - yNorm * yNorm));
         const jitterR = 0.94 + ((i * 37) % 13) * 0.01;
         const jitterTheta = goldenAngle * i + Math.sin(i * 12.9898) * 0.45;
-        const r = 176;
+        const r = 248;
         starPositions[i * 3] = 6.5 + r * radiusAtY * jitterR * Math.cos(jitterTheta);
         starPositions[i * 3 + 1] = r * yNorm * (0.96 + ((i * 19) % 9) * 0.01);
         starPositions[i * 3 + 2] = 7.5 + r * radiusAtY * jitterR * Math.sin(jitterTheta);
@@ -15861,10 +16035,11 @@
       const wrap = document.getElementById('canvas-wrap');
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x8db4d8);
+      scene.fog = new THREE.Fog(0xd6e6f5, 78, 195);
       const initW = Math.max(1, wrap.clientWidth || window.innerWidth);
       const initH = Math.max(1, wrap.clientHeight || window.innerHeight);
-      perspCamera = new THREE.PerspectiveCamera(44, initW / initH, 0.1, 260);
-      orthoCamera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 260);
+      perspCamera = new THREE.PerspectiveCamera(44, initW / initH, 0.1, 360);
+      orthoCamera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 360);
       orthoCamera.userData.aspect = initW / initH;
       camera = perspCamera;
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });

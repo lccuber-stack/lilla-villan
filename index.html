@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.38" />
+  <meta name="app-version" content="v1.31.39" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1491,7 +1491,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.38';
+    const APP_VERSION = 'v1.31.39';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1761,6 +1761,7 @@
     let houseGroup, roofGroup, shadowRoofGroup, indoorLightsGroup, shedRoofGroup, doorsGroup, neighborsGroup, furnitureGroup, chargerCableGroup, outletCableGroup, selectionRing, selectionBox;
     let bigGroundMesh = null;
     let plotHedgeGroup = null;
+    let fsdPathMesh = null;
     let hedgeGlbCache = null;
     let hedgeGlbLoading = false;
     let outletLids = {};
@@ -4123,6 +4124,8 @@
       });
       car.add(clone);
       setupCarWheelRig(clone, parent);
+      const exItem = furnId ? state.furniture.find(f => f.id === furnId) : null;
+      setupCarMaterialLights(clone, parent, exItem);
       rebuildSceneCaches();
       updateEnvironmentBrightness(lastDayFactor);
       updateSelectionRing();
@@ -6141,40 +6144,33 @@
               ch.visible = false;
             }
           });
-          const outerGeo = new THREE.CylinderGeometry(0.010, 0.010, 1, 10);
+          const strutOuterMat = new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.45, metalness: 0.35 });
+          const strutInnerMat = new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.30, metalness: 0.55 });
+          const outerGeo = new THREE.CylinderGeometry(0.011, 0.011, 1, 8);
           outerGeo.translate(0, 0.5, 0);
-          const innerGeo = new THREE.CylinderGeometry(0.006, 0.006, 1, 10);
+          const innerGeo = new THREE.CylinderGeometry(0.006, 0.006, 1, 8);
           innerGeo.translate(0, 0.5, 0);
-          const outerMat = new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.48, metalness: 0.25 });
-          const innerMat = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.36, metalness: 0.35 });
-          const trunkW = combined.max.z - combined.min.z;
-          const sideZ = Math.min(trunkW * 0.44, 0.58);
           const struts = [];
-          [-sideZ, sideZ].forEach(sz => {
-            const outerMesh = new THREE.Mesh(outerGeo, outerMat);
-            const innerMesh = new THREE.Mesh(innerGeo, innerMat);
+          [-0.64, 0.64].forEach(sz => {
+            const bodyAnchor = new THREE.Vector3(combined.min.x + 0.24, Math.max(0.84, combined.min.y + 0.14), sz);
+            const lidAnchorWorld = new THREE.Vector3(combined.max.x - 0.26, combined.max.y - 0.18, sz);
+            const lidAnchorLocal = lidAnchorWorld.clone().sub(pivot.position);
+            const outerMesh = new THREE.Mesh(outerGeo, strutOuterMat);
+            const innerMesh = new THREE.Mesh(innerGeo, strutInnerMat);
             outerMesh.visible = false;
             innerMesh.visible = false;
             clone.add(outerMesh);
             clone.add(innerMesh);
-            const bodyAnchor = new THREE.Vector3(combined.min.x + 0.48, combined.max.y - 0.34, sz);
-            const lidAnchorLocal = new THREE.Vector3(
-              (combined.max.x - 0.54) - pivot.position.x,
-              (combined.max.y - 0.17) - pivot.position.y,
-              sz - pivot.position.z
-            );
-            struts.push({ outerMesh, innerMesh, bodyAnchor, lidAnchorLocal });
+            struts.push({ bodyAnchor, lidAnchorLocal, outerMesh, innerMesh });
           });
           parts[key].struts = struts;
-          parts[key].cloneRoot = clone;
         }
       });
 
       parent.userData.teslaParts = parts;
 
-      // Sätt upp rörlig ratt-pivot runt rattcentrum & rattstångsaxeln så ratten roterar mjukt när bilen svänger
-      const steerMeshes = [];
-      const steerBox = new THREE.Box3();
+      // Rörlig ratt inuti tesla.glb (grupperar rattmeshar i en roterande pivot)
+      const wheelNodes = [];
       clone.traverse(ch => {
         if (!ch.isMesh) return;
         const nm = `${ch.name || ''} ${(ch.material && !Array.isArray(ch.material) && ch.material.name) || ''}`;
@@ -6183,55 +6179,208 @@
         if (!lb) return;
         const c = lb.getCenter(new THREE.Vector3());
         if (c.y > 0.82 && c.z < -0.10 && c.x > -0.10 && c.x < 0.85) {
-          steerMeshes.push(ch);
-          steerBox.union(lb);
+          wheelNodes.push({ obj: ch, box: lb });
         }
       });
-      if (steerMeshes.length > 0 && !steerBox.isEmpty()) {
-        const sc = steerBox.getCenter(new THREE.Vector3());
+      if (wheelNodes.length > 0) {
+        const wb = new THREE.Box3();
+        wheelNodes.forEach(w => wb.union(w.box));
+        const wc = wb.getCenter(new THREE.Vector3());
         const steerMount = new THREE.Group();
-        steerMount.name = 'tesla_steering_mount';
-        steerMount.position.copy(sc);
-        steerMount.rotation.z = -0.34;
-        const steerSpin = new THREE.Group();
-        steerSpin.name = 'tesla_steering_spin';
-        steerMount.add(steerSpin);
+        steerMount.position.copy(wc);
+        steerMount.rotation.y = Math.PI / 2;
+        steerMount.rotation.x = 0.28;
+        const spinGroup = new THREE.Group();
+        steerMount.add(spinGroup);
         clone.add(steerMount);
         clone.updateMatrixWorld(true);
-        steerMeshes.forEach(m => steerSpin.attach(m));
-        parent.userData.teslaSteering = { spinGroup: steerSpin, axis: 'x', sign: -1, currentAngle: 0 };
+        wheelNodes.forEach(w => spinGroup.attach(w.obj));
+        parent.userData.teslaSteering = { spinGroup, axis: 'z', sign: 1, currentAngle: 0 };
       }
     }
 
     function updateTeslaSteeringWheel(dt) {
-      const step = 1 - Math.exp(-9.5 * dt);
+      const step = Math.min(1, dt * 10.0);
       for (let i = 0; i < state.furniture.length; i++) {
-        const item = state.furniture[i];
-        if (!item || item.type !== 'teslay') continue;
-        const grp = furnitureMeshes.get(item.id);
-        const ts = grp && grp.userData && grp.userData.teslaSteering;
-        if (!ts || !ts.spinGroup) continue;
-        let steerNorm = 0;
-        if (teslaSeatState.active && teslaSeatState.carId === item.id && teslaSeatState.manualArmed) {
-          steerNorm = THREE.MathUtils.clamp((teslaSeatState.steerAngle || 0) / 0.32, -1, 1);
-        } else if (autoParkAnims.has(item.id)) {
-          const anim = autoParkAnims.get(item.id);
-          steerNorm = THREE.MathUtils.clamp(anim.steerNorm || 0, -1, 1);
+        const car = state.furniture[i];
+        if (!car || car.type !== 'teslay') continue;
+        const grp = furnitureMeshes.get(car.id);
+        const st = grp && grp.userData && grp.userData.teslaSteering;
+        if (!st || !st.spinGroup) continue;
+        let targetAngle = 0;
+        const anim = autoParkAnims.has(car.id) ? autoParkAnims.get(car.id) : null;
+        if (anim) {
+          targetAngle = THREE.MathUtils.clamp((anim.steerNorm || 0) * 2.4, -3.2, 3.2);
+        } else if (teslaSeatState.active && teslaSeatState.carId === car.id && teslaSeatState.manualArmed) {
+          targetAngle = THREE.MathUtils.clamp((teslaSeatState.steerAngle || 0) * 7.5, -3.2, 3.2);
         }
-        const targetAngle = steerNorm * THREE.MathUtils.degToRad(340);
-        ts.currentAngle += (targetAngle - ts.currentAngle) * step;
-        if (Math.abs(ts.currentAngle) < 0.0005 && Math.abs(targetAngle) < 0.0005) ts.currentAngle = 0;
-        ts.spinGroup.rotation[ts.axis] = ts.sign * ts.currentAngle;
+        st.currentAngle += (targetAngle - st.currentAngle) * step;
+        st.spinGroup.rotation[st.axis || 'z'] = st.currentAngle * (st.sign || 1);
       }
     }
 
-    // Automatisk hjulrigg för alla bilar (.glb) så alla 4 hjul rullar i verklig fart och framhjulen svänger
     function setupCarWheelRig(clone, parent) {
       if (!clone || !parent) return;
       parent.updateMatrixWorld(true);
       const invClone = new THREE.Matrix4().copy(clone.matrixWorld).invert();
-      const wheelNameRe = /wheel|tire|tyre|rim|alloy|spoke|hub|lug|cap|aero|insert|falg|hjul|dack/i;
-      const excludeWheelRe = /caliper|brake.?pad|brembo|fender|arch|liner|well|body|door|bumper|skirt|sill|mud|chassis|mirror|glass|window|light|lamp|steer|steering|seat|dash|interior/i;
+      const getLocalBox = (obj) => {
+        const wb = new THREE.Box3().setFromObject(obj);
+        if (wb.isEmpty()) return null;
+        const lb = new THREE.Box3();
+        const pts = [
+          new THREE.Vector3(wb.min.x, wb.min.y, wb.min.z),
+          new THREE.Vector3(wb.min.x, wb.min.y, wb.max.z),
+          new THREE.Vector3(wb.min.x, wb.max.y, wb.min.z),
+          new THREE.Vector3(wb.min.x, wb.max.y, wb.max.z),
+          new THREE.Vector3(wb.max.x, wb.min.y, wb.min.z),
+          new THREE.Vector3(wb.max.x, wb.min.y, wb.max.z),
+          new THREE.Vector3(wb.max.x, wb.max.y, wb.min.z),
+          new THREE.Vector3(wb.max.x, wb.max.y, wb.max.z)
+        ];
+        for (let i = 0; i < 8; i++) {
+          pts[i].applyMatrix4(invClone);
+          lb.expandByPoint(pts[i]);
+        }
+        return lb;
+      };
+
+      const slots = { FL: [], FR: [], RL: [], RR: [] };
+      const wheelNameRe = /wheel|tire|tyre|rim|alloy|spoke|hub|disc|rotor|lug|bolt|tread|falg|hjul/i;
+      const ignoreRe = /caliper|brake.?pad|brembo|body|fender|arch|liner|bumper|door|hood|trunk|mirror|steer|glass|window|light|lamp/i;
+
+      clone.traverse(ch => {
+        if (!ch.isMesh) return;
+        const nm = `${ch.name || ''} ${(ch.material && !Array.isArray(ch.material) && ch.material.name) || ''}`;
+        if (ignoreRe.test(nm)) return;
+        const lb = getLocalBox(ch);
+        if (!lb) return;
+        const sz = lb.getSize(new THREE.Vector3());
+        const c = lb.getCenter(new THREE.Vector3());
+        const maxD = Math.max(sz.x, sz.y, sz.z);
+        if (lb.max.y > 0.90 || Math.abs(c.z) < 0.42 || Math.abs(c.x) < 0.75 || maxD > 0.98) return;
+        if (!wheelNameRe.test(nm) && (sz.z > 0.46 || Math.abs(sz.x - sz.y) > 0.25)) return;
+        const key = (c.x >= 0 ? 'F' : 'R') + (c.z >= 0 ? 'R' : 'L');
+        slots[key].push({ obj: ch, box: lb });
+      });
+
+      const wheels = [];
+      ['FL', 'FR', 'RL', 'RR'].forEach(key => {
+        const list = slots[key];
+        if (!list || list.length === 0) return;
+        const combined = new THREE.Box3();
+        list.forEach(w => combined.union(w.box));
+        const center = combined.getCenter(new THREE.Vector3());
+        const size = combined.getSize(new THREE.Vector3());
+        const radius = Math.max(0.28, Math.max(size.x, size.y) * 0.5);
+
+        const steerPivot = new THREE.Group();
+        steerPivot.name = 'car_wheel_steer_' + key;
+        steerPivot.position.copy(center);
+        const spinPivot = new THREE.Group();
+        spinPivot.name = 'car_wheel_spin_' + key;
+        steerPivot.add(spinPivot);
+        clone.add(steerPivot);
+        clone.updateMatrixWorld(true);
+        list.forEach(w => spinPivot.attach(w.obj));
+        wheels.push({ steerPivot, spinPivot, isFront: key[0] === 'F', radius });
+      });
+
+      if (wheels.length > 0) {
+        parent.userData.carWheels = wheels;
+      }
+    }
+
+    function updateCarWheelsAnim(dt) {
+      const steerLerp = Math.min(1, dt * 10.0);
+      for (let i = 0; i < state.furniture.length; i++) {
+        const car = state.furniture[i];
+        if (!car || !CAR_TYPES.includes(car.type)) continue;
+        const grp = furnitureMeshes.get(car.id);
+        const wheels = grp && grp.userData && grp.userData.carWheels;
+        if (!wheels || wheels.length === 0) continue;
+
+        const prevX = grp.userData.lastWheelX !== undefined ? grp.userData.lastWheelX : car.x;
+        const prevZ = grp.userData.lastWheelZ !== undefined ? grp.userData.lastWheelZ : car.z;
+        const dx = car.x - prevX;
+        const dz = car.z - prevZ;
+        grp.userData.lastWheelX = car.x;
+        grp.userData.lastWheelZ = car.z;
+
+        const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
+        const ds = dx * Math.cos(rotRad) - dz * Math.sin(rotRad);
+
+        let targetSteer = 0;
+        const anim = autoParkAnims.has(car.id) ? autoParkAnims.get(car.id) : null;
+        if (anim) {
+          targetSteer = THREE.MathUtils.clamp((anim.steerNorm || 0) * 0.44, -0.46, 0.46);
+        } else if (teslaSeatState.active && teslaSeatState.carId === car.id && teslaSeatState.manualArmed) {
+          targetSteer = THREE.MathUtils.clamp(teslaSeatState.steerAngle || 0, -0.46, 0.46);
+        }
+
+        for (let w = 0; w < wheels.length; w++) {
+          const wh = wheels[w];
+          if (Math.abs(ds) > 0.0001 && wh.spinPivot) {
+            wh.spinPivot.rotation.z -= ds / (wh.radius || 0.35);
+          }
+          if (wh.isFront && wh.steerPivot) {
+            wh.steerPivot.rotation.y += (targetSteer - wh.steerPivot.rotation.y) * steerLerp;
+          }
+        }
+      }
+    }
+
+    // Materialbaserade billyktor på bilarnas egna 3D-lyktmeshar (strålkastare, bakljus, bromsljus, korsningsblinkers & Teslas röda lightbar)
+    let carBeamTexCache = null;
+    function getCarBeamTexture() {
+      if (!carBeamTexCache) {
+        carBeamTexCache = createTexture((ctx, s) => {
+          ctx.clearRect(0, 0, s, s);
+          const g = ctx.createRadialGradient(s * 0.14, s * 0.5, s * 0.02, s * 0.45, s * 0.5, s * 0.50);
+          g.addColorStop(0.0, 'rgba(255, 252, 240, 0.72)');
+          g.addColorStop(0.35, 'rgba(235, 245, 255, 0.30)');
+          g.addColorStop(0.75, 'rgba(220, 236, 255, 0.08)');
+          g.addColorStop(1.0, 'rgba(220, 236, 255, 0.0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, s, s);
+        }, 128, 1, 1, false);
+      }
+      return carBeamTexCache;
+    }
+
+    function setupCarMaterialLights(clone, parent, item) {
+      if (!clone || !parent) return;
+      parent.updateMatrixWorld(true);
+      const invClone = new THREE.Matrix4().copy(clone.matrixWorld).invert();
+      const tmpB = new THREE.Box3();
+      const tmpSize = new THREE.Vector3();
+      const tmpCenter = new THREE.Vector3();
+      const isTesla = item && item.type === 'teslay';
+      const carLen = (item && item.w ? item.w / 100 : 4.70);
+      const halfL = carLen * 0.5;
+
+      const lightNameRe = /light|lamp|head|tail|brake|stop|drl|led|blink|turn|signal|indicator|fog|beam|lens|bar|bakljus|stralkast/i;
+      const ignoreLightRe = /interior|cabin|dash|screen|display|wheel|tire|tyre|rim|caliper|seat|carpet|glass.?roof|windshield|windscreen|sunroof|pano|mirror.?glass|body|paint|door|hood|trunk|bumper|plate|license|logo|badge|emblem/i;
+
+      const buckets = {
+        frontLeft: [],
+        frontRight: [],
+        frontCenter: [],
+        rearLeft: [],
+        rearRight: [],
+        rearCenter: []
+      };
+
+      const cloneLightMat = (m) => {
+        if (!m || !m.clone) return null;
+        const cm = m.clone();
+        if (!cm.emissive) return null;
+        cm.userData = Object.assign({}, cm.userData, {
+          origColor: cm.color ? cm.color.clone() : new THREE.Color(0xffffff),
+          origEmissive: cm.emissive.clone(),
+          origEmissiveInt: typeof cm.emissiveIntensity === 'number' ? cm.emissiveIntensity : 0
+        });
+        return cm;
+      };
 
       const getLocalBox = (obj) => {
         const wb = new THREE.Box3().setFromObject(obj);
@@ -6254,243 +6403,93 @@
         return lb;
       };
 
-      const buckets = { FL: [], FR: [], RL: [], RR: [] };
-      const allFound = new Set();
-
       clone.traverse(ch => {
-        if (!ch.isMesh) return;
-        const matNames = Array.isArray(ch.material)
-          ? ch.material.map(m => (m && m.name) || '').join(' ')
-          : ((ch.material && ch.material.name) || '');
-        const pName = (ch.parent && ch.parent.name) || '';
-        const combined = `${ch.name || ''} ${pName} ${matNames}`;
-        if (excludeWheelRe.test(combined)) return;
-
+        if (!ch.isMesh || !ch.material) return;
+        const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
         const lb = getLocalBox(ch);
         if (!lb) return;
-        const sz = lb.getSize(new THREE.Vector3());
-        const c = lb.getCenter(new THREE.Vector3());
-        const inWheelZone = lb.max.y < 0.90 && lb.min.y < 0.42 && Math.abs(c.z) > 0.42 && Math.abs(c.x) > 0.72 && Math.max(sz.x, sz.y) < 0.96 && sz.z < 0.56;
-        if (!inWheelZone) return;
+        lb.getSize(tmpSize);
+        lb.getCenter(tmpCenter);
 
-        const isNamedWheel = wheelNameRe.test(combined);
-        const isWheelSized = Math.max(sz.x, sz.y) > 0.22 && Math.abs(sz.x - sz.y) < 0.16 && sz.z < 0.44;
-        if (!isNamedWheel && !isWheelSized) return;
+        const nearFront = tmpCenter.x > halfL * 0.56;
+        const nearRear = tmpCenter.x < -halfL * 0.56;
+        if (!nearFront && !nearRear) return;
 
-        const qKey = (c.x >= 0 ? 'F' : 'R') + (c.z >= 0 ? 'R' : 'L');
-        buckets[qKey].push({ mesh: ch, lb });
-        allFound.add(ch);
-      });
+        const meshName = ch.name || '';
+        const newMats = mats.slice();
+        let replaced = false;
 
-      const wheels = [];
-      ['FL', 'FR', 'RL', 'RR'].forEach(key => {
-        const list = buckets[key].filter(entry => {
-          let cur = entry.mesh.parent;
-          while (cur && cur !== clone) {
-            if (allFound.has(cur)) return false;
-            cur = cur.parent;
+        for (let i = 0; i < mats.length; i++) {
+          const mat = mats[i];
+          if (!mat || !mat.emissive) continue;
+          const combined = `${meshName} ${mat.name || ''}`;
+          if (ignoreLightRe.test(combined) && !/headlight|taillight|brakelight|lightbar|drl|tail.?lamp|rear.?lamp|front.?lamp/i.test(combined)) continue;
+
+          const hasEmissive = (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.08;
+          const isRedTint = mat.color && mat.color.r > 0.32 && mat.color.r > mat.color.g * 1.65 && mat.color.r > mat.color.b * 1.65;
+          const isBrightLens = mat.color && (mat.color.r + mat.color.g + mat.color.b) > 2.25 && (tmpSize.y < 0.32 || lightNameRe.test(combined));
+          const isLight = lightNameRe.test(combined) || hasEmissive || (nearRear && isRedTint) || (nearFront && isBrightLens && tmpCenter.y > 0.36 && tmpCenter.y < 1.15);
+          if (!isLight) continue;
+
+          const cm = cloneLightMat(mat);
+          if (!cm) continue;
+          newMats[i] = cm;
+          replaced = true;
+
+          const spansBothSides = tmpSize.z > 0.85 && Math.abs(tmpCenter.z) < 0.25;
+          if (nearFront) {
+            if (spansBothSides || Math.abs(tmpCenter.z) < 0.18) {
+              buckets.frontCenter.push(cm);
+            } else if (tmpCenter.z < 0) {
+              buckets.frontLeft.push(cm);
+            } else {
+              buckets.frontRight.push(cm);
+            }
+          } else {
+            const isHighCenterBrake = Math.abs(tmpCenter.z) < 0.24 && tmpCenter.y > 1.05;
+            if (spansBothSides || isHighCenterBrake || Math.abs(tmpCenter.z) < 0.18) {
+              buckets.rearCenter.push(cm);
+            } else if (tmpCenter.z < 0) {
+              buckets.rearLeft.push(cm);
+            } else {
+              buckets.rearRight.push(cm);
+            }
           }
-          return true;
-        });
-        if (list.length === 0) return;
+        }
 
-        const combinedBox = new THREE.Box3();
-        list.forEach(entry => combinedBox.union(entry.lb));
-        const center = combinedBox.getCenter(new THREE.Vector3());
-        const size = combinedBox.getSize(new THREE.Vector3());
-        const radius = THREE.MathUtils.clamp((size.x + size.y) * 0.25, 0.28, 0.44);
-
-        const steerPivot = new THREE.Group();
-        steerPivot.name = 'car_wheel_steer_' + key;
-        steerPivot.position.copy(center);
-        const spinPivot = new THREE.Group();
-        spinPivot.name = 'car_wheel_spin_' + key;
-        steerPivot.add(spinPivot);
-        clone.add(steerPivot);
-        clone.updateMatrixWorld(true);
-
-        list.forEach(entry => spinPivot.attach(entry.mesh));
-        wheels.push({
-          steerPivot,
-          spinPivot,
-          isFront: key === 'FL' || key === 'FR',
-          radius
-        });
+        if (replaced) {
+          ch.material = Array.isArray(ch.material) ? newMats : newMats[0];
+        }
       });
 
-      if (wheels.length > 0) {
-        parent.userData.carWheels = wheels;
-      }
-    }
-
-    function updateCarWheelsAnim(dt) {
-      const steerDamp = 1 - Math.exp(-10.0 * dt);
-      for (let i = 0; i < state.furniture.length; i++) {
-        const car = state.furniture[i];
-        if (!car || !CAR_TYPES.includes(car.type)) continue;
-        const grp = furnitureMeshes.get(car.id);
-        const wheels = grp && grp.userData && grp.userData.carWheels;
-        if (!wheels || wheels.length === 0) continue;
-
-        let ws = grp.userData.wheelState;
-        if (!ws) {
-          ws = { prevX: car.x, prevZ: car.z, spinAngle: 0, steerRad: 0 };
-          grp.userData.wheelState = ws;
-        }
-
-        const dx = car.x - ws.prevX;
-        const dz = car.z - ws.prevZ;
-        ws.prevX = car.x;
-        ws.prevZ = car.z;
-
-        const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
-        const signedDist = dx * Math.cos(rotRad) - dz * Math.sin(rotRad);
-        const avgR = wheels[0].radius || 0.35;
-        if (Math.abs(signedDist) > 0.0001 && Math.abs(signedDist) < 4.0) {
-          ws.spinAngle -= signedDist / avgR;
-        }
-
-        let targetSteer = 0;
-        if (teslaSeatState.active && teslaSeatState.carId === car.id && teslaSeatState.manualArmed) {
-          targetSteer = THREE.MathUtils.clamp((teslaSeatState.steerAngle || 0) * 1.45, -0.52, 0.52);
-        } else if (autoParkAnims.has(car.id)) {
-          const anim = autoParkAnims.get(car.id);
-          targetSteer = THREE.MathUtils.clamp((anim.steerNorm || 0) * 0.46, -0.48, 0.48);
-        }
-        ws.steerRad += (targetSteer - ws.steerRad) * steerDamp;
-        if (Math.abs(ws.steerRad) < 0.0005 && targetSteer === 0) ws.steerRad = 0;
-
-        for (let w = 0; w < wheels.length; w++) {
-          const wh = wheels[w];
-          if (wh.isFront && wh.steerPivot) wh.steerPivot.rotation.y = ws.steerRad;
-          if (wh.spinPivot) wh.spinPivot.rotation.z = ws.spinAngle;
-        }
-      }
-    }
-
-    // Fungerande billyktor på alla bilar: strålkastare, bakljus, bromsljus, korsningsblinkers & Teslas röda lightbar
-    function setupCarLightRig(parent, item) {
-      if (!parent || !item || !CAR_TYPES.includes(item.type)) return;
-      const specs = {
-        teslay:     { L: 4.796, W: 1.92, fy: 0.72, ry: 0.96, isTesla: true },
-        volvoex40:  { L: 4.44,  W: 1.86, fy: 0.78, ry: 0.92, isTesla: false },
-        volvov60:   { L: 4.76,  W: 1.85, fy: 0.66, ry: 0.80, isTesla: false },
-        bmwm3cs:    { L: 4.79,  W: 1.90, fy: 0.64, ry: 0.78, isTesla: false },
-        jesko:      { L: 4.61,  W: 2.03, fy: 0.52, ry: 0.68, isTesla: false },
-        porsche911: { L: 4.52,  W: 1.85, fy: 0.56, ry: 0.68, isTesla: false }
-      };
-      const sp = specs[item.type] || specs.volvov60;
-      const halfL = sp.L * 0.5;
-      const halfW = sp.W * 0.5;
-
-      const lightGroup = new THREE.Group();
-      lightGroup.userData.isCarLights = true;
-
-      const headMat = new THREE.MeshBasicMaterial({ color: 0xf8fbff, transparent: true, opacity: 0.96 });
-      const headBeamMat = new THREE.MeshBasicMaterial({
-        color: 0xf4f8ff,
+      // Mjuk, naturlig strålkastarglöd på asfalten framför bilen (inga hårda påklistrade lådor)
+      const oldBeam = parent.children.find(c => c.userData && c.userData.isCarBeamGroup);
+      if (oldBeam) parent.remove(oldBeam);
+      const beamGroup = new THREE.Group();
+      beamGroup.userData.isCarBeamGroup = true;
+      const beamMat = new THREE.MeshBasicMaterial({
+        map: getCarBeamTexture(),
         transparent: true,
-        opacity: 0.14,
+        opacity: 0.22,
         depthWrite: false,
+        blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide
       });
-      const tailMat = new THREE.MeshBasicMaterial({ color: 0xef1e26, transparent: true, opacity: 0.92 });
-      const brakeMat = new THREE.MeshBasicMaterial({ color: 0xff2424, transparent: true, opacity: 0.98 });
-      const brakeGlowMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.34, depthWrite: false });
-      const leftBlinkMat = new THREE.MeshBasicMaterial({ color: 0xff9f0a, transparent: true, opacity: 0.98 });
-      const rightBlinkMat = new THREE.MeshBasicMaterial({ color: 0xff9f0a, transparent: true, opacity: 0.98 });
-
-      const headGroup = new THREE.Group();
-      const tailGroup = new THREE.Group();
-      const brakeGroup = new THREE.Group();
-      const leftBlinkGroup = new THREE.Group();
-      const rightBlinkGroup = new THREE.Group();
-      let lightbarGroup = null;
-
-      // Framlyktor (vänster -Z & höger +Z) + diskret ljuskon på asfalten framför bilen
+      const halfW = (item && item.d ? item.d / 200 : 0.94);
       [-1, 1].forEach(side => {
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.055, 0.28), headMat);
-        hl.position.set(halfL - 0.04, sp.fy, side * (halfW - 0.28));
-        headGroup.add(hl);
-
-        const beamGeo = new THREE.PlaneGeometry(5.6, 1.35);
-        const beam = new THREE.Mesh(beamGeo, headBeamMat);
+        const beam = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 2.3), beamMat);
         beam.rotation.x = -Math.PI / 2;
-        beam.position.set(halfL + 2.85, 0.035, side * (halfW - 0.36));
-        headGroup.add(beam);
+        beam.position.set(halfL + 3.25, 0.032, side * (halfW - 0.34));
+        beamGroup.add(beam);
       });
-      if (sp.isTesla) {
-        // Tesla Model Y Juniper främre LED-signaturlist
-        const frontBar = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.026, sp.W - 0.42), headMat);
-        frontBar.position.set(halfL - 0.015, sp.fy + 0.03, 0);
-        headGroup.add(frontBar);
-      }
-
-      // Bakljus & bromsljus (båda sidor + högt mittbromsljus)
-      [-1, 1].forEach(side => {
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.065, 0.34), tailMat);
-        tl.position.set(-halfL + 0.02, sp.ry, side * (halfW - 0.29));
-        tailGroup.add(tl);
-
-        const brk = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.085, 0.38), brakeMat);
-        brk.position.set(-halfL + 0.01, sp.ry, side * (halfW - 0.29));
-        brakeGroup.add(brk);
-
-        const bGlow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.44), brakeGlowMat);
-        bGlow.position.set(-halfL - 0.015, sp.ry, side * (halfW - 0.29));
-        brakeGroup.add(bGlow);
-      });
-      const highBrake = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.028, 0.44), brakeMat);
-      highBrake.position.set(-halfL + 0.34, sp.ry + 0.38, 0);
-      brakeGroup.add(highBrake);
-
-      // Tesla Model Y Juniper bakre röda lightbar (lyser vid körning eller när man sitter i bilen)
-      if (sp.isTesla) {
-        lightbarGroup = new THREE.Group();
-        const barCore = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.042, sp.W - 0.24), tailMat);
-        barCore.position.set(-halfL + 0.008, sp.ry, 0);
-        lightbarGroup.add(barCore);
-        const barGlow = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.105, sp.W - 0.20), brakeGlowMat);
-        barGlow.position.set(-halfL - 0.016, sp.ry, 0);
-        lightbarGroup.add(barGlow);
-        lightGroup.add(lightbarGroup);
-      }
-
-      // Blinkers fram & bak (vänster = -Z, höger = +Z)
-      const addBlinkPair = (grp, mat, side) => {
-        const fB = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.052, 0.15), mat);
-        fB.position.set(halfL - 0.03, sp.fy - 0.02, side * (halfW - 0.14));
-        grp.add(fB);
-        const rB = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.055, 0.16), mat);
-        rB.position.set(-halfL + 0.005, sp.ry - 0.04, side * (halfW - 0.15));
-        grp.add(rB);
-      };
-      addBlinkPair(leftBlinkGroup, leftBlinkMat, -1);
-      addBlinkPair(rightBlinkGroup, rightBlinkMat, 1);
-
-      headGroup.visible = false;
-      tailGroup.visible = false;
-      brakeGroup.visible = false;
-      leftBlinkGroup.visible = false;
-      rightBlinkGroup.visible = false;
-      if (lightbarGroup) lightbarGroup.visible = false;
-
-      lightGroup.add(headGroup);
-      lightGroup.add(tailGroup);
-      lightGroup.add(brakeGroup);
-      lightGroup.add(leftBlinkGroup);
-      lightGroup.add(rightBlinkGroup);
-      parent.add(lightGroup);
+      beamGroup.visible = false;
+      parent.add(beamGroup);
 
       parent.userData.carLights = {
-        isTesla: sp.isTesla,
-        headGroup,
-        headBeamMat,
-        tailGroup,
-        brakeGroup,
-        leftBlinkGroup,
-        rightBlinkGroup,
-        lightbarGroup,
+        isTesla: !!isTesla,
+        buckets,
+        beamGroup,
+        beamMat,
         prevSpeed: 0,
         brakeHold: 0
       };
@@ -6503,15 +6502,37 @@
       return inTJunction || inDrivewayMerge;
     }
 
+    function applyLightBucketState(mats, active, colorHex, intensity) {
+      if (!mats || mats.length === 0) return;
+      for (let i = 0; i < mats.length; i++) {
+        const m = mats[i];
+        if (!m || !m.emissive) continue;
+        if (active) {
+          m.emissive.setHex(colorHex);
+          m.emissiveIntensity = intensity;
+          if (m.color) m.color.setHex(colorHex);
+        } else {
+          const ud = m.userData || {};
+          if (ud.origEmissive) m.emissive.copy(ud.origEmissive);
+          else m.emissive.setHex(0x000000);
+          m.emissiveIntensity = ud.origEmissiveInt || 0;
+          if (m.color && ud.origColor) m.color.copy(ud.origColor);
+        }
+      }
+    }
+
     function updateCarLightsAnim(dt) {
       const blinkOn = (Math.floor(performance.now() / 360) % 2) === 0;
-      const beamAlpha = THREE.MathUtils.lerp(0.24, 0.07, lastDayFactor);
+      const nightFactor = 1.0 - lastDayFactor;
+      const beamAlpha = THREE.MathUtils.lerp(0.16, 0.42, nightFactor);
+      const glowBoost = THREE.MathUtils.lerp(1.0, 1.45, nightFactor);
+
       for (let i = 0; i < state.furniture.length; i++) {
         const car = state.furniture[i];
         if (!car || !CAR_TYPES.includes(car.type)) continue;
         const grp = furnitureMeshes.get(car.id);
         const rig = grp && grp.userData && grp.userData.carLights;
-        if (!rig) continue;
+        if (!rig || !rig.buckets) continue;
 
         const anim = autoParkAnims.has(car.id) ? autoParkAnims.get(car.id) : null;
         const isSeated = teslaSeatState.active && teslaSeatState.carId === car.id;
@@ -6544,23 +6565,192 @@
         }
         const braking = isDriving && rig.brakeHold > 0;
 
-        // Strålkastare & bakljus tända när bilen körs; Teslas röda lightbar lyser vid körning eller när man sitter i bilen
-        rig.headGroup.visible = isDriving;
-        rig.headBeamMat.opacity = beamAlpha;
-        rig.tailGroup.visible = isDriving && !rig.isTesla;
-        rig.brakeGroup.visible = braking;
-        if (rig.lightbarGroup) {
-          rig.lightbarGroup.visible = isDriving || isSeated;
-        }
-
         // Blinkers endast vid korsning/vägbyte (inte i vanliga vägkurvor)
         let blinkDir = 0;
         if (isDriving && isCarInJunctionOrRoadChange(car.x, car.z) && Math.abs(steerNorm) > 0.16) {
-          blinkDir = steerNorm > 0 ? -1 : 1; // +steerNorm = vänstersväng (-1), -steerNorm = högersväng (+1)
+          blinkDir = steerNorm > 0 ? -1 : 1; // -1 = vänster, +1 = höger
         }
-        rig.leftBlinkGroup.visible = blinkDir === -1 && blinkOn;
-        rig.rightBlinkGroup.visible = blinkDir === 1 && blinkOn;
+
+        const b = rig.buckets;
+        const leftBlink = blinkDir === -1 && blinkOn;
+        const rightBlink = blinkDir === 1 && blinkOn;
+        const rearOn = isDriving || (rig.isTesla && isSeated);
+
+        // Framljus (vitt sken vid körning; blinkar orange/gult på aktiv svängsida)
+        applyLightBucketState(b.frontCenter, isDriving || (rig.isTesla && isSeated), 0xfffdf6, 2.4 * glowBoost);
+        applyLightBucketState(
+          b.frontLeft,
+          leftBlink || isDriving,
+          leftBlink ? 0xff9d00 : 0xfffdf6,
+          (leftBlink ? 3.2 : 2.3) * glowBoost
+        );
+        applyLightBucketState(
+          b.frontRight,
+          rightBlink || isDriving,
+          rightBlink ? 0xff9d00 : 0xfffdf6,
+          (rightBlink ? 3.2 : 2.3) * glowBoost
+        );
+
+        // Bakljus, bromsljus & Teslas röda Juniper-lightbar (blinkar orange/gult i höger/vänster bakljus vid sväng)
+        applyLightBucketState(
+          b.rearCenter,
+          rearOn || braking,
+          braking ? 0xff1a1a : 0xe5151c,
+          (braking ? 3.8 : 2.1) * glowBoost
+        );
+        applyLightBucketState(
+          b.rearLeft,
+          leftBlink || rearOn || braking,
+          leftBlink ? 0xff9d00 : (braking ? 0xff1a1a : 0xd9141b),
+          (leftBlink ? 3.4 : (braking ? 3.9 : 1.9)) * glowBoost
+        );
+        applyLightBucketState(
+          b.rearRight,
+          rightBlink || rearOn || braking,
+          rightBlink ? 0xff9d00 : (braking ? 0xff1a1a : 0xd9141b),
+          (rightBlink ? 3.4 : (braking ? 3.9 : 1.9)) * glowBoost
+        );
+
+        if (rig.beamGroup) {
+          rig.beamGroup.visible = isDriving;
+          if (rig.beamMat) rig.beamMat.opacity = beamAlpha;
+        }
       }
+    }
+
+    // Steg 3D: Lysande blå Tesla FSD-vägbana i 3D framför bilen (syns live i Tesla Reality View & drönarvy)
+    const FSD_RIBBON_SEGS = 28;
+    function ensureFsdPathRibbon() {
+      if (fsdPathMesh || !scene) return fsdPathMesh;
+      const verts = new Float32Array((FSD_RIBBON_SEGS + 1) * 2 * 3);
+      const uvs = new Float32Array((FSD_RIBBON_SEGS + 1) * 2 * 2);
+      const indices = [];
+      for (let i = 0; i <= FSD_RIBBON_SEGS; i++) {
+        const v = i / FSD_RIBBON_SEGS;
+        uvs[i * 4 + 0] = 0;
+        uvs[i * 4 + 1] = v;
+        uvs[i * 4 + 2] = 1;
+        uvs[i * 4 + 3] = v;
+        if (i < FSD_RIBBON_SEGS) {
+          const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+          indices.push(a, b, c, b, d, c);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+
+      // Mjuk, lysande Tesla FSD-blå gradient (skarp kärna + mjuk uttoning på kanter och framåt)
+      const ribbonTex = createTexture((ctx, s) => {
+        ctx.clearRect(0, 0, s, s);
+        const hGrad = ctx.createLinearGradient(0, 0, s, 0);
+        hGrad.addColorStop(0.00, 'rgba(37, 99, 235, 0.0)');
+        hGrad.addColorStop(0.18, 'rgba(56, 152, 255, 0.72)');
+        hGrad.addColorStop(0.50, 'rgba(130, 204, 255, 0.96)');
+        hGrad.addColorStop(0.82, 'rgba(56, 152, 255, 0.72)');
+        hGrad.addColorStop(1.00, 'rgba(37, 99, 235, 0.0)');
+        ctx.fillStyle = hGrad;
+        ctx.fillRect(0, 0, s, s);
+
+        // Längsgående alpha-mask: mjuk in- och uttoning framåt
+        ctx.globalCompositeOperation = 'destination-in';
+        const vGrad = ctx.createLinearGradient(0, s, 0, 0);
+        vGrad.addColorStop(0.00, 'rgba(255,255,255,0.0)');
+        vGrad.addColorStop(0.10, 'rgba(255,255,255,0.92)');
+        vGrad.addColorStop(0.65, 'rgba(255,255,255,0.70)');
+        vGrad.addColorStop(1.00, 'rgba(255,255,255,0.0)');
+        ctx.fillStyle = vGrad;
+        ctx.fillRect(0, 0, s, s);
+        ctx.globalCompositeOperation = 'source-over';
+      }, 128, 1, 1, false);
+      ribbonTex.wrapS = THREE.ClampToEdgeWrapping;
+      ribbonTex.wrapT = THREE.ClampToEdgeWrapping;
+
+      const mat = new THREE.MeshBasicMaterial({
+        map: ribbonTex,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      fsdPathMesh = new THREE.Mesh(geo, mat);
+      fsdPathMesh.frustumCulled = false;
+      fsdPathMesh.renderOrder = 6;
+      fsdPathMesh.visible = false;
+      scene.add(fsdPathMesh);
+      return fsdPathMesh;
+    }
+
+    function updateFsdPathRibbon() {
+      const mesh = ensureFsdPathRibbon();
+      if (!mesh) return;
+
+      // Välj aktiv Tesla i FSD (prioritera den bil användaren sitter i eller följer med drönare)
+      let activeCarId = null;
+      if (teslaSeatState.active && teslaSeatState.carId && autoParkAnims.has(teslaSeatState.carId)) {
+        activeCarId = teslaSeatState.carId;
+      } else if (droneFollowState.active && droneFollowState.carId && autoParkAnims.has(droneFollowState.carId)) {
+        activeCarId = droneFollowState.carId;
+      } else {
+        autoParkAnims.forEach((anim, cid) => {
+          if (!activeCarId) {
+            const c = state.furniture.find(f => f.id === cid && f.type === 'teslay');
+            if (c) activeCarId = cid;
+          }
+        });
+      }
+
+      if (!activeCarId) {
+        mesh.visible = false;
+        return;
+      }
+      const anim = autoParkAnims.get(activeCarId);
+      const ph = anim && anim.phases && anim.phases[anim.phaseIdx];
+      if (!ph || ph.type !== 'drive' || !ph.curve || ph.reverse) {
+        mesh.visible = false;
+        return;
+      }
+
+      const startDist = ph.traveled + 2.1; // Börjar strax framför Teslans front
+      const lookAhead = 22.0;
+      const halfWidth = 0.62;
+      const posAttr = mesh.geometry.attributes.position;
+      const nextPh = anim.phases[anim.phaseIdx + 1];
+
+      for (let i = 0; i <= FSD_RIBBON_SEGS; i++) {
+        const frac = i / FSD_RIBBON_SEGS;
+        const d = startDist + frac * lookAhead;
+        let pt, tan;
+        if (d <= ph.totalLen) {
+          const u = THREE.MathUtils.clamp(d / ph.totalLen, 0, 1);
+          pt = ph.curve.getPointAt(u);
+          tan = ph.curve.getTangentAt(u);
+        } else if (nextPh && nextPh.type === 'drive' && nextPh.curve && !nextPh.reverse) {
+          const u2 = THREE.MathUtils.clamp((d - ph.totalLen) / nextPh.totalLen, 0, 1);
+          pt = nextPh.curve.getPointAt(u2);
+          tan = nextPh.curve.getTangentAt(u2);
+        } else if (anim.mode === 'fsd') {
+          // Wrap sömlöst runt slingan
+          const uWrap = THREE.MathUtils.clamp(((d - ph.totalLen) % ph.totalLen) / ph.totalLen, 0, 1);
+          pt = ph.curve.getPointAt(uWrap);
+          tan = ph.curve.getTangentAt(uWrap);
+        } else {
+          pt = ph.curve.getPointAt(1);
+          tan = ph.curve.getTangentAt(1);
+        }
+
+        const tLen = Math.hypot(tan.x, tan.z) || 1;
+        const nx = -tan.z / tLen;
+        const nz = tan.x / tLen;
+        const y = getGroundHeightAt(pt.x, pt.z) + 0.048;
+        const w = halfWidth * (1.0 - frac * 0.25);
+
+        posAttr.setXYZ(i * 2 + 0, pt.x - nx * w, y, pt.z - nz * w);
+        posAttr.setXYZ(i * 2 + 1, pt.x + nx * w, y, pt.z + nz * w);
+      }
+      posAttr.needsUpdate = true;
+      mesh.visible = true;
     }
 
     function updateTeslaDoorsAnim(dt) {
@@ -6636,6 +6826,7 @@
       const item = furnId ? state.furniture.find(f => f.id === furnId) : null;
       setupTeslaDoorPivots(clone, parent, item);
       setupCarWheelRig(clone, parent);
+      setupCarMaterialLights(clone, parent, item);
       car.add(createTeslaInteriorScreenMesh(furnId));
       if (teslaSeatState.active && furnId && furnId === teslaSeatState.carId) {
         setTeslaInteriorGlassClarity(furnId, true);
@@ -7189,6 +7380,8 @@
       });
       car.add(clone);
       setupCarWheelRig(clone, parent);
+      const custItem = furnId ? state.furniture.find(f => f.id === furnId) : null;
+      setupCarMaterialLights(clone, parent, custItem);
       rebuildSceneCaches();
       updateEnvironmentBrightness(lastDayFactor);
       updateSelectionRing();
@@ -10740,9 +10933,6 @@
       grp.traverse(child => {
         if (child.isMesh) child.userData.furnitureId = item.id;
       });
-      if (CAR_TYPES.includes(item.type)) {
-        setupCarLightRig(grp, item);
-      }
       return grp;
     }
 
@@ -16592,6 +16782,7 @@
       updateTeslaSteeringWheel(dt);
       updateCarWheelsAnim(dt);
       updateCarLightsAnim(dt);
+      updateFsdPathRibbon();
       updateInteractiveDoorsAnim(dt);
       updateCarAutopark(dt);
       if (sunMesh && camera) sunMesh.lookAt(camera.position);

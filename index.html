@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.39" />
+  <meta name="app-version" content="v1.31.40" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1491,7 +1491,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.39';
+    const APP_VERSION = 'v1.31.40';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4904,8 +4904,15 @@
         teslaMiniRT.viewport.set(scX, scY, scW, scH);
         teslaMiniRT.scissor.set(scX, scY, scW, scH);
         teslaMiniRT.scissorTest = true;
+        // Visa den blå Tesla FSD v14-banan ENDAST inuti Tesla Reality View (aldrig ute på riktiga vägen)
+        if (fsdPathMesh && fsdPathMesh.userData.hasActiveFsdPath) {
+          fsdPathMesh.visible = true;
+        }
         renderer.setRenderTarget(teslaMiniRT);
         renderer.render(scene, teslaRealityCamera);
+        if (fsdPathMesh) {
+          fsdPathMesh.visible = false;
+        }
 
         teslaMiniRT.scissorTest = false;
         teslaMiniRT.viewport.set(0, 0, 1024, 640);
@@ -5267,35 +5274,42 @@
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') ctx.roundRect(-bw / 2, -bd / 2, bw, bd, 4);
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(-bw / 2, -bd / 2, bw, bd, 3);
         else ctx.rect(-bw / 2, -bd / 2, bw, bd);
         ctx.fill();
         ctx.stroke();
         ctx.restore();
       }
-      // 5) Aktiv FSD / Autopark-ruttlinje i blått (hög upplösning för silkeslen kurva)
+
+      // 5) Aktiv FSD / Autopark-ruttlinje i blått (ritas endast framåt från bilen – aldrig någon svans bakom pilen)
       const anim = autoParkAnims.get(car.id);
       if (anim && anim.phases) {
         ctx.save();
-        ctx.strokeStyle = 'rgba(37, 99, 235, 0.72)';
+        ctx.strokeStyle = 'rgba(37, 99, 235, 0.80)';
         ctx.lineWidth = 5;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.beginPath();
         let started = false;
-        for (let p = anim.phaseIdx; p < Math.min(anim.phases.length, anim.phaseIdx + 5); p++) {
+        let drawnMeters = 0;
+        const maxDrawMeters = 85;
+        for (let p = anim.phaseIdx; p < Math.min(anim.phases.length, anim.phaseIdx + 5) && drawnMeters < maxDrawMeters; p++) {
           const ph = anim.phases[p];
           if (ph.type === 'drive' && ph.curve) {
-            const u0 = p === anim.phaseIdx ? THREE.MathUtils.clamp(ph.traveled / ph.totalLen, 0, 1) : 0;
-            const remLen = Math.max(1, ph.totalLen * (1 - u0));
-            const steps = Math.min(220, Math.max(24, Math.ceil(remLen / 1.4)));
+            const startD = p === anim.phaseIdx ? ph.traveled : 0;
+            const availLen = Math.max(0, ph.totalLen - startD);
+            const segLen = Math.min(availLen, maxDrawMeters - drawnMeters);
+            if (segLen <= 0.2) continue;
+            const steps = Math.min(120, Math.max(16, Math.ceil(segLen / 1.1)));
             for (let s = 0; s <= steps; s++) {
-              const u = u0 + (1 - u0) * (s / steps);
+              const d = startD + segLen * (s / steps);
+              const u = THREE.MathUtils.clamp(d / ph.totalLen, 0, 1);
               const pt = ph.curve.getPointAt(u);
               const px = toSx(pt.x), py = toSy(pt.z);
               if (!started) { ctx.moveTo(px, py); started = true; }
               else ctx.lineTo(px, py);
             }
+            drawnMeters += segLen;
           }
         }
         if (started) ctx.stroke();
@@ -6246,7 +6260,7 @@
 
       const slots = { FL: [], FR: [], RL: [], RR: [] };
       const wheelNameRe = /wheel|tire|tyre|rim|alloy|spoke|hub|disc|rotor|lug|bolt|tread|falg|hjul/i;
-      const ignoreRe = /caliper|brake.?pad|brembo|body|fender|arch|liner|bumper|door|hood|trunk|mirror|steer|glass|window|light|lamp/i;
+      const ignoreRe = /caliper|brake.?pad|brembo|body|fender|arch|liner|bumper|door|hood|trunk|mirror|steer|glass|window|light|lamp|susp|arm|strut|coil|spring/i;
 
       clone.traverse(ch => {
         if (!ch.isMesh) return;
@@ -6257,21 +6271,49 @@
         const sz = lb.getSize(new THREE.Vector3());
         const c = lb.getCenter(new THREE.Vector3());
         const maxD = Math.max(sz.x, sz.y, sz.z);
-        if (lb.max.y > 0.90 || Math.abs(c.z) < 0.42 || Math.abs(c.x) < 0.75 || maxD > 0.98) return;
-        if (!wheelNameRe.test(nm) && (sz.z > 0.46 || Math.abs(sz.x - sz.y) > 0.25)) return;
+        if (lb.max.y > 0.88 || Math.abs(c.z) < 0.48 || Math.abs(c.x) < 0.85 || maxD > 0.92 || sz.z > 0.42) return;
+        if (!wheelNameRe.test(nm) && Math.abs(sz.x - sz.y) > 0.14) return;
         const key = (c.x >= 0 ? 'F' : 'R') + (c.z >= 0 ? 'R' : 'L');
-        slots[key].push({ obj: ch, box: lb });
+        slots[key].push({ obj: ch, box: lb, sz, c });
       });
 
       const wheels = [];
       ['FL', 'FR', 'RL', 'RR'].forEach(key => {
-        const list = slots[key];
-        if (!list || list.length === 0) return;
+        const rawList = slots[key];
+        if (!rawList || rawList.length === 0) return;
+        // Filtrera bort barnnoder vars förälder redan finns i samma hjullista (förhindrar dubbelförskjutning)
+        const objSet = new Set(rawList.map(w => w.obj));
+        const list = rawList.filter(w => {
+          let p = w.obj.parent;
+          while (p && p !== clone) {
+            if (objSet.has(p)) return false;
+            p = p.parent;
+          }
+          return true;
+        });
+        if (list.length === 0) return;
+
+        // Hitta den runda däck-/fälgmeshen med störst diameter för exakt, wobbel-fritt navcentrum
+        let primary = null;
+        let bestDiam = 0;
+        for (let i = 0; i < list.length; i++) {
+          const w = list[i];
+          const roundDiff = Math.abs(w.sz.x - w.sz.y);
+          const diam = (w.sz.x + w.sz.y) * 0.5;
+          if (roundDiff < 0.10 && diam > bestDiam && diam >= 0.38 && diam <= 0.88) {
+            bestDiam = diam;
+            primary = w;
+          }
+        }
         const combined = new THREE.Box3();
         list.forEach(w => combined.union(w.box));
-        const center = combined.getCenter(new THREE.Vector3());
-        const size = combined.getSize(new THREE.Vector3());
-        const radius = Math.max(0.28, Math.max(size.x, size.y) * 0.5);
+        const center = primary ? primary.c.clone() : combined.getCenter(new THREE.Vector3());
+        const size = primary ? primary.sz : combined.getSize(new THREE.Vector3());
+        const radius = Math.max(0.30, Math.max(size.x, size.y) * 0.5);
+
+        // Håll bara delar som ligger nära samma hjulnav (hindrar att lösa kaross-/hjulhusdelar dras med)
+        const cleanList = list.filter(w => Math.hypot(w.c.x - center.x, w.c.y - center.y) < radius * 0.65);
+        if (cleanList.length === 0) return;
 
         const steerPivot = new THREE.Group();
         steerPivot.name = 'car_wheel_steer_' + key;
@@ -6281,7 +6323,7 @@
         steerPivot.add(spinPivot);
         clone.add(steerPivot);
         clone.updateMatrixWorld(true);
-        list.forEach(w => spinPivot.attach(w.obj));
+        cleanList.forEach(w => spinPivot.attach(w.obj));
         wheels.push({ steerPivot, spinPivot, isFront: key[0] === 'F', radius });
       });
 
@@ -6335,14 +6377,36 @@
       if (!carBeamTexCache) {
         carBeamTexCache = createTexture((ctx, s) => {
           ctx.clearRect(0, 0, s, s);
-          const g = ctx.createRadialGradient(s * 0.14, s * 0.5, s * 0.02, s * 0.45, s * 0.5, s * 0.50);
-          g.addColorStop(0.0, 'rgba(255, 252, 240, 0.72)');
-          g.addColorStop(0.35, 'rgba(235, 245, 255, 0.30)');
-          g.addColorStop(0.75, 'rgba(220, 236, 255, 0.08)');
-          g.addColorStop(1.0, 'rgba(220, 236, 255, 0.0)');
+          // V-formad strålkastarkägla (smal vid lyktan till vänster, bredare framåt till höger)
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(s * 0.02, s * 0.45);
+          ctx.lineTo(s * 0.98, s * 0.04);
+          ctx.lineTo(s * 0.98, s * 0.96);
+          ctx.lineTo(s * 0.02, s * 0.55);
+          ctx.closePath();
+          ctx.clip();
+          const g = ctx.createLinearGradient(0, s * 0.5, s, s * 0.5);
+          g.addColorStop(0.00, 'rgba(255, 253, 244, 0.95)');
+          g.addColorStop(0.24, 'rgba(242, 249, 255, 0.62)');
+          g.addColorStop(0.62, 'rgba(224, 240, 255, 0.22)');
+          g.addColorStop(1.00, 'rgba(210, 232, 255, 0.0)');
           ctx.fillStyle = g;
           ctx.fillRect(0, 0, s, s);
-        }, 128, 1, 1, false);
+          // Mjuk tvärgående uttoning längs V-kanterna
+          ctx.globalCompositeOperation = 'destination-in';
+          const v = ctx.createLinearGradient(0, 0, 0, s);
+          v.addColorStop(0.00, 'rgba(255,255,255,0.0)');
+          v.addColorStop(0.22, 'rgba(255,255,255,0.88)');
+          v.addColorStop(0.50, 'rgba(255,255,255,1.0)');
+          v.addColorStop(0.78, 'rgba(255,255,255,0.88)');
+          v.addColorStop(1.00, 'rgba(255,255,255,0.0)');
+          ctx.fillStyle = v;
+          ctx.fillRect(0, 0, s, s);
+          ctx.restore();
+        }, 256, 1, 1, false);
+        carBeamTexCache.wrapS = THREE.ClampToEdgeWrapping;
+        carBeamTexCache.wrapT = THREE.ClampToEdgeWrapping;
       }
       return carBeamTexCache;
     }
@@ -6351,7 +6415,6 @@
       if (!clone || !parent) return;
       parent.updateMatrixWorld(true);
       const invClone = new THREE.Matrix4().copy(clone.matrixWorld).invert();
-      const tmpB = new THREE.Box3();
       const tmpSize = new THREE.Vector3();
       const tmpCenter = new THREE.Vector3();
       const isTesla = item && item.type === 'teslay';
@@ -6365,9 +6428,12 @@
         frontLeft: [],
         frontRight: [],
         frontCenter: [],
-        rearLeft: [],
-        rearRight: [],
-        rearCenter: []
+        rearLightbar: [],
+        rearBrakeLeft: [],
+        rearBrakeRight: [],
+        rearBrakeTop: [],
+        rearBlinkLeft: [],
+        rearBlinkRight: []
       };
 
       const cloneLightMat = (m) => {
@@ -6412,7 +6478,7 @@
         lb.getCenter(tmpCenter);
 
         const nearFront = tmpCenter.x > halfL * 0.56;
-        const nearRear = tmpCenter.x < -halfL * 0.56;
+        const nearRear = tmpCenter.x < -halfL * 0.54;
         if (!nearFront && !nearRear) return;
 
         const meshName = ch.name || '';
@@ -6423,12 +6489,13 @@
           const mat = mats[i];
           if (!mat || !mat.emissive) continue;
           const combined = `${meshName} ${mat.name || ''}`;
-          if (ignoreLightRe.test(combined) && !/headlight|taillight|brakelight|lightbar|drl|tail.?lamp|rear.?lamp|front.?lamp/i.test(combined)) continue;
+          if (ignoreLightRe.test(combined) && !/headlight|taillight|brakelight|lightbar|drl|tail.?lamp|rear.?lamp|front.?lamp|turn|blink|amber|orange/i.test(combined)) continue;
 
-          const hasEmissive = (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.08;
-          const isRedTint = mat.color && mat.color.r > 0.32 && mat.color.r > mat.color.g * 1.65 && mat.color.r > mat.color.b * 1.65;
-          const isBrightLens = mat.color && (mat.color.r + mat.color.g + mat.color.b) > 2.25 && (tmpSize.y < 0.32 || lightNameRe.test(combined));
-          const isLight = lightNameRe.test(combined) || hasEmissive || (nearRear && isRedTint) || (nearFront && isBrightLens && tmpCenter.y > 0.36 && tmpCenter.y < 1.15);
+          const hasEmissive = (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.06;
+          const isRedTint = mat.color && mat.color.r > 0.28 && mat.color.r > mat.color.g * 1.55 && mat.color.r > mat.color.b * 1.55;
+          const isAmberTint = mat.color && mat.color.r > 0.45 && mat.color.g > 0.20 && mat.color.g < mat.color.r * 0.85 && mat.color.b < 0.22;
+          const isBrightLens = mat.color && (mat.color.r + mat.color.g + mat.color.b) > 2.15 && (tmpSize.y < 0.34 || lightNameRe.test(combined));
+          const isLight = lightNameRe.test(combined) || hasEmissive || (nearRear && (isRedTint || isAmberTint)) || (nearFront && isBrightLens && tmpCenter.y > 0.34 && tmpCenter.y < 1.16);
           if (!isLight) continue;
 
           const cm = cloneLightMat(mat);
@@ -6446,13 +6513,31 @@
               buckets.frontRight.push(cm);
             }
           } else {
-            const isHighCenterBrake = Math.abs(tmpCenter.z) < 0.24 && tmpCenter.y > 1.05;
-            if (spansBothSides || isHighCenterBrake || Math.abs(tmpCenter.z) < 0.18) {
-              buckets.rearCenter.push(cm);
+            // Exakt bakljuskartläggning (inkl. Tesla Model Y Juniper):
+            // 1) Övre tredje bromsljuset uppe i bakrutan (y > 1.15)
+            // 2) Nedre smala blinkers (amber/turn eller låg ytterlist)
+            // 3) Bred röd lightbar över mitten av bakluckan
+            // 4) Vänster & höger bakre bromsljus
+            const isTopThirdBrake = tmpCenter.y > 1.14 && Math.abs(tmpCenter.z) < 0.42;
+            const isTurnName = /turn|blink|amber|orange|yellow|signal|indicator/i.test(combined);
+            const isLowRearBlink = isTesla && tmpCenter.y > 0.72 && tmpCenter.y < 0.90 && Math.abs(tmpCenter.z) > 0.48 && tmpSize.y < 0.08;
+            if (isTopThirdBrake) {
+              buckets.rearBrakeTop.push(cm);
+            } else if (isTurnName || isAmberTint || isLowRearBlink) {
+              if (spansBothSides) {
+                buckets.rearBlinkLeft.push(cm);
+                buckets.rearBlinkRight.push(cm);
+              } else if (tmpCenter.z < 0) {
+                buckets.rearBlinkLeft.push(cm);
+              } else {
+                buckets.rearBlinkRight.push(cm);
+              }
+            } else if (spansBothSides || Math.abs(tmpCenter.z) < 0.28 || /bar|strip|center/i.test(combined)) {
+              buckets.rearLightbar.push(cm);
             } else if (tmpCenter.z < 0) {
-              buckets.rearLeft.push(cm);
+              buckets.rearBrakeLeft.push(cm);
             } else {
-              buckets.rearRight.push(cm);
+              buckets.rearBrakeRight.push(cm);
             }
           }
         }
@@ -6462,7 +6547,47 @@
         }
       });
 
-      // Mjuk, naturlig strålkastarglöd på asfalten framför bilen (inga hårda påklistrade lådor)
+      // För Tesla Model Y Juniper: lägg till integrerad tunn röd lightbar längs bakluckans ljuslist (rosa linjen)
+      // + kraftiga nedre blinkersremsor (gröna markeringarna) så de alltid lyser skarpt även om GLB-materialet delar yta
+      const oldExtra = parent.children.find(c => c.userData && c.userData.isTeslaLightOverlay);
+      if (oldExtra) parent.remove(oldExtra);
+      if (isTesla) {
+        const extraGrp = new THREE.Group();
+        extraGrp.userData.isTeslaLightOverlay = true;
+        const barMat = new THREE.MeshStandardMaterial({
+          color: 0x3a0508,
+          emissive: 0xff1119,
+          emissiveIntensity: 0,
+          roughness: 0.15,
+          toneMapped: false
+        });
+        barMat.userData = { origColor: new THREE.Color(0x3a0508), origEmissive: new THREE.Color(0x000000), origEmissiveInt: 0 };
+        const barMesh = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.024, 1.18), barMat);
+        barMesh.position.set(-halfL + 0.055, 0.995, 0);
+        extraGrp.add(barMesh);
+        buckets.rearLightbar.push(barMat);
+
+        // Vänster & höger nedre blinkerslist (exakt på grönmarkerade positioner)
+        [-1, 1].forEach(side => {
+          const blMat = new THREE.MeshStandardMaterial({
+            color: 0x2a1a05,
+            emissive: 0xff9d00,
+            emissiveIntensity: 0,
+            roughness: 0.18,
+            toneMapped: false
+          });
+          blMat.userData = { origColor: new THREE.Color(0x2a1a05), origEmissive: new THREE.Color(0x000000), origEmissiveInt: 0 };
+          const blMesh = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.018, 0.27), blMat);
+          blMesh.position.set(-halfL + 0.075, 0.908, side * 0.69);
+          blMesh.rotation.y = side * -0.18;
+          extraGrp.add(blMesh);
+          if (side < 0) buckets.rearBlinkLeft.push(blMat);
+          else buckets.rearBlinkRight.push(blMat);
+        });
+        parent.add(extraGrp);
+      }
+
+      // Längre, starkare V-formade strålkastarkäglor på asfalten framför bilen (18 m räckvidd)
       const oldBeam = parent.children.find(c => c.userData && c.userData.isCarBeamGroup);
       if (oldBeam) parent.remove(oldBeam);
       const beamGroup = new THREE.Group();
@@ -6470,17 +6595,22 @@
       const beamMat = new THREE.MeshBasicMaterial({
         map: getCarBeamTexture(),
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.42,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide
       });
       const halfW = (item && item.d ? item.d / 200 : 0.94);
+      const beamLen = 18.0;
       [-1, 1].forEach(side => {
-        const beam = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 2.3), beamMat);
+        const beamPivot = new THREE.Group();
+        beamPivot.position.set(halfL - 0.05, 0.036, side * (halfW - 0.30));
+        beamPivot.rotation.y = side * -0.068; // V-form utåt åt vänster & höger
+        const beam = new THREE.Mesh(new THREE.PlaneGeometry(beamLen, 5.4), beamMat);
         beam.rotation.x = -Math.PI / 2;
-        beam.position.set(halfL + 3.25, 0.032, side * (halfW - 0.34));
-        beamGroup.add(beam);
+        beam.position.set(beamLen * 0.5, 0, 0);
+        beamPivot.add(beam);
+        beamGroup.add(beamPivot);
       });
       beamGroup.visible = false;
       parent.add(beamGroup);
@@ -6524,8 +6654,8 @@
     function updateCarLightsAnim(dt) {
       const blinkOn = (Math.floor(performance.now() / 360) % 2) === 0;
       const nightFactor = 1.0 - lastDayFactor;
-      const beamAlpha = THREE.MathUtils.lerp(0.16, 0.42, nightFactor);
-      const glowBoost = THREE.MathUtils.lerp(1.0, 1.45, nightFactor);
+      const beamAlpha = THREE.MathUtils.lerp(0.28, 0.72, nightFactor);
+      const glowBoost = THREE.MathUtils.lerp(1.45, 2.35, nightFactor);
 
       for (let i = 0; i < state.furniture.length; i++) {
         const car = state.furniture[i];
@@ -6559,7 +6689,7 @@
         rig.prevSpeed = curSpeed;
 
         if (manualBraking || phasePaused || (isDriving && decel > 0.45 && curSpeed > 0.12)) {
-          rig.brakeHold = 0.28;
+          rig.brakeHold = 0.32;
         } else {
           rig.brakeHold = Math.max(0, rig.brakeHold - dt);
         }
@@ -6574,42 +6704,34 @@
         const b = rig.buckets;
         const leftBlink = blinkDir === -1 && blinkOn;
         const rightBlink = blinkDir === 1 && blinkOn;
-        const rearOn = isDriving || (rig.isTesla && isSeated);
+        const lightbarOn = isDriving || (rig.isTesla && isSeated);
 
-        // Framljus (vitt sken vid körning; blinkar orange/gult på aktiv svängsida)
-        applyLightBucketState(b.frontCenter, isDriving || (rig.isTesla && isSeated), 0xfffdf6, 2.4 * glowBoost);
+        // Framljus (kraftigt vitt sken vid körning; blinkar starkt gult/orange på svängsidan)
+        applyLightBucketState(b.frontCenter, isDriving || (rig.isTesla && isSeated), 0xffffff, 3.6 * glowBoost);
         applyLightBucketState(
           b.frontLeft,
           leftBlink || isDriving,
-          leftBlink ? 0xff9d00 : 0xfffdf6,
-          (leftBlink ? 3.2 : 2.3) * glowBoost
+          leftBlink ? 0xff9d00 : 0xffffff,
+          (leftBlink ? 5.2 : 3.6) * glowBoost
         );
         applyLightBucketState(
           b.frontRight,
           rightBlink || isDriving,
-          rightBlink ? 0xff9d00 : 0xfffdf6,
-          (rightBlink ? 3.2 : 2.3) * glowBoost
+          rightBlink ? 0xff9d00 : 0xffffff,
+          (rightBlink ? 5.2 : 3.6) * glowBoost
         );
 
-        // Bakljus, bromsljus & Teslas röda Juniper-lightbar (blinkar orange/gult i höger/vänster bakljus vid sväng)
-        applyLightBucketState(
-          b.rearCenter,
-          rearOn || braking,
-          braking ? 0xff1a1a : 0xe5151c,
-          (braking ? 3.8 : 2.1) * glowBoost
-        );
-        applyLightBucketState(
-          b.rearLeft,
-          leftBlink || rearOn || braking,
-          leftBlink ? 0xff9d00 : (braking ? 0xff1a1a : 0xd9141b),
-          (leftBlink ? 3.4 : (braking ? 3.9 : 1.9)) * glowBoost
-        );
-        applyLightBucketState(
-          b.rearRight,
-          rightBlink || rearOn || braking,
-          rightBlink ? 0xff9d00 : (braking ? 0xff1a1a : 0xd9141b),
-          (rightBlink ? 3.4 : (braking ? 3.9 : 1.9)) * glowBoost
-        );
+        // Bakre röda lightbar (rosa markeringen) lyser starkt rött när Teslan körs eller när du sitter i den
+        applyLightBucketState(b.rearLightbar, lightbarOn, 0xff141c, 4.2 * glowBoost);
+
+        // Bakre 3 bromsljus (vänster, höger & övre tredje bromsljus i bakrutan) lyser intensivt vid broms
+        applyLightBucketState(b.rearBrakeLeft, braking || (!rig.isTesla && isDriving), braking ? 0xff1a1a : 0xd9141b, (braking ? 6.2 : 2.8) * glowBoost);
+        applyLightBucketState(b.rearBrakeRight, braking || (!rig.isTesla && isDriving), braking ? 0xff1a1a : 0xd9141b, (braking ? 6.2 : 2.8) * glowBoost);
+        applyLightBucketState(b.rearBrakeTop, braking, 0xff1a1a, 6.5 * glowBoost);
+
+        // Bakre blinkers (grönmarkerade nedre ytterlamporna) blinkar skarpt orange/gult
+        applyLightBucketState(b.rearBlinkLeft, leftBlink, 0xff9d00, 5.8 * glowBoost);
+        applyLightBucketState(b.rearBlinkRight, rightBlink, 0xff9d00, 5.8 * glowBoost);
 
         if (rig.beamGroup) {
           rig.beamGroup.visible = isDriving;
@@ -6618,7 +6740,7 @@
       }
     }
 
-    // Steg 3D: Lysande blå Tesla FSD-vägbana i 3D framför bilen (syns live i Tesla Reality View & drönarvy)
+    // Steg 3D: Lysande blå Tesla FSD v14-vägbana i 3D (visas ENDAST i Tesla Reality View, aldrig på riktiga vägen)
     const FSD_RIBBON_SEGS = 28;
     function ensureFsdPathRibbon() {
       if (fsdPathMesh || !scene) return fsdPathMesh;
@@ -6641,24 +6763,24 @@
       geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
       geo.setIndex(indices);
 
-      // Mjuk, lysande Tesla FSD-blå gradient (skarp kärna + mjuk uttoning på kanter och framåt)
+      // Klar, mättad Tesla FSD v14-blå vägbana (utan vit strålkastarkärna)
       const ribbonTex = createTexture((ctx, s) => {
         ctx.clearRect(0, 0, s, s);
         const hGrad = ctx.createLinearGradient(0, 0, s, 0);
-        hGrad.addColorStop(0.00, 'rgba(37, 99, 235, 0.0)');
-        hGrad.addColorStop(0.18, 'rgba(56, 152, 255, 0.72)');
-        hGrad.addColorStop(0.50, 'rgba(130, 204, 255, 0.96)');
-        hGrad.addColorStop(0.82, 'rgba(56, 152, 255, 0.72)');
-        hGrad.addColorStop(1.00, 'rgba(37, 99, 235, 0.0)');
+        hGrad.addColorStop(0.00, 'rgba(12, 92, 255, 0.0)');
+        hGrad.addColorStop(0.14, 'rgba(26, 122, 255, 0.88)');
+        hGrad.addColorStop(0.50, 'rgba(42, 148, 255, 0.98)');
+        hGrad.addColorStop(0.86, 'rgba(26, 122, 255, 0.88)');
+        hGrad.addColorStop(1.00, 'rgba(12, 92, 255, 0.0)');
         ctx.fillStyle = hGrad;
         ctx.fillRect(0, 0, s, s);
 
-        // Längsgående alpha-mask: mjuk in- och uttoning framåt
+        // Mjuk in- och uttoning framåt
         ctx.globalCompositeOperation = 'destination-in';
         const vGrad = ctx.createLinearGradient(0, s, 0, 0);
         vGrad.addColorStop(0.00, 'rgba(255,255,255,0.0)');
-        vGrad.addColorStop(0.10, 'rgba(255,255,255,0.92)');
-        vGrad.addColorStop(0.65, 'rgba(255,255,255,0.70)');
+        vGrad.addColorStop(0.08, 'rgba(255,255,255,0.96)');
+        vGrad.addColorStop(0.68, 'rgba(255,255,255,0.78)');
         vGrad.addColorStop(1.00, 'rgba(255,255,255,0.0)');
         ctx.fillStyle = vGrad;
         ctx.fillRect(0, 0, s, s);
@@ -6670,14 +6792,16 @@
       const mat = new THREE.MeshBasicMaterial({
         map: ribbonTex,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.95,
         depthWrite: false,
+        toneMapped: false,
         side: THREE.DoubleSide
       });
       fsdPathMesh = new THREE.Mesh(geo, mat);
       fsdPathMesh.frustumCulled = false;
       fsdPathMesh.renderOrder = 6;
       fsdPathMesh.visible = false;
+      fsdPathMesh.userData.hasActiveFsdPath = false;
       scene.add(fsdPathMesh);
       return fsdPathMesh;
     }
@@ -6685,36 +6809,22 @@
     function updateFsdPathRibbon() {
       const mesh = ensureFsdPathRibbon();
       if (!mesh) return;
+      // Alltid dold i huvudscenen – tänds endast under Tesla Reality View-renderpasset!
+      mesh.visible = false;
+      mesh.userData.hasActiveFsdPath = false;
 
-      // Välj aktiv Tesla i FSD (prioritera den bil användaren sitter i eller följer med drönare)
-      let activeCarId = null;
-      if (teslaSeatState.active && teslaSeatState.carId && autoParkAnims.has(teslaSeatState.carId)) {
-        activeCarId = teslaSeatState.carId;
-      } else if (droneFollowState.active && droneFollowState.carId && autoParkAnims.has(droneFollowState.carId)) {
-        activeCarId = droneFollowState.carId;
-      } else {
-        autoParkAnims.forEach((anim, cid) => {
-          if (!activeCarId) {
-            const c = state.furniture.find(f => f.id === cid && f.type === 'teslay');
-            if (c) activeCarId = cid;
-          }
-        });
-      }
-
-      if (!activeCarId) {
-        mesh.visible = false;
+      if (!teslaSeatState.active || !teslaSeatState.carId || !autoParkAnims.has(teslaSeatState.carId)) {
         return;
       }
-      const anim = autoParkAnims.get(activeCarId);
+      const anim = autoParkAnims.get(teslaSeatState.carId);
       const ph = anim && anim.phases && anim.phases[anim.phaseIdx];
       if (!ph || ph.type !== 'drive' || !ph.curve || ph.reverse) {
-        mesh.visible = false;
         return;
       }
 
-      const startDist = ph.traveled + 2.1; // Börjar strax framför Teslans front
+      const startDist = ph.traveled + 2.35; // Börjar strax framför Teslans front (aldrig bakom bilen)
       const lookAhead = 22.0;
-      const halfWidth = 0.62;
+      const halfWidth = 0.56;
       const posAttr = mesh.geometry.attributes.position;
       const nextPh = anim.phases[anim.phaseIdx + 1];
 
@@ -6731,7 +6841,6 @@
           pt = nextPh.curve.getPointAt(u2);
           tan = nextPh.curve.getTangentAt(u2);
         } else if (anim.mode === 'fsd') {
-          // Wrap sömlöst runt slingan
           const uWrap = THREE.MathUtils.clamp(((d - ph.totalLen) % ph.totalLen) / ph.totalLen, 0, 1);
           pt = ph.curve.getPointAt(uWrap);
           tan = ph.curve.getTangentAt(uWrap);
@@ -6743,14 +6852,14 @@
         const tLen = Math.hypot(tan.x, tan.z) || 1;
         const nx = -tan.z / tLen;
         const nz = tan.x / tLen;
-        const y = getGroundHeightAt(pt.x, pt.z) + 0.048;
-        const w = halfWidth * (1.0 - frac * 0.25);
+        const y = getGroundHeightAt(pt.x, pt.z) + 0.052;
+        const w = halfWidth * (1.0 - frac * 0.22);
 
         posAttr.setXYZ(i * 2 + 0, pt.x - nx * w, y, pt.z - nz * w);
         posAttr.setXYZ(i * 2 + 1, pt.x + nx * w, y, pt.z + nz * w);
       }
       posAttr.needsUpdate = true;
-      mesh.visible = true;
+      mesh.userData.hasActiveFsdPath = true;
     }
 
     function updateTeslaDoorsAnim(dt) {

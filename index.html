@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.31" />
+  <meta name="app-version" content="v1.31.32" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1491,7 +1491,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.31';
+    const APP_VERSION = 'v1.31.32';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4684,6 +4684,32 @@
       return teslaMiniRT.texture;
     }
 
+    // Temporär snabbväxling av Teslans glasmaterial under Tesla Reality View så bilen visas med riktigt tonat glas
+    function setTeslaGlassForRealityView(carId, exteriorLook) {
+      if (!carId) return;
+      const grp = furnitureMeshes.get(carId);
+      if (!grp) return;
+      const touched = new Set();
+      grp.traverse(ch => {
+        if (!ch.isMesh || !ch.material) return;
+        if (ch.userData && (ch.userData.isTeslaScreen || ch.userData.isContactShadow)) return;
+        const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+        for (let i = 0; i < mats.length; i++) {
+          const mat = mats[i];
+          if (!mat || touched.has(mat) || !mat.userData || !mat.userData.origGlassState) continue;
+          touched.add(mat);
+          const orig = mat.userData.origGlassState;
+          if (exteriorLook) {
+            mat.opacity = orig.opacity;
+            if (mat.color) mat.color.setHex(orig.colorHex);
+          } else {
+            mat.opacity = Math.min(orig.opacity, 0.08);
+            if (mat.color) mat.color.setHex(0xd8e8f4);
+          }
+        }
+      });
+    }
+
     function syncTeslaMiniCarModel(car) {
       ensureTeslaMiniScreen();
       if (!teslaMiniCarHolder) return;
@@ -4806,7 +4832,8 @@
           baseY + 1.05,
           car.z + fwdZ * 2.2
         );
-        const scX = 29, scY = 86, scW = 966, scH = 493;
+        // Exakta pixlar på 1024x640-skärmen (sätter viewport/scissor på RenderTarget direkt så Retina/iPad/iPhone aldrig skalar fel)
+        const scX = 18, scY = 78, scW = 988, scH = 508;
         teslaRealityCamera.aspect = scW / scH;
         if (teslaSeatState.realitySplit < 0.99) {
           const targetU = Math.max(0.24, teslaSeatState.realitySplit * 0.5);
@@ -4818,31 +4845,33 @@
         teslaRealityCamera.updateProjectionMatrix();
         teslaRealityCamera.updateMatrixWorld(true);
 
-        // Dölj miniFace under RenderTarget-passet för att undvika WebGL-feedbackloop
+        // Dölj miniFace & återställ bilens riktiga tonade glas under RenderTarget-passet
         setTeslaMiniCarVisible(car.id, false, false);
+        setTeslaGlassForRealityView(car.id, true);
         const prevTarget = renderer.getRenderTarget();
         const prevClearColor = renderer.getClearColor(new THREE.Color());
         const prevClearAlpha = renderer.getClearAlpha();
         const prevShadowAuto = renderer.shadowMap.autoUpdate;
         renderer.shadowMap.autoUpdate = false;
 
+        teslaMiniRT.scissorTest = false;
+        teslaMiniRT.viewport.set(0, 0, 1024, 640);
         renderer.setRenderTarget(teslaMiniRT);
-        renderer.setScissorTest(false);
-        renderer.setViewport(0, 0, 1024, 640);
         renderer.setClearColor(0x000000, 0);
         renderer.clear(true, true, true);
 
-        renderer.setViewport(scX, scY, scW, scH);
-        renderer.setScissor(scX, scY, scW, scH);
-        renderer.setScissorTest(true);
+        teslaMiniRT.viewport.set(scX, scY, scW, scH);
+        teslaMiniRT.scissor.set(scX, scY, scW, scH);
+        teslaMiniRT.scissorTest = true;
+        renderer.setRenderTarget(teslaMiniRT);
         renderer.render(scene, teslaRealityCamera);
-        renderer.setScissorTest(false);
 
+        teslaMiniRT.scissorTest = false;
+        teslaMiniRT.viewport.set(0, 0, 1024, 640);
         renderer.setRenderTarget(prevTarget);
-        const pr = renderer.getPixelRatio() || 1;
-        renderer.setViewport(0, 0, renderer.domElement.width / pr, renderer.domElement.height / pr);
         renderer.setClearColor(prevClearColor, prevClearAlpha);
         renderer.shadowMap.autoUpdate = prevShadowAuto;
+        setTeslaGlassForRealityView(car.id, false);
         setTeslaMiniCarVisible(car.id, true, false);
         return;
       }
@@ -4938,6 +4967,8 @@
 
       // Pass 1: Huvudbild (3D-Tesla + mörk kontaktskugga)
       if (teslaMiniShadowPlane) teslaMiniShadowPlane.visible = true;
+      teslaMiniRT.scissorTest = false;
+      teslaMiniRT.viewport.set(0, 0, 1024, 640);
       renderer.setRenderTarget(teslaMiniRT);
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, true);
@@ -5011,10 +5042,10 @@
 
     // Ritar en ren, Tesla-inspirerad realtidskarta över kvarteret med blå navigationspil (stöder Split View med Reality View)
     function drawTeslaNeighborhoodMap(ctx, W, Hc, car, splitRatio = 0.0) {
-      const mx = Math.round(W * 0.028);
-      const my = Math.round(Hc * 0.095);
-      const mw = Math.round(W * 0.944);
-      const mh = Math.round(Hc * 0.770);
+      const mx = Math.round(W * 0.018);
+      const my = Math.round(Hc * 0.084);
+      const mw = Math.round(W * 0.965);
+      const mh = Math.round(Hc * 0.794);
       const splitX = Math.round(mx + mw * THREE.MathUtils.clamp(splitRatio, 0, 1));
       const mapLeft = splitX;
       const mapW = (mx + mw) - mapLeft;
@@ -5114,20 +5145,17 @@
         ctx.stroke();
         ctx.restore();
       };
-      // Sömlös 4-vägskorsning mellan Gotö Allé & Gotö Långgata (utan glapp)
+      // Sömlös T-korsning mellan Gotö Allé & raka Gotö Långgata
       const alleCrossSamples = [
         { x: 28.80, z: 20.85 },
-        { x: 37.30, z: 21.00 },
-        { x: 43.40, z: 21.85 }
+        { x: 37.30, z: 21.00 }
       ];
       const langgataWestSamples = [{ x: 37.3, z: 12.6 }, { x: 37.3, z: 92.0 }];
       strokeRoadSamples(ROAD_LOOP_SAMPLES, 7.2, '#cfd6de');
       strokeRoadSamples(alleCrossSamples, 6.8, '#cfd6de');
-      strokeRoadSamples(ROAD_ALLE_SOUTH_SAMPLES, 6.4, '#cfd6de');
       strokeRoadSamples(langgataWestSamples, 7.4, '#cfd6de');
       strokeRoadSamples(ROAD_LOOP_SAMPLES, 6.6, '#ffffff');
       strokeRoadSamples(alleCrossSamples, 6.2, '#ffffff');
-      strokeRoadSamples(ROAD_ALLE_SOUTH_SAMPLES, 5.8, '#ffffff');
       strokeRoadSamples(langgataWestSamples, 6.8, '#ffffff');
 
       // Parkeringsfickor (Hus 178, 177, 176, 175, 174 & 65)
@@ -5140,7 +5168,6 @@
       // Diskreta mittlinjer längs hela det kurviga vägnätet
       strokeRoadSamples(ROAD_LOOP_SAMPLES, 0.22, '#cbd5e1', true);
       strokeRoadSamples(alleCrossSamples, 0.22, '#cbd5e1', true);
-      strokeRoadSamples(ROAD_ALLE_SOUTH_SAMPLES, 0.22, '#cbd5e1', true);
       strokeRoadSamples(langgataWestSamples, 0.22, '#cbd5e1', true);
 
       // 3) Byggnader: Hus 178 (Hem), altan, förråd + grannhus
@@ -5205,8 +5232,7 @@
         ctx.stroke();
         ctx.restore();
       }
-
-      // 5) Aktiv FSD / Autopark-ruttlinje i blått
+      // 5) Aktiv FSD / Autopark-ruttlinje i blått (hög upplösning för silkeslen kurva)
       const anim = autoParkAnims.get(car.id);
       if (anim && anim.phases) {
         ctx.save();
@@ -5220,7 +5246,8 @@
           const ph = anim.phases[p];
           if (ph.type === 'drive' && ph.curve) {
             const u0 = p === anim.phaseIdx ? THREE.MathUtils.clamp(ph.traveled / ph.totalLen, 0, 1) : 0;
-            const steps = 14;
+            const remLen = Math.max(1, ph.totalLen * (1 - u0));
+            const steps = Math.min(220, Math.max(24, Math.ceil(remLen / 1.4)));
             for (let s = 0; s <= steps; s++) {
               const u = u0 + (1 - u0) * (s / steps);
               const pt = ph.curve.getPointAt(u);
@@ -5382,10 +5409,10 @@
         }
 
         // Vertikal delningslinje & dragbar handlebar (svep åt vänster/höger för Split View / Karta / Reality View)
-        const mx = Math.round(W * 0.028);
-        const my = Math.round(Hc * 0.095);
-        const mw = Math.round(W * 0.944);
-        const mh = Math.round(Hc * 0.770);
+        const mx = Math.round(W * 0.018);
+        const my = Math.round(Hc * 0.084);
+        const mw = Math.round(W * 0.965);
+        const mh = Math.round(Hc * 0.794);
         const rawSplitX = mx + mw * split;
         const handleX = THREE.MathUtils.clamp(rawSplitX, mx + 16, mx + mw - 16);
         const handleY = my + mh * 0.50;
@@ -7033,7 +7060,7 @@
        ========================================================================= */
     function buildPlotAndNeighborhood() {
       // Stor rund omgivningsmark under kvarteret i jämn marknivå så inga hus svävar
-      bigGroundMesh = new THREE.Mesh(new THREE.CircleGeometry(320, 72), new THREE.MeshStandardMaterial({ color: 0x628550, roughness: 0.98 }));
+      bigGroundMesh = new THREE.Mesh(new THREE.CircleGeometry(420, 72), new THREE.MeshStandardMaterial({ color: 0x628550, roughness: 0.98 }));
       bigGroundMesh.rotation.x = -Math.PI / 2;
       bigGroundMesh.position.set(14, -0.025, -5);
       bigGroundMesh.receiveShadow = true;
@@ -7165,19 +7192,10 @@
         new THREE.Vector3(6.00, 0, -107.00),
         new THREE.Vector3(29.00, 0, -99.50),  // Mjuk nedre-höger kurva
         new THREE.Vector3(38.40, 0, -83.50),  // Nedre Gotö Långgata (röda linjen)
-        new THREE.Vector3(38.20, 0, -56.00),
-        new THREE.Vector3(36.80, 0, -28.00),
+        new THREE.Vector3(38.00, 0, -56.00),
+        new THREE.Vector3(37.30, 0, -28.00),
         new THREE.Vector3(37.30, 0, -6.00),
-        new THREE.Vector3(37.30, 0, 13.00)    // In i 4-vägskorsningen
-      ], false, 'centripetal', 0.5);
-
-      // Gotö Allé nedåt (+X) efter korsningen – mjuk, naturlig sväng åt vänster (+Z) enligt blå riktlinjer
-      const alleSouthCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(43.40, 0, 21.85),
-        new THREE.Vector3(49.50, 0, 24.80),
-        new THREE.Vector3(59.00, 0, 30.80),
-        new THREE.Vector3(72.50, 0, 39.80),
-        new THREE.Vector3(89.00, 0, 51.20)
+        new THREE.Vector3(37.30, 0, 13.00)    // Rakt in i T-korsningen
       ], false, 'centripetal', 0.5);
 
       // Spara samplade punkter för markhöjd, körning & Teslaskärmens live-karta
@@ -7200,22 +7218,7 @@
         loopInner.push([p.x - tz * hw, p.z + tx * hw]);
       }
 
-      const southSteps = 56;
-      const southRight = []; // -Z sida (höger i bild)
-      const southLeft = [];  // +Z sida (vänster i bild)
-      for (let i = 0; i <= southSteps; i++) {
-        const t = i / southSteps;
-        const p = alleSouthCurve.getPointAt(t);
-        const tan = alleSouthCurve.getTangentAt(t);
-        const len = Math.hypot(tan.x, tan.z) || 1;
-        const tx = tan.x / len, tz = tan.z / len;
-        const hw = 3.00;
-        ROAD_ALLE_SOUTH_SAMPLES.push({ x: p.x, z: p.z, hw });
-        southRight.push([p.x + tz * hw, p.z - tx * hw]);
-        southLeft.push([p.x - tz * hw, p.z + tx * hw]);
-      }
-
-      // Sammanhängande vägnät i en enda plan yta (0 Z-fighting, mjuka rundade korsningshörn)
+      // Sammanhängande vägnät i en enda plan yta med ren, rak T-korsning längs Gotö Långgata
       // (OBS: efter rotateX(-PI/2) motsvarar shape-Y -> -Z i världen)
       const roadShape = new THREE.Shape();
       roadShape.moveTo(33.80, -92.00);
@@ -7224,16 +7227,8 @@
       for (let i = 1; i < loopOuter.length; i++) {
         roadShape.lineTo(loopOuter[i][0], -loopOuter[i][1]);
       }
-      // Rundad korsning från nedre Gotö Långgata in på svängda Gotö Allé (+X)
-      roadShape.quadraticCurveTo(40.80, -17.80, southRight[0][0], -southRight[0][1]);
-      for (let i = 1; i < southRight.length; i++) {
-        roadShape.lineTo(southRight[i][0], -southRight[i][1]);
-      }
-      for (let i = southLeft.length - 1; i >= 0; i--) {
-        roadShape.lineTo(southLeft[i][0], -southLeft[i][1]);
-      }
-      // Rundad korsning tillbaka ut på Gotö Långgata åt vänster (+Z förbi Hus 65)
-      roadShape.quadraticCurveTo(40.80, -24.80, 40.80, -29.80);
+      // Helt rak, sömlös yttre vägkant förbi T-korsningen ut längs Gotö Långgata (+Z)
+      roadShape.lineTo(40.80, -13.00);
       roadShape.lineTo(40.80, -92.00);
       roadShape.closePath();
 
@@ -7254,7 +7249,7 @@
       roadMesh.receiveShadow = true;
       neighborsGroup.add(roadMesh);
 
-      // Vita mittlinjer längs hela det kurviga vägnätet
+      // Vita mittlinjer längs hela det kurviga vägnätet & raka Gotö Långgata genom T-korsningen
       const dashGeo = new THREE.BoxGeometry(1.85, 0.012, 0.12);
       const addCurvedDashes = (curve, count, skipFn = null) => {
         for (let i = 0; i <= count; i++) {
@@ -7269,11 +7264,10 @@
         }
       };
       addCurvedDashes(loopCurve, 92, (pt) => pt.x > 33.4 && pt.z > 14.5 && pt.z < 26.5);
-      addCurvedDashes(alleSouthCurve, 13);
       addCurvedDashes(new THREE.CatmullRomCurve3([
-        new THREE.Vector3(37.30, 0, 26.50),
+        new THREE.Vector3(37.30, 0, 14.50),
         new THREE.Vector3(37.30, 0, 90.00)
-      ]), 16);
+      ]), 19);
 
       // Grannfastighet 177 (norr om Gotö Allé, öster om Tomt 178)
       const plot177Shape = new THREE.Shape();
@@ -12147,7 +12141,7 @@
       renderTeslaScreenState();
       const iframe = document.getElementById('ts-yt-iframe');
       if (iframe) {
-        iframe.src = `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0`;
+        iframe.src = `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0&cc_load_policy=0&iv_load_policy=3`;
       }
     }
 
@@ -12180,14 +12174,14 @@
       const ytList = s.match(/[?&]list=([a-zA-Z0-9_-]+)/);
       if (ytList) {
         return {
-          embedUrl: `https://www.youtube.com/embed?listType=playlist&list=${ytList[1]}&index=1&rel=0`,
+          embedUrl: `https://www.youtube.com/embed?listType=playlist&list=${ytList[1]}&index=1&rel=0&cc_load_policy=0&iv_load_policy=3`,
           extUrl: s.startsWith('http') ? s : `https://www.youtube.com/playlist?list=${ytList[1]}`
         };
       }
       const vid = extractYouTubeId(s);
       if (vid) {
         return {
-          embedUrl: `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0&playsinline=1`,
+          embedUrl: `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0&playsinline=1&cc_load_policy=0&iv_load_policy=3`,
           extUrl: `https://www.youtube.com/watch?v=${vid}`
         };
       }
@@ -12222,10 +12216,10 @@
           embedUrl = `https://open.spotify.com/embed/playlist/${entryOrUrl.id}?utm_source=generator&theme=0`;
           extUrl = entryOrUrl.url || `https://open.spotify.com/playlist/${entryOrUrl.id}`;
         } else if (entryOrUrl.kind === 'ytplaylist') {
-          embedUrl = `https://www.youtube.com/embed?listType=playlist&list=${entryOrUrl.id}&index=1&rel=0`;
+          embedUrl = `https://www.youtube.com/embed?listType=playlist&list=${entryOrUrl.id}&index=1&rel=0&cc_load_policy=0&iv_load_policy=3`;
           extUrl = entryOrUrl.url || `https://music.youtube.com/playlist?list=${entryOrUrl.id}`;
         } else if (entryOrUrl.kind === 'ytvideo') {
-          embedUrl = `https://www.youtube.com/embed/${entryOrUrl.id}?autoplay=1&rel=0&playsinline=1`;
+          embedUrl = `https://www.youtube.com/embed/${entryOrUrl.id}?autoplay=1&rel=0&playsinline=1&cc_load_policy=0&iv_load_policy=3`;
           extUrl = entryOrUrl.url || `https://www.youtube.com/watch?v=${entryOrUrl.id}`;
         }
       } else if (typeof entryOrUrl === 'string') {
@@ -12275,19 +12269,18 @@
       const overlay = document.getElementById('tesla-app-overlay');
       const titleEl = document.getElementById('tapp-title');
       const presetsEl = document.getElementById('tapp-presets');
+      const playBtn = document.getElementById('btn-tapp-play');
       const artistBar = document.getElementById('tapp-artist-bar');
       const plNameEl = document.getElementById('tapp-playlist-name');
       const plSubEl = document.getElementById('tapp-playlist-sub');
-      const playBtn = document.getElementById('btn-tapp-play');
-
       const isMusic = teslaSeatState.appMode === 'ytmusic';
       const isSpotify = teslaSeatState.appMode === 'spotify';
 
       if (titleEl) {
         if (isSpotify) {
-          titleEl.innerHTML = '<span class="inline-flex w-4 h-4 rounded-full bg-[#1DB954] items-center justify-center text-[9px] text-black font-black">♫</span><span>Spotify</span>';
+          titleEl.innerHTML = '<span class="inline-flex w-4 h-4 rounded-full bg-[#1DB954] text-black items-center justify-center text-[9px] font-bold">♫</span><span>Spotify</span>';
         } else if (isMusic) {
-          titleEl.innerHTML = '<span class="inline-flex w-4 h-4 rounded-full bg-red-600 items-center justify-center text-[9px] ring-1 ring-white/40">▶</span><span>YT Music</span>';
+          titleEl.innerHTML = '<span class="inline-flex w-4 h-4 rounded-full bg-red-600 items-center justify-center text-[9px]">♪</span><span>YT Music</span>';
         } else {
           titleEl.innerHTML = '<span class="inline-flex w-4 h-4 rounded bg-red-600 items-center justify-center text-[9px]">▶</span><span>YouTube</span>';
         }
@@ -12299,11 +12292,25 @@
           : 'pill-btn px-2 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[10px] font-semibold shrink-0';
       }
 
-      // Visa Longs artistprofilbild & spellistehuvud på YouTube Music ("Longs musik") och Spotify
+      // Visa Longs artistprofilbild på YouTube Music; för Spotify döljs den så spellistan får full höjd ända ned
       if (artistBar) {
-        artistBar.classList.toggle('hidden', !isMusic && !isSpotify);
-        if (plNameEl) plNameEl.textContent = isSpotify ? 'Longs Spotify-spellista' : 'Longs musik';
-        if (plSubEl) plSubEl.textContent = isSpotify ? 'Spellista • Spotify' : 'Long • Spellista på YouTube Music';
+        artistBar.classList.toggle('hidden', !isMusic);
+        if (plNameEl) plNameEl.textContent = 'Longs musik';
+        if (plSubEl) plSubEl.textContent = 'Long • Spellista på YouTube Music';
+      }
+
+      // Fyll ut YouTube-videon kant-i-kant på bredden utan svarta sidokanter
+      const tappIframe = document.getElementById('tapp-iframe');
+      if (tappIframe) {
+        if (!isMusic && !isSpotify) {
+          tappIframe.style.width = '100%';
+          tappIframe.style.height = '108%';
+          tappIframe.style.marginTop = '-4%';
+        } else {
+          tappIframe.style.width = '100%';
+          tappIframe.style.height = '100%';
+          tappIframe.style.marginTop = '0';
+        }
       }
 
       const list = TESLA_APP_PRESETS[teslaSeatState.appMode] || TESLA_APP_PRESETS.youtube;
@@ -12350,8 +12357,10 @@
       new THREE.Vector3(-0.181, -0.112, 0)
     ];
     const _tappProj = new THREE.Vector3();
+    const _wheelCenterW = new THREE.Vector3();
+    const _wheelRightW = new THREE.Vector3();
+    const _wheelTopW = new THREE.Vector3();
 
-    // Löser exakt 2D-homografi från (0..w, 0..h) till 4 skärmhörn -> CSS matrix3d för äkta 3D-perspektiv
     function computePerspectiveMatrix3d(w, h, pts) {
       const src = [[0, 0], [w, 0], [w, h], [0, h]];
       const A = [];
@@ -12445,62 +12454,78 @@
       overlay.style.opacity = '1';
       overlay.style.pointerEvents = 'auto';
       overlay.style.transform = m3d;
+
+      // Lättviktig GPU-mask som låter 3D-ratten ligga framför vänsterkanten på YouTube, Spotify & Grok
+      if (carMesh) {
+        _wheelCenterW.set(0.36, 1.03, -0.36).applyMatrix4(carMesh.matrixWorld).project(camera);
+        _wheelRightW.set(0.36, 1.03, -0.178).applyMatrix4(carMesh.matrixWorld).project(camera);
+        _wheelTopW.set(0.36, 1.212, -0.36).applyMatrix4(carMesh.matrixWorld).project(camera);
+        const wCx = (_wheelCenterW.x * 0.5 + 0.5) * vw;
+        const wCy = (-_wheelCenterW.y * 0.5 + 0.5) * vh;
+        const wRx = Math.hypot(((_wheelRightW.x * 0.5 + 0.5) * vw) - wCx, ((-_wheelRightW.y * 0.5 + 0.5) * vh) - wCy);
+        const wRy = Math.hypot(((_wheelTopW.x * 0.5 + 0.5) * vw) - wCx, ((-_wheelTopW.y * 0.5 + 0.5) * vh) - wCy);
+        if (_wheelCenterW.z < 1 && wCx + wRx > minX + 1 && wCx - wRx < maxX && w > 1 && h > 1) {
+          const lx = ((wCx - minX) / w) * 640;
+          const ly = ((wCy - minY) / h) * 400;
+          const lrx = (wRx / w) * 640;
+          const lry = (wRy / h) * 400;
+          const maskStr = `radial-gradient(ellipse ${lrx.toFixed(1)}px ${lry.toFixed(1)}px at ${lx.toFixed(1)}px ${ly.toFixed(1)}px, transparent 98.2%, #000 100%)`;
+          overlay.style.webkitMaskImage = maskStr;
+          overlay.style.maskImage = maskStr;
+        } else {
+          overlay.style.webkitMaskImage = 'none';
+          overlay.style.maskImage = 'none';
+        }
+      }
     }
 
     function updateTeslaAppOverlay() {
-      if (!teslaSeatState.active || !teslaSeatState.appOpen || !camera) return;
+      if (!teslaSeatState.active || !teslaSeatState.appOpen) return;
       positionTeslaOverlayElement(document.getElementById('tesla-app-overlay'));
     }
 
-    /* =========================================================================
-       6b. GROK AI-RÖSTASSISTENT (Lokal röststyrning + Gemini API)
-       ========================================================================= */
-    const GROK_SILENCE_MS = 2400;
-    let grokRecognition = null;
-    let grokSilenceTimer = null;
-    let grokNoSpeechTimer = null;
-    let grokCountdownInterval = null;
-    let grokSilenceDeadline = 0;
-    let grokFinalTranscript = '';
-    let grokInterimTranscript = '';
-    let grokSubmittedSession = false;
-    let grokAbortNoSend = false;
+    function updateTeslaGrokOverlay() {
+      if (!teslaSeatState.active || !teslaSeatState.grokOpen) return;
+      positionTeslaOverlayElement(document.getElementById('tesla-grok-overlay'));
+    }
 
     function refreshGrokKeyUI() {
       const hasKey = !!(state.geminiApiKey && state.geminiApiKey.trim().length > 10);
-      const stEl = document.getElementById('gemini-key-status');
-      if (stEl) {
-        stEl.textContent = hasKey ? 'Gemini AI aktiv' : 'Lokal röst';
-        stEl.className = hasKey ? 'text-[10px] font-semibold text-emerald-700' : 'text-[10px] font-semibold text-[#5c6b64]';
+      const statusEl = document.getElementById('gemini-key-status');
+      const badgeEl = document.getElementById('grok-mode-badge');
+      const ttsBtn = document.getElementById('btn-grok-tts');
+      if (statusEl) {
+        statusEl.textContent = hasKey ? 'Gemini API aktiv' : 'Lokal röst';
+        statusEl.className = hasKey ? 'text-[10px] font-semibold text-emerald-700' : 'text-[10px] font-semibold text-[#5c6b64]';
       }
-      const badge = document.getElementById('grok-mode-badge');
-      if (badge) {
-        badge.textContent = hasKey ? 'Gemini AI' : 'Lokal röst';
-        badge.className = hasKey
-          ? 'text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 shrink-0'
+      if (badgeEl) {
+        badgeEl.textContent = hasKey ? 'Gemini AI' : 'Lokal röst';
+        badgeEl.className = hasKey
+          ? 'text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 shrink-0'
           : 'text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-white/10 text-white/80 shrink-0';
       }
-      const ttsBtn = document.getElementById('btn-grok-tts');
       if (ttsBtn) ttsBtn.textContent = state.grokVoiceReply ? '🔊' : '🔇';
     }
 
-    function appendGrokMessage(role, text, actionBadge = '') {
+    function appendGrokMessage(role, text, badge = '') {
       const box = document.getElementById('grok-messages');
       if (!box) return;
       const row = document.createElement('div');
-      row.className = role === 'user' ? 'flex justify-end' : 'flex flex-col items-start gap-1';
+      row.className = role === 'user' ? 'flex justify-end' : 'flex justify-start';
       const bubble = document.createElement('div');
       bubble.className = role === 'user'
-        ? 'max-w-[85%] px-2.5 py-1.5 rounded-2xl rounded-br-sm bg-blue-600 text-white leading-snug'
-        : 'max-w-[90%] px-2.5 py-1.5 rounded-2xl rounded-bl-sm bg-white/10 text-white/95 leading-snug border border-white/10';
-      bubble.textContent = text;
-      row.appendChild(bubble);
-      if (actionBadge) {
-        const tag = document.createElement('span');
-        tag.className = 'text-[9px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/25';
-        tag.textContent = `✓ ${actionBadge}`;
-        row.appendChild(tag);
+        ? 'max-w-[82%] px-2.5 py-1.5 rounded-2xl rounded-br-sm bg-blue-600 text-white leading-snug'
+        : 'max-w-[86%] px-2.5 py-1.5 rounded-2xl rounded-bl-sm bg-white/10 text-white/95 leading-snug border border-white/10';
+      if (badge) {
+        const bEl = document.createElement('div');
+        bEl.className = 'text-[9px] font-bold uppercase tracking-wide text-blue-300 mb-0.5';
+        bEl.textContent = `✓ ${badge}`;
+        bubble.appendChild(bEl);
       }
+      const txt = document.createElement('div');
+      txt.textContent = text;
+      bubble.appendChild(txt);
+      row.appendChild(bubble);
       box.appendChild(row);
       box.scrollTop = box.scrollHeight;
     }
@@ -12509,10 +12534,10 @@
       if (!state.grokVoiceReply || !text || typeof window.speechSynthesis === 'undefined') return;
       try {
         window.speechSynthesis.cancel();
-        const utt = new SpeechSynthesisUtterance(text);
-        utt.lang = /[åäöÅÄÖ]/.test(text) ? 'sv-SE' : 'en-US';
-        utt.rate = 1.05;
-        window.speechSynthesis.speak(utt);
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = /[åäöÅÄÖ]/.test(text) ? 'sv-SE' : 'en-US';
+        u.rate = 1.04;
+        window.speechSynthesis.speak(u);
       } catch (e) {}
     }
 
@@ -12523,105 +12548,91 @@
       setTeslaScreenAppBackdrop(true);
       refreshGrokKeyUI();
       const overlay = document.getElementById('tesla-grok-overlay');
-      if (overlay) overlay.classList.remove('hidden');
       const box = document.getElementById('grok-messages');
       if (box && box.children.length === 0) {
-        const hasKey = !!(state.geminiApiKey && state.geminiApiKey.trim().length > 10);
-        appendGrokMessage(
-          'assistant',
-          hasKey
-            ? 'Hej! Jag är Grok med Gemini AI. Säg eller skriv vad du vill göra – t.ex. "Start FSD", "Play YouTube Music", "Insane mode" eller ställ valfri fråga.'
-            : 'Hej! Jag är Grok (lokalt röstläge). Du kan styra bilen med t.ex. "Start FSD", "Åk hem", "Auto park", "Play YouTube Music", "Insane mode" eller "Open Frunk". Lägg in en gratis Gemini API-nyckel i Inställningar för full AI-chatt!'
-        );
+        appendGrokMessage('assistant', 'Hej! Jag är Grok. Säg eller skriv vad du vill göra – t.ex. "Start FSD", "Play YouTube Music", "Insane mode" eller ställ en valfri fråga.');
       }
+      if (overlay) overlay.classList.remove('hidden');
       updateTeslaGrokOverlay();
     }
 
     function closeTeslaGrokOverlay() {
-      teslaSeatState.grokOpen = false;
       stopGrokMic(false);
+      teslaSeatState.grokOpen = false;
       const overlay = document.getElementById('tesla-grok-overlay');
       if (overlay) overlay.classList.add('hidden');
       if (!teslaSeatState.appOpen) setTeslaScreenAppBackdrop(false);
     }
 
-    function updateTeslaGrokOverlay() {
-      if (!teslaSeatState.active || !teslaSeatState.grokOpen || !camera) return;
-      positionTeslaOverlayElement(document.getElementById('tesla-grok-overlay'));
+    let grokRecognition = null;
+    let grokSilenceTimer = null;
+    let grokNoSpeechTimer = null;
+    let grokCountdownTimer = null;
+    let grokSilenceDeadline = 0;
+    let grokFinalTranscript = '';
+    let grokInterimTranscript = '';
+    let grokSubmittedSession = false;
+    let grokAbortNoSend = false;
+    const GROK_SILENCE_MS = 2400;
+
+    function clearGrokSilenceTimers() {
+      clearTimeout(grokSilenceTimer);
+      clearTimeout(grokNoSpeechTimer);
+      clearInterval(grokCountdownTimer);
+      grokSilenceTimer = null;
+      grokNoSpeechTimer = null;
+      grokCountdownTimer = null;
     }
 
     function setGrokMicVisual(listening) {
       teslaSeatState.grokListening = listening;
       const btn = document.getElementById('btn-grok-mic');
-      const icon = document.getElementById('grok-mic-icon');
       const lbl = document.getElementById('grok-mic-lbl');
       if (btn) btn.classList.toggle('grok-mic-live', listening);
-      if (icon) icon.textContent = listening ? '⏹' : '🎙️';
-      if (lbl) lbl.textContent = listening ? 'Stoppa' : 'Prata';
+      if (lbl) lbl.textContent = listening ? 'Skicka' : 'Prata';
     }
 
-    function updateGrokLiveBar(visible, text = '', countdownTxt = '') {
+    function updateGrokLiveBar(visible, text = '', countdown = '') {
       const bar = document.getElementById('grok-live-bar');
       const txtEl = document.getElementById('grok-live-text');
       const cdEl = document.getElementById('grok-live-countdown');
       if (bar) bar.classList.toggle('hidden', !visible);
-      if (txtEl && visible) txtEl.textContent = text || 'Lyssnar… säg något';
-      if (cdEl) cdEl.textContent = visible ? countdownTxt : '';
-    }
-
-    function clearGrokSilenceTimers() {
-      if (grokSilenceTimer) { clearTimeout(grokSilenceTimer); grokSilenceTimer = null; }
-      if (grokNoSpeechTimer) { clearTimeout(grokNoSpeechTimer); grokNoSpeechTimer = null; }
-      if (grokCountdownInterval) { clearInterval(grokCountdownInterval); grokCountdownInterval = null; }
-    }
-
-    function resetGrokSilenceTimer() {
-      if (grokNoSpeechTimer) { clearTimeout(grokNoSpeechTimer); grokNoSpeechTimer = null; }
-      if (grokSilenceTimer) clearTimeout(grokSilenceTimer);
-      if (grokCountdownInterval) clearInterval(grokCountdownInterval);
-
-      grokSilenceDeadline = performance.now() + GROK_SILENCE_MS;
-      grokCountdownInterval = setInterval(() => {
-        if (!teslaSeatState.grokListening) {
-          clearInterval(grokCountdownInterval);
-          grokCountdownInterval = null;
-          return;
-        }
-        const left = Math.max(0, (grokSilenceDeadline - performance.now()) / 1000);
-        const cdEl = document.getElementById('grok-live-countdown');
-        if (cdEl) cdEl.textContent = `${left.toFixed(1)} s`;
-      }, 120);
-
-      grokSilenceTimer = setTimeout(() => {
-        finalizeGrokSpeech();
-      }, GROK_SILENCE_MS);
+      if (txtEl && text) txtEl.textContent = text;
+      if (cdEl) cdEl.textContent = countdown;
     }
 
     function finalizeGrokSpeech() {
-      if (grokSubmittedSession || grokAbortNoSend) return;
+      if (grokSubmittedSession) return;
       grokSubmittedSession = true;
       clearGrokSilenceTimers();
-
-      const inp = document.getElementById('grok-input');
-      const spoken = `${grokFinalTranscript} ${grokInterimTranscript}`.trim();
-      const finalQuery = spoken || (inp ? inp.value.trim() : '');
-
-      const activeRec = grokRecognition;
-      grokRecognition = null;
-      if (activeRec) {
+      const combined = `${grokFinalTranscript} ${grokInterimTranscript}`.trim();
+      if (grokRecognition) {
+        const activeRec = grokRecognition;
+        grokRecognition = null;
         try { activeRec.stop(); } catch (e) {}
       }
       setGrokMicVisual(false);
       updateGrokLiveBar(false);
+      const inp = document.getElementById('grok-input');
+      if (inp) inp.value = '';
       grokFinalTranscript = '';
       grokInterimTranscript = '';
+      if (combined) handleGrokSubmit(combined);
+    }
 
-      if (finalQuery) {
-        if (inp) inp.value = '';
-        handleGrokSubmit(finalQuery);
-      } else {
-        showToast('Ingen röst uppfattades – försök igen', 2000);
-      }
+    function resetGrokSilenceTimer() {
+      clearTimeout(grokNoSpeechTimer);
+      clearTimeout(grokSilenceTimer);
+      clearInterval(grokCountdownTimer);
+      grokSilenceDeadline = performance.now() + GROK_SILENCE_MS;
+      grokSilenceTimer = setTimeout(() => {
+        if (!grokSubmittedSession && !grokAbortNoSend) finalizeGrokSpeech();
+      }, GROK_SILENCE_MS);
+      grokCountdownTimer = setInterval(() => {
+        const rem = Math.max(0, (grokSilenceDeadline - performance.now()) / 1000);
+        const cdEl = document.getElementById('grok-live-countdown');
+        if (cdEl) cdEl.textContent = `${rem.toFixed(1)} s`;
+      }, 150);
     }
 
     function stopGrokMic(shouldSend = false) {
@@ -13207,8 +13218,8 @@
             if (pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
               const u = teslaSeatState.lastScreenUv.u;
               const y = 1 - teslaSeatState.lastScreenUv.v;
-              const splitU = 0.028 + 0.944 * teslaSeatState.realitySplit;
-              if (u >= 0.028 && u <= splitU && y >= 0.095 && y <= 0.865) {
+              const splitU = 0.018 + 0.965 * teslaSeatState.realitySplit;
+              if (u >= 0.018 && u <= splitU && y >= 0.084 && y <= 0.878) {
                 const f = e.deltaY > 0 ? 1.09 : 0.915;
                 teslaSeatState.realityTargetDist = THREE.MathUtils.clamp(teslaSeatState.realityTargetDist * f, 4.5, 22.0);
                 teslaSeatState.realityTargetHeight = THREE.MathUtils.clamp(teslaSeatState.realityTargetHeight * f, 1.6, 10.5);
@@ -13248,9 +13259,9 @@
             const y = 1 - teslaSeatState.lastScreenUv.v;
             const onLeftHud = u >= 0.032 && u <= 0.220 && y >= 0.092 && y <= 0.460;
             if (drv && !teslaSeatState.appOpen && !teslaSeatState.grokOpen) {
-              const splitU = 0.028 + 0.944 * teslaSeatState.realitySplit;
-              const handleU = THREE.MathUtils.clamp(splitU, 0.044, 0.956);
-              if (!onLeftHud && y >= 0.095 && y <= 0.865 && Math.abs(u - handleU) <= 0.075) {
+              const splitU = 0.018 + 0.965 * teslaSeatState.realitySplit;
+              const handleU = THREE.MathUtils.clamp(splitU, 0.034, 0.966);
+              if (!onLeftHud && y >= 0.084 && y <= 0.878 && Math.abs(u - handleU) <= 0.075) {
                 teslaSeatState.draggingSplit = true;
                 teslaSeatState.draggingCar = false;
                 teslaSeatState.draggingReality = false;
@@ -13258,7 +13269,7 @@
                 redrawTeslaScreenOverlay(teslaSeatState.carId);
                 return;
               }
-              if (!onLeftHud && teslaSeatState.realitySplit > 0.05 && u >= 0.028 && u <= splitU && y >= 0.095 && y <= 0.865) {
+              if (!onLeftHud && teslaSeatState.realitySplit > 0.05 && u >= 0.018 && u <= splitU && y >= 0.084 && y <= 0.878) {
                 teslaSeatState.draggingReality = true;
                 teslaSeatState.realityYawVel = 0;
                 teslaSeatState.draggingSplit = false;
@@ -13353,7 +13364,7 @@
           if (teslaSeatState.draggingSplit) {
             if (pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
               const u = teslaSeatState.lastScreenUv.u;
-              teslaSeatState.realitySplit = THREE.MathUtils.clamp((u - 0.028) / 0.944, 0, 1);
+              teslaSeatState.realitySplit = THREE.MathUtils.clamp((u - 0.018) / 0.965, 0, 1);
             } else {
               teslaSeatState.realitySplit = THREE.MathUtils.clamp(teslaSeatState.realitySplit + dx * 0.0028, 0, 1);
             }
@@ -16682,11 +16693,11 @@
       const wrap = document.getElementById('canvas-wrap');
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x8db4d8);
-      scene.fog = new THREE.Fog(0xd6e6f5, 42, 148);
+      scene.fog = new THREE.Fog(0xd6e6f5, 115, 295);
       const initW = Math.max(1, wrap.clientWidth || window.innerWidth);
       const initH = Math.max(1, wrap.clientHeight || window.innerHeight);
-      perspCamera = new THREE.PerspectiveCamera(44, initW / initH, 0.1, 360);
-      orthoCamera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 360);
+      perspCamera = new THREE.PerspectiveCamera(44, initW / initH, 0.1, 520);
+      orthoCamera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 520);
       orthoCamera.userData.aspect = initW / initH;
       camera = perspCamera;
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });

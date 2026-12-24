@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.14" />
+  <meta name="app-version" content="v1.31.15" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -762,10 +762,19 @@
     <!-- Chattlogg -->
     <div id="grok-messages" class="flex-1 overflow-y-auto p-2.5 space-y-2 bg-gradient-to-b from-[#0d1017] to-[#080a0f] min-h-0 text-[11px]"></div>
 
+    <!-- Live-transkribering & tystnadsnedräkning under röstlyssning -->
+    <div id="grok-live-bar" class="hidden px-2.5 py-1.5 bg-rose-950/85 border-t border-rose-500/30 flex items-center justify-between gap-2 text-[10px] text-rose-100 shrink-0">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse shrink-0"></span>
+        <span id="grok-live-text" class="truncate font-medium">Lyssnar… säg något</span>
+      </div>
+      <span id="grok-live-countdown" class="text-[9px] font-mono text-rose-200/85 shrink-0"></span>
+    </div>
+
     <!-- Röst- & textinmatning -->
     <form id="grok-form" class="p-2 bg-[#101218] border-t border-white/10 flex items-center gap-1.5 shrink-0">
-      <button id="btn-grok-mic" type="button" title="Tryck för att prata" class="pill-btn px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-[11px] font-semibold text-white flex items-center gap-1 shrink-0">
-        <span>🎙️</span><span id="grok-mic-lbl">Prata</span>
+      <button id="btn-grok-mic" type="button" title="Tryck för att prata eller stoppa & skicka" class="pill-btn px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-[11px] font-semibold text-white flex items-center gap-1 shrink-0">
+        <span id="grok-mic-icon">🎙️</span><span id="grok-mic-lbl">Prata</span>
       </button>
       <input id="grok-input" type="text" placeholder="Säg eller skriv kommando / fråga..." class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-black/60 border border-white/15 text-[11px] text-white outline-none focus:border-blue-500" />
       <button type="submit" class="pill-btn px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold text-white shrink-0">Skicka</button>
@@ -1462,7 +1471,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.14';
+    const APP_VERSION = 'v1.31.15';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1782,8 +1791,8 @@
       draggingCar: false,
       lastOverlayYaw: null,
       hotspots: { frunk: null, trunk: null },
-      fsdBtnRect: { u0: 0.086, u1: 0.258, y0: 0.312, y1: 0.392 },
-      driveModeRect: { u0: 0.086, u1: 0.258, y0: 0.244, y1: 0.300 },
+      fsdBtnRect: { u0: 0.074, u1: 0.248, y0: 0.312, y1: 0.384 },
+      driveModeRect: { u0: 0.074, u1: 0.248, y0: 0.244, y1: 0.297 },
       appOpen: false,
       appMode: 'youtube',
       grokOpen: false,
@@ -4769,15 +4778,18 @@
         });
       }
 
-      // Placera minikameran (~4% mindre bil, flyttad ned ca 1,5–2 cm tillsammans med alla knappar & ikoner)
-      const dist = 10.2;
-      const targetY = 0.62;
+      // Placera minikameran så 3D-Teslan hamnar centrerad i den öppna ytan till höger om vänsterpanelen (fri sikt för Open Frunk)
+      const dist = 10.7;
+      const targetY = 0.56;
+      const shiftLeft = 0.72;
+      const tX = -Math.sin(teslaSeatState.carYaw) * shiftLeft;
+      const tZ =  Math.cos(teslaSeatState.carYaw) * shiftLeft;
       const cosP = Math.cos(teslaSeatState.carPitch);
-      const camX = dist * cosP * Math.cos(teslaSeatState.carYaw);
+      const camX = tX + dist * cosP * Math.cos(teslaSeatState.carYaw);
       const camY = targetY + dist * Math.sin(teslaSeatState.carPitch);
-      const camZ = dist * cosP * Math.sin(teslaSeatState.carYaw);
+      const camZ = tZ + dist * cosP * Math.sin(teslaSeatState.carYaw);
       teslaMiniCamera.position.set(camX, camY, camZ);
-      teslaMiniCamera.lookAt(0, targetY, 0);
+      teslaMiniCamera.lookAt(tX, targetY, tZ);
       teslaMiniCamera.updateMatrixWorld(true);
 
       if (teslaSeatState.lastOverlayYaw === null || Math.abs(teslaSeatState.carYaw - teslaSeatState.lastOverlayYaw) > 0.0005) {
@@ -4803,7 +4815,7 @@
       if (teslaMiniReflRT && teslaMiniReflCamera) {
         if (teslaMiniShadowPlane) teslaMiniShadowPlane.visible = false;
         teslaMiniReflCamera.position.set(camX, -camY, camZ);
-        teslaMiniReflCamera.lookAt(0, -targetY, 0);
+        teslaMiniReflCamera.lookAt(tX, -targetY, tZ);
         teslaMiniReflCamera.updateMatrixWorld(true);
         renderer.setRenderTarget(teslaMiniReflRT);
         renderer.setClearColor(0x000000, 0);
@@ -5113,106 +5125,164 @@
       const frunkOpen = !!doors.frunk;
       const trunkOpen = !!doors.trunk;
       const driving = isTeslaDriving(car);
-      ensureTeslaFsdButtonImg();
 
       if (car) setTeslaMiniCarVisible(car.id, !driving);
+
+      // Fast vänsterpanel – kompakt bredd så vänster lampikoner och Open Frunk alltid är helt fria
+      const panelX = 76;
+      const panelY = 62;
+      const panelW = 178;
+      const leftHudSafeX = panelX + panelW + 20;
+
+      const rrPath = (x, y, w, h, r) => {
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, h, r);
+        else ctx.rect(x, y, w, h);
+      };
+
+      const drawCalloutPill = (anchorX, anchorY, pillY, topTxt, mainTxt, alignRightEdge = false) => {
+        const pillW = 86;
+        const pillH = 44;
+        let pillX = alignRightEdge ? (anchorX - pillW + 10) : (anchorX - 10);
+        pillX = THREE.MathUtils.clamp(pillX, leftHudSafeX, W - pillW - 18);
+        const lineX = THREE.MathUtils.clamp(anchorX, pillX + 14, pillX + pillW - 14);
+
+        // Peklinje + ankarpunkt på bilen
+        ctx.save();
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.52)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(lineX, pillY + pillH);
+        ctx.lineTo(anchorX, anchorY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(anchorX, anchorY, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Frostat pill-kort med mjuk skugga för tydlig läsbarhet
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 2;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        rrPath(pillX, pillY, pillW, pillH, 11);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.11)';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 12px Inter, -apple-system, sans-serif';
+        ctx.fillText(topTxt, pillX + pillW * 0.5, pillY + 17);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 16px Inter, -apple-system, sans-serif';
+        ctx.fillText(mainTxt, pillX + pillW * 0.5, pillY + 35);
+        ctx.restore();
+
+        return { u: (pillX + pillW * 0.5) / W, y: (pillY + pillH * 0.5) / Hc };
+      };
 
       if (driving) {
         // Under FSD, Autopark & manuell körning: visa realtidskarta över kvarteret med blå navigationspil
         drawTeslaNeighborhoodMap(ctx, W, Hc, car);
       } else {
         // 3D-projicerade ankarpunkter på bilen så etiketter, linjer och ikoner följer rotationen exakt
-        const pFrunk = projectTeslaMiniPoint(2.16, 0.80, 0.26) || { u: 0.27, y: 0.48 };
-        const pLock  = projectTeslaMiniPoint(-0.10, 1.58, 0.0) || { u: 0.51, y: 0.36 };
-        const pTrunk = projectTeslaMiniPoint(-1.85, 1.16, 0.0) || { u: 0.635, y: 0.41 };
-        const pPort  = projectTeslaMiniPoint(-1.92, 1.06, -1.04) || { u: 0.708, y: 0.42 };
+        const pFrunk = projectTeslaMiniPoint(2.16, 0.80, 0.26) || { u: 0.36, y: 0.50 };
+        const pLock  = projectTeslaMiniPoint(-0.10, 1.58, 0.0) || { u: 0.59, y: 0.36 };
+        const pTrunk = projectTeslaMiniPoint(-1.85, 1.16, 0.0) || { u: 0.72, y: 0.42 };
+        const pPort  = projectTeslaMiniPoint(-1.92, 1.06, -1.04) || { u: 0.79, y: 0.44 };
 
-        const minTopY = Hc * 0.135;
+        const minTopY = Hc * 0.118;
 
-        // 1) Open / Close Frunk med tunn vertikal peklinje från motorhuven
-        const fx = THREE.MathUtils.clamp(pFrunk.u * W, W * 0.14, W * 0.82);
-        const fyAnchor = THREE.MathUtils.clamp(pFrunk.y * Hc, Hc * 0.24, Hc * 0.64);
-        const fyTop = Math.max(minTopY, fyAnchor - 126);
-        const frunkTextLeft = fx > W * 0.72;
+        // 1) Open / Close Frunk – tydlig frostad pill-knapp garanterat fri från vänsterpanelen
+        const fx = THREE.MathUtils.clamp(pFrunk.u * W, leftHudSafeX + 18, W * 0.86);
+        const fyAnchor = THREE.MathUtils.clamp(pFrunk.y * Hc, Hc * 0.26, Hc * 0.65);
+        const fyPill = Math.max(minTopY, fyAnchor - 150);
+        teslaSeatState.hotspots.frunk = drawCalloutPill(
+          fx, fyAnchor, fyPill,
+          frunkOpen ? 'Close' : 'Open',
+          'Frunk',
+          fx > W * 0.76
+        );
 
-        ctx.strokeStyle = 'rgba(110, 118, 128, 0.50)';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(fx, fyTop);
-        ctx.lineTo(fx, fyAnchor);
-        ctx.stroke();
-
-        ctx.textAlign = frunkTextLeft ? 'right' : 'left';
-        const fTextX = frunkTextLeft ? fx - 10 : fx + 10;
-        ctx.fillStyle = '#6b7280';
-        ctx.font = '500 18px Inter, -apple-system, sans-serif';
-        ctx.fillText(frunkOpen ? 'Close' : 'Open', fTextX, fyTop + 16);
-        ctx.fillStyle = '#111827';
-        ctx.font = '700 19px Inter, -apple-system, sans-serif';
-        ctx.fillText('Frunk', fTextX, fyTop + 39);
-        teslaSeatState.hotspots.frunk = {
-          u: (frunkTextLeft ? fx - 38 : fx + 38) / W,
-          y: (fyTop + 26) / Hc
-        };
-
-        // 2) Hänglås-ikon (upplåst) med tunn peklinje från takets mittpunkt
-        const lx = THREE.MathUtils.clamp(pLock.u * W, W * 0.16, W * 0.84);
+        // 2) Hänglås-ikon i rund frostad bricka med tunn peklinje från taket
+        const lx = THREE.MathUtils.clamp(pLock.u * W, leftHudSafeX + 36, W * 0.86);
         const lyAnchor = THREE.MathUtils.clamp(pLock.y * Hc, Hc * 0.20, Hc * 0.54);
-        const lyTop = Math.max(minTopY + 12, lyAnchor - 54);
-
-        ctx.strokeStyle = 'rgba(110, 118, 128, 0.45)';
-        ctx.lineWidth = 1.8;
+        const lyCenter = Math.max(minTopY + 14, lyAnchor - 66);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.48)';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(lx, lyTop);
+        ctx.moveTo(lx, lyCenter + 15);
         ctx.lineTo(lx, lyAnchor);
         ctx.stroke();
-        ctx.fillStyle = '#1f2937';
-        ctx.fillRect(lx - 7, lyTop - 20, 14, 12);
-        ctx.strokeStyle = '#1f2937';
-        ctx.lineWidth = 2.4;
+
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.12)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 2;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
         ctx.beginPath();
-        ctx.arc(lx - 3.5, lyTop - 21, 5, Math.PI, 0, false);
+        ctx.arc(lx, lyCenter, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.10)';
+        ctx.lineWidth = 1.2;
         ctx.stroke();
 
-        // 3) Open / Close Trunk med tunn vertikal peklinje från bagageluckan
-        const tx = THREE.MathUtils.clamp(pTrunk.u * W, W * 0.14, W * 0.82);
-        const tyAnchor = THREE.MathUtils.clamp(pTrunk.y * Hc, Hc * 0.22, Hc * 0.60);
-        const tyTop = Math.max(minTopY, tyAnchor - 108);
-        const trunkTextLeft = tx > W * 0.74;
-
-        ctx.strokeStyle = 'rgba(110, 118, 128, 0.50)';
-        ctx.lineWidth = 1.8;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(lx - 6, lyCenter - 1, 12, 9);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.1;
         ctx.beginPath();
-        ctx.moveTo(tx, tyTop);
-        ctx.lineTo(tx, tyAnchor);
+        ctx.arc(lx - 2.6, lyCenter - 2, 4.2, Math.PI, 0, false);
         ctx.stroke();
+        ctx.restore();
 
-        ctx.textAlign = trunkTextLeft ? 'right' : 'left';
-        const tTextX = trunkTextLeft ? tx - 10 : tx + 10;
-        ctx.fillStyle = '#6b7280';
-        ctx.font = '500 18px Inter, -apple-system, sans-serif';
-        ctx.fillText(trunkOpen ? 'Close' : 'Open', tTextX, tyTop + 16);
-        ctx.fillStyle = '#111827';
-        ctx.font = '700 19px Inter, -apple-system, sans-serif';
-        ctx.fillText('Trunk', tTextX, tyTop + 39);
-        teslaSeatState.hotspots.trunk = {
-          u: (trunkTextLeft ? tx - 38 : tx + 38) / W,
-          y: (tyTop + 26) / Hc
-        };
+        // 3) Open / Close Trunk – tydlig frostad pill-knapp
+        const tx = THREE.MathUtils.clamp(pTrunk.u * W, leftHudSafeX + 40, W * 0.88);
+        const tyAnchor = THREE.MathUtils.clamp(pTrunk.y * Hc, Hc * 0.24, Hc * 0.62);
+        const tyPill = Math.max(minTopY, tyAnchor - 142);
+        teslaSeatState.hotspots.trunk = drawCalloutPill(
+          tx, tyAnchor, tyPill,
+          trunkOpen ? 'Close' : 'Open',
+          'Trunk',
+          tx > W * 0.78
+        );
 
-        // 4) Blixt-ikon (laddport) som följer bakre skärmen
-        const px = THREE.MathUtils.clamp(pPort.u * W, W * 0.12, W * 0.88);
+        // 4) Blixt-ikon (laddport) i rund bricka (grön kant när bilen laddar!)
+        const isChargingNow = state.chargerMode === 'charging' && state.chargingCarId === car.id;
+        const px = THREE.MathUtils.clamp(pPort.u * W, leftHudSafeX + 20, W * 0.91);
         const py = THREE.MathUtils.clamp(pPort.y * Hc, Hc * 0.22, Hc * 0.64);
-        ctx.fillStyle = '#1f2937';
+        ctx.save();
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.12)';
+        ctx.shadowBlur = 7;
+        ctx.shadowOffsetY = 2;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
         ctx.beginPath();
-        ctx.moveTo(px + 2, py - 10);
-        ctx.lineTo(px - 5, py + 1);
+        ctx.arc(px, py, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = isChargingNow ? '#10b981' : 'rgba(15, 23, 42, 0.14)';
+        ctx.lineWidth = isChargingNow ? 2.0 : 1.2;
+        ctx.stroke();
+
+        ctx.fillStyle = isChargingNow ? '#059669' : '#0f172a';
+        ctx.beginPath();
+        ctx.moveTo(px + 2, py - 8);
+        ctx.lineTo(px - 4.5, py + 1);
         ctx.lineTo(px + 0, py + 1);
-        ctx.lineTo(px - 2, py + 10);
-        ctx.lineTo(px + 5, py - 1);
+        ctx.lineTo(px - 2, py + 8);
+        ctx.lineTo(px + 4.5, py - 1);
         ctx.lineTo(px + 0, py - 1);
         ctx.closePath();
         ctx.fill();
+        ctx.restore();
       }
 
       // 5) Fast Tesla-instrumentpanel i övre vänstra hörnet (alltid synlig i Park, Manuell körning & FSD)
@@ -5232,85 +5302,87 @@
           gear = teslaSeatState.gear || 'D';
         }
 
-        const panelX = 88;
-        const panelY = 66;
-        const panelW = 196;
-
-        // A) Övre vänstra hastighetsmätaren (exakt Tesla-stil: stor siffra + km/h + växelbricka)
+        // A) Övre vänstra hastighetsmätaren (Tesla-stil med mjuk skugga & ren typografi)
         ctx.save();
-        ctx.fillStyle = driving ? 'rgba(255, 255, 255, 0.94)' : 'rgba(248, 250, 252, 0.96)';
-        ctx.strokeStyle = 'rgba(15, 23, 42, 0.10)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') ctx.roundRect(panelX, panelY, panelW, 82, 12);
-        else ctx.rect(panelX, panelY, panelW, 82);
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.12)';
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 3;
+        ctx.fillStyle = driving ? 'rgba(255, 255, 255, 0.96)' : 'rgba(250, 251, 252, 0.96)';
+        rrPath(panelX, panelY, panelW, 86, 14);
         ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.10)';
+        ctx.lineWidth = 1.3;
         ctx.stroke();
 
         // Stor hastighetssiffra (t.ex. 0, 24, 100)
-        ctx.fillStyle = '#111827';
-        ctx.font = '700 46px Inter, -apple-system, sans-serif';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 48px Inter, -apple-system, sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(speedKmh), panelX + 14, panelY + 38);
 
-        ctx.fillStyle = '#6b7280';
+        ctx.fillStyle = '#64748b';
         ctx.font = '600 12px Inter, -apple-system, sans-serif';
-        ctx.fillText('km/h', panelX + 16, panelY + 68);
+        ctx.fillText('km/h', panelX + 16, panelY + 70);
 
         // Växelbricka till höger (P / R / D)
-        ctx.fillStyle = gear === 'R' ? '#f59e0b' : (gear === 'D' ? '#2563eb' : '#374151');
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') ctx.roundRect(panelX + panelW - 42, panelY + 14, 30, 30, 8);
-        else ctx.rect(panelX + panelW - 42, panelY + 14, 30, 30);
+        ctx.fillStyle = gear === 'R' ? '#f59e0b' : (gear === 'D' ? '#2563eb' : '#1e293b');
+        rrPath(panelX + panelW - 44, panelY + 14, 30, 30, 9);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.font = '700 16px Inter, -apple-system, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(gear, panelX + panelW - 27, panelY + 30);
+        ctx.fillText(gear, panelX + panelW - 29, panelY + 30);
 
-        // Liten maxfart- eller FSD-indikator under växelbrickan
+        // Mini-statusrad under växelbrickan
         ctx.textAlign = 'right';
-        ctx.fillStyle = anim ? '#2563eb' : (teslaSeatState.dragRaceActive ? '#d97706' : '#6b7280');
+        ctx.fillStyle = anim ? '#2563eb' : (teslaSeatState.dragRaceActive ? '#d97706' : '#64748b');
         ctx.font = '700 10px Inter, -apple-system, sans-serif';
         const subTag = anim
           ? 'FSD AKTIV'
           : (isManual ? (teslaSeatState.dragRaceActive ? 'DRAGRACE' : 'MAX 30') : 'PARK');
-        ctx.fillText(subTag, panelX + panelW - 12, panelY + 66);
+        ctx.fillText(subTag, panelX + panelW - 14, panelY + 70);
 
-        // B) Klickbar körlägesknapp (Normal -> Insane -> Chill) direkt under hastighetsmätaren
-        const modeY = panelY + 90;
+        // B) Klickbar körlägesknapp (Normal -> Insane -> Chill) med 3-stegs-indikator
+        const modeY = panelY + 94;
         const modeH = 34;
         const modeName = teslaSeatState.driveMode === 'insane'
           ? 'INSANE'
           : (teslaSeatState.driveMode === 'chill' ? 'CHILL' : 'NORMAL');
         const modeAccent = teslaSeatState.driveMode === 'insane'
           ? '#dc2626'
-          : (teslaSeatState.driveMode === 'chill' ? '#059669' : '#1f2937');
+          : (teslaSeatState.driveMode === 'chill' ? '#059669' : '#1e293b');
+        const activeStep = teslaSeatState.driveMode === 'chill' ? 0 : (teslaSeatState.driveMode === 'normal' ? 1 : 2);
 
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-        ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') ctx.roundRect(panelX, modeY, panelW, modeH, 9);
-        else ctx.rect(panelX, modeY, panelW, modeH);
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 2;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+        rrPath(panelX, modeY, panelW, modeH, 10);
         ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.12)';
+        ctx.lineWidth = 1.3;
         ctx.stroke();
 
         ctx.fillStyle = modeAccent;
         ctx.beginPath();
-        ctx.arc(panelX + 16, modeY + modeH * 0.5, 5, 0, Math.PI * 2);
+        ctx.arc(panelX + 16, modeY + modeH * 0.5, 4.5, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.textAlign = 'left';
-        ctx.fillStyle = '#111827';
-        ctx.font = '700 13px Inter, -apple-system, sans-serif';
-        ctx.fillText(modeName, panelX + 28, modeY + modeH * 0.5 + 1);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 12px Inter, -apple-system, sans-serif';
+        ctx.fillText(modeName, panelX + 27, modeY + modeH * 0.5 + 1);
 
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#6b7280';
-        ctx.font = '600 11px Inter, -apple-system, sans-serif';
-        ctx.fillText('Byt ▸', panelX + panelW - 12, modeY + modeH * 0.5 + 1);
+        // 3 små stegindikatorer (Chill / Normal / Insane) till höger
+        const segColors = ['#059669', '#1e293b', '#dc2626'];
+        for (let s = 0; s < 3; s++) {
+          ctx.fillStyle = s === activeStep ? segColors[s] : 'rgba(15, 23, 42, 0.14)';
+          rrPath(panelX + panelW - 50 + s * 13, modeY + modeH * 0.5 - 3, 10, 6, 3);
+          ctx.fill();
+        }
 
         teslaSeatState.driveModeRect = {
           u0: panelX / W,
@@ -5319,41 +5391,36 @@
           y1: (modeY + modeH) / Hc
         };
 
-        // C) FSD-knapp (alltid synlig – använder din uppladdade FSD_knapp.png eller röd Stop Self-Driving när FSD kör)
+        // C) Snygg inbyggd vektorknapp för Start / Stop Self-Driving (alltid synlig, matchande design)
         const fsdY = modeY + modeH + 8;
-        const fsdH = 48;
+        const fsdH = 44;
+        const fsdGrad = ctx.createLinearGradient(0, fsdY, 0, fsdY + fsdH);
         if (anim) {
-          ctx.fillStyle = '#dc2626';
-          ctx.beginPath();
-          if (typeof ctx.roundRect === 'function') ctx.roundRect(panelX, fsdY, panelW, fsdH, 10);
-          else ctx.rect(panelX, fsdY, panelW, fsdH);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.font = '600 17px Inter, -apple-system, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('Stop Self-Driving', panelX + panelW * 0.5, fsdY + fsdH * 0.52);
-        } else if (teslaFsdBtnImg && teslaFsdBtnStatus === 'loaded') {
-          // Beskär bort den vita ytterkanten på FSD_knapp.png och skala exakt till knappytan
-          ctx.save();
-          ctx.beginPath();
-          if (typeof ctx.roundRect === 'function') ctx.roundRect(panelX, fsdY, panelW, fsdH, 10);
-          else ctx.rect(panelX, fsdY, panelW, fsdH);
-          ctx.clip();
-          const iw = teslaFsdBtnImg.naturalWidth || teslaFsdBtnImg.width;
-          const ih = teslaFsdBtnImg.naturalHeight || teslaFsdBtnImg.height;
-          ctx.drawImage(teslaFsdBtnImg, iw * 0.06, ih * 0.248, iw * 0.88, ih * 0.504, panelX, fsdY, panelW, fsdH);
-          ctx.restore();
+          fsdGrad.addColorStop(0, '#ef4444');
+          fsdGrad.addColorStop(1, '#dc2626');
+          ctx.shadowColor = 'rgba(220, 38, 38, 0.30)';
         } else {
-          ctx.fillStyle = '#1458f5';
-          ctx.beginPath();
-          if (typeof ctx.roundRect === 'function') ctx.roundRect(panelX, fsdY, panelW, fsdH, 10);
-          else ctx.rect(panelX, fsdY, panelW, fsdH);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.font = '600 17px Inter, -apple-system, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('Start Self-Driving', panelX + panelW * 0.5, fsdY + fsdH * 0.52);
+          fsdGrad.addColorStop(0, '#2563eb');
+          fsdGrad.addColorStop(1, '#1452f0');
+          ctx.shadowColor = 'rgba(20, 82, 240, 0.28)';
         }
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 3;
+        ctx.fillStyle = fsdGrad;
+        rrPath(panelX, fsdY, panelW, fsdH, 11);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+
+        // Diskret ljus överkant för modern knappkänsla
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = 1.1;
+        rrPath(panelX + 1, fsdY + 1, panelW - 2, fsdH - 2, 10);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 15px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(anim ? 'Stop Self-Driving' : 'Start Self-Driving', panelX + panelW * 0.5, fsdY + fsdH * 0.52);
 
         teslaSeatState.fsdBtnRect = {
           u0: panelX / W,
@@ -5370,19 +5437,17 @@
               ? `🏁 0–100: ${teslaSeatState.dragTimer.toFixed(2)} s`
               : (teslaSeatState.dragLast0to100
                 ? `🏁 0–100: ${teslaSeatState.dragLast0to100.toFixed(2)} s`
-                : '🏁 DRAGRACE REDO – FULL GAS!'))
+                : '🏁 DRAGRACE REDO'))
             : '');
         if (extraTxt) {
           const stY = fsdY + fsdH + 8;
-          ctx.fillStyle = 'rgba(17, 24, 39, 0.88)';
-          ctx.beginPath();
-          if (typeof ctx.roundRect === 'function') ctx.roundRect(panelX, stY, panelW, 28, 8);
-          else ctx.rect(panelX, stY, panelW, 28);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          rrPath(panelX, stY, panelW, 27, 8);
           ctx.fill();
-          ctx.fillStyle = anim ? '#f3f4f6' : '#fbbf24';
-          ctx.font = '600 11px Inter, -apple-system, sans-serif';
-          ctx.textAlign = 'left';
-          ctx.fillText(extraTxt.slice(0, 26), panelX + 10, stY + 15);
+          ctx.fillStyle = anim ? '#f1f5f9' : '#fbbf24';
+          ctx.font = '600 10.5px Inter, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(extraTxt.slice(0, 24), panelX + panelW * 0.5, stY + 14.5);
         }
 
         ctx.textBaseline = 'alphabetic';
@@ -11977,7 +12042,16 @@
     /* =========================================================================
        6b. GROK AI-RÖSTASSISTENT (Lokal röststyrning + Gemini API)
        ========================================================================= */
+    const GROK_SILENCE_MS = 2400;
     let grokRecognition = null;
+    let grokSilenceTimer = null;
+    let grokNoSpeechTimer = null;
+    let grokCountdownInterval = null;
+    let grokSilenceDeadline = 0;
+    let grokFinalTranscript = '';
+    let grokInterimTranscript = '';
+    let grokSubmittedSession = false;
+    let grokAbortNoSend = false;
 
     function refreshGrokKeyUI() {
       const hasKey = !!(state.geminiApiKey && state.geminiApiKey.trim().length > 10);
@@ -12051,7 +12125,7 @@
 
     function closeTeslaGrokOverlay() {
       teslaSeatState.grokOpen = false;
-      stopGrokMic();
+      stopGrokMic(false);
       const overlay = document.getElementById('tesla-grok-overlay');
       if (overlay) overlay.classList.add('hidden');
     }
@@ -12099,22 +12173,99 @@
     function setGrokMicVisual(listening) {
       teslaSeatState.grokListening = listening;
       const btn = document.getElementById('btn-grok-mic');
+      const icon = document.getElementById('grok-mic-icon');
       const lbl = document.getElementById('grok-mic-lbl');
       if (btn) btn.classList.toggle('grok-mic-live', listening);
-      if (lbl) lbl.textContent = listening ? 'Lyssnar...' : 'Prata';
+      if (icon) icon.textContent = listening ? '⏹' : '🎙️';
+      if (lbl) lbl.textContent = listening ? 'Stoppa' : 'Prata';
     }
 
-    function stopGrokMic() {
-      if (grokRecognition) {
-        try { grokRecognition.stop(); } catch (e) {}
-        grokRecognition = null;
+    function updateGrokLiveBar(visible, text = '', countdownTxt = '') {
+      const bar = document.getElementById('grok-live-bar');
+      const txtEl = document.getElementById('grok-live-text');
+      const cdEl = document.getElementById('grok-live-countdown');
+      if (bar) bar.classList.toggle('hidden', !visible);
+      if (txtEl && visible) txtEl.textContent = text || 'Lyssnar… säg något';
+      if (cdEl) cdEl.textContent = visible ? countdownTxt : '';
+    }
+
+    function clearGrokSilenceTimers() {
+      if (grokSilenceTimer) { clearTimeout(grokSilenceTimer); grokSilenceTimer = null; }
+      if (grokNoSpeechTimer) { clearTimeout(grokNoSpeechTimer); grokNoSpeechTimer = null; }
+      if (grokCountdownInterval) { clearInterval(grokCountdownInterval); grokCountdownInterval = null; }
+    }
+
+    function resetGrokSilenceTimer() {
+      if (grokNoSpeechTimer) { clearTimeout(grokNoSpeechTimer); grokNoSpeechTimer = null; }
+      if (grokSilenceTimer) clearTimeout(grokSilenceTimer);
+      if (grokCountdownInterval) clearInterval(grokCountdownInterval);
+
+      grokSilenceDeadline = performance.now() + GROK_SILENCE_MS;
+      grokCountdownInterval = setInterval(() => {
+        if (!teslaSeatState.grokListening) {
+          clearInterval(grokCountdownInterval);
+          grokCountdownInterval = null;
+          return;
+        }
+        const left = Math.max(0, (grokSilenceDeadline - performance.now()) / 1000);
+        const cdEl = document.getElementById('grok-live-countdown');
+        if (cdEl) cdEl.textContent = `${left.toFixed(1)} s`;
+      }, 120);
+
+      grokSilenceTimer = setTimeout(() => {
+        finalizeGrokSpeech();
+      }, GROK_SILENCE_MS);
+    }
+
+    function finalizeGrokSpeech() {
+      if (grokSubmittedSession || grokAbortNoSend) return;
+      grokSubmittedSession = true;
+      clearGrokSilenceTimers();
+
+      const inp = document.getElementById('grok-input');
+      const spoken = `${grokFinalTranscript} ${grokInterimTranscript}`.trim();
+      const finalQuery = spoken || (inp ? inp.value.trim() : '');
+
+      const activeRec = grokRecognition;
+      grokRecognition = null;
+      if (activeRec) {
+        try { activeRec.stop(); } catch (e) {}
       }
       setGrokMicVisual(false);
+      updateGrokLiveBar(false);
+      grokFinalTranscript = '';
+      grokInterimTranscript = '';
+
+      if (finalQuery) {
+        if (inp) inp.value = '';
+        handleGrokSubmit(finalQuery);
+      } else {
+        showToast('Ingen röst uppfattades – försök igen', 2000);
+      }
+    }
+
+    function stopGrokMic(shouldSend = false) {
+      if (shouldSend && teslaSeatState.grokListening) {
+        finalizeGrokSpeech();
+        return;
+      }
+      grokAbortNoSend = true;
+      clearGrokSilenceTimers();
+      if (grokRecognition) {
+        const activeRec = grokRecognition;
+        grokRecognition = null;
+        try { activeRec.stop(); } catch (e) {}
+      }
+      grokFinalTranscript = '';
+      grokInterimTranscript = '';
+      setGrokMicVisual(false);
+      updateGrokLiveBar(false);
     }
 
     function toggleGrokMic() {
+      // Trycker man på knappen igen medan Grok lyssnar -> stoppa & skicka direkt
       if (teslaSeatState.grokListening) {
-        stopGrokMic();
+        finalizeGrokSpeech();
         return;
       }
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -12122,33 +12273,90 @@
         showToast('Din webbläsare saknar röstigenkänning – skriv i fältet istället', 2600);
         return;
       }
+      if (typeof window.speechSynthesis !== 'undefined') {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
       try {
+        clearGrokSilenceTimers();
+        grokFinalTranscript = '';
+        grokInterimTranscript = '';
+        grokSubmittedSession = false;
+        grokAbortNoSend = false;
+
         const rec = new SpeechRec();
         rec.lang = 'sv-SE';
-        rec.interimResults = false;
+        rec.continuous = true;
+        rec.interimResults = true;
         rec.maxAlternatives = 1;
         grokRecognition = rec;
+
         setGrokMicVisual(true);
+        updateGrokLiveBar(true, 'Lyssnar… säg något (tyst 2,4 s = skicka)', '');
+        const inp = document.getElementById('grok-input');
+        if (inp) inp.value = '';
+
+        // Auto-stopp efter 8 s om ingen pratar alls
+        grokNoSpeechTimer = setTimeout(() => {
+          if (!grokFinalTranscript && !grokInterimTranscript && teslaSeatState.grokListening) {
+            stopGrokMic(false);
+            showToast('Ingen röst hördes – tryck på Prata igen', 2200);
+          }
+        }, 8000);
+
         rec.onresult = (ev) => {
-          const transcript = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
-          setGrokMicVisual(false);
-          grokRecognition = null;
-          if (transcript.trim()) handleGrokSubmit(transcript.trim());
-        };
-        rec.onerror = (ev) => {
-          setGrokMicVisual(false);
-          grokRecognition = null;
-          if (ev.error === 'not-allowed') {
-            showToast('Mikrofonåtkomst nekades i webbläsaren', 2500);
+          if (grokSubmittedSession || grokAbortNoSend) return;
+          let finalStr = '';
+          let interimStr = '';
+          for (let i = 0; i < ev.results.length; i++) {
+            const res = ev.results[i];
+            const seg = (res && res[0] && res[0].transcript) ? res[0].transcript : '';
+            if (res.isFinal) finalStr += seg + ' ';
+            else interimStr += seg;
+          }
+          grokFinalTranscript = finalStr.trim();
+          grokInterimTranscript = interimStr.trim();
+          const combined = `${grokFinalTranscript} ${grokInterimTranscript}`.trim();
+          if (inp) inp.value = combined;
+          if (combined) {
+            updateGrokLiveBar(true, combined, `${(GROK_SILENCE_MS / 1000).toFixed(1)} s`);
+            resetGrokSilenceTimer();
           }
         };
-        rec.onend = () => {
-          setGrokMicVisual(false);
-          grokRecognition = null;
+
+        rec.onerror = (ev) => {
+          if (grokSubmittedSession || grokAbortNoSend) return;
+          const hasText = `${grokFinalTranscript} ${grokInterimTranscript}`.trim().length > 0;
+          if (hasText && (ev.error === 'no-speech' || ev.error === 'aborted')) {
+            finalizeGrokSpeech();
+            return;
+          }
+          if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+            stopGrokMic(false);
+            showToast('Mikrofonåtkomst nekades i webbläsaren', 2600);
+          } else if (ev.error === 'audio-capture') {
+            stopGrokMic(false);
+            showToast('Ingen mikrofon hittades', 2400);
+          } else if (ev.error !== 'no-speech') {
+            stopGrokMic(false);
+          }
         };
+
+        rec.onend = () => {
+          if (grokSubmittedSession || grokAbortNoSend) return;
+          const hasText = `${grokFinalTranscript} ${grokInterimTranscript}`.trim().length > 0;
+          if (hasText) {
+            finalizeGrokSpeech();
+          } else {
+            clearGrokSilenceTimers();
+            grokRecognition = null;
+            setGrokMicVisual(false);
+            updateGrokLiveBar(false);
+          }
+        };
+
         rec.start();
       } catch (err) {
-        setGrokMicVisual(false);
+        stopGrokMic(false);
         showToast('Kunde inte starta mikrofonen', 2200);
       }
     }
@@ -12257,11 +12465,11 @@
     function matchLocalGrokCommand(rawText) {
       const t = (rawText || '').toLowerCase().trim();
       if (!t) return 'none';
-      if (/(stop|stoppa|stanna|avbryt).*(fsd|self|driving|själv|auto|park)|^(stop|stanna|stoppa)$/i.test(t)) return 'stop_fsd';
-      if (/(start|starta|aktivera|kör).*(fsd|self.?driving|självkör|autopilot|runt)|^fsd$|^self.?driving$/i.test(t)) return 'start_fsd';
+      if (/(stop|stoppa|stanna|avbryt|stäng\s*av).*(fsd|self|driving|själv|auto|park)|^(stop|stanna|stoppa)$/i.test(t)) return 'stop_fsd';
+      if (/(start|starta|aktivera|kör|sätt\s*på).*(fsd|self.?driving|självkör|autopilot|runt)|^fsd$|^self.?driving$/i.test(t)) return 'start_fsd';
       if (/(auto.?park|autoparkera|fickparkera|parkera bilen)/i.test(t)) return 'autopark';
       if (/(go home|drive home|navigate home|åk hem|kör hem|ta mig hem|^hem$|^home$)/i.test(t)) return 'go_home';
-      if (/(youtube\s*music|yt\s*music|longs?\s*musik|spela\s*musik)/i.test(t)) return 'open_ytmusic';
+      if (/(youtube\s*musi[ck]|yt\s*musi[ck]|longs?\s*musik|spela\s*musik)/i.test(t)) return 'open_ytmusic';
       if (/(youtube|you\s*tube)/i.test(t)) return 'open_youtube';
       if (/(spotify)/i.test(t)) return 'open_spotify';
       if (/(insane|galet|snabbaste|dragrace)/i.test(t)) return 'mode_insane';
@@ -12269,7 +12477,7 @@
       if (/(normal\s*mode|normalt?\s*läge|^normal$)/i.test(t)) return 'mode_normal';
       if (/(manuell|manual\s*drive|kör själv)/i.test(t)) return 'manual_drive';
       if (/(lägg i p|parkeringsläge|park mode)/i.test(t)) return 'park_mode';
-      if (/(frunk|motorhuv)/i.test(t)) {
+      if (/(frunk|motorhuv|huven)/i.test(t)) {
         if (/(stäng|close)/i.test(t)) return 'close_frunk';
         if (/(öppna|open)/i.test(t)) return 'open_frunk';
         return 'toggle_frunk';
@@ -12611,7 +12819,7 @@
           if (!isTeslaDriving(activeCar) && pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
             const u = teslaSeatState.lastScreenUv.u;
             const y = 1 - teslaSeatState.lastScreenUv.v;
-            const onLeftHud = u >= 0.075 && u <= 0.295 && y >= 0.095 && y <= 0.440;
+            const onLeftHud = u >= 0.068 && u <= 0.258 && y >= 0.092 && y <= 0.460;
             if (!onLeftHud && u >= 0.06 && u <= 0.94 && y >= 0.10 && y <= 0.72) {
               teslaSeatState.draggingCar = true;
               teslaSeatState.carAutoReturning = false;

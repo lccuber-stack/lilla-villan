@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.11" />
+  <meta name="app-version" content="v1.31.12" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1394,7 +1394,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.11';
+    const APP_VERSION = 'v1.31.12';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4625,6 +4625,11 @@
       const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
       if (!car) return;
 
+      // Dölj 3D-bilen (och spara GPU) medan FSD, Autopark eller manuell körning visar live-kartan
+      const driving = isTeslaDriving(car);
+      setTeslaMiniCarVisible(car.id, !driving);
+      if (driving) return;
+
       syncTeslaMiniCarModel(car);
       if (scene && scene.environment && teslaMiniScene && !teslaMiniScene.environment) {
         teslaMiniScene.environment = scene.environment;
@@ -4747,6 +4752,249 @@
       return teslaOverlayTex;
     }
 
+    function isTeslaDriving(car) {
+      if (!car) return false;
+      const isActiveCar = teslaSeatState.active && teslaSeatState.carId === car.id;
+      return (isActiveCar && teslaSeatState.manualArmed) || autoParkAnims.has(car.id);
+    }
+
+    function setTeslaMiniCarVisible(carId, visible) {
+      if (!carId) return;
+      const grp = furnitureMeshes.get(carId);
+      if (!grp) return;
+      grp.traverse(ch => {
+        if (ch.isMesh && ch.userData && (ch.userData.isTeslaMiniCar || ch.userData.isTeslaMiniRefl)) {
+          ch.visible = visible;
+        }
+      });
+    }
+
+    // Ritar en ren, Tesla-inspirerad realtidskarta över kvarteret med blå navigationspil
+    function drawTeslaNeighborhoodMap(ctx, W, Hc, car) {
+      const mx = Math.round(W * 0.028);
+      const my = Math.round(Hc * 0.095);
+      const mw = Math.round(W * 0.944);
+      const mh = Math.round(Hc * 0.770);
+
+      ctx.save();
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(mx, my, mw, mh, 10);
+      else ctx.rect(mx, my, mw, mh);
+      ctx.clip();
+
+      // Ljus skandinavisk kartbakgrund
+      ctx.fillStyle = '#eef2f5';
+      ctx.fillRect(mx, my, mw, mh);
+
+      // Kartkamera: centrerad kring bilen (något förskjuten åt höger så vänster HUD-kort har gott om plats)
+      const scale = 8.4; // px per meter
+      const cx = mx + mw * 0.58;
+      const cy = my + mh * 0.52;
+      const toSx = (wx) => cx + (wx - car.x) * scale;
+      const toSy = (wz) => cy + (wz - car.z) * scale;
+
+      const fillPoly = (pts, color, strokeColor = null, lw = 1) => {
+        if (!pts || pts.length < 3) return;
+        ctx.beginPath();
+        ctx.moveTo(toSx(pts[0][0]), toSy(pts[0][1]));
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(toSx(pts[i][0]), toSy(pts[i][1]));
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (strokeColor) {
+          ctx.strokeStyle = strokeColor;
+          ctx.lineWidth = lw;
+          ctx.stroke();
+        }
+      };
+
+      const fillRectWorld = (x0, z0, x1, z1, color, strokeColor = null, lw = 1) => {
+        const sx = toSx(x0), sy = toSy(z0);
+        const rw = (x1 - x0) * scale, rh = (z1 - z0) * scale;
+        ctx.fillStyle = color;
+        ctx.fillRect(sx, sy, rw, rh);
+        if (strokeColor) {
+          ctx.strokeStyle = strokeColor;
+          ctx.lineWidth = lw;
+          ctx.strokeRect(sx, sy, rw, rh);
+        }
+      };
+
+      // 1) Grönområden / tomter (Tomt 178 lätt framhävd)
+      fillPoly([[-2.2, -13.0], [15.2, -13.0], [15.2, 17.35], [-2.2, 18.75]], '#dce9d8', '#c3d7be', 1.2);
+      fillPoly([[15.2, -13.0], [33.75, -13.0], [33.75, 18.0], [15.2, 17.35]], '#e4ece2');
+      fillPoly([[-2.2, 25.0], [33.75, 23.75], [33.75, 71.0], [-2.2, 71.0]], '#e4ece2');
+
+      // 2) Vägar: Gotö Allé & Gotö Långgata
+      fillPoly([
+        [-28.0, 21.0], [-2.2, 18.75], [15.2, 17.35], [28.8, 18.0], [33.8, 17.8],
+        [33.8, -26.0], [40.8, -26.0], [40.8, 84.0], [33.8, 84.0],
+        [33.8, 24.0], [28.8, 23.7], [15.2, 23.45], [-2.2, 24.95], [-28.0, 27.2]
+      ], '#ffffff', '#cfd6de', 2);
+
+      // Parkeringsfickor (Hus 178, 177, 176, 175, 174 & 65)
+      fillPoly([[0.15, 18.56], [2.52, 15.48], [12.47, 14.52], [15.2, 17.35], [15.2, 18.8], [0.15, 18.8]], '#f7f9fb', '#d5dce4', 1);
+      fillPoly([[33.8, -3.2], [31.3, -1.2], [31.3, 7.8], [33.8, 9.6]], '#f7f9fb', '#d5dce4', 1);
+      fillPoly([[0.1, 24.75], [2.4, 27.05], [12.35, 26.09], [14.7, 23.58]], '#f7f9fb', '#d5dce4', 1);
+      fillRectWorld(28.9, 34.6, 33.8, 39.8, '#f7f9fb', '#d5dce4', 1);
+      fillPoly([[33.8, 44.2], [31.35, 46.2], [31.35, 66.2], [33.8, 68.2]], '#f7f9fb', '#d5dce4', 1);
+
+      // Diskreta mittlinjer på vägarna
+      ctx.save();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([7, 7]);
+      ctx.beginPath();
+      ctx.moveTo(toSx(-26), toSy(23.95));
+      ctx.lineTo(toSx(-2.2), toSy(21.85));
+      ctx.lineTo(toSx(15.2), toSy(20.40));
+      ctx.lineTo(toSx(33.8), toSy(20.90));
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(toSx(37.3), toSy(-24));
+      ctx.lineTo(toSx(37.3), toSy(82));
+      ctx.stroke();
+      ctx.restore();
+
+      // 3) Byggnader: Hus 178 (Hem), altan, förråd + grannhus
+      // Hus 178 (L-form + altan + eget förråd)
+      fillRectWorld(4.50, 3.15, 8.95, 7.50, '#e8dfd1', '#d6c8b2', 1);
+      fillPoly([
+        [0, 0], [4.5, 0], [4.5, 7.5], [12.5, 7.5], [12.5, 12.6], [4.5, 12.6], [4.5, 13.0], [0, 13.0]
+      ], '#c9d5cc', '#2f3e36', 1.8);
+      fillRectWorld(11.92, -1.68, 14.18, 1.48, '#d4ddd6', '#6b7b70', 1);
+
+      // Grannhus & grannförråd
+      const neighborBoxes = [
+        [16.8, -9.45, 29.8, 3.1],    // Hus 177
+        [16.1, 3.15, 18.35, 6.35],   // Förråd 177
+        [-1.3, 30.5, 11.2, 43.5],    // Hus 176
+        [13.9, 27.8, 26.4, 40.8],    // Hus 175
+        [15.3, 42.2, 28.3, 54.7],    // Hus 174
+        [15.3, 57.3, 28.3, 69.8]     // Hus 65
+      ];
+      neighborBoxes.forEach(([x0, z0, x1, z1]) => {
+        fillRectWorld(x0, z0, x1, z1, '#d7dde3', '#b8c2cc', 1.2);
+      });
+
+      // Gatunamn & Hem-etikett
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 12px Inter, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Gotö Allé', toSx(10.0), toSy(21.1));
+      ctx.save();
+      ctx.translate(toSx(37.3), toSy(32.0));
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText('Gotö Långgata', 0, 4);
+      ctx.restore();
+
+      // Hem-markör på Hus 178
+      const hx = toSx(6.2), hy = toSy(9.2);
+      ctx.fillStyle = '#2f3e36';
+      ctx.beginPath();
+      ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = '700 11px Inter, -apple-system, sans-serif';
+      ctx.fillStyle = '#1e293b';
+      ctx.fillText('Hem • 178', hx, hy - 9);
+
+      // 4) Övriga bilar i kvarteret (diskreta grå bilikoner)
+      for (let i = 0; i < state.furniture.length; i++) {
+        const other = state.furniture[i];
+        if (!other || other.id === car.id || !CAR_TYPES.includes(other.type)) continue;
+        const ox = toSx(other.x), oy = toSy(other.z);
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.rotate(-THREE.MathUtils.degToRad(other.rot || 0));
+        const bw = (other.w || 460) / 100 * scale;
+        const bd = (other.d || 190) / 100 * scale;
+        ctx.fillStyle = '#94a3b8';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(-bw / 2, -bd / 2, bw, bd, 4);
+        else ctx.rect(-bw / 2, -bd / 2, bw, bd);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 5) Aktiv FSD / Autopark-ruttlinje i blått
+      const anim = autoParkAnims.get(car.id);
+      if (anim && anim.phases) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(37, 99, 235, 0.72)';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        let started = false;
+        for (let p = anim.phaseIdx; p < Math.min(anim.phases.length, anim.phaseIdx + 5); p++) {
+          const ph = anim.phases[p];
+          if (ph.type === 'drive' && ph.curve) {
+            const u0 = p === anim.phaseIdx ? THREE.MathUtils.clamp(ph.traveled / ph.totalLen, 0, 1) : 0;
+            const steps = 14;
+            for (let s = 0; s <= steps; s++) {
+              const u = u0 + (1 - u0) * (s / steps);
+              const pt = ph.curve.getPointAt(u);
+              const px = toSx(pt.x), py = toSy(pt.z);
+              if (!started) { ctx.moveTo(px, py); started = true; }
+              else ctx.lineTo(px, py);
+            }
+          }
+        }
+        if (started) ctx.stroke();
+        ctx.restore();
+      }
+
+      // 6) Blå Tesla-navigationspil i realtid på bilens exakta position & riktning
+      const carSx = toSx(car.x);
+      const carSy = toSy(car.z);
+      const headingRad = -THREE.MathUtils.degToRad(car.rot || 0);
+
+      // Mjuk blå pulserande halo runt navigationspilen
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.18)';
+      ctx.beginPath();
+      ctx.arc(carSx, carSy, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(carSx, carSy);
+      ctx.rotate(headingRad);
+      // Navigeringsspets pekande längs +X (bilens front)
+      ctx.beginPath();
+      ctx.moveTo(18, 0);
+      ctx.lineTo(-12, -12);
+      ctx.lineTo(-6, 0);
+      ctx.lineTo(-12, 12);
+      ctx.closePath();
+      ctx.fillStyle = '#2563eb';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.restore();
+
+      // Diskret kompassmärke (N) i övre högra hörnet av kartan
+      const compX = mx + mw - 28, compY = my + 28;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.beginPath();
+      ctx.arc(compX, compY, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.12)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.font = '700 12px Inter, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('N', compX, compY + 1);
+      ctx.textBaseline = 'alphabetic';
+
+      ctx.restore();
+    }
+
     function projectTeslaMiniPoint(x, y, z) {
       if (!teslaMiniCamera) return null;
       const v = new THREE.Vector3(x, y, z).project(teslaMiniCamera);
@@ -4769,75 +5017,108 @@
       const doors = (car && car.teslaDoors) || {};
       const frunkOpen = !!doors.frunk;
       const trunkOpen = !!doors.trunk;
+      const driving = isTeslaDriving(car);
 
-      // 3D-projicerade ankarpunkter på bilen så etiketter, linjer och ikoner följer rotationen exakt
-      const pFrunk = projectTeslaMiniPoint(2.16, 0.80, 0.26) || { u: 0.27, y: 0.48 };
-      const pLock  = projectTeslaMiniPoint(-0.10, 1.58, 0.0) || { u: 0.51, y: 0.36 };
-      const pTrunk = projectTeslaMiniPoint(-1.85, 1.16, 0.0) || { u: 0.635, y: 0.41 };
-      const pPort  = projectTeslaMiniPoint(-1.92, 1.06, -1.04) || { u: 0.708, y: 0.42 };
+      if (car) setTeslaMiniCarVisible(car.id, !driving);
 
-      const minTopY = Hc * 0.135;
+      if (driving) {
+        // Under FSD, Autopark & manuell körning: visa realtidskarta över kvarteret med blå navigationspil
+        drawTeslaNeighborhoodMap(ctx, W, Hc, car);
+      } else {
+        // 3D-projicerade ankarpunkter på bilen så etiketter, linjer och ikoner följer rotationen exakt
+        const pFrunk = projectTeslaMiniPoint(2.16, 0.80, 0.26) || { u: 0.27, y: 0.48 };
+        const pLock  = projectTeslaMiniPoint(-0.10, 1.58, 0.0) || { u: 0.51, y: 0.36 };
+        const pTrunk = projectTeslaMiniPoint(-1.85, 1.16, 0.0) || { u: 0.635, y: 0.41 };
+        const pPort  = projectTeslaMiniPoint(-1.92, 1.06, -1.04) || { u: 0.708, y: 0.42 };
 
-      // 1) Open / Close Frunk med tunn vertikal peklinje från motorhuven
-      const fx = THREE.MathUtils.clamp(pFrunk.u * W, W * 0.14, W * 0.82);
-      const fyAnchor = THREE.MathUtils.clamp(pFrunk.y * Hc, Hc * 0.24, Hc * 0.64);
-      const fyTop = Math.max(minTopY, fyAnchor - 126);
-      const frunkTextLeft = fx > W * 0.72;
+        const minTopY = Hc * 0.135;
 
-      ctx.strokeStyle = 'rgba(110, 118, 128, 0.50)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(fx, fyTop);
-      ctx.lineTo(fx, fyAnchor);
-      ctx.stroke();
+        // 1) Open / Close Frunk med tunn vertikal peklinje från motorhuven
+        const fx = THREE.MathUtils.clamp(pFrunk.u * W, W * 0.14, W * 0.82);
+        const fyAnchor = THREE.MathUtils.clamp(pFrunk.y * Hc, Hc * 0.24, Hc * 0.64);
+        const fyTop = Math.max(minTopY, fyAnchor - 126);
+        const frunkTextLeft = fx > W * 0.72;
 
-      ctx.textAlign = frunkTextLeft ? 'right' : 'left';
-      const fTextX = frunkTextLeft ? fx - 10 : fx + 10;
-      ctx.fillStyle = '#6b7280';
-      ctx.font = '500 18px Inter, -apple-system, sans-serif';
-      ctx.fillText(frunkOpen ? 'Close' : 'Open', fTextX, fyTop + 16);
-      ctx.fillStyle = '#111827';
-      ctx.font = '700 19px Inter, -apple-system, sans-serif';
-      ctx.fillText('Frunk', fTextX, fyTop + 39);
-      teslaSeatState.hotspots.frunk = {
-        u: (frunkTextLeft ? fx - 38 : fx + 38) / W,
-        y: (fyTop + 26) / Hc
-      };
+        ctx.strokeStyle = 'rgba(110, 118, 128, 0.50)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(fx, fyTop);
+        ctx.lineTo(fx, fyAnchor);
+        ctx.stroke();
 
-      // 2) Hänglås-ikon (upplåst) med tunn peklinje från takets mittpunkt
-      const lx = THREE.MathUtils.clamp(pLock.u * W, W * 0.16, W * 0.84);
-      const lyAnchor = THREE.MathUtils.clamp(pLock.y * Hc, Hc * 0.20, Hc * 0.54);
-      const lyTop = Math.max(minTopY + 12, lyAnchor - 54);
+        ctx.textAlign = frunkTextLeft ? 'right' : 'left';
+        const fTextX = frunkTextLeft ? fx - 10 : fx + 10;
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '500 18px Inter, -apple-system, sans-serif';
+        ctx.fillText(frunkOpen ? 'Close' : 'Open', fTextX, fyTop + 16);
+        ctx.fillStyle = '#111827';
+        ctx.font = '700 19px Inter, -apple-system, sans-serif';
+        ctx.fillText('Frunk', fTextX, fyTop + 39);
+        teslaSeatState.hotspots.frunk = {
+          u: (frunkTextLeft ? fx - 38 : fx + 38) / W,
+          y: (fyTop + 26) / Hc
+        };
 
-      ctx.strokeStyle = 'rgba(110, 118, 128, 0.45)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(lx, lyTop);
-      ctx.lineTo(lx, lyAnchor);
-      ctx.stroke();
-      ctx.fillStyle = '#1f2937';
-      ctx.fillRect(lx - 7, lyTop - 20, 14, 12);
-      ctx.strokeStyle = '#1f2937';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(lx - 3.5, lyTop - 21, 5, Math.PI, 0, false);
-      ctx.stroke();
+        // 2) Hänglås-ikon (upplåst) med tunn peklinje från takets mittpunkt
+        const lx = THREE.MathUtils.clamp(pLock.u * W, W * 0.16, W * 0.84);
+        const lyAnchor = THREE.MathUtils.clamp(pLock.y * Hc, Hc * 0.20, Hc * 0.54);
+        const lyTop = Math.max(minTopY + 12, lyAnchor - 54);
 
-      // 3) Open / Close Trunk med tunn vertikal peklinje från bagageluckan
-      const tx = THREE.MathUtils.clamp(pTrunk.u * W, W * 0.14, W * 0.82);
-      const tyAnchor = THREE.MathUtils.clamp(pTrunk.y * Hc, Hc * 0.22, Hc * 0.60);
-      const tyTop = Math.max(minTopY, tyAnchor - 108);
-      const trunkTextLeft = tx > W * 0.74;
+        ctx.strokeStyle = 'rgba(110, 118, 128, 0.45)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(lx, lyTop);
+        ctx.lineTo(lx, lyAnchor);
+        ctx.stroke();
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(lx - 7, lyTop - 20, 14, 12);
+        ctx.strokeStyle = '#1f2937';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(lx - 3.5, lyTop - 21, 5, Math.PI, 0, false);
+        ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(110, 118, 128, 0.50)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(tx, tyTop);
-      ctx.lineTo(tx, tyAnchor);
-      ctx.stroke();
+        // 3) Open / Close Trunk med tunn vertikal peklinje från bagageluckan
+        const tx = THREE.MathUtils.clamp(pTrunk.u * W, W * 0.14, W * 0.82);
+        const tyAnchor = THREE.MathUtils.clamp(pTrunk.y * Hc, Hc * 0.22, Hc * 0.60);
+        const tyTop = Math.max(minTopY, tyAnchor - 108);
+        const trunkTextLeft = tx > W * 0.74;
 
-      ctx.textAlign = trunkTextLeft ? 'right' : 'left';
-      const tTextX = trunkTextLeft ? tx - 10 : tx + 10;
+        ctx.strokeStyle = 'rgba(110, 118, 128, 0.50)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(tx, tyTop);
+        ctx.lineTo(tx, tyAnchor);
+        ctx.stroke();
+
+        ctx.textAlign = trunkTextLeft ? 'right' : 'left';
+        const tTextX = trunkTextLeft ? tx - 10 : tx + 10;
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '500 18px Inter, -apple-system, sans-serif';
+        ctx.fillText(trunkOpen ? 'Close' : 'Open', tTextX, tyTop + 16);
+        ctx.fillStyle = '#111827';
+        ctx.font = '700 19px Inter, -apple-system, sans-serif';
+        ctx.fillText('Trunk', tTextX, tyTop + 39);
+        teslaSeatState.hotspots.trunk = {
+          u: (trunkTextLeft ? tx - 38 : tx + 38) / W,
+          y: (tyTop + 26) / Hc
+        };
+
+        // 4) Blixt-ikon (laddport) som följer bakre skärmen
+        const px = THREE.MathUtils.clamp(pPort.u * W, W * 0.12, W * 0.88);
+        const py = THREE.MathUtils.clamp(pPort.y * Hc, Hc * 0.22, Hc * 0.64);
+        ctx.fillStyle = '#1f2937';
+        ctx.beginPath();
+        ctx.moveTo(px + 2, py - 10);
+        ctx.lineTo(px - 5, py + 1);
+        ctx.lineTo(px + 0, py + 1);
+        ctx.lineTo(px - 2, py + 10);
+        ctx.lineTo(px + 5, py - 1);
+        ctx.lineTo(px + 0, py - 1);
+        ctx.closePath();
+        ctx.fill();
+      }
+
       // 5) Aktiv FSD-status & live växelindikator (P / R / D) på Teslaskärmen när bilen kör själv
       if (car && autoParkAnims.has(car.id)) {
         const anim = autoParkAnims.get(car.id);
@@ -5045,12 +5326,14 @@
       reflFace.rotation.y = -Math.PI / 2;
       reflFace.position.set(-0.0064, 0, 0);
       reflFace.renderOrder = 1;
+      reflFace.userData.isTeslaMiniRefl = true;
 
       const miniMat = new THREE.MeshBasicMaterial({ map: miniTex, color: 0xf4f6f8, transparent: true, depthWrite: false, toneMapped: false });
       const miniFace = new THREE.Mesh(new THREE.PlaneGeometry(0.376, 0.236), miniMat);
       miniFace.rotation.y = -Math.PI / 2;
       miniFace.position.set(-0.0068, 0, 0);
       miniFace.renderOrder = 2;
+      miniFace.userData.isTeslaMiniCar = true;
 
       // Transparent UI-överlager för klickbara Open Frunk & Open Trunk
       const ovTex = ensureTeslaOverlayTexture();
@@ -10486,6 +10769,13 @@
             updateSelectionRing();
             updateInspectorReadout();
           }
+          if (teslaSeatState.active && teslaSeatState.carId === carId) {
+            const nowMs = performance.now();
+            if (nowMs - teslaSeatState.lastHudDrawMs >= 50) {
+              teslaSeatState.lastHudDrawMs = nowMs;
+              redrawTeslaScreenOverlay(carId);
+            }
+          }
         }
 
         if (phaseDone) {
@@ -11003,9 +11293,9 @@
         }
       }
 
-      // Uppdatera live hastighetsmätare på 16"-skärmen (~12 gånger/sek)
+      // Uppdatera live hastighetsmätare & kvarterskarta på 16"-skärmen (~20 gånger/sek)
       const nowMs = performance.now();
-      if (nowMs - teslaSeatState.lastHudDrawMs >= 80) {
+      if (nowMs - teslaSeatState.lastHudDrawMs >= 50) {
         teslaSeatState.lastHudDrawMs = nowMs;
         redrawTeslaScreenOverlay(car.id);
       }
@@ -11043,20 +11333,19 @@
       }
 
       const targetGround = getGroundHeightAt(fpState.pos.x, fpState.pos.z);
-      // Mjuk tangentbordsstyrning (piltangenter eller WASD) för att titta runt i kupén (endast när bilen står i Park)
-      if (dt < 1 && !teslaSeatState.manualArmed) {
-        let keyH = 0;
-        let keyV = 0;
-        if (fpState.keys['arrowright'] || fpState.keys['d']) keyH += 1;
-        if (fpState.keys['arrowleft'] || fpState.keys['a']) keyH -= 1;
-        if (fpState.keys['arrowup'] || fpState.keys['w']) keyV += 1;
-        if (fpState.keys['arrowdown'] || fpState.keys['s']) keyV -= 1;
-        if (keyH !== 0) {
-          const hDir = state.invertTeslaLook ? -1 : 1;
-          teslaSeatState.targetYaw += keyH * dt * 1.45 * hDir;
-        }
-        if (keyV !== 0) {
-          teslaSeatState.targetPitch = THREE.MathUtils.clamp(teslaSeatState.targetPitch + keyV * dt * 1.15, -0.72, 0.58);
+      fpState.groundY += (targetGround - fpState.groundY) * Math.min(1, dt * 14);
+
+      if (fpState.keys[' '] && fpState.grounded) {
+        fpState.velY = 4.6;
+        fpState.grounded = false;
+      }
+      if (!fpState.grounded || fpState.jumpOffset > 0) {
+        fpState.velY -= 14.5 * dt;
+        fpState.jumpOffset += fpState.velY * dt;
+        if (fpState.jumpOffset <= 0) {
+          fpState.jumpOffset = 0;
+          fpState.velY = 0;
+          fpState.grounded = true;
         }
       }
 
@@ -11083,8 +11372,8 @@
         return;
       }
 
-      // Mjuk tangentbordsstyrning (piltangenter eller WASD) för att titta runt i kupén
-      if (dt < 1) {
+      // Mjuk tangentbordsstyrning (piltangenter eller WASD) för att titta runt i kupén – ENDAST i Park (aldrig vid manuell körning)
+      if (dt < 1 && !teslaSeatState.manualArmed) {
         let keyH = 0;
         let keyV = 0;
         if (fpState.keys['arrowright'] || fpState.keys['d']) keyH += 1;
@@ -11093,10 +11382,10 @@
         if (fpState.keys['arrowdown'] || fpState.keys['s']) keyV -= 1;
         if (keyH !== 0) {
           const hDir = state.invertTeslaLook ? -1 : 1;
-          teslaSeatState.targetYaw = THREE.MathUtils.clamp(teslaSeatState.targetYaw + keyH * dt * 1.45 * hDir, -1.35, 1.35);
+          teslaSeatState.targetYaw += keyH * dt * 1.45 * hDir;
         }
         if (keyV !== 0) {
-          teslaSeatState.targetPitch = THREE.MathUtils.clamp(teslaSeatState.targetPitch + keyV * dt * 1.15, -0.70, 0.50);
+          teslaSeatState.targetPitch = THREE.MathUtils.clamp(teslaSeatState.targetPitch + keyV * dt * 1.15, -0.72, 0.58);
         }
       }
 
@@ -11532,8 +11821,8 @@
           return;
         }
       }
-
-      // 2) Dynamiska, generösa tryckytor som alltid följer Open/Close Frunk & Open/Close Trunk vid rotation
+      // 2) Dynamiska, generösa tryckytor som alltid följer Open/Close Frunk & Open/Close Trunk vid rotation (ej under körning)
+      if (isTeslaDriving(car)) return;
       const fSpot = teslaSeatState.hotspots.frunk || { u: 0.36, y: 0.33 };
       const tSpot = teslaSeatState.hotspots.trunk || { u: 0.66, y: 0.30 };
       const hitFrunk = Math.abs(u - fSpot.u) <= 0.11 && Math.abs(y - fSpot.y) <= 0.11;
@@ -11681,7 +11970,8 @@
         if (teslaSeatState.active) {
           downX = lastX = e.clientX;
           downY = lastY = e.clientY;
-          if (pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
+          const activeCar = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
+          if (!isTeslaDriving(activeCar) && pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
             const u = teslaSeatState.lastScreenUv.u;
             const y = 1 - teslaSeatState.lastScreenUv.v;
             const onFsdBtn = u >= 0.080 && u <= 0.240 && y >= 0.095 && y <= 0.195;

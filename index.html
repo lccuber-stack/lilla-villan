@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.35" />
+  <meta name="app-version" content="v1.31.36" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1491,7 +1491,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.35';
+    const APP_VERSION = 'v1.31.36';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4832,8 +4832,8 @@
           baseY + 1.05,
           car.z + fwdZ * 2.2
         );
-        // Exakta pixlar på 1024x640-skärmen (precis under statusraden & 5 mm innanför på varje sida i linje med vita skärmen)
-        const scX = 34, scY = 76, scW = 956, scH = 504;
+        // Exakta pixlar på 1024x640-skärmen (linjerar kant-i-kant där vitt möter svart bezel)
+        const scX = 24, scY = 76, scW = 976, scH = 504;
         teslaRealityCamera.aspect = scW / scH;
         if (teslaSeatState.realitySplit < 0.99) {
           const targetU = Math.max(0.24, teslaSeatState.realitySplit * 0.5);
@@ -5042,9 +5042,9 @@
 
     // Ritar en ren, Tesla-inspirerad realtidskarta över kvarteret med blå navigationspil (stöder Split View med Reality View)
     function drawTeslaNeighborhoodMap(ctx, W, Hc, car, splitRatio = 0.0) {
-      const mx = 34;
+      const mx = 24;
       const my = 60;
-      const mw = 956;
+      const mw = 976;
       const mh = 504;
       const splitX = Math.round(mx + mw * THREE.MathUtils.clamp(splitRatio, 0, 1));
       const mapLeft = splitX;
@@ -5409,9 +5409,9 @@
         }
 
         // Vertikal delningslinje & dragbar handlebar (svep åt vänster/höger för Split View / Karta / Reality View)
-        const mx = 34;
+        const mx = 24;
         const my = 60;
-        const mw = 956;
+        const mw = 976;
         const mh = 504;
         const rawSplitX = mx + mw * split;
         const handleX = THREE.MathUtils.clamp(rawSplitX, mx + 16, mx + mw - 16);
@@ -12372,11 +12372,11 @@
       overlay.style.opacity = '1';
       overlay.style.pointerEvents = 'auto';
       overlay.style.transform = m3d;
-      // Exakt 3D-projicerad rattmask i overlayens egna 640x400-koordinater (tajtare radie som kramar rattkransen även nedtill)
+      // Exakt 3D-projicerad rattmask i overlayens egna 640x400-koordinater (tajt mot rattkransen utan att klippa in i videon)
       let appliedMask = false;
       if (carMesh) {
         const sw = getTeslaSteeringWheelLocal(carMesh);
-        const rMask = sw.radius * 0.955;
+        const rMask = sw.radius * 0.89;
         _invFaceMat.copy(face.matrixWorld).invert();
         _camLocalFace.copy(camera.position).applyMatrix4(_invFaceMat);
         const tilt = 0.34;
@@ -12410,10 +12410,10 @@
           }
         }
         if (hitCount >= 6 && maxU > 2 && minU < 640 && maxV > 0 && minV < 400) {
-          const cx = (minU + maxU) * 0.5 - 3.5;
-          const cy = (minV + maxV) * 0.5 - 5.5;
-          const rx = Math.max(4, (maxU - minU) * 0.5 - 7.5);
-          const ry = Math.max(4, (maxV - minV) * 0.5 - 11.0);
+          const cx = (minU + maxU) * 0.5 - 8.0;
+          const cy = (minV + maxV) * 0.5 - 6.0;
+          const rx = Math.max(4, (maxU - minU) * 0.5 - 14.0);
+          const ry = Math.max(4, (maxV - minV) * 0.5 - 14.0);
           const maskStr = `radial-gradient(ellipse ${rx.toFixed(1)}px ${ry.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, transparent 98%, #000 100%)`;
           overlay.style.webkitMaskImage = maskStr;
           overlay.style.maskImage = maskStr;
@@ -13165,8 +13165,8 @@
             if (pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
               const u = teslaSeatState.lastScreenUv.u;
               const y = 1 - teslaSeatState.lastScreenUv.v;
-              const uSplit = 0.0332 + teslaSeatState.realitySplit * 0.9336;
-              if (u >= 0.0332 && u <= uSplit && y >= 0.094 && y <= 0.881) {
+              const uSplit = 0.0234 + teslaSeatState.realitySplit * 0.9531;
+              if (u >= 0.0234 && u <= uSplit && y >= 0.094 && y <= 0.881) {
                 const f = e.deltaY > 0 ? 1.09 : 0.915;
                 teslaSeatState.realityTargetDist = THREE.MathUtils.clamp(teslaSeatState.realityTargetDist * f, 4.5, 22.0);
                 teslaSeatState.realityTargetHeight = THREE.MathUtils.clamp(teslaSeatState.realityTargetHeight * f, 1.6, 10.5);
@@ -13206,8 +13206,8 @@
             const y = 1 - teslaSeatState.lastScreenUv.v;
             const onLeftHud = u >= 0.032 && u <= 0.220 && y >= 0.092 && y <= 0.460;
             if (drv && !teslaSeatState.appOpen && !teslaSeatState.grokOpen) {
-              const uSplit = 0.0332 + teslaSeatState.realitySplit * 0.9336;
-              const handleU = THREE.MathUtils.clamp(uSplit, 0.048, 0.952);
+              const uSplit = 0.0234 + teslaSeatState.realitySplit * 0.9531;
+              const handleU = THREE.MathUtils.clamp(uSplit, 0.042, 0.958);
               if (!onLeftHud && y >= 0.094 && y <= 0.881 && Math.abs(u - handleU) <= 0.075) {
                 teslaSeatState.draggingSplit = true;
                 teslaSeatState.draggingCar = false;
@@ -13216,7 +13216,7 @@
                 redrawTeslaScreenOverlay(teslaSeatState.carId);
                 return;
               }
-              if (!onLeftHud && teslaSeatState.realitySplit > 0.05 && u >= 0.0332 && u <= uSplit && y >= 0.094 && y <= 0.881) {
+              if (!onLeftHud && teslaSeatState.realitySplit > 0.05 && u >= 0.0234 && u <= uSplit && y >= 0.094 && y <= 0.881) {
                 teslaSeatState.draggingReality = true;
                 teslaSeatState.realityYawVel = 0;
                 teslaSeatState.draggingSplit = false;
@@ -13311,7 +13311,7 @@
           if (teslaSeatState.draggingSplit) {
             if (pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
               const u = teslaSeatState.lastScreenUv.u;
-              teslaSeatState.realitySplit = THREE.MathUtils.clamp((u - 0.0332) / 0.9336, 0, 1);
+              teslaSeatState.realitySplit = THREE.MathUtils.clamp((u - 0.0234) / 0.9531, 0, 1);
             } else {
               teslaSeatState.realitySplit = THREE.MathUtils.clamp(teslaSeatState.realitySplit + dx * 0.0028, 0, 1);
             }
@@ -16187,13 +16187,6 @@
       updateTeslaSteeringWheel(dt);
       updateInteractiveDoorsAnim(dt);
       updateCarAutopark(dt);
-      if (cloudsGroup) {
-        cloudsGroup.children.forEach((cloud, idx) => {
-          const speed = 0.22 + (idx % 3) * 0.08;
-          cloud.position.x += speed * dt;
-          if (cloud.position.x > 115) cloud.position.x = -105;
-        });
-      }
       if (sunMesh && camera) sunMesh.lookAt(camera.position);
       if (moonMesh && camera) moonMesh.lookAt(camera.position);
       if (teslaSeatState.active) {
@@ -16306,37 +16299,6 @@
       moonGrp.add(moonHalo);
       moonMesh = moonGrp;
       skyGroup.add(moonMesh);
-      // Mjuka 3D-moln i lager (lättviktigt material utan PBR-ljusberäkning mot inomhuslamporna)
-      cloudsGroup = new THREE.Group();
-      cloudSharedMat = new THREE.MeshBasicMaterial({
-        color: 0xf7f9fc,
-        transparent: true,
-        opacity: 0.78,
-        depthWrite: false,
-        fog: false
-      });
-      const sharedCloudGeo = new THREE.IcosahedronGeometry(1, 1);
-      const cloudDefs = [
-        [-56, 62, -72, 1.35], [-18, 68, -88, 1.55], [24, 64, -82, 1.25],
-        [64, 70, -66, 1.40], [-82, 58, -28, 1.20], [82, 62, -18, 1.30],
-        [-36, 72, 48, 1.35],  [42, 66, 58, 1.30],  [0, 76, -42, 1.60]
-      ];
-      cloudDefs.forEach(([cx, cy, cz, sc]) => {
-        const cGrp = new THREE.Group();
-        cGrp.position.set(cx, cy, cz);
-        const puffs = [
-          [0, 0, 0, 5.4], [-5.2, -0.7, 0.8, 3.7], [5.4, -0.5, -0.6, 4.0],
-          [-2.4, 2.0, -0.4, 3.3], [2.8, 1.8, 0.5, 3.5]
-        ];
-        puffs.forEach(([px, py, pz, pr]) => {
-          const m = new THREE.Mesh(sharedCloudGeo, cloudSharedMat);
-          m.position.set(px * sc, py * sc, pz * sc);
-          m.scale.set(pr * sc * 1.32, pr * sc * 0.55, pr * sc * 1.05);
-          cGrp.add(m);
-        });
-        cloudsGroup.add(cGrp);
-      });
-      skyGroup.add(cloudsGroup);
 
       // Jämn, naturlig stjärnhimmel (Fibonacci-sfär utan rader eller streck)
       const starCount = 1400;
@@ -16409,11 +16371,11 @@
 
       // Kvarterets orientering enligt Situationsplan 1_2.pdf (+Z pekar mot ~210° SSV)
       const worldAng = az - THREE.MathUtils.degToRad(30);
-      const lightDist = 46;
+      const lightDist = 92;
       const lightHoriz = lightDist * Math.cos(Math.max(0.06, alt));
-      const sx = 6.5 + lightHoriz * Math.sin(worldAng);
-      const sy = Math.max(4, lightDist * Math.sin(Math.max(0.06, alt)));
-      const sz = 7.5 - lightHoriz * Math.cos(worldAng);
+      const sx = 0.0 + lightHoriz * Math.sin(worldAng);
+      const sy = Math.max(8, lightDist * Math.sin(Math.max(0.06, alt)));
+      const sz = -14.0 - lightHoriz * Math.cos(worldAng);
       sunLight.position.set(sx, sy, sz);
 
       const elevNorm = THREE.MathUtils.clamp(Math.sin(alt) / 0.80, 0, 1);
@@ -16678,14 +16640,14 @@
       sunLight.shadow.mapSize.width = shadowRes;
       sunLight.shadow.mapSize.height = shadowRes;
       sunLight.shadow.camera.near = 2;
-      sunLight.shadow.camera.far = 140;
-      const d = 48;
+      sunLight.shadow.camera.far = 260;
+      const d = 112;
       sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
       sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
       sunLight.shadow.bias = -0.00025;
       sunLight.shadow.normalBias = 0.008;
       scene.add(sunLight);
-      sunLight.target.position.set(6.5, 0, 7.5);
+      sunLight.target.position.set(0, 0, -14);
       scene.add(sunLight.target);
       updateSunPosition(state.sunHour);
 

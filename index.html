@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.45.1" />
+  <meta name="app-version" content="v1.46.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1145,6 +1145,17 @@
         <button id="btn-car-autopark" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
           Autoparkera (10 km/h)
         </button>
+        <div>
+          <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
+            <span>Riktning (1P-rutor)</span>
+            <span id="insp-car-parkdir-val" class="font-semibold text-[#1c2421]">Auto</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1">
+            <button data-parkdir="auto" class="car-parkdir-btn pill-btn py-1.5 rounded-lg bg-[#2f3e36] text-[11px] font-medium text-white">Auto</button>
+            <button data-parkdir="east" class="car-parkdir-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Höger 5,5°</button>
+            <button data-parkdir="west" class="car-parkdir-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Vänster 185°</button>
+          </div>
+        </div>
         <button id="btn-car-drone" class="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold pill-btn">
           Följ med drönare
         </button>
@@ -1503,7 +1514,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.45.1';
+    const APP_VERSION = 'v1.46.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6339,54 +6350,121 @@
 
       parent.userData.teslaParts = parts;
 
-      // Rörlig ratt inuti tesla.glb (grupperar rattmeshar i en roterande pivot – både namn- och geometrisökning)
+      // Robust detektering av rörlig ratt inuti tesla.glb (kollar nodhierarki + geometri + alla ekrar/knappar/logga)
+      const getAncestorNames = (obj) => {
+        let out = '';
+        let cur = obj;
+        let depth = 0;
+        while (cur && cur !== clone && depth < 5) {
+          if (cur.name) out += ' ' + cur.name;
+          cur = cur.parent;
+          depth++;
+        }
+        return out;
+      };
+      const steerIgnoreRe = /column|stalk|shaft|rack|pedal|seat|glass|window|door|screen|mirror|wheel.?fl|wheel.?fr|wheel.?rl|wheel.?rr|tire|tyre|rim|roof|pillar|carpet|floor|body|exterior|dash.?board|console|vent/i;
       const wheelNodes = [];
+      const seenWheelObjs = new Set();
+      const addWheelNode = (ch, lb) => {
+        if (seenWheelObjs.has(ch)) return;
+        seenWheelObjs.add(ch);
+        wheelNodes.push({ obj: ch, box: lb });
+      };
+
+      // Steg 1: Namnbaserad sökning genom hela nodhierarkin i förarzonen
       clone.traverse(ch => {
         if (!ch.isMesh) return;
-        const nm = `${ch.name || ''} ${(ch.material && !Array.isArray(ch.material) && ch.material.name) || ''}`;
-        if (!/steer|steering|ratt|volant/i.test(nm)) return;
+        const matName = (ch.material && !Array.isArray(ch.material) && ch.material.name) || '';
+        const nm = `${getAncestorNames(ch)} ${matName}`;
+        if (!/steer|steering|ratt|volant/i.test(nm) || steerIgnoreRe.test(nm)) return;
         const lb = getLocalBox(ch);
         if (!lb) return;
         const c = lb.getCenter(new THREE.Vector3());
-        if (c.y > 0.82 && c.z < -0.10 && c.x > -0.10 && c.x < 0.85) {
-          wheelNodes.push({ obj: ch, box: lb });
+        const s = lb.getSize(new THREE.Vector3());
+        if (c.y > 0.78 && c.y < 1.34 && c.z < -0.08 && c.z > -0.68 && c.x > 0.02 && c.x < 0.78 && Math.max(s.x, s.y, s.z) < 0.55) {
+          addWheelNode(ch, lb);
         }
       });
+
+      // Steg 2: Geometrisk fallback för rattkransen om modellen använder generiska meshnamn (t.ex. Object_XX)
       if (wheelNodes.length === 0) {
-        // Geometrisk fallback i förarzonen om rattmeshen har ett generiskt namn (t.ex. Object_XX)
+        let bestRim = null;
+        let bestScore = Infinity;
         clone.traverse(ch => {
           if (!ch.isMesh) return;
-          const nm = `${ch.name || ''} ${(ch.material && !Array.isArray(ch.material) && ch.material.name) || ''}`;
-          if (/seat|glass|window|door|screen|mirror|wheel|tire|rim|roof|pillar|carpet|floor|body|exterior/i.test(nm)) return;
+          const matName = (ch.material && !Array.isArray(ch.material) && ch.material.name) || '';
+          const nm = `${getAncestorNames(ch)} ${matName}`;
+          if (steerIgnoreRe.test(nm)) return;
           const lb = getLocalBox(ch);
           if (!lb) return;
           const c = lb.getCenter(new THREE.Vector3());
           const s = lb.getSize(new THREE.Vector3());
-          if (c.x > 0.16 && c.x < 0.56 && c.y > 0.90 && c.y < 1.24 && c.z < -0.22 && c.z > -0.56
-              && s.y > 0.22 && s.y < 0.44 && s.z > 0.22 && s.z < 0.44 && s.x < 0.26) {
-            wheelNodes.push({ obj: ch, box: lb });
+          if (c.x > 0.08 && c.x < 0.66 && c.y > 0.84 && c.y < 1.28 && c.z < -0.18 && c.z > -0.58
+              && s.y > 0.22 && s.y < 0.46 && s.z > 0.22 && s.z < 0.46 && s.x < 0.30) {
+            const roundErr = Math.abs(s.y - s.z);
+            const distFromIdeal = Math.hypot(c.x - 0.36, c.y - 1.07, c.z + 0.38);
+            const sc = distFromIdeal + roundErr * 1.5;
+            if (sc < bestScore) {
+              bestScore = sc;
+              bestRim = { obj: ch, box: lb };
+            }
           }
         });
+        if (bestRim) addWheelNode(bestRim.obj, bestRim.box);
       }
+
       if (wheelNodes.length > 0) {
+        // Steg 3: Fånga även små rattdelar (emblem, scrollhjul, krockkudde, knappar) inuti rattens centrumsfär
+        const primaryBox = new THREE.Box3();
+        wheelNodes.forEach(w => primaryBox.union(w.box));
+        const pCenter = primaryBox.getCenter(new THREE.Vector3());
+        const pSize = primaryBox.getSize(new THREE.Vector3());
+        const wheelRadius = Math.max(0.16, Math.min(0.24, Math.max(pSize.y, pSize.z) * 0.54));
+
+        clone.traverse(ch => {
+          if (!ch.isMesh || seenWheelObjs.has(ch)) return;
+          const matName = (ch.material && !Array.isArray(ch.material) && ch.material.name) || '';
+          const nm = `${getAncestorNames(ch)} ${matName}`;
+          if (steerIgnoreRe.test(nm)) return;
+          const lb = getLocalBox(ch);
+          if (!lb) return;
+          const c = lb.getCenter(new THREE.Vector3());
+          const s = lb.getSize(new THREE.Vector3());
+          const maxS = Math.max(s.x, s.y, s.z);
+          if (maxS < wheelRadius * 1.65 && Math.hypot(c.y - pCenter.y, c.z - pCenter.z) < wheelRadius * 0.92 && Math.abs(c.x - pCenter.x) < 0.14) {
+            addWheelNode(ch, lb);
+          }
+        });
+
+        // Filtrera bort ev. barnmeshar vars förälder redan finns med
+        const cleanWheelNodes = wheelNodes.filter(w => {
+          let p = w.obj.parent;
+          while (p && p !== clone) {
+            if (seenWheelObjs.has(p)) return false;
+            p = p.parent;
+          }
+          return true;
+        });
+
         const wb = new THREE.Box3();
-        wheelNodes.forEach(w => wb.union(w.box));
+        cleanWheelNodes.forEach(w => wb.union(w.box));
         const wc = wb.getCenter(new THREE.Vector3());
         const steerMount = new THREE.Group();
         steerMount.position.copy(wc);
         steerMount.rotation.y = Math.PI / 2;
-        steerMount.rotation.x = 0.28;
+        steerMount.rotation.x = 0.30;
         const spinGroup = new THREE.Group();
         steerMount.add(spinGroup);
         clone.add(steerMount);
         clone.updateMatrixWorld(true);
-        wheelNodes.forEach(w => spinGroup.attach(w.obj));
-        parent.userData.teslaSteering = { spinGroup, axis: 'z', sign: 1, currentAngle: 0 };
+        cleanWheelNodes.forEach(w => spinGroup.attach(w.obj));
+        // sign = -1: lokal +Z pekar framåt i bilen -> negativ Z-rotation vrider ratten moturs (vänster) vid vänstersväng
+        parent.userData.teslaSteering = { spinGroup, axis: 'z', sign: -1, currentAngle: 0 };
       }
     }
 
     function updateTeslaSteeringWheel(dt) {
-      const step = Math.min(1, dt * 10.0);
+      const step = Math.min(1, dt * 11.0);
       for (let i = 0; i < state.furniture.length; i++) {
         const car = state.furniture[i];
         if (!car || car.type !== 'teslay') continue;
@@ -6396,12 +6474,13 @@
         let targetAngle = 0;
         const anim = autoParkAnims.has(car.id) ? autoParkAnims.get(car.id) : null;
         if (anim) {
-          targetAngle = THREE.MathUtils.clamp((anim.steerNorm || 0) * 2.4, -3.2, 3.2);
+          // Realistisk rattutväxling: upp till ~340° (~5.9 rad) vid fullt rattutslag i trånga svängar & autoparkering
+          targetAngle = THREE.MathUtils.clamp((anim.steerNorm || 0) * 5.2, -5.8, 5.8);
         } else if (teslaSeatState.active && teslaSeatState.carId === car.id && teslaSeatState.manualArmed) {
-          targetAngle = THREE.MathUtils.clamp((teslaSeatState.steerAngle || 0) * 7.5, -3.2, 3.2);
+          targetAngle = THREE.MathUtils.clamp((teslaSeatState.steerAngle || 0) * 14.5, -5.8, 5.8);
         }
         st.currentAngle += (targetAngle - st.currentAngle) * step;
-        st.spinGroup.rotation[st.axis || 'z'] = st.currentAngle * (st.sign || 1);
+        st.spinGroup.rotation[st.axis || 'z'] = st.currentAngle * (st.sign !== undefined ? st.sign : -1);
       }
     }
 
@@ -8134,7 +8213,7 @@
       const wheelGrp = new THREE.Group();
       wheelGrp.position.set(0.36, 1.08, -0.38);
       wheelGrp.rotation.y = Math.PI / 2;
-      wheelGrp.rotation.x = 0.28;
+      wheelGrp.rotation.x = 0.30;
       const wheelSpin = new THREE.Group();
       const steerRim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.022, 10, 22), dashDark);
       wheelSpin.add(steerRim);
@@ -8144,7 +8223,7 @@
       wheelGrp.add(wheelSpin);
       car.add(wheelGrp);
       if (parent && parent.userData) {
-        parent.userData.teslaSteering = { spinGroup: wheelSpin, axis: 'z', sign: 1, currentAngle: 0 };
+        parent.userData.teslaSteering = { spinGroup: wheelSpin, axis: 'z', sign: -1, currentAngle: 0 };
       }
 
       // Vita säten inuti kupén (syns genom glastaket på reservmodellen)
@@ -12391,31 +12470,48 @@
       ];
     }
 
-    function getParkingDemandCarIds(primaryCarId) {
-      const set = new Set();
-      if (primaryCarId) set.add(primaryCarId);
+    function getParkingDemandCarIds(triggerCarId) {
+      const ids = new Set();
+      if (triggerCarId) ids.add(triggerCarId);
       autoParkAnims.forEach((anim, cid) => {
-        if (anim && anim.mode !== 'fsd') set.add(cid);
+        if (anim && (anim.mode === 'autopark' || anim.mode === 'home')) ids.add(cid);
       });
       for (let i = 0; i < state.furniture.length; i++) {
         const f = state.furniture[i];
         if (!f || !CAR_TYPES.includes(f.type)) continue;
-        const onDriveway = f.x >= -1.5 && f.x <= 14.8 && f.z >= 12.8 && f.z <= 18.8;
-        if (onDriveway && (!autoParkAnims.has(f.id) || autoParkAnims.get(f.id).mode !== 'fsd')) {
-          set.add(f.id);
-        }
+        const onDriveway = f.x >= -2.0 && f.x <= 15.5 && f.z >= 12.6 && f.z <= 19.2;
+        if (onDriveway && !autoParkAnims.has(f.id)) ids.add(f.id);
       }
-      return Array.from(set);
+      return Array.from(ids);
+    }
+
+    function getPreferred1PRotation(car, spotX) {
+      const pref = (car && car.parkDir) || 'auto';
+      if (pref === 'east') return 5.5;
+      if (pref === 'west') return 185.5;
+      // Auto: välj smartaste riktning utifrån bilens ankomstposition & nuvarande riktning
+      if (car) {
+        if (car.x > spotX + 4.0) return 185.5;
+        if (car.x < spotX - 4.0) return 5.5;
+        const diffEast = Math.abs(shortestAngleDiffDeg(car.rot || 0, 5.5));
+        const diffWest = Math.abs(shortestAngleDiffDeg(car.rot || 0, 185.5));
+        return diffWest < diffEast ? 185.5 : 5.5;
+      }
+      return 5.5;
     }
 
     function getAutoParkSpot(car) {
       updateV2VFleetState();
       const halfW = (car && car.d ? car.d : 190) / 200;
       const halfL = (car && car.w ? car.w : 475) / 200;
+      const rotRight = getPreferred1PRotation(car, 10.11);
+      const rotLeft  = getPreferred1PRotation(car, 5.14);
+      const dirTagR = Math.abs(shortestAngleDiffDeg(rotRight, 185.5)) < 45 ? 'vänster' : 'höger';
+      const dirTagL = Math.abs(shortestAngleDiffDeg(rotLeft, 185.5)) < 45 ? 'vänster' : 'höger';
       // Strikt prioritet: 1. Höger 1P-ruta, 2. Vänster 1P-ruta, 3. Häckparkering
       const candidates = [
-        { id: 'right', x: 10.11, z: 16.10, rot: 5.5, reverseIn: false, label: 'Höger 1P-ruta' },
-        { id: 'left',  x: 5.14,  z: 16.58, rot: 5.5, reverseIn: false, label: 'Vänster 1P-ruta' },
+        { id: 'right', x: 10.11, z: 16.10, rot: rotRight, reverseIn: false, label: `Höger 1P-ruta (nos ${dirTagR})` },
+        { id: 'left',  x: 5.14,  z: 16.58, rot: rotLeft,  reverseIn: false, label: `Vänster 1P-ruta (nos ${dirTagL})` },
         { id: 'hedge', x: Math.round((-1.075 + 0.50 + halfW) * 100) / 100, z: Math.round((13.15 + halfL) * 100) / 100, rot: 270, reverseIn: true, label: 'Häckparkering' }
       ];
       const reservedIds = new Set();
@@ -12760,6 +12856,17 @@
         btn.className = autoParkRunning
           ? 'w-full py-2 rounded-xl bg-amber-600 text-white text-xs font-medium pill-btn'
           : 'w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn';
+        const pDir = item.parkDir || 'auto';
+        const pDirLbl = document.getElementById('insp-car-parkdir-val');
+        if (pDirLbl) {
+          pDirLbl.textContent = pDir === 'east' ? 'Höger 5,5°' : (pDir === 'west' ? 'Vänster 185,5°' : 'Auto');
+        }
+        document.querySelectorAll('.car-parkdir-btn').forEach(b => {
+          const act = b.dataset.parkdir === pDir;
+          b.className = act
+            ? 'car-parkdir-btn pill-btn py-1.5 rounded-lg bg-[#2f3e36] text-[11px] font-medium text-white'
+            : 'car-parkdir-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]';
+        });
       }
       const fsdBtn = document.getElementById('btn-tesla-fsd-ext');
       if (fsdBtn && item && item.type === 'teslay') {
@@ -13117,7 +13224,9 @@
       const parkSpeed = Math.min(speedMs, 1.75); // Lugn, exakt parkering (~6,3 km/h)
       const rad = THREE.MathUtils.degToRad(spot.rot || 5.5);
       const fwdX = Math.cos(rad), fwdZ = -Math.sin(rad);
-      const outX = Math.sin(rad), outZ = Math.cos(rad); // Mot gatan (+Z vid 5.5°)
+      // Gatunormalen för 1P-rutorna pekar ALLTID ut mot Gotö Allé (+Z), oavsett om bilen står i 5,5° eller 185,5°
+      const slotAng = THREE.MathUtils.degToRad(5.5);
+      const outX = Math.sin(slotAng), outZ = Math.cos(slotAng);
       const transitLabel = mode === 'home' ? 'FSD • Kör hem till Hus 178' : 'Autopark • Kör till platsen';
 
       // Basic-manöver 3: Backa in rakt mot husfasaden / vid häcken
@@ -17648,6 +17757,19 @@
           }
         };
       }
+      document.querySelectorAll('.car-parkdir-btn').forEach(btn => {
+        btn.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId && CAR_TYPES.includes(f.type));
+          if (!item) return;
+          const nextDir = btn.dataset.parkdir;
+          if (!['auto', 'east', 'west'].includes(nextDir)) return;
+          item.parkDir = nextDir;
+          updateAutoParkButtonUI(item);
+          saveState();
+          const dirTxt = nextDir === 'east' ? 'Höger (5,5°)' : (nextDir === 'west' ? 'Vänster (185,5°)' : 'Auto');
+          showToast(`1P-riktning: ${dirTxt}`, 1500);
+        };
+      });
       const btnCarDrone = document.getElementById('btn-car-drone');
       if (btnCarDrone) {
         btnCarDrone.onclick = () => {

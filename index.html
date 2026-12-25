@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.33.1" />
+  <meta name="app-version" content="v1.34.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1492,7 +1492,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.33.1';
+    const APP_VERSION = 'v1.34.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1802,15 +1802,23 @@
       pitch: -0.14,
       targetYaw: 0.26,
       targetPitch: -0.14,
+      cabinFov: 62,
+      cabinTargetFov: 62,
+      cabinDefaultFov: 62,
       carYaw: -0.75,
       carTargetYaw: -0.75,
       carDefaultYaw: -0.75,
       carYawVel: 0,
+      carDist: 10.7,
+      carTargetDist: 10.7,
+      carDefaultDist: 10.7,
       carPitch: 0.085,
       carTargetPitch: 0.085,
       carLastInteractTime: 0,
       carAutoReturning: false,
       draggingCar: false,
+      pinchTarget: null,
+      modeBlend: 0,
       lastOverlayYaw: null,
       hotspots: { frunk: null, trunk: null },
       fsdBtnRect: { u0: 0.074, u1: 0.248, y0: 0.312, y1: 0.384 },
@@ -4799,9 +4807,26 @@
       if (!car) return;
 
       const driving = isTeslaDriving(car);
-      if (driving) {
+      const targetBlend = driving ? 1 : 0;
+      const prevBlend = teslaSeatState.modeBlend;
+      if (Math.abs(targetBlend - teslaSeatState.modeBlend) > 0.002) {
+        const blendStep = 1 - Math.exp(-7.5 * dt);
+        teslaSeatState.modeBlend += (targetBlend - teslaSeatState.modeBlend) * blendStep;
+        if (Math.abs(targetBlend - teslaSeatState.modeBlend) <= 0.003) {
+          teslaSeatState.modeBlend = targetBlend;
+        }
+        redrawTeslaScreenOverlay(car.id);
+      }
+      const blend = teslaSeatState.modeBlend;
+      const renderDrivingPass = blend >= 0.48;
+      const passAlpha = renderDrivingPass
+        ? THREE.MathUtils.clamp((blend - 0.48) / 0.52, 0, 1)
+        : THREE.MathUtils.clamp((0.48 - blend) / 0.48, 0, 1);
+
+      if (renderDrivingPass) {
         const showReality = teslaSeatState.realitySplit > 0.01 && !teslaSeatState.appOpen && !teslaSeatState.grokOpen;
         setTeslaMiniCarVisible(car.id, showReality, false);
+        setTeslaMiniScreenOpacity(car.id, passAlpha, 0);
         if (!showReality) return;
 
         // Samma mjuka tröghetsrotation (inertia) & exponentiella dämpning som 3D-Teslan i Park-läget
@@ -4845,6 +4870,7 @@
         const realityMoving = teslaSeatState.draggingSplit
           || teslaSeatState.draggingReality
           || teslaSeatState.realityAutoReturning
+          || Math.abs(targetBlend - prevBlend) > 0.002
           || Math.abs(teslaSeatState.realityYawVel) > 0.008
           || Math.abs(teslaSeatState.realityTargetYaw - teslaSeatState.realityYaw) > 0.001
           || Math.abs(teslaSeatState.realityTargetDist - teslaSeatState.realityDist) > 0.01
@@ -4922,10 +4948,12 @@
         renderer.shadowMap.autoUpdate = prevShadowAuto;
         setTeslaGlassForRealityView(car.id, false);
         setTeslaMiniCarVisible(car.id, true, false);
+        setTeslaMiniScreenOpacity(car.id, passAlpha, 0);
         return;
       }
 
       setTeslaMiniCarVisible(car.id, true, true);
+      setTeslaMiniScreenOpacity(car.id, passAlpha, 0.16 * passAlpha);
 
       syncTeslaMiniCarModel(car);
       if (scene && scene.environment && teslaMiniScene && !teslaMiniScene.environment) {
@@ -4944,8 +4972,8 @@
         }
       }
 
-      // Återgå mjukt till ursprungsläget efter 3 sekunders inaktivitet
-      if (!teslaSeatState.draggingCar && teslaSeatState.carLastInteractTime > 0) {
+      // Återgå mjukt till ursprungsläget (rotation & zoom) efter 3 sekunders inaktivitet
+      if (!teslaSeatState.draggingCar && teslaSeatState.pinchTarget !== 'car' && teslaSeatState.carLastInteractTime > 0) {
         const idleMs = performance.now() - teslaSeatState.carLastInteractTime;
         if (idleMs >= 3000) {
           teslaSeatState.carYawVel = 0;
@@ -4955,20 +4983,24 @@
             Math.cos(defYaw - teslaSeatState.carYaw)
           );
           teslaSeatState.carTargetYaw = teslaSeatState.carYaw + diff;
+          teslaSeatState.carTargetDist = teslaSeatState.carDefaultDist;
           teslaSeatState.carAutoReturning = true;
-          if (Math.abs(diff) < 0.002) {
+          if (Math.abs(diff) < 0.002 && Math.abs(teslaSeatState.carDist - teslaSeatState.carDefaultDist) < 0.015) {
             teslaSeatState.carYaw = defYaw;
             teslaSeatState.carTargetYaw = defYaw;
+            teslaSeatState.carDist = teslaSeatState.carDefaultDist;
+            teslaSeatState.carTargetDist = teslaSeatState.carDefaultDist;
             teslaSeatState.carLastInteractTime = 0;
             teslaSeatState.carAutoReturning = false;
           }
         }
       }
 
-      // Mjuk, dämpad 360°-rotation runt Y-axeln (låst i höjdled så illusionen alltid håller)
+      // Mjuk, dämpad 360°-rotation & mjuk zoom (±10 %) runt 3D-Teslan
       const dampRate = teslaSeatState.carAutoReturning ? 3.8 : 8.5;
       const damp = 1 - Math.exp(-dampRate * dt);
       teslaSeatState.carYaw += (teslaSeatState.carTargetYaw - teslaSeatState.carYaw) * damp;
+      teslaSeatState.carDist += (teslaSeatState.carTargetDist - teslaSeatState.carDist) * damp;
       teslaSeatState.carPitch = 0.085;
 
       // Synka Frunk, Trunk & dörrar i realtid med din riktiga 3D-Tesla
@@ -4989,7 +5021,7 @@
       }
 
       // Placera minikameran så 3D-Teslan hamnar centrerad i den öppna ytan till höger om vänsterpanelen (fri sikt för Open Frunk)
-      const dist = 10.7;
+      const dist = teslaSeatState.carDist || 10.7;
       const targetY = 0.56;
       const shiftLeft = 0.72;
       const tX = -Math.sin(teslaSeatState.carYaw) * shiftLeft;
@@ -5002,7 +5034,7 @@
       teslaMiniCamera.lookAt(tX, targetY, tZ);
       teslaMiniCamera.updateMatrixWorld(true);
 
-      if (teslaSeatState.lastOverlayYaw === null || Math.abs(teslaSeatState.carYaw - teslaSeatState.lastOverlayYaw) > 0.0005) {
+      if (teslaSeatState.lastOverlayYaw === null || Math.abs(teslaSeatState.carYaw - teslaSeatState.lastOverlayYaw) > 0.0005 || Math.abs(teslaSeatState.carTargetDist - teslaSeatState.carDist) > 0.005) {
         teslaSeatState.lastOverlayYaw = teslaSeatState.carYaw;
         redrawTeslaScreenOverlay(car.id);
       }
@@ -5086,6 +5118,20 @@
         if (!ch.isMesh || !ch.userData) return;
         if (ch.userData.isTeslaMiniCar) ch.visible = visible;
         else if (ch.userData.isTeslaMiniRefl) ch.visible = showRefl;
+      });
+    }
+
+    function setTeslaMiniScreenOpacity(carId, carAlpha, reflAlpha) {
+      if (!carId) return;
+      const grp = furnitureMeshes.get(carId);
+      if (!grp) return;
+      grp.traverse(ch => {
+        if (!ch.isMesh || !ch.userData || !ch.material) return;
+        if (ch.userData.isTeslaMiniCar) {
+          ch.material.opacity = carAlpha;
+        } else if (ch.userData.isTeslaMiniRefl && ch.material.uniforms && ch.material.uniforms.uOpacity) {
+          ch.material.uniforms.uOpacity.value = reflAlpha;
+        }
       });
     }
 
@@ -5392,9 +5438,14 @@
       const frunkOpen = !!doors.frunk;
       const trunkOpen = !!doors.trunk;
       const driving = isTeslaDriving(car);
+      const blend = teslaSeatState.modeBlend;
+      const showDriveOverlay = blend >= 0.48;
+      const ovAlpha = showDriveOverlay
+        ? THREE.MathUtils.clamp((blend - 0.48) / 0.52, 0, 1)
+        : THREE.MathUtils.clamp((0.48 - blend) / 0.48, 0, 1);
 
       if (car) {
-        if (driving) {
+        if (showDriveOverlay) {
           setTeslaMiniCarVisible(car.id, teslaSeatState.realitySplit > 0.01 && !teslaSeatState.appOpen && !teslaSeatState.grokOpen, false);
         } else {
           setTeslaMiniCarVisible(car.id, true, true);
@@ -5461,7 +5512,9 @@
         return { u: (pillX + pillW * 0.5) / W, y: (pillY + pillH * 0.5) / Hc };
       };
 
-      if (driving) {
+      if (showDriveOverlay) {
+        ctx.save();
+        ctx.globalAlpha = ovAlpha;
         // Under FSD, Autopark & manuell körning: Tesla Reality View (vänster) + live-karta (höger) med dragbar handlebar
         const split = THREE.MathUtils.clamp(teslaSeatState.realitySplit, 0, 1);
         if (split < 0.995) {
@@ -5530,7 +5583,10 @@
           }
         }
         ctx.restore();
+        ctx.restore();
       } else {
+        ctx.save();
+        ctx.globalAlpha = ovAlpha;
         // 3D-projicerade ankarpunkter på bilen så etiketter, linjer och ikoner följer rotationen exakt
         const pFrunk = projectTeslaMiniPoint(2.16, 0.80, 0.26) || { u: 0.36, y: 0.50 };
         const pLock  = projectTeslaMiniPoint(-0.10, 1.58, 0.0) || { u: 0.59, y: 0.36 };
@@ -5621,6 +5677,7 @@
         ctx.lineTo(px + 0, py - 1);
         ctx.closePath();
         ctx.fill();
+        ctx.restore();
         ctx.restore();
       }
 
@@ -12844,8 +12901,14 @@
       teslaSeatState.pitch = -0.14;
       teslaSeatState.targetYaw = 0.26;
       teslaSeatState.targetPitch = -0.14;
+      teslaSeatState.cabinFov = teslaSeatState.cabinDefaultFov;
+      teslaSeatState.cabinTargetFov = teslaSeatState.cabinDefaultFov;
       teslaSeatState.carYaw = teslaSeatState.carDefaultYaw;
       teslaSeatState.carTargetYaw = teslaSeatState.carDefaultYaw;
+      teslaSeatState.carDist = teslaSeatState.carDefaultDist;
+      teslaSeatState.carTargetDist = teslaSeatState.carDefaultDist;
+      teslaSeatState.pinchTarget = null;
+      teslaSeatState.modeBlend = isTeslaDriving(car) ? 1 : 0;
       teslaSeatState.lastOverlayYaw = null;
       teslaSeatState.manualArmed = false;
       teslaSeatState.driveMode = car.driveMode || 'normal';
@@ -12862,6 +12925,11 @@
       teslaSeatState.realityTargetHeight = 3.05;
       teslaSeatState.realityLastInteractTime = 0;
       teslaSeatState.realityAutoReturning = false;
+
+      if (perspCamera) {
+        perspCamera.fov = teslaSeatState.cabinFov;
+        perspCamera.updateProjectionMatrix();
+      }
 
       document.body.classList.add('tesla-immersive');
       updateTeslaInvertHudBtn();
@@ -12887,7 +12955,13 @@
       teslaSeatState.active = false;
       teslaSeatState.carId = null;
       teslaSeatState.screenFaceMesh = null;
+      teslaSeatState.pinchTarget = null;
       clearTimeout(teslaSitHudTimer);
+
+      if (perspCamera) {
+        perspCamera.fov = 44;
+        perspCamera.updateProjectionMatrix();
+      }
 
       document.body.classList.remove('tesla-immersive');
       const hud = document.getElementById('tesla-sit-hud');
@@ -13011,6 +13085,14 @@
       const damp = dt >= 1 ? 1 : (1 - Math.exp(-10.5 * dt));
       teslaSeatState.yaw += (teslaSeatState.targetYaw - teslaSeatState.yaw) * damp;
       teslaSeatState.pitch += (teslaSeatState.targetPitch - teslaSeatState.pitch) * damp;
+
+      // Mjuk inertia-zoom för kupékameran (FOV)
+      const fovDamp = dt >= 1 ? 1 : (1 - Math.exp(-8.5 * dt));
+      teslaSeatState.cabinFov += (teslaSeatState.cabinTargetFov - teslaSeatState.cabinFov) * fovDamp;
+      if (camera && camera.isPerspectiveCamera && Math.abs(camera.fov - teslaSeatState.cabinFov) > 0.01) {
+        camera.fov = teslaSeatState.cabinFov;
+        camera.updateProjectionMatrix();
+      }
 
       const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
       const cosR = Math.cos(rotRad), sinR = Math.sin(rotRad);
@@ -14231,19 +14313,35 @@
         if (state.firstPerson) return;
         if (teslaSeatState.active) {
           const activeCar = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
-          if (isTeslaDriving(activeCar) && !teslaSeatState.appOpen && !teslaSeatState.grokOpen && teslaSeatState.realitySplit > 0.05) {
-            if (pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
-              const u = teslaSeatState.lastScreenUv.u;
-              const y = 1 - teslaSeatState.lastScreenUv.v;
+          const f = e.deltaY > 0 ? 1.08 : 0.925;
+          let handledByScreen = false;
+          if (!teslaSeatState.appOpen && !teslaSeatState.grokOpen && pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
+            const u = teslaSeatState.lastScreenUv.u;
+            const y = 1 - teslaSeatState.lastScreenUv.v;
+            if (isTeslaDriving(activeCar) && teslaSeatState.realitySplit > 0.05) {
               const uSplit = 0.0264 + teslaSeatState.realitySplit * 0.9473;
               if (u >= 0.0264 && u <= uSplit && y >= 0.094 && y <= 0.881) {
-                const f = e.deltaY > 0 ? 1.09 : 0.915;
                 teslaSeatState.realityTargetDist = THREE.MathUtils.clamp(teslaSeatState.realityTargetDist * f, 4.5, 22.0);
                 teslaSeatState.realityTargetHeight = THREE.MathUtils.clamp(teslaSeatState.realityTargetHeight * f, 1.6, 10.5);
                 teslaSeatState.realityAutoReturning = false;
                 teslaSeatState.realityLastInteractTime = performance.now();
+                handledByScreen = true;
+              }
+            } else if (!isTeslaDriving(activeCar)) {
+              // Scrolla över 3D-Teslan på hemskärmen: zooma mjukt (max ±10 %, totalt 20 %) med 3 s auto-återgång
+              if (u >= 0.22 && u <= 0.94 && y >= 0.10 && y <= 0.78) {
+                const minD = teslaSeatState.carDefaultDist * 0.90;
+                const maxD = teslaSeatState.carDefaultDist * 1.10;
+                teslaSeatState.carTargetDist = THREE.MathUtils.clamp(teslaSeatState.carTargetDist * (e.deltaY > 0 ? 1.04 : 0.96), minD, maxD);
+                teslaSeatState.carAutoReturning = false;
+                teslaSeatState.carLastInteractTime = performance.now();
+                handledByScreen = true;
               }
             }
+          }
+          if (!handledByScreen) {
+            // Scrolla utanför Reality View / 3D-bil: zooma kupékameran mjukt med inertia
+            teslaSeatState.cabinTargetFov = THREE.MathUtils.clamp(teslaSeatState.cabinTargetFov * (e.deltaY > 0 ? 1.06 : 0.94), 34, 78);
           }
           return;
         }
@@ -14261,6 +14359,36 @@
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
         if (teslaSeatState.active) {
+          if (activeTouches.size === 2) {
+            isOrbiting = false;
+            teslaSeatState.draggingCar = false;
+            teslaSeatState.draggingSplit = false;
+            teslaSeatState.draggingReality = false;
+            const pts = Array.from(activeTouches.values());
+            lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+            const midX = (pts[0].x + pts[1].x) * 0.5;
+            const midY = (pts[0].y + pts[1].y) * 0.5;
+            const activeCar = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
+            const drv = isTeslaDriving(activeCar);
+            teslaSeatState.pinchTarget = 'cabin';
+            if (!teslaSeatState.appOpen && !teslaSeatState.grokOpen && pickTeslaScreen(midX, midY) && teslaSeatState.lastScreenUv) {
+              const u = teslaSeatState.lastScreenUv.u;
+              const y = 1 - teslaSeatState.lastScreenUv.v;
+              if (drv && teslaSeatState.realitySplit > 0.05) {
+                const uSplit = 0.0264 + teslaSeatState.realitySplit * 0.9473;
+                if (u >= 0.0264 && u <= uSplit && y >= 0.094 && y <= 0.881) {
+                  teslaSeatState.pinchTarget = 'reality';
+                  teslaSeatState.realityAutoReturning = false;
+                  teslaSeatState.realityLastInteractTime = performance.now();
+                }
+              } else if (!drv && u >= 0.22 && u <= 0.94 && y >= 0.10 && y <= 0.78) {
+                teslaSeatState.pinchTarget = 'car';
+                teslaSeatState.carAutoReturning = false;
+                teslaSeatState.carLastInteractTime = performance.now();
+              }
+            }
+            return;
+          }
           downX = lastX = e.clientX;
           downY = lastY = e.clientY;
           // Höger musknapp roterar alltid kameravyn inne i Teslan
@@ -14379,6 +14507,30 @@
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
         if (teslaSeatState.active) {
+          if (activeTouches.size === 2) {
+            const pts = Array.from(activeTouches.values());
+            const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+            if (lastPinchDist > 5 && dist > 5) {
+              const ratio = lastPinchDist / dist;
+              if (teslaSeatState.pinchTarget === 'reality') {
+                teslaSeatState.realityTargetDist = THREE.MathUtils.clamp(teslaSeatState.realityTargetDist * ratio, 4.5, 22.0);
+                teslaSeatState.realityTargetHeight = THREE.MathUtils.clamp(teslaSeatState.realityTargetHeight * ratio, 1.6, 10.5);
+                teslaSeatState.realityAutoReturning = false;
+                teslaSeatState.realityLastInteractTime = performance.now();
+              } else if (teslaSeatState.pinchTarget === 'car') {
+                const minD = teslaSeatState.carDefaultDist * 0.90;
+                const maxD = teslaSeatState.carDefaultDist * 1.10;
+                const gentleRatio = 1 + (ratio - 1) * 0.65;
+                teslaSeatState.carTargetDist = THREE.MathUtils.clamp(teslaSeatState.carTargetDist * gentleRatio, minD, maxD);
+                teslaSeatState.carAutoReturning = false;
+                teslaSeatState.carLastInteractTime = performance.now();
+              } else {
+                teslaSeatState.cabinTargetFov = THREE.MathUtils.clamp(teslaSeatState.cabinTargetFov * ratio, 34, 78);
+              }
+            }
+            lastPinchDist = dist;
+            return;
+          }
           const dx = e.clientX - lastX;
           const dy = e.clientY - lastY;
           lastX = e.clientX; lastY = e.clientY;
@@ -14562,6 +14714,11 @@
 
         const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
         if (teslaSeatState.active) {
+          if (activeTouches.size < 2 && teslaSeatState.pinchTarget) {
+            if (teslaSeatState.pinchTarget === 'car') teslaSeatState.carLastInteractTime = performance.now();
+            if (teslaSeatState.pinchTarget === 'reality') teslaSeatState.realityLastInteractTime = performance.now();
+            teslaSeatState.pinchTarget = null;
+          }
           if (teslaSeatState.draggingSplit) {
             teslaSeatState.draggingSplit = false;
             if (teslaSeatState.realitySplit < 0.08) teslaSeatState.realitySplit = 0.0;

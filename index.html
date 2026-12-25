@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.48.1" />
+  <meta name="app-version" content="v1.48.2" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1549,7 +1549,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.48.1';
+    const APP_VERSION = 'v1.48.2';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -8748,8 +8748,8 @@
       scene.add(plotHedgeGroup);
       updatePlotHedgeForGraphicsMode();
 
-      // Vitt trästaket mellan din tomt (178) och grannens tomt (177) – närmare hus 177 (X = 15.2)
-      buildWhiteFence(scene, 15.2, -12.8, 15.8);
+      // Vitt trästaket mellan din tomt (178) och grannens tomt (177) – kortat till husfasadens linje (Z = 12.60)
+      buildWhiteFence(scene, 15.2, -12.8, 12.6);
 
       // Hus 178:s eget uteförråd (öppningsbar dörr + avtagbart tak) & robotgräsklippare med laddstation
       shedRoofGroup = new THREE.Group();
@@ -9146,7 +9146,7 @@
     function buildFallbackPlotHedge(hedgeGroup) {
       if (!hedgeGroup) return;
       while (hedgeGroup.children.length > 0) hedgeGroup.remove(hedgeGroup.children[0]);
-      hedgeGroup.add(makeBox(0.65, 1.15, 28.875, MATS.hedge, -1.40, 0, 2.0125));
+      hedgeGroup.add(makeBox(0.65, 1.15, 25.025, MATS.hedge, -1.40, 0, 0.0875));
       hedgeGroup.add(makeBox(15.775, 1.15, 0.65, MATS.hedge, 6.8125, 0, -12.10));
     }
 
@@ -9261,8 +9261,8 @@
                 placements.push(dummy.matrix.clone());
               }
             };
-            // Västra & norra häcken ca 50 cm innanför tomtgränsen (X = -1.40, Z = -12.10) med helt rent 90°-hörn
-            addHedgeRun(-1.40, -12.38, -1.40, 16.45);
+            // Västra & norra häcken ca 50 cm innanför tomtgränsen (X = -1.40, Z = -12.10), kortad till Z = 12.60
+            addHedgeRun(-1.40, -12.38, -1.40, 12.60);
             addHedgeRun(-1.68, -12.10, 14.70, -12.10);
 
             // Samla alla submeshar i hedge.glb och cacha för snabb växling mellan Kvalitet och Prestanda
@@ -12102,8 +12102,8 @@
       { minX: 2.53,  maxX: 4.33,  minZ: 13.00,  maxZ: 14.40 }, // Entrétrappa
       { minX: 4.50,  maxX: 8.95,  minZ: 3.15,   maxZ: 7.50  }, // Altan Hus 178
       { minX: 11.90, maxX: 14.20, minZ: -1.70,  maxZ: 1.50  }, // Eget uteförråd
-      { minX: 15.05, maxX: 15.35, minZ: -12.85, maxZ: 15.85 }, // Vitt staket mot Hus 177
-      { minX: -1.75, maxX: -1.05, minZ: -12.40, maxZ: 16.50 }, // Västra häcken
+      { minX: 15.05, maxX: 15.35, minZ: -12.85, maxZ: 12.65 }, // Vitt staket mot Hus 177
+      { minX: -1.75, maxX: -1.05, minZ: -12.40, maxZ: 12.65 }, // Västra häcken
       { minX: -1.75, maxX: 14.75, minZ: -12.45, maxZ: -11.75 },// Norra häcken
       // Hus 177 (exakt L-form) + Förråd 177
       { minX: 16.80, maxX: 29.80, minZ: -9.45,  maxZ: -4.95 }, // Hus 177 långa flygeln

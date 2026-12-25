@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.46.3" />
+  <meta name="app-version" content="v1.46.4" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1514,7 +1514,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.46.3';
+    const APP_VERSION = 'v1.46.4';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6473,6 +6473,29 @@
           const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(pos.count / 3);
           if (triCount <= 0 || triCount > 160000) continue;
           toCloneMat.multiplyMatrices(invClone, ch.matrixWorld);
+
+          // Pass 1: Mät rattkransens verkliga närmaste X-kant mot föraren & mittpunkt i förarzonen
+          let minX = Infinity, sumY = 0, sumZ = 0, nearCnt = 0;
+          for (let t = 0; t < triCount; t++) {
+            const i0 = idxAttr ? idxAttr.getX(t * 3) : t * 3;
+            const i1 = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
+            const i2 = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
+            v0.fromBufferAttribute(pos, i0).applyMatrix4(toCloneMat);
+            v1.fromBufferAttribute(pos, i1).applyMatrix4(toCloneMat);
+            v2.fromBufferAttribute(pos, i2).applyMatrix4(toCloneMat);
+            c.set((v0.x + v1.x + v2.x) / 3, (v0.y + v1.y + v2.y) / 3, (v0.z + v1.z + v2.z) / 3);
+            if (c.x > 0.14 && c.x < 0.56 && Math.hypot(c.y - 1.06, c.z + 0.38) < 0.20) {
+              if (c.x < minX) minX = c.x;
+              sumY += c.y;
+              sumZ += c.z;
+              nearCnt++;
+            }
+          }
+          if (nearCnt < 24 || !isFinite(minX)) continue;
+          const cyW = sumY / nearCnt;
+          const czW = sumZ / nearCnt;
+
+          // Pass 2: Klipp ut enbart ratten från dess verkliga framkant (minX) och 12,5 cm inåt längs rattens lutning
           const keepIdx = [];
           const wheelIdx = [];
           for (let t = 0; t < triCount; t++) {
@@ -6483,11 +6506,9 @@
             v1.fromBufferAttribute(pos, i1).applyMatrix4(toCloneMat);
             v2.fromBufferAttribute(pos, i2).applyMatrix4(toCloneMat);
             c.set((v0.x + v1.x + v2.x) / 3, (v0.y + v1.y + v2.y) / 3, (v0.z + v1.z + v2.z) / 3);
-            // Projicera längs rattens verkliga lutning (0.30 rad) så rattstångskåpan bakom ratten inte följer med
-            const dxW = c.x - 0.35, dyW = c.y - 1.06, dzW = c.z + 0.38;
-            const ax = dxW * Math.cos(0.30) - dyW * Math.sin(0.30);
-            const ay = dxW * Math.sin(0.30) + dyW * Math.cos(0.30);
-            const inDisc = Math.hypot(ay, dzW) < 0.192 && ax > -0.075 && ax < 0.038;
+            const rYZ = Math.hypot(c.y - cyW, c.z - czW);
+            const tiltX = (c.y - cyW) * 0.28;
+            const inDisc = rYZ < 0.198 && c.x >= minX - 0.01 && c.x <= minX + 0.125 + tiltX;
             if (inDisc) {
               wheelIdx.push(i0, i1, i2);
               extractedBox.expandByPoint(c);

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.44.0" />
+  <meta name="app-version" content="v1.45.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1503,7 +1503,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.44.0';
+    const APP_VERSION = 'v1.45.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -12260,57 +12260,72 @@
     }
 
     function findAutoparkPathRelentless(car, startX, startZ, goalX, goalZ) {
-      const tries = [null, 0.82, 0.62, 0.42];
-      for (let i = 0; i < tries.length; i++) {
-        const res = findAutoparkPath(car, startX, startZ, goalX, goalZ, tries[i]);
-        if (res && res.length >= 2) return res;
-      }
-      return [
-        new THREE.Vector3(startX, 0, startZ),
-        new THREE.Vector3((startX + goalX) * 0.5, 0, (startZ + goalZ) * 0.5),
-        new THREE.Vector3(goalX, 0, goalZ)
-      ];
+      return findAutoparkPath(car, startX, startZ, goalX, goalZ)
+        || findAutoparkPath(car, startX, startZ, goalX, goalZ, 0.72)
+        || findAutoparkPath(car, startX, startZ, goalX, goalZ, 0.45)
+        || [new THREE.Vector3(startX, 0, startZ), new THREE.Vector3(goalX, 0, goalZ)];
     }
 
-    // Följer den mjuka högerfälts-slingan på asfalten när vägen hem är fri (0 gräsvingel)
+    // Följer den mjuka högerfälts-slingan på asfalten i smartaste riktning (medurs eller moturs) när vägen hem är fri
     function buildSmoothRoadLoopRouteToGoal(car, startX, startZ, goalX, goalZ) {
       if (!isPointOnCurvedRoad(startX, startZ)) return null;
       const goalNearHome = goalX >= -3.0 && goalX <= 17.5 && goalZ >= 14.5 && goalZ <= 24.5;
       if (!goalNearHome) return null;
-      const ring = buildRedLoopRingPoints();
-      if (!ring || ring.length < 6) return null;
 
-      let sIdx = 0, sDist = Infinity;
-      let gIdx = 0, gDist = Infinity;
-      for (let i = 0; i < ring.length; i++) {
-        const ds = Math.hypot(ring[i].x - startX, ring[i].z - startZ);
-        if (ds < sDist) { sDist = ds; sIdx = i; }
-        const dg = Math.hypot(ring[i].x - goalX, ring[i].z - goalZ);
-        if (dg < gDist) { gDist = dg; gIdx = i; }
-      }
-      if (sDist > 5.5 || gDist > 7.5) return null;
-
+      const rad = THREE.MathUtils.degToRad(car.rot || 0);
+      const fwdX = Math.cos(rad), fwdZ = -Math.sin(rad);
       const dynList = getAutoparkDynamicObstacles(car.id, 0.14);
-      const pts = [new THREE.Vector3(startX, 0, startZ)];
-      const n = ring.length;
-      const steps = (gIdx - sIdx + n) % n;
-      if (steps < 2 || steps > n - 2) return null;
-      let loopLen = 0;
-      for (let k = 1; k <= steps; k++) {
-        const p = ring[(sIdx + k) % n];
-        const prev = pts[pts.length - 1];
-        if (!isAutoparkSegmentFree(prev.x, prev.z, p.x, p.z, 0.92, dynList)) return null;
-        loopLen += Math.hypot(p.x - prev.x, p.z - prev.z);
-        pts.push(p.clone());
-      }
-      const last = pts[pts.length - 1];
-      if (!isAutoparkSegmentFree(last.x, last.z, goalX, goalZ, 0.85, dynList)) return null;
-      loopLen += Math.hypot(goalX - last.x, goalZ - last.z);
-      // Ta bara rundslingan om den faktiskt är kortaste (eller nästintill kortaste) lagliga vägen hem
       const directDist = Math.hypot(goalX - startX, goalZ - startZ);
-      if (loopLen > Math.max(36.0, directDist * 1.45 + 18.0)) return null;
-      pts.push(new THREE.Vector3(goalX, 0, goalZ));
-      return pts;
+      let bestPts = null;
+      let bestScore = Infinity;
+
+      [1, -1].forEach(dir => {
+        const ring = buildRedLoopRingPoints(dir);
+        if (!ring || ring.length < 6) return;
+
+        let sIdx = 0, sDist = Infinity;
+        let gIdx = 0, gDist = Infinity;
+        for (let i = 0; i < ring.length; i++) {
+          const ds = Math.hypot(ring[i].x - startX, ring[i].z - startZ);
+          if (ds < sDist) { sDist = ds; sIdx = i; }
+          const dg = Math.hypot(ring[i].x - goalX, ring[i].z - goalZ);
+          if (dg < gDist) { gDist = dg; gIdx = i; }
+        }
+        if (sDist > 5.8 || gDist > 7.8) return;
+
+        const n = ring.length;
+        const steps = (gIdx - sIdx + n) % n;
+        if (steps < 2 || steps > n - 2) return;
+
+        const pNext = ring[(sIdx + 1) % n];
+        const segLen = Math.hypot(pNext.x - ring[sIdx].x, pNext.z - ring[sIdx].z) || 1;
+        const align = ((pNext.x - ring[sIdx].x) / segLen) * fwdX + ((pNext.z - ring[sIdx].z) / segLen) * fwdZ;
+
+        const pts = [new THREE.Vector3(startX, 0, startZ)];
+        let loopLen = 0;
+        let valid = true;
+        for (let k = 1; k <= steps; k++) {
+          const p = ring[(sIdx + k) % n];
+          const prev = pts[pts.length - 1];
+          if (!isAutoparkSegmentFree(prev.x, prev.z, p.x, p.z, 0.92, dynList)) { valid = false; break; }
+          loopLen += Math.hypot(p.x - prev.x, p.z - prev.z);
+          pts.push(p.clone());
+        }
+        if (!valid) return;
+        const last = pts[pts.length - 1];
+        if (!isAutoparkSegmentFree(last.x, last.z, goalX, goalZ, 0.85, dynList)) return;
+        loopLen += Math.hypot(goalX - last.x, goalZ - last.z);
+        if (loopLen > Math.max(42.0, directDist * 1.55 + 20.0)) return;
+        pts.push(new THREE.Vector3(goalX, 0, goalZ));
+
+        const score = loopLen + (1 - align) * 9.0;
+        if (score < bestScore) {
+          bestScore = score;
+          bestPts = pts;
+        }
+      });
+
+      return bestPts;
     }
 
     // Kontinuerligt V2V-flottregister så alla bilar på kartan alltid vet varandras position, avsikt & reserverad parkering
@@ -12979,16 +12994,22 @@
       const fwdZ = -Math.sin(rad);
       const departSpeed = Math.min(speedMs, 1.75); // ~6,3 km/h (5–7 km/h)
 
-      // 1) Står bilen på uppfarten / 1P-rutorna? Kör ut lugnt till Gotö Allé
+      // 1) Står bilen på uppfarten / 1P-rutorna? Sväng ut direkt med fullt rattutslag (klart fri från staket & häck)
       const inDriveway = car.x >= -1.2 && car.x <= 14.8 && car.z >= 13.0 && car.z <= 18.6;
       if (inDriveway && Math.hypot(targetX - car.x, targetZ - car.z) > 4.2) {
         const goingEast = fwdX >= 0;
-        const laneZ = goingEast ? 22.1 : 19.2;
-        const p1 = new THREE.Vector3(car.x + fwdX * 2.2, 0, car.z + fwdZ * 2.2);
-        const p2 = new THREE.Vector3(car.x + fwdX * 4.8, 0, THREE.MathUtils.lerp(car.z, laneZ, 0.72));
-        const p3 = new THREE.Vector3(car.x + fwdX * 7.2, 0, laneZ);
-        const pDepart = buildDrivePhase([startPt, p1, p2, p3], departSpeed, 'D', 'FSD • Kör ut från parkering', false, { isSlowManeuver: true });
-        const rest = findAutoparkPathRelentless(car, p3.x, p3.z, targetX, targetZ);
+        const laneZ = goingEast ? 22.1 : 19.3;
+        const turnOutDelta = goingEast ? -42 : 42;
+        const arcOut = buildCurvedArcPoints(car.x, car.z, car.rot || 0, 3.2, turnOutDelta, false, 7);
+        const arcLevel = buildCurvedArcPoints(arcOut.endX, arcOut.endZ, arcOut.endRot, 3.2, -turnOutDelta * 0.88, false, 7);
+        const exitPts = [...arcOut.pts, ...arcLevel.pts.slice(1)];
+        const mergeX = arcLevel.endX + (goingEast ? 3.2 : -3.2);
+        const mergePt = new THREE.Vector3(mergeX, 0, laneZ);
+        exitPts.push(mergePt);
+
+        const pDepart = buildDrivePhase(exitPts, departSpeed, 'D', 'FSD • Svänger ut på gatan', false, { isSlowManeuver: true, isExactManeuver: true });
+        const smoothAfter = buildSmoothRoadLoopRouteToGoal(car, mergePt.x, mergePt.z, targetX, targetZ);
+        const rest = smoothAfter || findAutoparkPathRelentless(car, mergePt.x, mergePt.z, targetX, targetZ);
         const pRoad = buildDrivePhase(rest, speedMs, 'D', statusText, false);
         const out = [];
         if (pDepart) out.push(pDepart);
@@ -12997,16 +13018,15 @@
       }
 
       // 1b) Står bilen utanför asfalten (t.ex. på gräsfältet eller vid vägkanten)? Anslut mjukt till närmaste fria vägpunkt först
-      const startsOffRoad = !inDriveway && !isPointOnCurvedRoad(car.x, car.z);
-      if (startsOffRoad && Math.hypot(targetX - car.x, targetZ - car.z) > 3.5 && ROAD_LOOP_SAMPLES.length >= 4) {
+      if (!isPointOnCurvedRoad(car.x, car.z) && !inDriveway && ROAD_LOOP_SAMPLES.length >= 4) {
         let bestRoadPt = null;
         let bestRoadDist = Infinity;
         for (let i = 0; i < ROAD_LOOP_SAMPLES.length; i += 2) {
           const sp = ROAD_LOOP_SAMPLES[i];
           const d = Math.hypot(sp.x - car.x, sp.z - car.z);
-          if (d < bestRoadDist && d > 1.8) {
+          if (d < bestRoadDist) {
             bestRoadDist = d;
-            bestRoadPt = new THREE.Vector3(sp.x, 0, sp.z);
+            bestRoadPt = sp;
           }
         }
         if (bestRoadPt && bestRoadDist < 38.0) {
@@ -13126,29 +13146,45 @@
       return phases;
     }
 
-    // Kontinuerlig FSD-rutt i högertrafik runt den nya röda slingan (Gotö Allé -> övre/högra/nedre Gotö Långgata -> tillbaka)
-    function buildRedLoopRingPoints() {
+    // Kontinuerlig FSD-rutt i högertrafik runt den nya röda slingan (dir = 1: moturs/västerut, dir = -1: medurs/österut)
+    function buildRedLoopRingPoints(dir = 1) {
       const ring = [];
       if (ROAD_LOOP_SAMPLES.length >= 20) {
         const n = ROAD_LOOP_SAMPLES.length;
         const step = Math.max(1, Math.floor(n / 44));
-        const laneOff = 1.55; // Höger körfält inåt längs slingan
-        for (let i = 0; i < n; i += step) {
-          const prev = ROAD_LOOP_SAMPLES[Math.max(0, i - 1)];
-          const curr = ROAD_LOOP_SAMPLES[i];
-          const next = ROAD_LOOP_SAMPLES[Math.min(n - 1, i + 1)];
-          const dx = next.x - prev.x;
-          const dz = next.z - prev.z;
-          const len = Math.hypot(dx, dz) || 1;
-          const tx = dx / len, tz = dz / len;
-          // Höger sida av färdriktningen (tx, tz) i Y-upp XZ-plan = (-tz, tx)
-          ring.push(new THREE.Vector3(curr.x - tz * laneOff, 0, curr.z + tx * laneOff));
+        const laneOff = 1.55; // Höger körfält i bilens faktiska färdriktning
+        if (dir >= 0) {
+          for (let i = 0; i < n; i += step) {
+            const prev = ROAD_LOOP_SAMPLES[Math.max(0, i - 1)];
+            const curr = ROAD_LOOP_SAMPLES[i];
+            const next = ROAD_LOOP_SAMPLES[Math.min(n - 1, i + 1)];
+            const dx = next.x - prev.x;
+            const dz = next.z - prev.z;
+            const len = Math.hypot(dx, dz) || 1;
+            const tx = dx / len, tz = dz / len;
+            ring.push(new THREE.Vector3(curr.x - tz * laneOff, 0, curr.z + tx * laneOff));
+          }
+          // Mjuk korsningsbåge från nedre Gotö Långgata tillbaka in på Gotö Allé (västerut)
+          ring.push(new THREE.Vector3(35.6, 0, 17.6));
+          ring.push(new THREE.Vector3(33.2, 0, 19.2));
+        } else {
+          for (let i = n - 1; i >= 0; i -= step) {
+            const prev = ROAD_LOOP_SAMPLES[Math.min(n - 1, i + 1)];
+            const curr = ROAD_LOOP_SAMPLES[i];
+            const next = ROAD_LOOP_SAMPLES[Math.max(0, i - 1)];
+            const dx = next.x - prev.x;
+            const dz = next.z - prev.z;
+            const len = Math.hypot(dx, dz) || 1;
+            const tx = dx / len, tz = dz / len;
+            ring.push(new THREE.Vector3(curr.x - tz * laneOff, 0, curr.z + tx * laneOff));
+          }
+          // Mjuk korsningsbåge från Gotö Allé (österut) ut norrut på Gotö Långgata i höger fil
+          ring.push(new THREE.Vector3(33.2, 0, 22.2));
+          ring.push(new THREE.Vector3(37.4, 0, 20.4));
+          ring.push(new THREE.Vector3(38.8, 0, 16.8));
         }
-        // Mjuk korsningsbåge från nedre Gotö Långgata tillbaka in på Gotö Allé
-        ring.push(new THREE.Vector3(35.6, 0, 17.6));
-        ring.push(new THREE.Vector3(33.2, 0, 19.2));
       } else {
-        ring.push(
+        const base = [
           new THREE.Vector3(28.8, 0, 19.3),
           new THREE.Vector3(-2.2, 0, 20.3),
           new THREE.Vector3(-43.0, 0, 21.0),
@@ -13157,15 +13193,53 @@
           new THREE.Vector3(35.8, 0, -82.0),
           new THREE.Vector3(35.8, 0, 14.0),
           new THREE.Vector3(33.2, 0, 19.2)
-        );
+        ];
+        if (dir >= 0) return base;
+        return base.slice().reverse();
       }
       return ring;
     }
 
-    function buildFsdLoopPhases(car, startX, startZ, speedMs, isContinuation = false) {
+    function pickBestFsdLoopDirection(car, startX, startZ) {
+      const rad = THREE.MathUtils.degToRad(car.rot || 0);
+      const fwdX = Math.cos(rad), fwdZ = -Math.sin(rad);
+      const inDriveway = startX >= -1.2 && startX <= 14.8 && startZ >= 13.0 && startZ <= 18.6;
+      if (inDriveway) {
+        return fwdX >= 0 ? -1 : 1; // Nos åt höger -> österut (medurs), nos åt vänster -> västerut (moturs)
+      }
+      let bestDir = 1;
+      let bestScore = -Infinity;
+      [1, -1].forEach(dir => {
+        const ring = buildRedLoopRingPoints(dir);
+        if (!ring || ring.length < 4) return;
+        let closestDist = Infinity;
+        let closestAlign = 0;
+        for (let i = 0; i < ring.length; i++) {
+          const p = ring[i];
+          const pNext = ring[(i + 1) % ring.length];
+          const d = Math.hypot(p.x - startX, p.z - startZ);
+          if (d < closestDist) {
+            closestDist = d;
+            const sLen = Math.hypot(pNext.x - p.x, pNext.z - p.z) || 1;
+            closestAlign = ((pNext.x - p.x) / sLen) * fwdX + ((pNext.z - p.z) / sLen) * fwdZ;
+          }
+        }
+        const score = closestAlign * 10.0 - closestDist * 0.25;
+        if (score > bestScore) {
+          bestScore = score;
+          bestDir = dir;
+        }
+      });
+      return bestDir;
+    }
+
+    function buildFsdLoopPhases(car, startX, startZ, speedMs, isContinuation = false, forcedDir = null) {
       const phases = [];
-      const ring = buildRedLoopRingPoints();
-      if (ring.length < 4) return phases;
+      const fsdDir = (forcedDir === 1 || forcedDir === -1)
+        ? forcedDir
+        : pickBestFsdLoopDirection(car, startX, startZ);
+      const ring = buildRedLoopRingPoints(fsdDir);
+      if (ring.length < 4) return { phases, fsdDir };
 
       const rad = THREE.MathUtils.degToRad(car.rot || 0);
       const fwdX = Math.cos(rad);
@@ -13191,11 +13265,42 @@
 
       if (!isContinuation) {
         const distToJoin = Math.hypot(joinPt.x - startX, joinPt.z - startZ);
-        if (distToJoin > 2.2) {
+        const inDriveway = startX >= -1.2 && startX <= 14.8 && startZ >= 13.0 && startZ <= 18.6;
+        if (inDriveway) {
+          // Direkt sväng ut från 1P-rutan med fullt rattutslag direkt in i rätt körfält & riktning
+          const goingEast = fsdDir < 0;
+          const laneZ = goingEast ? 22.1 : 19.3;
+          const turnOutDelta = goingEast ? -42 : 42;
+          const arcOut = buildCurvedArcPoints(startX, startZ, car.rot || 0, 3.2, turnOutDelta, false, 7);
+          const arcLevel = buildCurvedArcPoints(arcOut.endX, arcOut.endZ, arcOut.endRot, 3.2, -turnOutDelta * 0.88, false, 7);
+          const exitPts = [...arcOut.pts, ...arcLevel.pts.slice(1)];
+          const mergeX = arcLevel.endX + (goingEast ? 3.0 : -3.0);
+          const mergePt = new THREE.Vector3(mergeX, 0, laneZ);
+          exitPts.push(mergePt);
+          const departSpeed = Math.min(speedMs, 1.75); // 5–7 km/h ut från parkering
+          const pDepart = buildDrivePhase(exitPts, departSpeed, 'D', 'FSD • Svänger ut på gatan', false, { isSlowManeuver: true, isExactManeuver: true });
+          if (pDepart) phases.push(pDepart);
+
+          // Hitta närmaste punkt framför mergePt längs den valda slingan
+          let mIdx = joinIdx;
+          let mDist = Infinity;
+          for (let i = 0; i < ring.length; i++) {
+            const p = ring[i];
+            const forwardOk = goingEast ? (p.x >= mergePt.x - 1.0) : (p.x <= mergePt.x + 1.0);
+            const d = Math.hypot(p.x - mergePt.x, p.z - mergePt.z);
+            if (forwardOk && d < mDist) { mDist = d; mIdx = i; }
+          }
+          const orderedFromMerge = [mergePt.clone()];
+          for (let i = 0; i <= ring.length; i++) {
+            orderedFromMerge.push(ring[(mIdx + i) % ring.length].clone());
+          }
+          const pLoop = buildDrivePhase(orderedFromMerge, speedMs, 'D', fsdDir < 0 ? 'FSD • Slingan (medurs)' : 'FSD • Slingan (moturs)', false);
+          if (pLoop) phases.push(pLoop);
+          return { phases, fsdDir };
+        } else if (distToJoin > 2.2) {
           const entryPhases = buildSmartDeparturePhases(car, joinPt.x, joinPt.z, speedMs, 'FSD • Ansluter till slingan');
           phases.push(...entryPhases);
         } else {
-          // Står redan på slingan men eventuellt vänd åt fel håll? Gör 3-punktsvändning i max 10 km/h!
           const nextRingPt = ring[(joinIdx + 1) % ring.length];
           const ringHeadingDeg = THREE.MathUtils.radToDeg(Math.atan2(-(nextRingPt.z - joinPt.z), nextRingPt.x - joinPt.x));
           const turn = buildThreePointTurnPhases(car, startX, startZ, car.rot || 0, ringHeadingDeg);
@@ -13207,9 +13312,9 @@
       for (let i = 0; i <= ring.length; i++) {
         ordered.push(ring[(joinIdx + i) % ring.length].clone());
       }
-      const pLoop = buildDrivePhase(ordered, speedMs, 'D', 'FSD • Gotö Långgata-slingan', false);
+      const pLoop = buildDrivePhase(ordered, speedMs, 'D', fsdDir < 0 ? 'FSD • Slingan (medurs)' : 'FSD • Slingan (moturs)', false);
       if (pLoop) phases.push(pLoop);
-      return phases;
+      return { phases, fsdDir };
     }
 
     function getFsdModeSpeedConfig(car = null) {
@@ -13291,8 +13396,11 @@
       }
 
       const spot = getAutoParkSpot(car);
+      const fsdBuild = mode === 'fsd'
+        ? buildFsdLoopPhases(car, car.x, car.z, speedMs, false, null)
+        : null;
       const phases = mode === 'fsd'
-        ? buildFsdLoopPhases(car, car.x, car.z, speedMs, false)
+        ? (fsdBuild ? fsdBuild.phases : [])
         : buildParallelParkPhases(car, spot, speedMs, mode, 0);
 
       if (!phases || phases.length === 0) {
@@ -13302,6 +13410,7 @@
 
       autoParkAnims.set(carId, {
         mode,
+        fsdDir: fsdBuild ? fsdBuild.fsdDir : 1,
         target: spot,
         phases,
         phaseIdx: 0,
@@ -13320,9 +13429,9 @@
         redrawTeslaScreenOverlay(carId);
       }
       const modeLabel = mode === 'fsd'
-        ? 'Self-Driving (FSD) aktiv'
-        : (mode === 'home' ? `Kör hem till ${spot.label}` : `Autoparkerar (${spot.label})`);
-      showToast(`${car.name}: ${modeLabel}`, 2200);
+        ? `Self-Driving (${fsdBuild && fsdBuild.fsdDir < 0 ? 'medurs' : 'moturs'})`
+        : (mode === 'home' ? `Kör hem → ${spot.label}` : `Autoparkering → ${spot.label}`);
+      showToast(`${car.name}: ${modeLabel}`, 2800);
     }
 
     // Kontrollerar om en annan samarbets-parkerande bil med högre prioritet just nu använder uppfarten/infarten
@@ -13384,8 +13493,11 @@
 
       const startNextX = escapeMove ? escapeMove.x : car.x;
       const startNextZ = escapeMove ? escapeMove.z : car.z;
+      const freshFsd = anim.mode === 'fsd'
+        ? buildFsdLoopPhases(car, startNextX, startNextZ, speedMs, false, anim.fsdDir || null)
+        : null;
       const freshPhases = anim.mode === 'fsd'
-        ? buildFsdLoopPhases(car, startNextX, startNextZ, speedMs, false)
+        ? (freshFsd ? freshFsd.phases : [])
         : buildParallelParkPhases(car, anim.target, speedMs, anim.mode, 0);
 
       const newPhases = [];
@@ -13428,7 +13540,9 @@
         if (anim.phaseIdx >= anim.phases.length) {
           if (anim.mode === 'fsd') {
             const cfg = getFsdModeSpeedConfig(car);
-            anim.phases = buildFsdLoopPhases(car, car.x, car.z, cfg.baseMs, true);
+            const nextLoop = buildFsdLoopPhases(car, car.x, car.z, cfg.baseMs, true, anim.fsdDir || 1);
+            anim.phases = nextLoop.phases;
+            anim.fsdDir = nextLoop.fsdDir;
             anim.phaseIdx = 0;
             return;
           }

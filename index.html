@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.53.0" />
+  <meta name="app-version" content="v1.54.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -430,7 +430,7 @@
       opacity: 0 !important;
       pointer-events: none !important;
     }
-    #drawer-rooms, #drawer-furniture, #drawer-settings {
+    #drawer-rooms, #drawer-cars, #drawer-furniture, #drawer-settings {
       bottom: auto;
       max-height: calc(100dvh - 148px - var(--safe-top) - var(--safe-bottom));
     }
@@ -539,7 +539,7 @@
         bottom: calc(58px + max(8px, calc(var(--safe-bottom) - 10px)));
         width: auto !important;
       }
-      #drawer-rooms, #drawer-furniture, #drawer-settings {
+      #drawer-rooms, #drawer-cars, #drawer-furniture, #drawer-settings {
         bottom: auto;
         max-height: calc(100dvh - 150px - var(--safe-top) - var(--safe-bottom));
       }
@@ -688,6 +688,13 @@
           <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>
         </svg>
         <span class="hidden sm:inline">Rum</span>
+      </button>
+      <button id="btn-cars" title="Alla bilar i kvarteret" class="top-icon-btn sm:w-auto sm:px-3 glass pill-btn w-10 h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-[#1c2421] relative">
+        <svg class="w-4 h-4 text-[#2f3e36]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 17h14v-5l-2-5H7l-2 5v5z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/><path d="M5 12h14"/>
+        </svg>
+        <span class="hidden sm:inline">Bilar</span>
+        <span id="cars-count-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/12 text-[#2f3e36] leading-none">1</span>
       </button>
       <button id="btn-furniture" title="Möblera" class="top-icon-btn sm:w-auto sm:px-3 glass pill-btn w-10 h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-[#1c2421]">
         <svg class="w-4 h-4 text-[#2f3e36]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1386,6 +1393,23 @@
     <div id="rooms-list" class="flex-1 overflow-y-auto space-y-1.5"></div>
   </aside>
 
+  <!-- Sidopanel: Alla bilar i kvarteret -->
+  <aside id="drawer-cars" class="fixed drawer-pos z-40 w-80 glass rounded-2xl p-4 flex flex-col transition-all duration-200 opacity-0 pointer-events-none translate-x-4">
+    <div class="flex items-center justify-between mb-2.5">
+      <div class="flex items-center gap-2">
+        <h2 class="text-sm font-semibold text-[#1c2421]">Bilar i kvarteret</h2>
+        <span id="cars-drawer-count" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">0</span>
+      </div>
+      <button data-close-drawer class="w-8 h-8 rounded-xl hover:bg-black/5 flex items-center justify-center text-[#5c6b64]">✕</button>
+    </div>
+    <div class="grid grid-cols-3 gap-1.5 mb-3 shrink-0">
+      <button id="btn-cars-npc-all" class="pill-btn py-1.5 px-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold">NPC alla</button>
+      <button id="btn-cars-park-all" class="pill-btn py-1.5 px-2 rounded-xl bg-[#2f3e36] text-white text-[11px] font-semibold">Parkera alla</button>
+      <button id="btn-cars-stop-all" class="pill-btn py-1.5 px-2 rounded-xl bg-black/5 hover:bg-black/10 text-[#1c2421] text-[11px] font-semibold">Stoppa alla</button>
+    </div>
+    <div id="cars-list" class="flex-1 overflow-y-auto space-y-2 pr-0.5"></div>
+  </aside>
+
   <!-- Sidopanel: Möblera (Katalog, Egen möbel & Scener) -->
   <aside id="drawer-furniture" class="fixed drawer-pos z-40 w-80 glass rounded-2xl p-4 flex flex-col transition-all duration-200 opacity-0 pointer-events-none translate-x-4">
     <div class="flex items-center justify-between mb-2.5">
@@ -1606,7 +1630,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.53.0';
+    const APP_VERSION = 'v1.54.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -12081,6 +12105,7 @@
       updateChargerCable();
       updateOutletCable();
       refreshChargerUI();
+      renderCarsList();
       syncPersonLabels();
       rebuildSceneCaches();
       updateEnvironmentBrightness(lastDayFactor);
@@ -13495,6 +13520,7 @@
       if (hud) hud.classList.remove('hidden');
 
       if (state.selectedId === car.id) updateAutoParkButtonUI(car);
+      renderCarsList();
       updateDroneFollowCamera(1);
       lastLabelStateKey = '';
       showToast(`Drönarvy låst på ${car.name}`, 2000);
@@ -13523,6 +13549,7 @@
         camCtrl.theta = camCtrl.desiredTheta = theta;
       }
       if (prevCar && state.selectedId === prevCarId) updateAutoParkButtonUI(prevCar);
+      renderCarsList();
       lastLabelStateKey = '';
       if (!silent) showToast('Drönarvy avslutad', 1400);
     }
@@ -13559,6 +13586,7 @@
       if (teslaSeatState.active && teslaSeatState.carId === carId) {
         redrawTeslaScreenOverlay(carId);
       }
+      renderCarsList();
     }
 
     function buildPausePhase(duration = 0.35, gear = 'D', statusText = 'Växlar...') {
@@ -14262,6 +14290,7 @@
             });
             if (state.selectedId === carId) updateAutoParkButtonUI(car);
             if (teslaSeatState.active && teslaSeatState.carId === carId) redrawTeslaScreenOverlay(carId);
+            renderCarsList();
             showToast(`Tomt 178 full (4/4) → ${car.name} tar ${guestSpot.label}`, 2800);
           }
           return;
@@ -14297,6 +14326,7 @@
             if (teslaSeatState.active && teslaSeatState.carId === cid) redrawTeslaScreenOverlay(cid);
           }
         });
+        renderCarsList();
         showToast('4-bilsparkering: närmaste bil går rakt in (90°), övriga turas om!', 2800);
         return;
       }
@@ -14340,6 +14370,7 @@
       if (teslaSeatState.active && teslaSeatState.carId === carId) {
         redrawTeslaScreenOverlay(carId);
       }
+      renderCarsList();
       const modeLabel = mode === 'fsd'
         ? `Self-Driving (${fsdBuild && fsdBuild.fsdDir < 0 ? 'medurs' : 'moturs'})`
         : (mode === 'home' ? `Kör hem → ${spot.label}` : `Autoparkering → ${spot.label}`);
@@ -14492,6 +14523,7 @@
           if (teslaSeatState.active && teslaSeatState.carId === carId) {
             redrawTeslaScreenOverlay(carId);
           }
+          renderCarsList();
           requestShadowUpdate();
           saveState();
           showToast(`${car.name} parkerad (${anim.target.label})`, 2200);
@@ -17511,6 +17543,7 @@
       const isOpen = !target.classList.contains('pointer-events-none');
       closeAllDrawers();
       if (!isOpen) {
+        if (id === 'drawer-cars') renderCarsList(true);
         target.classList.remove('opacity-0', 'pointer-events-none', 'translate-x-4');
       }
     }
@@ -17518,9 +17551,198 @@
     function hasOpenPanels() {
       const sunPop = document.getElementById('sun-popover');
       if (sunPop && !sunPop.classList.contains('pointer-events-none')) return true;
-      return ['drawer-rooms', 'drawer-furniture', 'drawer-settings'].some(dId => {
+      return ['drawer-rooms', 'drawer-cars', 'drawer-furniture', 'drawer-settings'].some(dId => {
         const el = document.getElementById(dId);
         return el && !el.classList.contains('pointer-events-none');
+      });
+    }
+
+    function closeAllDrawers() {
+      const sunPop = document.getElementById('sun-popover');
+      if (sunPop) sunPop.classList.add('opacity-0', 'pointer-events-none', '-translate-y-2');
+      ['drawer-rooms', 'drawer-cars', 'drawer-furniture', 'drawer-settings'].forEach(dId => {
+        const el = document.getElementById(dId);
+        if (!el) return;
+        el.classList.add('opacity-0', 'pointer-events-none', 'translate-x-4');
+      });
+    }
+
+    // Uppdaterar räknaren i toppbaren samt listan i "Bilar i kvarteret"-panelen
+    function renderCarsList(forceRender = false) {
+      const cars = state.furniture.filter(f => f && CAR_TYPES.includes(f.type));
+      const badge = document.getElementById('cars-count-badge');
+      const dCount = document.getElementById('cars-drawer-count');
+      if (badge) badge.textContent = String(cars.length);
+      if (dCount) dCount.textContent = String(cars.length);
+
+      const drawer = document.getElementById('drawer-cars');
+      const wrap = document.getElementById('cars-list');
+      if (!wrap) return;
+      if (!forceRender && drawer && drawer.classList.contains('pointer-events-none')) return;
+
+      wrap.innerHTML = '';
+      if (cars.length === 0) {
+        wrap.innerHTML = '<div class="py-6 text-center text-xs text-[#5c6b64]">Inga bilar utplacerade i kvarteret.<br/>Lägg till bilar under <strong>Möblera → Fordon</strong>.</div>';
+        return;
+      }
+
+      const modeCycle = ['chill', 'normal', 'insane'];
+      cars.forEach((car, idx) => {
+        const anim = autoParkAnims.get(car.id);
+        const isNpc = !!(anim && anim.mode === 'fsd');
+        const isPark = !!(anim && anim.mode !== 'fsd');
+        const isManual = teslaSeatState.active && teslaSeatState.carId === car.id && teslaSeatState.manualArmed;
+        const isTesla = car.type === 'teslay';
+        const isDrone = droneFollowState.active && droneFollowState.carId === car.id;
+        const driveMode = car.driveMode || 'chill';
+
+        let statusTxt = 'Parkerad';
+        let statusCls = 'bg-black/5 text-[#5c6b64]';
+        if (isNpc) {
+          statusTxt = `NPC • FSD (${anim.fsdDir < 0 ? 'medurs' : 'moturs'})`;
+          statusCls = 'bg-blue-500/15 text-blue-700';
+        } else if (isPark) {
+          statusTxt = anim.mode === 'home' ? 'Kör hem' : 'Autoparkering';
+          statusCls = 'bg-amber-500/15 text-amber-700';
+        } else if (isManual) {
+          statusTxt = 'Manuell körning';
+          statusCls = 'bg-emerald-500/15 text-emerald-700';
+        }
+
+        const card = document.createElement('div');
+        card.className = 'p-2.5 rounded-2xl bg-black/[0.04] border border-black/[0.06] space-y-2';
+
+        // Rad 1: Bilnamn (klickbart för att fokusera), status & körläge + radera-knapp
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-start justify-between gap-2';
+
+        const titleBtn = document.createElement('button');
+        titleBtn.className = 'flex-1 min-w-0 text-left group';
+        titleBtn.innerHTML = `
+          <div class="text-xs font-semibold text-[#1c2421] truncate group-hover:text-[#2f3e36]">${car.name}${cars.length > 1 ? ` <span class="text-[#5c6b64] font-normal">#${idx + 1}</span>` : ''}</div>
+          <div class="mt-1 flex items-center gap-1 flex-wrap">
+            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${statusCls}">${statusTxt}</span>
+          </div>
+        `;
+        titleBtn.onclick = () => {
+          selectFurniture(car.id);
+          if (!state.firstPerson && !teslaSeatState.active && !droneFollowState.active && camCtrl) {
+            setOrthoMode(false);
+            camCtrl.setView(car.x, getGroundHeightAt(car.x, car.z) + 0.8, car.z, 13.5, camCtrl.theta, 0.92);
+          }
+          closeAllDrawers();
+        };
+
+        const rightControls = document.createElement('div');
+        rightControls.className = 'flex items-center gap-1 shrink-0';
+
+        // Körlägesknapp (Chill / Normal / Insane) för varierad NPC-trafik
+        const modeBtn = document.createElement('button');
+        modeBtn.title = 'Byt körläge (Chill / Normal / Insane)';
+        const modeLabel = driveMode === 'insane' ? 'Insane' : (driveMode === 'normal' ? 'Normal' : 'Chill');
+        modeBtn.className = driveMode === 'insane'
+          ? 'pill-btn px-1.5 py-1 rounded-lg bg-rose-500/15 text-rose-700 text-[10px] font-bold'
+          : (driveMode === 'normal'
+            ? 'pill-btn px-1.5 py-1 rounded-lg bg-[#2f3e36]/12 text-[#1c2421] text-[10px] font-bold'
+            : 'pill-btn px-1.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 text-[10px] font-bold');
+        modeBtn.textContent = modeLabel;
+        modeBtn.onclick = (e) => {
+          e.stopPropagation();
+          const next = modeCycle[(modeCycle.indexOf(driveMode) + 1) % modeCycle.length];
+          car.driveMode = next;
+          if (teslaSeatState.active && teslaSeatState.carId === car.id) {
+            teslaSeatState.driveMode = next;
+            updateTeslaDriveModeUI();
+            redrawTeslaScreenOverlay(car.id);
+          }
+          if (state.selectedId === car.id) updateAutoParkButtonUI(car);
+          saveState();
+          renderCarsList(true);
+        };
+
+        // Radera bil från kartan
+        const delBtn = document.createElement('button');
+        delBtn.title = 'Radera bil från kartan';
+        delBtn.className = 'pill-btn w-7 h-7 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 text-xs flex items-center justify-center';
+        delBtn.textContent = '🗑️';
+        delBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (droneFollowState.active && droneFollowState.carId === car.id) exitDroneFollow(true);
+          if (teslaSeatState.active && teslaSeatState.carId === car.id) exitTeslaSeat();
+          cancelCarAutopark(car.id);
+          pushUndo();
+          state.furniture = state.furniture.filter(f => f.id !== car.id);
+          if (state.selectedId === car.id) selectFurniture(null);
+          syncAllFurniture();
+          saveState();
+          renderCarsList(true);
+          showToast(`Raderade ${car.name}`);
+        };
+
+        rightControls.appendChild(modeBtn);
+        rightControls.appendChild(delBtn);
+        topRow.appendChild(titleBtn);
+        topRow.appendChild(rightControls);
+
+        // Rad 2: Autoparkera | NPC (FSD) | Hoppa in (Tesla) / Drönare (övriga)
+        const actionsRow = document.createElement('div');
+        actionsRow.className = 'grid grid-cols-3 gap-1';
+
+        const parkBtn = document.createElement('button');
+        parkBtn.className = isPark
+          ? 'pill-btn py-1.5 px-1.5 rounded-lg bg-amber-600 text-white text-[10px] font-semibold truncate'
+          : 'pill-btn py-1.5 px-1.5 rounded-lg bg-[#2f3e36] text-white text-[10px] font-semibold truncate';
+        parkBtn.textContent = isPark ? 'Avbryt' : 'Autopark';
+        parkBtn.onclick = () => {
+          if (isNpc) startCarAutopark(car.id, { mode: 'autopark', forceSwitch: true });
+          else startCarAutopark(car.id, { mode: 'autopark' });
+          renderCarsList(true);
+        };
+
+        const npcBtn = document.createElement('button');
+        npcBtn.className = isNpc
+          ? 'pill-btn py-1.5 px-1.5 rounded-lg bg-rose-600 text-white text-[10px] font-semibold truncate'
+          : 'pill-btn py-1.5 px-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-semibold truncate';
+        npcBtn.textContent = isNpc ? 'Stopp NPC' : 'NPC (FSD)';
+        npcBtn.onclick = () => {
+          if (!isNpc && !car.driveMode) {
+            car.driveMode = modeCycle[idx % modeCycle.length];
+          }
+          startCarAutopark(car.id, { mode: 'fsd' });
+          renderCarsList(true);
+        };
+
+        const viewBtn = document.createElement('button');
+        if (isTesla) {
+          viewBtn.className = 'pill-btn py-1.5 px-1.5 rounded-lg bg-white hover:bg-white/90 border border-black/10 text-[#1c2421] text-[10px] font-semibold truncate';
+          viewBtn.textContent = 'Hoppa in';
+          viewBtn.onclick = () => {
+            closeAllDrawers();
+            enterTeslaSeat(car.id);
+          };
+        } else {
+          viewBtn.className = isDrone
+            ? 'pill-btn py-1.5 px-1.5 rounded-lg bg-amber-600 text-white text-[10px] font-semibold truncate'
+            : 'pill-btn py-1.5 px-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-semibold truncate';
+          viewBtn.textContent = isDrone ? 'Avsluta' : 'Drönare';
+          viewBtn.onclick = () => {
+            if (isDrone) {
+              exitDroneFollow();
+            } else {
+              closeAllDrawers();
+              startDroneFollow(car.id);
+            }
+            renderCarsList(true);
+          };
+        }
+
+        actionsRow.appendChild(parkBtn);
+        actionsRow.appendChild(npcBtn);
+        actionsRow.appendChild(viewBtn);
+
+        card.appendChild(topRow);
+        card.appendChild(actionsRow);
+        wrap.appendChild(card);
       });
     }
 
@@ -18097,19 +18319,50 @@
       document.getElementById('btn-undo').onclick = performUndo;
       document.getElementById('btn-redo').onclick = performRedo;
       document.getElementById('btn-rooms').onclick = () => openDrawer('drawer-rooms');
+      document.getElementById('btn-cars').onclick = () => openDrawer('drawer-cars');
       document.getElementById('btn-furniture').onclick = () => openDrawer('drawer-furniture');
       document.getElementById('btn-settings').onclick = () => openDrawer('drawer-settings');
       document.querySelectorAll('[data-close-drawer]').forEach(btn => {
         btn.onclick = closeAllDrawers;
       });
 
-      const btnSun = document.getElementById('btn-sun');
-      const sunPop = document.getElementById('sun-popover');
-      if (btnSun && sunPop) {
-        btnSun.onclick = () => {
-          const isOpen = !sunPop.classList.contains('pointer-events-none');
-          closeAllDrawers();
-          if (!isOpen) sunPop.classList.remove('opacity-0', 'pointer-events-none', '-translate-y-2');
+      const btnNpcAll = document.getElementById('btn-cars-npc-all');
+      if (btnNpcAll) {
+        btnNpcAll.onclick = () => {
+          const cars = state.furniture.filter(f => f && CAR_TYPES.includes(f.type));
+          if (cars.length === 0) return;
+          const modes = ['chill', 'normal', 'insane'];
+          cars.forEach((c, idx) => {
+            if (!c.driveMode) c.driveMode = modes[idx % modes.length];
+            const cur = autoParkAnims.get(c.id);
+            if (!cur || cur.mode !== 'fsd') {
+              startCarAutopark(c.id, { mode: 'fsd', forceSwitch: true });
+            }
+          });
+          renderCarsList(true);
+          showToast(`Startade NPC (FSD) på ${cars.length} bilar`, 2200);
+        };
+      }
+      const btnParkAll = document.getElementById('btn-cars-park-all');
+      if (btnParkAll) {
+        btnParkAll.onclick = () => {
+          const cars = state.furniture.filter(f => f && CAR_TYPES.includes(f.type));
+          if (cars.length === 0) return;
+          cars.forEach(c => {
+            const cur = autoParkAnims.get(c.id);
+            if (!cur || cur.mode === 'fsd') {
+              startCarAutopark(c.id, { mode: 'autopark', forceSwitch: true });
+            }
+          });
+          renderCarsList(true);
+        };
+      }
+      const btnStopAll = document.getElementById('btn-cars-stop-all');
+      if (btnStopAll) {
+        btnStopAll.onclick = () => {
+          Array.from(autoParkAnims.keys()).forEach(cid => cancelCarAutopark(cid));
+          renderCarsList(true);
+          showToast('Stoppade alla aktiva bilar', 1800);
         };
       }
 

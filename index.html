@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.43.0" />
+  <meta name="app-version" content="v1.44.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1503,7 +1503,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.43.0';
+    const APP_VERSION = 'v1.44.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6494,7 +6494,7 @@
     }
 
     function updateCarWheelsAnim(dt) {
-      const steerLerp = Math.min(1, dt * 10.0);
+      const steerLerp = Math.min(1, dt * 12.5);
       for (let i = 0; i < state.furniture.length; i++) {
         const car = state.furniture[i];
         if (!car || !CAR_TYPES.includes(car.type)) continue;
@@ -6515,9 +6515,9 @@
         let targetSteer = 0;
         const anim = autoParkAnims.has(car.id) ? autoParkAnims.get(car.id) : null;
         if (anim) {
-          targetSteer = THREE.MathUtils.clamp((anim.steerNorm || 0) * 0.44, -0.46, 0.46);
+          targetSteer = THREE.MathUtils.clamp((anim.steerNorm || 0) * 0.64, -0.66, 0.66);
         } else if (teslaSeatState.active && teslaSeatState.carId === car.id && teslaSeatState.manualArmed) {
-          targetSteer = THREE.MathUtils.clamp(teslaSeatState.steerAngle || 0, -0.46, 0.46);
+          targetSteer = THREE.MathUtils.clamp(teslaSeatState.steerAngle || 0, -0.52, 0.52);
         }
 
         for (let w = 0; w < wheels.length; w++) {
@@ -12866,48 +12866,109 @@
       return { type: 'pause', duration, elapsed: 0, gear, statusText };
     }
 
-    // Basic-manöver 1: Klassisk 3-punktsvändning i 5–7 km/h (~6,2 km/h) med äkta svängradie
+    // Gemensam båggenerator för skarpa, fysiskt körbara fram-/back-svängar med fullt rattutslag
+    function buildCurvedArcPoints(x0, z0, rot0Deg, totalLen, deltaDeg, reverse, steps = 9) {
+      const pts = [new THREE.Vector3(x0, 0, z0)];
+      let cx = x0, cz = z0, crot = rot0Deg;
+      const ds = totalLen / steps;
+      const dAng = deltaDeg / steps;
+      const dir = reverse ? -1 : 1;
+      for (let s = 1; s <= steps; s++) {
+        const midRad = THREE.MathUtils.degToRad(crot + dAng * 0.5);
+        cx += Math.cos(midRad) * ds * dir;
+        cz -= Math.sin(midRad) * ds * dir;
+        crot = normalizeAngleDeg(crot + dAng);
+        pts.push(new THREE.Vector3(cx, 0, cz));
+      }
+      return { pts, endX: cx, endZ: cz, endRot: crot };
+    }
+
+    // Basic-manöver 1: Klassisk 3-punktsvändning i 5–7 km/h (~6,2 km/h) med fullt motsatt rattutslag
     function buildThreePointTurnPhases(car, startX, startZ, startRotDeg, desiredHeadingDeg) {
       const diff = shortestAngleDiffDeg(startRotDeg, desiredHeadingDeg);
-      if (Math.abs(diff) < 100) {
+      if (Math.abs(diff) < 95) {
         return { phases: [], endX: startX, endZ: startZ, endRot: startRotDeg };
       }
 
       const turnSign = diff >= 0 ? 1 : -1;
-      const turnSpeed = 1.72; // ~6,2 km/h (inom 5–7 km/h)
+      const turnSpeed = 1.70; // ~6,1 km/h (inom 5–7 km/h)
       const phases = [];
 
-      const buildArcPts = (x0, z0, rot0Deg, totalLen, deltaDeg, reverse) => {
-        const pts = [];
-        const steps = 8;
-        let cx = x0, cz = z0, crot = rot0Deg;
-        pts.push(new THREE.Vector3(cx, 0, cz));
-        const ds = totalLen / steps;
-        const dAng = deltaDeg / steps;
-        for (let s = 1; s <= steps; s++) {
-          const midRad = THREE.MathUtils.degToRad(crot + dAng * 0.5);
-          const dir = reverse ? -1 : 1;
-          cx += Math.cos(midRad) * ds * dir;
-          cz -= Math.sin(midRad) * ds * dir;
-          crot = normalizeAngleDeg(crot + dAng);
-          pts.push(new THREE.Vector3(cx, 0, cz));
-        }
-        return { pts, endX: cx, endZ: cz, endRot: crot };
-      };
-
-      // Steg 1: Framåt i båge (~4,2 m, vrider nosen ~56° inom fysisk svängradie)
-      const leg1 = buildArcPts(startX, startZ, startRotDeg, 4.2, turnSign * 56, false);
+      // Steg 1: Framåt i skarp båge (~3,9 m, fullt rattutslag ~64°)
+      const leg1 = buildCurvedArcPoints(startX, startZ, startRotDeg, 3.9, turnSign * 64, false, 9);
       const p1 = buildDrivePhase(leg1.pts, turnSpeed, 'D', 'FSD • 3-punktsvändning (1/3)', false, { isSlowManeuver: true, isExactManeuver: true });
       if (p1) phases.push(p1);
-      phases.push(buildPausePhase(0.45, 'R', 'FSD • Växlar till R'));
+      phases.push(buildPausePhase(0.45, 'R', 'FSD • Lägger i R (motsatt rattutslag)'));
 
-      // Steg 2: Backa i motsatt båge (~4,2 m, fortsätter vrida nosen ~56° till)
-      const leg2 = buildArcPts(leg1.endX, leg1.endZ, leg1.endRot, 4.2, turnSign * 56, true);
+      // Steg 2: Backa i motsatt hjulvinkel (~3,9 m, vrider nosen ytterligare ~64° åt rätt håll)
+      const leg2 = buildCurvedArcPoints(leg1.endX, leg1.endZ, leg1.endRot, 3.9, turnSign * 64, true, 9);
       const p2 = buildDrivePhase(leg2.pts, turnSpeed, 'R', 'FSD • 3-punktsvändning (2/3)', true, { isSlowManeuver: true, isExactManeuver: true });
       if (p2) phases.push(p2);
-      phases.push(buildPausePhase(0.42, 'D', 'FSD • Växlar till D'));
+      phases.push(buildPausePhase(0.42, 'D', 'FSD • Lägger i D'));
 
       return { phases, endX: leg2.endX, endZ: leg2.endZ, endRot: leg2.endRot };
+    }
+
+    // Omtagnings- och rätmanöver när bilen anländer snett (t.ex. 10–35°) till p-rutan -> eliminerar vinkelglitch!
+    function buildParkingAlignPhases(car, target) {
+      const rotErr = shortestAngleDiffDeg(car.rot || 0, target.rot || 0);
+      const dist = Math.hypot(target.x - car.x, target.z - car.z);
+      const phases = [];
+      const alignSpd = 1.25;
+
+      // Välj utgångsriktning (framåt om vi backar in mot fasad/häck, eller framåt/bakåt där det är fritt)
+      const preferOutFwd = target.reverseIn ? true : (rotErr >= 0 ? true : false);
+      const tryOutDirs = preferOutFwd ? [false, true] : [true, false];
+      let chosenOut = null;
+
+      for (let i = 0; i < tryOutDirs.length && !chosenOut; i++) {
+        const outRev = tryOutDirs[i];
+        const pullLen = THREE.MathUtils.clamp(2.4 + Math.abs(rotErr) * 0.045, 2.3, 3.8);
+        // Sväng upp ~75% av vinkelfelet under utkörningen så bilen kan glida rakt in i rutan i steg 2
+        const corrDeg = THREE.MathUtils.clamp(rotErr * 0.78, -42, 42);
+        const arc = buildCurvedArcPoints(car.x, car.z, car.rot || 0, pullLen, corrDeg, outRev, 8);
+        const midPt = arc.pts[Math.floor(arc.pts.length / 2)];
+        if (!isCarPoseBlocked(car, midPt.x, midPt.z, (car.rot || 0) + corrDeg * 0.5, 0.08)
+            && !isCarPoseBlocked(car, arc.endX, arc.endZ, arc.endRot, 0.08)) {
+          chosenOut = { arc, outRev };
+        }
+      }
+
+      if (chosenOut) {
+        const { arc, outRev } = chosenOut;
+        phases.push(buildPausePhase(0.32, outRev ? 'R' : 'D', 'Rätar upp i rutan (1/2)'));
+        const pOut = buildDrivePhase(arc.pts, alignSpd, outRev ? 'R' : 'D', 'Rätar upp i rutan (1/2)', outRev, { isExactManeuver: true, isSlowManeuver: true });
+        if (pOut) phases.push(pOut);
+
+        const inRev = !outRev;
+        const radT = THREE.MathUtils.degToRad(target.rot || 0);
+        const fwdTX = Math.cos(radT), fwdTZ = -Math.sin(radT);
+        const inDir = inRev ? -1 : 1;
+        const leadX = target.x - fwdTX * inDir * 0.9;
+        const leadZ = target.z - fwdTZ * inDir * 0.9;
+        phases.push(buildPausePhase(0.35, inRev ? 'R' : 'D', 'Rätar upp i rutan (2/2)'));
+        const pIn = buildDrivePhase([
+          new THREE.Vector3(arc.endX, 0, arc.endZ),
+          new THREE.Vector3(THREE.MathUtils.lerp(arc.endX, leadX, 0.55), 0, THREE.MathUtils.lerp(arc.endZ, leadZ, 0.55)),
+          new THREE.Vector3(target.x, 0, target.z)
+        ], Math.min(alignSpd, 1.05), inRev ? 'R' : 'D', 'Finjusterar rakt i rutan', inRev, { isExactManeuver: true, isSlowManeuver: true });
+        if (pIn) phases.push(pIn);
+        return phases;
+      }
+
+      // Reserv: enkel kort finjustering i närmaste fria riktning om utrymmet är mycket trångt
+      if (dist > 0.25) {
+        const toX = target.x - car.x, toZ = target.z - car.z;
+        const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
+        const needRev = (toX * Math.cos(rotRad) - toZ * Math.sin(rotRad)) < 0;
+        const pMicro = buildDrivePhase([
+          new THREE.Vector3(car.x, 0, car.z),
+          new THREE.Vector3((car.x + target.x) * 0.5, 0, (car.z + target.z) * 0.5),
+          new THREE.Vector3(target.x, 0, target.z)
+        ], 1.0, needRev ? 'R' : 'D', 'Finjusterar i rutan', needRev, { isExactManeuver: true, isSlowManeuver: true });
+        if (pMicro) return [buildPausePhase(0.28, needRev ? 'R' : 'D', 'Finjusterar...'), pMicro];
+      }
+      return [];
     }
 
     // Basic-manöver 2: Lugn utfart från parkering & smart start längs vägnätet (5–7 km/h vid utfart)
@@ -13295,24 +13356,22 @@
       const speedMs = anim.mode === 'autopark' ? 2.78 : cfg.baseMs;
       const curPh = anim.phases && anim.phases[anim.phaseIdx];
       const wasReversing = !!(curPh && curPh.reverse);
-      const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
 
-      // Om bilen backade och fastnade -> kör FRAMÅT för bättre plats; annars testa backa först och framåt som reserv
+      // Om bilen backade och fastnade -> kör FRAMÅT med aktivt motsatt rattutslag; annars backa i svängbåge först
       const tryDirs = wasReversing ? [1, -1] : [-1, 1];
-      const steerOffsets = (anim.recoveryCount % 2 === 0) ? [0, 18, -18, 32, -32] : [0, -18, 18, -32, 32];
+      const turnDeltas = (anim.recoveryCount % 2 === 0) ? [34, -34, 48, -48, 20, -20, 0] : [-34, 34, -48, 48, -20, 20, 0];
       let escapeMove = null;
       for (let di = 0; di < tryDirs.length && !escapeMove; di++) {
         const dir = tryDirs[di];
-        for (let si = 0; si < steerOffsets.length && !escapeMove; si++) {
-          const testRotDeg = normalizeAngleDeg((car.rot || 0) + steerOffsets[si]);
-          const testRad = THREE.MathUtils.degToRad(testRotDeg);
-          const dist = dir > 0 ? 3.2 : 2.8;
-          const ex = car.x + Math.cos(testRad) * dist * dir;
-          const ez = car.z - Math.sin(testRad) * dist * dir;
-          const midX = (car.x + ex) * 0.5;
-          const midZ = (car.z + ez) * 0.5;
-          if (!isCarPoseBlocked(car, midX, midZ, testRotDeg, 0.12) && !isCarPoseBlocked(car, ex, ez, testRotDeg, 0.12)) {
-            escapeMove = { x: ex, z: ez, dir, isRev: dir < 0 };
+        const isRev = dir < 0;
+        const arcLen = isRev ? 3.1 : 3.4;
+        for (let si = 0; si < turnDeltas.length && !escapeMove; si++) {
+          const deltaDeg = turnDeltas[si];
+          const arc = buildCurvedArcPoints(car.x, car.z, car.rot || 0, arcLen, deltaDeg, isRev, 8);
+          const midPt = arc.pts[Math.floor(arc.pts.length / 2)];
+          const midRot = normalizeAngleDeg((car.rot || 0) + deltaDeg * 0.5);
+          if (!isCarPoseBlocked(car, midPt.x, midPt.z, midRot, 0.11) && !isCarPoseBlocked(car, arc.endX, arc.endZ, arc.endRot, 0.11)) {
+            escapeMove = { pts: arc.pts, x: arc.endX, z: arc.endZ, dir, isRev };
           }
         }
       }
@@ -13331,12 +13390,15 @@
 
       const newPhases = [];
       if (escapeMove) {
-        const pEsc = buildDrivePhase([
-          new THREE.Vector3(car.x, 0, car.z),
-          new THREE.Vector3((car.x + escapeMove.x) * 0.5, 0, (car.z + escapeMove.z) * 0.5),
-          new THREE.Vector3(escapeMove.x, 0, escapeMove.z)
-        ], 1.65, escapeMove.isRev ? 'R' : 'D', escapeMove.isRev ? 'Samarbetar • Backar undan' : 'Samarbetar • Kör fram för plats', escapeMove.isRev);
-        if (pEsc) { pEsc.isSlowManeuver = true; newPhases.push(pEsc); }
+        const pEsc = buildDrivePhase(
+          escapeMove.pts,
+          1.60,
+          escapeMove.isRev ? 'R' : 'D',
+          escapeMove.isRev ? 'Samarbetar • Backar i sväng' : 'Samarbetar • Kör fram i sväng',
+          escapeMove.isRev,
+          { isExactManeuver: true, isSlowManeuver: true }
+        );
+        if (pEsc) newPhases.push(pEsc);
         newPhases.push(buildPausePhase(0.35, 'D', 'Beräknar ny fri väg...'));
       } else {
         newPhases.push(buildPausePhase(0.65, 'D', 'Väntar på fri väg...'));
@@ -13370,30 +13432,24 @@
             anim.phaseIdx = 0;
             return;
           }
-          // Om bilen fortfarande är > 1,35 m från rutan: gör en kort finjustering istället för att köra om hela varvet
+          // Kontrollera BÅDE avstånd och vinkel före avslut – aldrig någon 20–30°-snappning!
           const distToFinal = Math.hypot(car.x - anim.target.x, car.z - anim.target.z);
-          if (distToFinal > 1.35 && (anim.finishAdjustCount || 0) < 2) {
+          const rotErrAbs = Math.abs(shortestAngleDiffDeg(car.rot || 0, anim.target.rot || 0));
+          if ((distToFinal > 0.28 || rotErrAbs > 5.5) && (anim.finishAdjustCount || 0) < 4) {
             anim.finishAdjustCount = (anim.finishAdjustCount || 0) + 1;
-            const toX = anim.target.x - car.x;
-            const toZ = anim.target.z - car.z;
-            const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
-            const dotFwd = toX * Math.cos(rotRad) - toZ * Math.sin(rotRad);
-            const needRev = dotFwd < 0;
-            const pMicro = buildDrivePhase([
-              new THREE.Vector3(car.x, 0, car.z),
-              new THREE.Vector3((car.x + anim.target.x) * 0.5, 0, (car.z + anim.target.z) * 0.5),
-              new THREE.Vector3(anim.target.x, 0, anim.target.z)
-            ], 1.15, needRev ? 'R' : 'D', 'Finjusterar i rutan', needRev, { isExactManeuver: true, isSlowManeuver: true });
-            if (pMicro) {
-              anim.phases = [buildPausePhase(0.3, needRev ? 'R' : 'D', 'Finjusterar...'), pMicro];
+            const alignPhases = buildParkingAlignPhases(car, anim.target);
+            if (alignPhases && alignPhases.length > 0) {
+              anim.phases = alignPhases;
               anim.phaseIdx = 0;
               return;
             }
           }
-          // Parkerad klart på exakt slutplats!
-          car.x = anim.target.x;
-          car.z = anim.target.z;
-          car.rot = anim.target.rot;
+          // Snäpp endast vid minimal restmarginal (< 30 cm och < 6°), aldrig vid stor vinkelavvikelse
+          if (distToFinal <= 0.30 && rotErrAbs <= 6.0) {
+            car.x = anim.target.x;
+            car.z = anim.target.z;
+            car.rot = anim.target.rot;
+          }
           const mesh = furnitureMeshes.get(carId);
           if (mesh) {
             mesh.position.set(car.x, getGroundHeightAt(car.x, car.z), car.z);
@@ -13511,14 +13567,14 @@
 
           if (anim.currentSpeedMs <= 0.001) return;
 
-          // --- ÄKTA PURE PURSUIT / ACKERMANN-STYRNING (0 % glida på is!) ---
+          // --- ÄKTA PURE PURSUIT / ACKERMANN-STYRNING (fullt rattutslag & 0 % glida på is!) ---
           const moveDir = ph.reverse ? -1 : 1;
           const stepDist = anim.currentSpeedMs * dt;
           const isExact = !!ph.isExactManeuver;
           const lookAhead = isExact
-            ? THREE.MathUtils.clamp(1.35 + anim.currentSpeedMs * 0.32, 1.35, 2.35)
+            ? THREE.MathUtils.clamp(1.05 + anim.currentSpeedMs * 0.28, 1.05, 1.95)
             : ((ph.reverse || isFinalParkSeg || isSlowManeuver)
-              ? THREE.MathUtils.clamp(1.65 + anim.currentSpeedMs * 0.42, 1.55, 3.1)
+              ? THREE.MathUtils.clamp(1.35 + anim.currentSpeedMs * 0.36, 1.30, 2.65)
               : THREE.MathUtils.clamp(3.3 + anim.currentSpeedMs * 0.46, 3.3, 8.2));
           const lookD = ph.traveled + lookAhead;
           let lookPt, lookTan;
@@ -13553,8 +13609,17 @@
           const alphaRad = THREE.MathUtils.degToRad(shortestAngleDiffDeg(car.rot || 0, desiredHeadingDeg));
 
           const wheelBase = 2.89;
-          const maxSteerRad = isExact ? 0.68 : ((ph.reverse || isFinalParkSeg || isSlowManeuver) ? 0.64 : 0.52);
-          const curvature = (2.0 * Math.sin(alphaRad)) / Math.max(1.20, toDist);
+          const maxSteerRad = isExact ? 0.72 : ((ph.reverse || isFinalParkSeg || isSlowManeuver) ? 0.68 : 0.54);
+          let curvature = (2.0 * Math.sin(alphaRad)) / Math.max(1.05, toDist);
+          // När bilen är i skarp vinkel (> 45°), tillåt fullt rattutslag i rätt riktning
+          if (Math.abs(alphaRad) > 0.85) {
+            curvature = Math.sign(alphaRad) * 1.45;
+          }
+          // Lägg på skonsam vinkelrätning sista 1,4 m av exakt parkeringsfas så bilen rätar upp sig i rutan
+          if (isExact && anim.mode !== 'fsd' && anim.phaseIdx === anim.phases.length - 1 && remaining < 1.4 && anim.target) {
+            const finalErrRad = THREE.MathUtils.degToRad(shortestAngleDiffDeg(car.rot || 0, anim.target.rot || 0));
+            curvature += finalErrRad * 0.55;
+          }
           const steerRad = THREE.MathUtils.clamp(Math.atan(curvature * wheelBase), -maxSteerRad, maxSteerRad);
           const dRotRad = (stepDist / wheelBase) * Math.tan(steerRad);
           const nextRot = normalizeAngleDeg((car.rot || 0) + THREE.MathUtils.radToDeg(dRotRad));
@@ -13628,7 +13693,7 @@
 
           const endPtCheck = ph.curve.getPointAt(1);
           const distToEnd = Math.hypot(car.x - endPtCheck.x, car.z - endPtCheck.z);
-          if (ph.traveled >= ph.totalLen - 0.12 || (ph.traveled > ph.totalLen * 0.60 && distToEnd < (isExact ? 0.62 : 0.48))) {
+          if (ph.traveled >= ph.totalLen - 0.12 || (ph.traveled > ph.totalLen * 0.60 && distToEnd < (isExact ? 0.42 : 0.48))) {
             anim.phaseIdx++;
           }
         }

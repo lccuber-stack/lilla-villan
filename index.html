@@ -18394,6 +18394,16 @@
     function bindUI() {
       document.getElementById('btn-undo').onclick = performUndo;
       document.getElementById('btn-redo').onclick = performRedo;
+      document.getElementById('btn-sun').onclick = (e) => {
+        e.stopPropagation();
+        const sunPop = document.getElementById('sun-popover');
+        if (!sunPop) return;
+        const willOpen = sunPop.classList.contains('pointer-events-none');
+        closeAllDrawers();
+        if (willOpen) {
+          sunPop.classList.remove('opacity-0', 'pointer-events-none', '-translate-y-2');
+        }
+      };
       document.getElementById('btn-rooms').onclick = () => openDrawer('drawer-rooms');
       document.getElementById('btn-cars').onclick = () => openDrawer('drawer-cars');
       document.getElementById('btn-furniture').onclick = () => openDrawer('drawer-furniture');

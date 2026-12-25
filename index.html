@@ -13451,6 +13451,24 @@
         return pDrive ? [...turn.phases, pDrive] : turn.phases;
       }
 
+      const route = buildSmoothRoadLoopRouteToGoal(car, car.x, car.z, targetX, targetZ)
+        || findAutoparkPathRelentless(car, car.x, car.z, targetX, targetZ);
+      const pMain = buildDrivePhase(route, speedMs, 'D', statusText, false);
+      return pMain ? [pMain] : [];
+    }
+
+    // Bygger parkeringsfaser för både 1P-fickparkering och vinkelrät parkering mot husfasaden (90°/270°)
+    function buildParallelParkPhases(car, spot, speedMs, mode = 'autopark', _depth = 0) {
+      if (!car || !spot) return [];
+      const phases = [];
+      const parkSpeed = Math.min(speedMs || 2.78, 2.22);
+      const transitLabel = mode === 'home' ? 'Kör hem • Mot tomt 178' : 'Autopark • Kör till plats';
+      const spotRotRad = THREE.MathUtils.degToRad(spot.rot || 0);
+      const fwdX = Math.cos(spotRotRad);
+      const fwdZ = -Math.sin(spotRotRad);
+      const outX = -fwdZ;
+      const outZ = fwdX;
+
       // Basic-manöver 3: Vinkelrät parkering mot husfasaden / vid häcken (tillåter både nos 90° och bak 270°)
       if (spot.allowBothFacadeDirs || spot.reverseIn) {
         if (!spot.reverseIn) {

@@ -6356,7 +6356,7 @@
         const pName = (obj.parent && obj.parent !== clone && obj.parent.name) ? obj.parent.name : '';
         return `${obj.name || ''} ${pName} ${matName}`;
       };
-      const steerIgnoreSelfRe = /column|stalk|shaft|rack|pedal|seat|glass|window|door|screen|mirror|wheel.?fl|wheel.?fr|wheel.?rl|wheel.?rr|tire|tyre|rim|roof|pillar|carpet|floor|vent/i;
+      const steerIgnoreSelfRe = /column|stalk|shaft|rack|pedal|seat|glass|window|door|screen|mirror|wheel.?fl|wheel.?fr|wheel.?rl|wheel.?rr|tire|tyre|rim|roof|pillar|carpet|floor|vent|cover|shroud|housing|base|mount|dash|panel|airbag.?cover/i;
       const wheelNodes = [];
       const seenWheelObjs = new Set();
       const addWheelNode = (ch, lb) => {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.46.5" />
+  <meta name="app-version" content="v1.47.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1514,7 +1514,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.46.5';
+    const APP_VERSION = 'v1.47.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -12941,6 +12941,23 @@
       return diff;
     }
 
+    // Kontrollerar om hela bilen redan ligger innanför sin parkeringsruta (behöver inte stå spikrakt)
+    function isCarInsideParkingSpot(car, spot) {
+      if (!car || !spot) return false;
+      const rad = THREE.MathUtils.degToRad(spot.rot || 0);
+      const fwdX = Math.cos(rad), fwdZ = -Math.sin(rad);
+      const rightX = -fwdZ, rightZ = fwdX;
+      const dx = car.x - spot.x;
+      const dz = car.z - spot.z;
+      const alongErr = Math.abs(dx * fwdX + dz * fwdZ);
+      const latErr = Math.abs(dx * rightX + dz * rightZ);
+      const rotErr = Math.abs(shortestAngleDiffDeg(car.rot || 0, spot.rot || 0));
+      if (spot.reverseIn) {
+        return alongErr <= 0.55 && latErr <= 0.45 && rotErr <= 14.0 && !isStaticObstacleBlocked(car, car.x, car.z, car.rot || 0, 0.04);
+      }
+      return alongErr <= 0.52 && latErr <= 0.42 && rotErr <= 12.0 && !isStaticObstacleBlocked(car, car.x, car.z, car.rot || 0, 0.04);
+    }
+
     function updateAutoParkButtonUI(item) {
       const btn = document.getElementById('btn-car-autopark');
       const anim = item ? autoParkAnims.get(item.id) : null;
@@ -13795,10 +13812,9 @@
             anim.phaseIdx = 0;
             return;
           }
-          // Kontrollera BÅDE avstånd och vinkel före avslut – aldrig någon 20–30°-snappning!
-          const distToFinal = Math.hypot(car.x - anim.target.x, car.z - anim.target.z);
-          const rotErrAbs = Math.abs(shortestAngleDiffDeg(car.rot || 0, anim.target.rot || 0));
-          if ((distToFinal > 0.28 || rotErrAbs > 5.5) && (anim.finishAdjustCount || 0) < 4) {
+          // Så fort hela bilen ligger innanför rutan är den nöjd – gör max 1 omtagning om den hamnade utanför
+          const insideSpot = isCarInsideParkingSpot(car, anim.target);
+          if (!insideSpot && (anim.finishAdjustCount || 0) < 1) {
             anim.finishAdjustCount = (anim.finishAdjustCount || 0) + 1;
             const alignPhases = buildParkingAlignPhases(car, anim.target);
             if (alignPhases && alignPhases.length > 0) {
@@ -13806,12 +13822,6 @@
               anim.phaseIdx = 0;
               return;
             }
-          }
-          // Snäpp endast vid minimal restmarginal (< 30 cm och < 6°), aldrig vid stor vinkelavvikelse
-          if (distToFinal <= 0.30 && rotErrAbs <= 6.0) {
-            car.x = anim.target.x;
-            car.z = anim.target.z;
-            car.rot = anim.target.rot;
           }
           const mesh = furnitureMeshes.get(carId);
           if (mesh) {
@@ -14056,6 +14066,11 @@
 
           const endPtCheck = ph.curve.getPointAt(1);
           const distToEnd = Math.hypot(car.x - endPtCheck.x, car.z - endPtCheck.z);
+          // Avsluta autoparkering direkt så fort hela bilen redan är innanför parkeringsrutan
+          if (anim.mode !== 'fsd' && isExact && anim.phaseIdx >= anim.phases.length - 2 && isCarInsideParkingSpot(car, anim.target)) {
+            anim.phaseIdx = anim.phases.length;
+            return;
+          }
           if (ph.traveled >= ph.totalLen - 0.12 || (ph.traveled > ph.totalLen * 0.60 && distToEnd < (isExact ? 0.42 : 0.48))) {
             anim.phaseIdx++;
           }

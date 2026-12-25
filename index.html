@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.34.1" />
+  <meta name="app-version" content="v1.35.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1492,7 +1492,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.34.1';
+    const APP_VERSION = 'v1.35.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6231,7 +6231,7 @@
           const struts = [];
           [-0.64, 0.64].forEach(sz => {
             const bodyAnchor = new THREE.Vector3(combined.min.x + 0.24, Math.max(0.84, combined.min.y + 0.14), sz);
-            const lidAnchorWorld = new THREE.Vector3(combined.max.x - 0.26, combined.max.y - 0.18, sz);
+            const lidAnchorWorld = new THREE.Vector3(combined.min.x + 0.42, Math.max(1.06, combined.max.y - 0.26), sz);
             const lidAnchorLocal = lidAnchorWorld.clone().sub(pivot.position);
             const outerMesh = new THREE.Mesh(outerGeo, strutOuterMat);
             const innerMesh = new THREE.Mesh(innerGeo, strutInnerMat);
@@ -6247,12 +6247,12 @@
 
       parent.userData.teslaParts = parts;
 
-      // Rörlig ratt inuti tesla.glb (grupperar rattmeshar i en roterande pivot)
+      // Rörlig ratt inuti tesla.glb (grupperar rattmeshar i en roterande pivot – både namn- och geometrisökning)
       const wheelNodes = [];
       clone.traverse(ch => {
         if (!ch.isMesh) return;
         const nm = `${ch.name || ''} ${(ch.material && !Array.isArray(ch.material) && ch.material.name) || ''}`;
-        if (!/steer|steering|ratt/i.test(nm)) return;
+        if (!/steer|steering|ratt|volant/i.test(nm)) return;
         const lb = getLocalBox(ch);
         if (!lb) return;
         const c = lb.getCenter(new THREE.Vector3());
@@ -6260,6 +6260,22 @@
           wheelNodes.push({ obj: ch, box: lb });
         }
       });
+      if (wheelNodes.length === 0) {
+        // Geometrisk fallback i förarzonen om rattmeshen har ett generiskt namn (t.ex. Object_XX)
+        clone.traverse(ch => {
+          if (!ch.isMesh) return;
+          const nm = `${ch.name || ''} ${(ch.material && !Array.isArray(ch.material) && ch.material.name) || ''}`;
+          if (/seat|glass|window|door|screen|mirror|wheel|tire|rim|roof|pillar|carpet|floor|body|exterior/i.test(nm)) return;
+          const lb = getLocalBox(ch);
+          if (!lb) return;
+          const c = lb.getCenter(new THREE.Vector3());
+          const s = lb.getSize(new THREE.Vector3());
+          if (c.x > 0.16 && c.x < 0.56 && c.y > 0.90 && c.y < 1.24 && c.z < -0.22 && c.z > -0.56
+              && s.y > 0.22 && s.y < 0.44 && s.z > 0.22 && s.z < 0.44 && s.x < 0.26) {
+            wheelNodes.push({ obj: ch, box: lb });
+          }
+        });
+      }
       if (wheelNodes.length > 0) {
         const wb = new THREE.Box3();
         wheelNodes.forEach(w => wb.union(w.box));
@@ -6689,6 +6705,8 @@
       const frontBlinkMeshes = { left: null, right: null };
       const frontBlinkGlows = { left: null, right: null };
       const frontBlinkGlowMats = [];
+      const mirrorBlinkMeshes = { left: null, right: null };
+      const mirrorBlinkGlows = { left: null, right: null };
       const halfW = (item && item.d ? item.d / 200 : 0.94);
 
       // Hjälpare för att bygga mjukt lysande glow-band längs en 3D-kurva
@@ -6772,67 +6790,74 @@
             const hit = sampleSurfaceLocal(-3.0, bY, zv, 1, 0, 0);
             const xs = (hit && hit.x < -1.55 && hit.x > -2.55)
               ? (hit.x - 0.007)
-              : (lastBX + 0.035);
-            lastBX = xs;
+              : (lastBX + k * 0.04);
+            if (hit && hit.x < -1.55 && hit.x > -2.55) lastBX = hit.x - 0.007;
             bPts.push(new THREE.Vector3(xs, bY, zv));
           }
           const bCurve = new THREE.CatmullRomCurve3(bPts);
-          const bCore = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 12, 0.011, 8, false), brakeCoreMat);
-          bCore.renderOrder = 4;
-          bCore.visible = false;
-          extraGrp.add(bCore);
-          brakeLightMeshes.push(bCore);
+          const bMesh = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 10, 0.011, 6, false), brakeCoreMat);
+          bMesh.renderOrder = 4;
+          bMesh.visible = false;
+          extraGrp.add(bMesh);
+          brakeLightMeshes.push(bMesh);
 
-          const bGlow = createCurvedGlowStrip(bCurve, 12, 0.088, -0.014, getRedLightbarGlowTexture(), 0.95);
+          const bGlow = createCurvedGlowStrip(bCurve, 10, 0.064, -0.014, getRedLightbarGlowTexture(), 0.92);
           extraGrp.add(bGlow.mesh);
           brakeLightMeshes.push(bGlow.mesh);
           brakeGlowMats.push(bGlow.mat);
         });
 
-        // Övre tredje bromsljuset (CHMSL) högt i bakrutan
-        const topPts = [];
-        const topY = 1.435;
-        for (let k = 0; k <= 4; k++) {
-          const zv = ((k / 4) * 2 - 1) * 0.16;
-          const hit = sampleSurfaceLocal(-3.0, topY, zv, 1, 0, 0);
-          const xs = (hit && hit.x < -0.60 && hit.x > -2.40) ? (hit.x - 0.006) : -1.26;
-          topPts.push(new THREE.Vector3(xs, topY, zv));
+        // Övre tredje bromsljuset upptill i bakrutan
+        const topBrakeY = 1.44;
+        const topBrakePts = [];
+        for (let k = -2; k <= 2; k++) {
+          const zv = k * 0.08;
+          const hit = sampleSurfaceLocal(-2.6, topBrakeY, zv, 1, 0, 0);
+          const xs = (hit && hit.x < -1.0 && hit.x > -2.35) ? (hit.x - 0.008) : -1.56;
+          topBrakePts.push(new THREE.Vector3(xs, topBrakeY, zv));
         }
-        const topCurve = new THREE.CatmullRomCurve3(topPts);
-        const topCore = new THREE.Mesh(new THREE.TubeGeometry(topCurve, 10, 0.009, 6, false), brakeCoreMat);
-        topCore.renderOrder = 4;
-        topCore.visible = false;
-        extraGrp.add(topCore);
-        brakeLightMeshes.push(topCore);
+        const topBrakeCurve = new THREE.CatmullRomCurve3(topBrakePts);
+        const topBrakeMesh = new THREE.Mesh(new THREE.TubeGeometry(topBrakeCurve, 10, 0.009, 6, false), brakeCoreMat);
+        topBrakeMesh.renderOrder = 4;
+        topBrakeMesh.visible = false;
+        extraGrp.add(topBrakeMesh);
+        brakeLightMeshes.push(topBrakeMesh);
 
-        const topGlow = createCurvedGlowStrip(topCurve, 10, 0.055, -0.012, getRedLightbarGlowTexture(), 0.95);
-        extraGrp.add(topGlow.mesh);
-        brakeLightMeshes.push(topGlow.mesh);
-        brakeGlowMats.push(topGlow.mat);
+        const topBrakeGlow = createCurvedGlowStrip(topBrakeCurve, 10, 0.048, -0.014, getRedLightbarGlowTexture(), 0.92);
+        extraGrp.add(topBrakeGlow.mesh);
+        brakeLightMeshes.push(topBrakeGlow.mesh);
+        brakeGlowMats.push(topBrakeGlow.mat);
       }
 
-      // Framblinkers flyttade ~25 cm längre ut mot respektive framhjul med starkt, mjukt orange/gult sken
-      const drlY = isTesla ? 0.745 : Math.min(0.74, (item && item.h ? item.h / 100 * 0.48 : 0.68));
+      // Framblinkers flyttade ~10 cm längre utåt och vinklade längs den svarta DRL-remsan mot framhjulen
+      const drlBaseY = isTesla ? 0.755 : Math.min(0.74, (item && item.h ? item.h / 100 * 0.48 : 0.68));
       const amberMat = new THREE.MeshBasicMaterial({ color: 0xffa600, toneMapped: false });
       [-1, 1].forEach(side => {
-        const zList = [side * 0.62, side * 0.70, side * 0.78];
+        const zList = [side * 0.72, side * 0.795, side * 0.86];
+        const yList = isTesla ? [drlBaseY, drlBaseY + 0.014, drlBaseY + 0.028] : [drlBaseY, drlBaseY, drlBaseY];
         const bPts = [];
-        let lastFrontX = 2.18;
+        let lastFrontX = 2.08;
         for (let k = 0; k < zList.length; k++) {
           const zVal = zList[k];
-          const hit = sampleSurfaceLocal(3.0, drlY, zVal, -1, 0, 0);
-          const validHit = hit && hit.x > 1.60 && hit.x < 2.55;
-          const xSurf = validHit ? (hit.x + 0.010) : (lastFrontX - 0.055);
+          const yVal = yList[k];
+          let hit = sampleSurfaceLocal(3.0, yVal, zVal, -1, 0, 0);
+          if (!hit || hit.x < 1.55 || hit.x > 2.55) {
+            // Snett inåt mot skärmkanten för ytterpunkten längs den svarta remsan
+            hit = sampleSurfaceLocal(2.45, yVal, side * 1.45, -0.58, 0, -side * 0.81);
+          }
+          const validHit = hit && hit.x > 1.55 && hit.x < 2.55;
+          const xSurf = validHit ? (hit.x + 0.010) : (lastFrontX - 0.095);
+          const zSurf = validHit ? (hit.z + side * 0.006) : zVal;
           lastFrontX = xSurf;
-          bPts.push(new THREE.Vector3(xSurf, drlY, zVal));
+          bPts.push(new THREE.Vector3(xSurf, yVal, zSurf));
         }
         const bCurve = new THREE.CatmullRomCurve3(bPts);
-        const bMesh = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 10, 0.012, 6, false), amberMat);
+        const bMesh = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 12, 0.011, 6, false), amberMat);
         bMesh.renderOrder = 4;
         bMesh.visible = false;
         extraGrp.add(bMesh);
 
-        const bGlow = createCurvedGlowStrip(bCurve, 10, 0.068, 0.016, getAmberGlowTexture(), 0.95);
+        const bGlow = createCurvedGlowStrip(bCurve, 12, 0.068, 0.015, getAmberGlowTexture(), 0.95);
         extraGrp.add(bGlow.mesh);
         frontBlinkGlowMats.push(bGlow.mat);
 
@@ -6842,6 +6867,38 @@
         } else {
           frontBlinkMeshes.right = bMesh;
           frontBlinkGlows.right = bGlow.mesh;
+        }
+
+        // Sidoblinkers på respektive backspegel (samma färg & mjuka sken som framblinkers)
+        if (isTesla) {
+          const mY = 1.035;
+          const mZ0 = side * 0.925;
+          const mZ1 = side * 1.015;
+          const mHit0 = sampleSurfaceLocal(1.45, mY, mZ0, -1, 0, 0);
+          const mHit1 = sampleSurfaceLocal(1.45, mY, mZ1, -1, 0, 0);
+          const mx0 = (mHit0 && mHit0.x > 0.35 && mHit0.x < 1.05) ? (mHit0.x + 0.008) : 0.72;
+          const mx1 = (mHit1 && mHit1.x > 0.30 && mHit1.x < 1.05) ? (mHit1.x + 0.008) : (mx0 - 0.03);
+          const mCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(mx0, mY, mZ0),
+            new THREE.Vector3((mx0 + mx1) * 0.5 + 0.004, mY, (mZ0 + mZ1) * 0.5),
+            new THREE.Vector3(mx1, mY, mZ1)
+          ]);
+          const mMesh = new THREE.Mesh(new THREE.TubeGeometry(mCurve, 8, 0.008, 6, false), amberMat);
+          mMesh.renderOrder = 4;
+          mMesh.visible = false;
+          extraGrp.add(mMesh);
+
+          const mGlow = createCurvedGlowStrip(mCurve, 8, 0.042, 0.012, getAmberGlowTexture(), 0.95);
+          extraGrp.add(mGlow.mesh);
+          frontBlinkGlowMats.push(mGlow.mat);
+
+          if (side < 0) {
+            mirrorBlinkMeshes.left = mMesh;
+            mirrorBlinkGlows.left = mGlow.mesh;
+          } else {
+            mirrorBlinkMeshes.right = mMesh;
+            mirrorBlinkGlows.right = mGlow.mesh;
+          }
         }
       });
       clone.add(extraGrp);
@@ -6884,10 +6941,14 @@
         frontBlinkMeshes,
         frontBlinkGlows,
         frontBlinkGlowMats,
+        mirrorBlinkMeshes,
+        mirrorBlinkGlows,
         beamGroup,
         beamMat,
         prevSpeed: 0,
-        brakeHold: 0
+        brakeHold: 0,
+        blinkDir: 0,
+        blinkHoldDist: 0
       };
     }
 
@@ -6960,11 +7021,59 @@
         }
         const braking = isDriving && rig.brakeHold > 0;
 
-        // Blinkers endast vid korsning/vägbyte (helt släckta när de inte används)
-        let blinkDir = 0;
-        if (isDriving && isCarInJunctionOrRoadChange(car.x, car.z) && Math.abs(steerNorm) > 0.16) {
-          blinkDir = steerNorm > 0 ? -1 : 1; // -1 = vänster, +1 = höger
+        // Förutseende blinkers: blinkar 15–20 m före sväng och håller kvar blinkersen 10–15 m efter svängen
+        let detectedBlink = 0;
+        if (isDriving) {
+          if (anim && anim.phases && anim.phases[anim.phaseIdx]) {
+            const ph = anim.phases[anim.phaseIdx];
+            if (ph.type === 'drive' && ph.curve && !ph.reverse && ph.totalLen > 1.5) {
+              const uNow = THREE.MathUtils.clamp(ph.traveled / ph.totalLen, 0, 1);
+              const tNow = ph.curve.getTangentAt(uNow);
+              // Kontrollera planerad sväng 16–20 m framåt längs rutten
+              const lookDist = Math.min(18.0, Math.max(8.0, ph.totalLen - ph.traveled));
+              let tAhead = null;
+              if (ph.traveled + lookDist <= ph.totalLen) {
+                tAhead = ph.curve.getTangentAt(THREE.MathUtils.clamp((ph.traveled + lookDist) / ph.totalLen, 0, 1));
+              } else if (anim.mode === 'fsd' && ph.totalLen > 30) {
+                const wrapD = (ph.traveled + lookDist) % ph.totalLen;
+                tAhead = ph.curve.getTangentAt(THREE.MathUtils.clamp(wrapD / ph.totalLen, 0, 1));
+              } else if (anim.phases[anim.phaseIdx + 1] && anim.phases[anim.phaseIdx + 1].curve) {
+                tAhead = anim.phases[anim.phaseIdx + 1].curve.getTangentAt(0.15);
+              }
+              if (tAhead) {
+                // I Y-upp XZ-plan: crossY = tNow.z * tAhead.x - tNow.x * tAhead.z (>0 = vänstersväng, <0 = högersväng)
+                const crossY = tNow.z * tAhead.x - tNow.x * tAhead.z;
+                const dotXZ = tNow.x * tAhead.x + tNow.z * tAhead.z;
+                const turnRad = Math.atan2(crossY, dotXZ);
+                const aheadPt = ph.traveled + lookDist <= ph.totalLen
+                  ? ph.curve.getPointAt(THREE.MathUtils.clamp((ph.traveled + lookDist) / ph.totalLen, 0, 1))
+                  : null;
+                const nearJunctionNowOrAhead = isCarInJunctionOrRoadChange(car.x, car.z)
+                  || (aheadPt && isCarInJunctionOrRoadChange(aheadPt.x, aheadPt.z));
+                const thresh = nearJunctionNowOrAhead ? 0.34 : 0.62;
+                if (Math.abs(turnRad) > thresh) {
+                  detectedBlink = turnRad > 0 ? -1 : 1; // -1 = vänster, +1 = höger
+                }
+              }
+            }
+          } else if (isManual && Math.abs(steerNorm) > 0.24 && isCarInJunctionOrRoadChange(car.x, car.z)) {
+            detectedBlink = steerNorm > 0 ? -1 : 1;
+          }
+
+          if (detectedBlink !== 0) {
+            rig.blinkDir = detectedBlink;
+            rig.blinkHoldDist = 13.0; // Håller kvar blinkersen ~13 m efter att svängen är klar
+          } else if (rig.blinkHoldDist > 0) {
+            rig.blinkHoldDist = Math.max(0, rig.blinkHoldDist - curSpeed * dt);
+            if (rig.blinkHoldDist <= 0.05) rig.blinkDir = 0;
+          } else {
+            rig.blinkDir = 0;
+          }
+        } else {
+          rig.blinkDir = 0;
+          rig.blinkHoldDist = 0;
         }
+        const blinkDir = rig.blinkDir;
 
         const lightbarOn = rig.isTesla ? (isDriving || isSeated) : isDriving;
         const leftBlink = blinkDir === -1 && blinkOn;
@@ -7002,6 +7111,14 @@
         if (rig.frontBlinkGlows) {
           if (rig.frontBlinkGlows.left) rig.frontBlinkGlows.left.visible = leftBlink;
           if (rig.frontBlinkGlows.right) rig.frontBlinkGlows.right.visible = rightBlink;
+        }
+        if (rig.mirrorBlinkMeshes) {
+          if (rig.mirrorBlinkMeshes.left) rig.mirrorBlinkMeshes.left.visible = leftBlink;
+          if (rig.mirrorBlinkMeshes.right) rig.mirrorBlinkMeshes.right.visible = rightBlink;
+        }
+        if (rig.mirrorBlinkGlows) {
+          if (rig.mirrorBlinkGlows.left) rig.mirrorBlinkGlows.left.visible = leftBlink;
+          if (rig.mirrorBlinkGlows.right) rig.mirrorBlinkGlows.right.visible = rightBlink;
         }
         if (rig.frontBlinkGlowMats) {
           const blinkOp = THREE.MathUtils.lerp(0.82, 1.0, nightFactor);

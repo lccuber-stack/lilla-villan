@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.47.1" />
+  <meta name="app-version" content="v1.48.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -239,6 +239,41 @@
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
       white-space: nowrap;
       transition: opacity 0.15s ease;
+    }
+
+    /* Realtids-tankebubbla ovanför körande bilar (FSD, Autoparkering & Kör hem) */
+    .car-thought-bubble {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: none;
+      background: rgba(255, 255, 255, 0.94);
+      color: #1c2421;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(47, 62, 54, 0.18);
+      border-radius: 14px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.16);
+      white-space: nowrap;
+      transition: opacity 0.18s ease;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .car-thought-bubble::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      width: 9px;
+      height: 9px;
+      background: rgba(255, 255, 255, 0.94);
+      border-right: 1px solid rgba(47, 62, 54, 0.18);
+      border-bottom: 1px solid rgba(47, 62, 54, 0.18);
+      transform: translateX(-50%) rotate(45deg);
     }
 
     input[type="range"] { accent-color: #2f3e36; }
@@ -1514,7 +1549,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.47.1';
+    const APP_VERSION = 'v1.48.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1898,6 +1933,7 @@
     const DOOR_STATE_LABELS = ['Stängd (0°)', 'Halvöppen (30°)', 'Max öppen (80°)'];
     const labelElements = new Map();
     const personLabelElements = new Map();
+    const carThoughtElements = new Map();
     /* =========================================================================
        1. PROCEDURALA PBR-TEXTURER, BUMP-KARTOR & HDRI-MILJÖ (UE5-känsla)
        ========================================================================= */
@@ -19066,6 +19102,68 @@
       lastLabelStateKey = '';
     }
 
+    function getCarThoughtText(car, anim) {
+      if (!anim) return '';
+      const ph = anim.phases && anim.phases[anim.phaseIdx];
+      const baseStatus = anim.v2vYield && anim.v2vStatus
+        ? anim.v2vStatus
+        : ((ph && ph.statusText) || (anim.mode === 'fsd' ? 'FSD • Kör' : 'Autopark • Kör'));
+      if (anim.mode === 'fsd') {
+        return `💭 ${baseStatus}`;
+      }
+      const spotLbl = anim.target && anim.target.label ? anim.target.label : 'parkering';
+      if (baseStatus.includes(spotLbl)) return `💭 ${baseStatus}`;
+      return `💭 ${baseStatus} → ${spotLbl}`;
+    }
+
+    function updateCarThoughtBubbles() {
+      const layer = document.getElementById('labels-layer');
+      if (!layer) return;
+      const wrap = document.getElementById('canvas-wrap');
+      const w = (wrap && wrap.clientWidth) || window.innerWidth;
+      const h = (wrap && wrap.clientHeight) || window.innerHeight;
+      const activeIds = new Set();
+
+      autoParkAnims.forEach((anim, carId) => {
+        if (!anim) return;
+        // Dölj tankebubblan för den egna bilen när man sitter inuti kupén
+        if (teslaSeatState.active && teslaSeatState.carId === carId) return;
+        const car = state.furniture.find(f => f.id === carId);
+        if (!car) return;
+
+        activeIds.add(carId);
+        let el = carThoughtElements.get(carId);
+        if (!el) {
+          el = document.createElement('div');
+          el.className = 'car-thought-bubble';
+          layer.appendChild(el);
+          carThoughtElements.set(carId, el);
+        }
+        const txt = getCarThoughtText(car, anim);
+        if (el.textContent !== txt) el.textContent = txt;
+
+        const baseY = getGroundHeightAt(car.x, car.z);
+        const topY = baseY + Math.max(1.5, (car.h || 160) / 100) + 0.85;
+        tmpVec.set(car.x, topY, car.z).project(camera);
+        if (tmpVec.z > 1 || tmpVec.z < -1) {
+          el.style.opacity = '0';
+          el.style.visibility = 'hidden';
+          return;
+        }
+        el.style.left = `${(tmpVec.x * 0.5 + 0.5) * w}px`;
+        el.style.top = `${(-tmpVec.y * 0.5 + 0.5) * h}px`;
+        el.style.visibility = 'visible';
+        el.style.opacity = '1';
+      });
+
+      carThoughtElements.forEach((el, id) => {
+        if (!activeIds.has(id)) {
+          el.remove();
+          carThoughtElements.delete(id);
+        }
+      });
+    }
+
     function updatePersonLabels() {
       if (personLabelElements.size === 0) return;
       const wrap = document.getElementById('canvas-wrap');
@@ -19211,6 +19309,7 @@
           updateRoomLabels();
           updatePersonLabels();
         }
+        updateCarThoughtBubbles();
       }
       renderer.render(scene, camera);
     }

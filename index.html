@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.42.0" />
+  <meta name="app-version" content="v1.43.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1503,7 +1503,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.42.0';
+    const APP_VERSION = 'v1.43.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -12048,8 +12048,8 @@
     // Beräkna hinderfri körväg med A* över tomt & kvarter (prioriterar Gotö Allé, Gotö Långgata & högertrafik)
     // Beräkna hinderfri körväg med A* över tomt & kvarter (prioriterar Gotö Allé, Gotö Långgata & hela röda slingan – aldrig över gräsmattor)
     function findAutoparkPath(car, startX, startZ, goalX, goalZ, clearanceOverride = null) {
-      const minX = -56, maxX = 44, minZ = -112, maxZ = 82;
-      const step = 1.5;
+      const minX = -62, maxX = 96, minZ = -118, maxZ = 94;
+      const step = 1.8;
       const cols = Math.round((maxX - minX) / step) + 1;
       const rows = Math.round((maxZ - minZ) / step) + 1;
       const total = cols * rows;
@@ -12147,7 +12147,7 @@
       let found = false;
       let iter = 0;
 
-      while (openHeap.length > 0 && iter < 18000) {
+      while (openHeap.length > 0 && iter < 24000) {
         iter++;
         const cur = heapPop();
         if (cur === gIdx) { found = true; break; }
@@ -12295,16 +12295,53 @@
       const n = ring.length;
       const steps = (gIdx - sIdx + n) % n;
       if (steps < 2 || steps > n - 2) return null;
+      let loopLen = 0;
       for (let k = 1; k <= steps; k++) {
         const p = ring[(sIdx + k) % n];
         const prev = pts[pts.length - 1];
         if (!isAutoparkSegmentFree(prev.x, prev.z, p.x, p.z, 0.92, dynList)) return null;
+        loopLen += Math.hypot(p.x - prev.x, p.z - prev.z);
         pts.push(p.clone());
       }
       const last = pts[pts.length - 1];
       if (!isAutoparkSegmentFree(last.x, last.z, goalX, goalZ, 0.85, dynList)) return null;
+      loopLen += Math.hypot(goalX - last.x, goalZ - last.z);
+      // Ta bara rundslingan om den faktiskt är kortaste (eller nästintill kortaste) lagliga vägen hem
+      const directDist = Math.hypot(goalX - startX, goalZ - startZ);
+      if (loopLen > Math.max(36.0, directDist * 1.45 + 18.0)) return null;
       pts.push(new THREE.Vector3(goalX, 0, goalZ));
       return pts;
+    }
+
+    // Kontinuerligt V2V-flottregister så alla bilar på kartan alltid vet varandras position, avsikt & reserverad parkering
+    const v2vFleetState = new Map();
+    function updateV2VFleetState() {
+      v2vFleetState.clear();
+      for (let i = 0; i < state.furniture.length; i++) {
+        const f = state.furniture[i];
+        if (!f || !CAR_TYPES.includes(f.type)) continue;
+        const anim = autoParkAnims.get(f.id);
+        const isManual = teslaSeatState.active && teslaSeatState.carId === f.id && teslaSeatState.manualArmed;
+        const ph = anim && anim.phases ? anim.phases[anim.phaseIdx] : null;
+        const intent = anim ? anim.mode : (isManual ? 'manual' : 'parked');
+        const gear = anim
+          ? ((ph && ph.gear) || (ph && ph.reverse ? 'R' : 'D'))
+          : (isManual ? (teslaSeatState.gear || 'D') : 'P');
+        const speedMs = anim ? Math.abs(anim.currentSpeedMs || 0) : (isManual ? Math.abs(teslaSeatState.speedMs || 0) : 0);
+        v2vFleetState.set(f.id, {
+          id: f.id,
+          x: f.x,
+          z: f.z,
+          rot: f.rot || 0,
+          w: f.w || 475,
+          d: f.d || 190,
+          speedMs,
+          intent,
+          gear,
+          targetSpotId: (anim && anim.mode !== 'fsd' && anim.target && anim.target.id) ? anim.target.id : null,
+          targetSpot: (anim && anim.mode !== 'fsd' && anim.target) ? anim.target : null
+        });
+      }
     }
 
     function getFourCarReverseSpots() {
@@ -12334,20 +12371,23 @@
     }
 
     function getAutoParkSpot(car) {
+      updateV2VFleetState();
       const halfW = (car && car.d ? car.d : 190) / 200;
       const halfL = (car && car.w ? car.w : 475) / 200;
+      // Strikt prioritet: 1. Höger 1P-ruta, 2. Vänster 1P-ruta, 3. Häckparkering
       const candidates = [
         { id: 'right', x: 10.11, z: 16.10, rot: 5.5, reverseIn: false, label: 'Höger 1P-ruta' },
         { id: 'left',  x: 5.14,  z: 16.58, rot: 5.5, reverseIn: false, label: 'Vänster 1P-ruta' },
-        { id: 'hedge', x: Math.round((-1.075 + 0.50 + halfW) * 100) / 100, z: Math.round((13.15 + halfL) * 100) / 100, rot: 270, reverseIn: true, label: 'Vid häcken' }
+        { id: 'hedge', x: Math.round((-1.075 + 0.50 + halfW) * 100) / 100, z: Math.round((13.15 + halfL) * 100) / 100, rot: 270, reverseIn: true, label: 'Häckparkering' }
       ];
       const reservedIds = new Set();
-      autoParkAnims.forEach((a, cid) => {
-        if (cid !== car.id && a && a.mode !== 'fsd' && a.target && a.target.id) {
-          reservedIds.add(a.target.id);
+      v2vFleetState.forEach((info, cid) => {
+        if (cid !== car.id && info && info.targetSpotId) {
+          reservedIds.add(info.targetSpotId);
         }
       });
-      const dynList = getAutoparkDynamicObstacles(car.id, 0.14);
+      // Exkludera endast andra stillastående/parkerade bilar (eller bilar som inte håller på att lämna) vid platskontroll
+      const dynList = getAutoparkDynamicObstacles(car.id, 0.12);
       for (let i = 0; i < candidates.length; i++) {
         const c = candidates[i];
         if (reservedIds.has(c.id)) continue;
@@ -12364,6 +12404,7 @@
 
     // Bil-till-bil-kommunikation (V2V): förhandlar företräde när två aktiva FSD-/autopark-bilar kommer nära och riskerar fastna
     function coordinateNearbyCarsV2V(dt) {
+      updateV2VFleetState();
       const entries = [];
       autoParkAnims.forEach((anim, carId) => {
         const car = state.furniture.find(f => f.id === carId);
@@ -12375,328 +12416,218 @@
       });
       if (entries.length < 2) return;
 
-      const getPriority = (e) => {
-        const ph = e.anim.phases && e.anim.phases[e.anim.phaseIdx];
-        if (ph && ph.reverse && e.anim.mode !== 'fsd') return 0; // Backar in i ruta har högst prioritet
-        if (e.anim.overtake && e.anim.overtake.phase === 'passing') return 1; // Pågående omkörning
-        if (typeof e.anim.queueOrder === 'number') return 10 + e.anim.queueOrder;
-        return 50;
-      };
+      // Kontrollera om två bilar råkat få samma målplats (t.ex. under pågående körning) -> omfördela automatiskt
+      const claimedSpots = new Map();
+      for (let i = 0; i < entries.length; i++) {
+        const e = entries[i];
+        if (e.anim.mode === 'fsd' || !e.anim.target || !e.anim.target.id) continue;
+        const sid = e.anim.target.id;
+        if (!claimedSpots.has(sid)) {
+          claimedSpots.set(sid, e);
+        } else {
+          const other = claimedSpots.get(sid);
+          const dMine = Math.hypot(e.car.x - e.anim.target.x, e.car.z - e.anim.target.z);
+          const dOther = Math.hypot(other.car.x - other.anim.target.x, other.car.z - other.anim.target.z);
+          const reassign = dMine >= dOther ? e : other;
+          if (reassign.anim.rerouteCooldown <= 0) {
+            const newSpot = getAutoParkSpot(reassign.car);
+            if (newSpot && newSpot.id !== sid) {
+              const cfgR = getFsdModeSpeedConfig(reassign.car);
+              const spdR = reassign.anim.mode === 'autopark' ? 2.78 : cfgR.baseMs;
+              const newPh = buildParallelParkPhases(reassign.car, newSpot, spdR, reassign.anim.mode, 0);
+              if (newPh && newPh.length > 0) {
+                reassign.anim.target = newSpot;
+                reassign.anim.phases = newPh;
+                reassign.anim.phaseIdx = 0;
+                reassign.anim.rerouteCooldown = 2.5;
+                updateV2VFleetState();
+              }
+            }
+          }
+        }
+      }
 
+      // Närhetsförhandling (V2V) när två aktiva bilar riskerar att låsa varandra
       for (let i = 0; i < entries.length; i++) {
         for (let j = i + 1; j < entries.length; j++) {
           const a = entries[i];
           const b = entries[j];
-          const dx = b.car.x - a.car.x;
-          const dz = b.car.z - a.car.z;
-          const dist = Math.hypot(dx, dz);
-          if (dist > 10.5) continue;
+          const dist = Math.hypot(a.car.x - b.car.x, a.car.z - b.car.z);
+          if (dist > 9.5) continue;
 
-          const rotA = THREE.MathUtils.degToRad(a.car.rot || 0);
-          const rotB = THREE.MathUtils.degToRad(b.car.rot || 0);
-          const phA = a.anim.phases && a.anim.phases[a.anim.phaseIdx];
-          const phB = b.anim.phases && b.anim.phases[b.anim.phaseIdx];
-          const dirA = (phA && phA.reverse) ? -1 : 1;
-          const dirB = (phB && phB.reverse) ? -1 : 1;
-          const fAx = Math.cos(rotA) * dirA, fAz = -Math.sin(rotA) * dirA;
-          const fBx = Math.cos(rotB) * dirB, fBz = -Math.sin(rotB) * dirB;
+          const radA = THREE.MathUtils.degToRad(a.car.rot || 0);
+          const radB = THREE.MathUtils.degToRad(b.car.rot || 0);
+          const fAx = Math.cos(radA), fAz = -Math.sin(radA);
+          const fBx = Math.cos(radB), fBz = -Math.sin(radB);
+          const toBx = (b.car.x - a.car.x) / Math.max(0.01, dist);
+          const toBz = (b.car.z - a.car.z) / Math.max(0.01, dist);
 
-          const aTowardB = (dx * fAx + dz * fAz) / Math.max(0.01, dist);
-          const bTowardA = ((-dx) * fBx + (-dz) * fBz) / Math.max(0.01, dist);
-          const headingDot = fAx * fBx + fAz * fBz;
-
-          // Konflikt om bilarna närmar sig varandra (möte, korsning eller trång uppfart)
-          const mutualConflict = (aTowardB > 0.25 && bTowardA > 0.25 && dist < 8.6)
-            || (dist < 6.4 && (aTowardB > 0.35 || bTowardA > 0.35) && headingDot < 0.45);
-          if (!mutualConflict) continue;
-
-          const prioA = getPriority(a);
-          const prioB = getPriority(b);
-          const yielder = prioA <= prioB ? b : a;
-          yielder.anim.v2vYield = true;
-          yielder.anim.v2vStatus = 'V2V • Lämnar företräde';
-
-          // Om båda står stilla mycket nära -> låt bilen med lägre prioritet backa undan kontrollerat
-          const speedA = Math.abs(a.anim.currentSpeedMs || 0);
-          const speedB = Math.abs(b.anim.currentSpeedMs || 0);
-          if (dist < 6.2 && speedA < 0.15 && speedB < 0.15 && yielder.anim.v2vYieldCooldown <= 0 && yielder.anim.rerouteCooldown <= 0) {
-            yielder.anim.v2vYieldCooldown = 3.2;
-            triggerDeadlockRecovery(yielder.carId, yielder.car, yielder.anim);
+          const aFacesB = (fAx * toBx + fAz * toBz) > 0.35;
+          const bFacesA = (fBx * -toBx + fBz * -toBz) > 0.35;
+          if (aFacesB && bFacesA && dist < 8.0) {
+            // Ge företräde till bilen som backar in eller har lägst köordning / kortast kvar till sin plats
+            const phA = a.anim.phases && a.anim.phases[a.anim.phaseIdx];
+            const phB = b.anim.phases && b.anim.phases[b.anim.phaseIdx];
+            const prioA = (phA && phA.reverse ? 0 : 10) + (typeof a.anim.queueOrder === 'number' ? a.anim.queueOrder : 5);
+            const prioB = (phB && phB.reverse ? 0 : 10) + (typeof b.anim.queueOrder === 'number' ? b.anim.queueOrder : 5);
+            const yieldEntry = prioA <= prioB ? b : a;
+            yieldEntry.anim.v2vYield = true;
+            yieldEntry.anim.v2vStatus = 'V2V • Lämnar företräde';
           }
         }
       }
     }
 
-    // Trafik-, omkörnings- & fotgängarsensor (svenska trafikregler + flexibel, realistisk körstil)
+    // Live trafik-, väjnings-, omkörnings- och fotgängarsensor (enligt svenska trafikregler)
     function evaluateDynamicTraffic(car, anim, ph, dt) {
-      const result = { speedCap: Infinity, desiredOffset: 0, statusOverride: null, hardStop: false, overtakeBoost: false };
-      if (!ph || ph.type !== 'drive') return result;
+      const result = {
+        speedCap: Infinity,
+        desiredOffset: 0,
+        hardStop: false,
+        statusOverride: null,
+        overtakeBoost: false
+      };
 
+      const isRev = !!ph.reverse;
+      const moveDir = isRev ? -1 : 1;
       const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
-      const dirSign = ph.reverse ? -1 : 1;
-      const dirX = Math.cos(rotRad) * dirSign;
-      const dirZ = -Math.sin(rotRad) * dirSign;
+      const dirX = Math.cos(rotRad) * moveDir;
+      const dirZ = -Math.sin(rotRad) * moveDir;
+      // Höger normal i Y-upp XZ-plan för färdriktning (dirX, dirZ) är (-dirZ, dirX)
       const rightX = -dirZ;
       const rightZ = dirX;
-      const isFinalReversePark = !!ph.reverse && anim.mode !== 'fsd';
       const curSpeed = Math.abs(anim.currentSpeedMs || 0);
-      const cfg = getFsdModeSpeedConfig(car);
+      const isFinalReversePark = anim.mode !== 'fsd' && isRev;
 
-      // V2V-företräde från närliggande bil
       if (anim.v2vYield) {
         result.speedCap = 0;
         result.hardStop = true;
-        result.statusOverride = anim.v2vStatus || 'V2V • Lämnar företräde';
+        result.statusOverride = anim.v2vStatus || 'V2V • Väntar på mötande bil';
         return result;
       }
 
-      // Svensk trafikregel: Gångfart på uppfart/parkering & aktsamhet förbi lekplatsen
-      const onDriveway = car.x >= -1.6 && car.x <= 15.6 && car.z >= 12.6 && car.z <= 19.3;
-      if (onDriveway) {
-        result.speedCap = Math.min(result.speedCap, SWEDISH_TRAFFIC_RULES.drivewayMaxMs);
-      }
-      const distToPlayground = Math.hypot(car.x - (-14.35), car.z - (-4.75));
-      if (distToPlayground < 17.5 && anim.mode === 'fsd') {
-        result.speedCap = Math.min(result.speedCap, SWEDISH_TRAFFIC_RULES.playgroundCautionMs);
-      }
-
-      // Svensk trafikregel: Korsningskontroll & Högerregeln vid T-korsningen Gotö Allé / Gotö Långgata
-      const distToJunction = Math.hypot(car.x - 35.5, car.z - 20.5);
-      if (anim.mode === 'fsd' && !ph.reverse && distToJunction < 11.5 && distToJunction > 2.2) {
-        result.speedCap = Math.min(result.speedCap, SWEDISH_TRAFFIC_RULES.junctionApproachMs);
-      }
-
-      // Framåtriktad hinder-radar mot hus, staket, häckar & förråd (bromsar i tid före väggkontakt)
-      if (!isFinalReversePark) {
-        const probeAhead = Math.min(3.2, 1.35 + curSpeed * 0.35);
-        const pxAhead = car.x + dirX * probeAhead;
-        const pzAhead = car.z + dirZ * probeAhead;
-        if (isStaticObstacleBlocked(car, pxAhead, pzAhead, car.rot || 0, 0.12)) {
-          result.speedCap = Math.min(result.speedCap, 1.15);
-          if (isStaticObstacleBlocked(car, car.x + dirX * 0.9, car.z + dirZ * 0.9, car.rot || 0, 0.10)) {
-            result.speedCap = 0;
-            result.hardStop = true;
-            result.statusOverride = 'FSD • Undviker byggnad/hinder';
-          }
-        }
-      }
-
-      // Kontrollera om vänster fil (-3,1 m) är fri från mötande trafik & hinder inför omkörning
-      const isLeftLaneClearForOvertake = (checkAheadDist = 34.0) => {
-        if (isFinalReversePark || ph.reverse || distToJunction < 12.5) return false;
-        // Kontrollera mot fasta hinder & andra bilar på två punkter i vänster fil framför oss
-        for (let stepD = 4.2; stepD <= 10.5; stepD += 3.1) {
-          const tx = car.x + dirX * stepD + rightX * (-3.1);
-          const tz = car.z + dirZ * stepD + rightZ * (-3.1);
-          if (isCarPoseBlocked(car, tx, tz, car.rot || 0, 0.16)) return false;
-        }
-        // Kontrollera mötande eller parallella bilar i vänster fil
-        for (let i = 0; i < state.furniture.length; i++) {
-          const o = state.furniture[i];
-          if (!o || o.id === car.id || !CAR_TYPES.includes(o.type)) continue;
-          const odx = o.x - car.x, odz = o.z - car.z;
-          const oAlong = odx * dirX + odz * dirZ;
-          const oLat = odx * rightX + odz * rightZ;
-          if (oLat < -1.15 && oLat > -5.2) {
-            const oAnim = autoParkAnims.get(o.id);
-            const oRot = THREE.MathUtils.degToRad(o.rot || 0);
-            const oDot = Math.cos(oRot) * dirX - Math.sin(oRot) * dirZ;
-            const isOncoming = oAnim && Math.abs(oAnim.currentSpeedMs || 0) > 0.3 && oDot < -0.45;
-            if (isOncoming && oAlong > -4.0 && oAlong < checkAheadDist) return false;
-            if (!isOncoming && oAlong > -6.0 && oAlong < 18.0) return false;
-          }
-        }
-        return true;
-      };
-
+      // Hjälpare för att välja en fri sidoförskjutning (- = vänster fil, + = höger fil)
       const pickClearSideOffset = (preferSign, mag) => {
-        const signs = [preferSign, -preferSign];
-        const mags = [mag, mag + 0.95];
-        for (let m = 0; m < mags.length; m++) {
-          for (let s = 0; s < signs.length; s++) {
-            const sg = signs[s];
-            const testX = car.x + dirX * 4.2 + rightX * sg * mags[m];
-            const testZ = car.z + dirZ * 4.2 + rightZ * sg * mags[m];
-            if (!isCarPoseBlocked(car, testX, testZ, car.rot || 0, 0.14)) {
-              return sg * mags[m];
-            }
+        const order = [preferSign * mag, -preferSign * mag, preferSign * (mag * 1.35)];
+        for (let i = 0; i < order.length; i++) {
+          const off = order[i];
+          const tx = car.x + dirX * 3.8 + rightX * off;
+          const tz = car.z + dirZ * 3.8 + rightZ * off;
+          if (!isCarPoseBlocked(car, tx, tz, car.rot || 0, 0.14)) {
+            return off;
           }
         }
         return null;
       };
 
-      // Hantera pågående FSD-omkörning i vänster fil
-      anim.laneChangeBlink = 0;
-      if (anim.overtake && anim.mode === 'fsd' && !ph.reverse) {
-        anim.overtake.timer = (anim.overtake.timer || 0) + dt;
-        const targetCar = state.furniture.find(f => f.id === anim.overtake.targetId);
-        let tAlong = -99, tLat = 0;
-        if (targetCar) {
-          const tdx = targetCar.x - car.x, tdz = targetCar.z - car.z;
-          tAlong = tdx * dirX + tdz * dirZ;
-          tLat = tdx * rightX + tdz * rightZ;
-        }
-
-        // Kolla om mötande bil dyker upp medan vi ännu inte hunnit upp jämsides -> avbryt omkörning snyggt
-        let oncomingAbort = false;
-        if (anim.overtake.phase === 'passing' && tAlong > 5.0) {
-          for (let i = 0; i < state.furniture.length; i++) {
-            const o = state.furniture[i];
-            if (!o || o.id === car.id || o.id === anim.overtake.targetId || !CAR_TYPES.includes(o.type)) continue;
-            const odx = o.x - car.x, odz = o.z - car.z;
-            const oAlong = odx * dirX + odz * dirZ;
-            const oLat = odx * rightX + odz * rightZ;
-            const oRot = THREE.MathUtils.degToRad(o.rot || 0);
-            const oDot = Math.cos(oRot) * dirX - Math.sin(oRot) * dirZ;
-            if (oDot < -0.45 && oAlong > 2.0 && oAlong < 28.0 && oLat < -0.8 && oLat > -5.2) {
-              oncomingAbort = true;
-              break;
-            }
-          }
-        }
-
-        if (oncomingAbort || anim.overtake.timer > 18.0) {
-          anim.overtake.phase = 'returning';
-        } else if (anim.overtake.phase === 'passing') {
-          if (!targetCar || tAlong < -8.2) {
-            anim.overtake.phase = 'returning';
-          } else {
-            result.desiredOffset = anim.overtake.laneOffset || -3.1;
-            result.overtakeBoost = true;
-            result.statusOverride = 'FSD • Kör om i vänster fil';
-            if ((anim.avoidOffset || 0) > result.desiredOffset + 0.55) {
-              anim.laneChangeBlink = -1; // Blinka vänster under filbytet ut
-            }
-          }
-        }
-
-        if (anim.overtake && anim.overtake.phase === 'returning') {
-          result.desiredOffset = 0;
-          result.statusOverride = 'FSD • Återgår till höger fil';
-          if (Math.abs(anim.avoidOffset || 0) > 0.30) {
-            anim.laneChangeBlink = 1; // Blinka höger vid återgång
-          } else {
-            anim.overtake = null;
-            anim.laneChangeBlink = 0;
-          }
-        }
-      } else if (anim.overtake) {
-        anim.overtake = null;
+      // Svenska trafikregler: gångfart på uppfart, aktsamhet vid lekplats & lugn fart in mot T-korsningen
+      const onDriveway = car.x >= -1.5 && car.x <= 15.5 && car.z >= 12.8 && car.z <= 19.0;
+      if (onDriveway && SWEDISH_TRAFFIC_RULES.yieldOnDrivewayExit) {
+        result.speedCap = Math.min(result.speedCap, SWEDISH_TRAFFIC_RULES.drivewayMaxMs);
+      }
+      const nearPlayground = Math.hypot(car.x - (-14.35), car.z - (-4.75)) < 18.0;
+      if (nearPlayground && !isRev) {
+        result.speedCap = Math.min(result.speedCap, SWEDISH_TRAFFIC_RULES.playgroundCautionMs);
+      }
+      const nearTJunction = car.x >= 26.0 && car.x <= 42.0 && car.z >= 13.0 && car.z <= 28.0;
+      if (nearTJunction && !isRev && !ph.isSlowManeuver) {
+        result.speedCap = Math.min(result.speedCap, SWEDISH_TRAFFIC_RULES.junctionApproachMs);
       }
 
-      // 1) Kontrollera andra bilar (säkert följavstånd, omkörning i vänster fil, mötande trafik & hinder)
+      // 1) Trafiksensor mot andra fordon (följavstånd, omkörning i vänster fil, mötande trafik & högerregeln)
+      anim.laneChangeBlink = 0;
+      const myHalfL = (car.w || 475) / 200;
+      let wantOvertake = false;
+      let overtakeClear = true;
+      let oncomingMargin = 0;
+
       for (let i = 0; i < state.furniture.length; i++) {
         const other = state.furniture[i];
         if (!other || other.id === car.id || !CAR_TYPES.includes(other.type)) continue;
+
         const dx = other.x - car.x;
         const dz = other.z - car.z;
         const dist = Math.hypot(dx, dz);
-        if (dist > 26.0) continue;
+        if (dist > 28.0) continue;
 
         const along = dx * dirX + dz * dirZ;
         const lat = dx * rightX + dz * rightZ;
-        if (along < -1.0 || along > 24.0) continue;
+        const othHalfL = (other.w || 475) / 200;
+        const bumperGap = along - myHalfL - othHalfL;
 
-        const otherAnim = autoParkAnims.get(other.id);
-        const otherSpeed = otherAnim ? Math.abs(otherAnim.currentSpeedMs || 0) : 0;
-        const otherMoving = otherSpeed > 0.35;
-        const oRotRad = THREE.MathUtils.degToRad(other.rot || 0);
-        const oFwdX = Math.cos(oRotRad), oFwdZ = -Math.sin(oRotRad);
-        const headingDot = oFwdX * dirX + oFwdZ * dirZ;
-        const isOncoming = otherMoving && headingDot < -0.45;
-        const isCrossing = otherMoving && Math.abs(headingDot) < 0.45 && distToJunction < 13.5;
+        const othRad = THREE.MathUtils.degToRad(other.rot || 0);
+        const othFwdX = Math.cos(othRad), othFwdZ = -Math.sin(othRad);
+        const headingDot = othFwdX * dirX + othFwdZ * dirZ;
+        const othAnim = autoParkAnims.get(other.id);
+        const othSpeed = othAnim ? Math.abs(othAnim.currentSpeedMs || 0) : 0;
 
-        // Svensk utfartsregel: bil som kör ut från uppfart/parkering väjer alltid för trafik på Gotö Allé
-        if (SWEDISH_TRAFFIC_RULES.yieldOnDrivewayExit && onDriveway && !ph.reverse && otherMoving) {
-          const otherOnStreet = other.z >= 18.0 && other.z <= 25.0 && Math.abs(other.x - car.x) < 18.0;
-          const approachingUs = (car.x - other.x) * oFwdX + (car.z - other.z) * oFwdZ > 0;
-          if (otherOnStreet && approachingUs && dist < 16.5) {
+        // Mötande fordon i vänster fil -> håll extra högermarginal och blockera omkörning
+        if (!isRev && headingDot < -0.55 && along > -2.0 && along < 24.0) {
+          if (lat < -0.4 && lat > -5.4) {
+            overtakeClear = false;
+            if (along > 0 && along < 16.0 && lat > -4.0) {
+              oncomingMargin = Math.max(oncomingMargin, SWEDISH_TRAFFIC_RULES.flexibleRoadMargin);
+            }
+          }
+        }
+
+        // Högerregeln vid T-korsningen & utfartsregeln vid utfart från uppfarten
+        if (!isRev && (nearTJunction || onDriveway) && Math.abs(headingDot) < 0.55 && othSpeed > 0.35) {
+          const comingFromRight = lat > 1.2 && lat < 14.0 && along > -2.0 && along < 12.0;
+          const onRoadCrossing = onDriveway && other.z >= 18.0 && other.z <= 24.5 && dist < 14.0;
+          if (comingFromRight || onRoadCrossing) {
+            result.speedCap = Math.min(result.speedCap, 0);
+            result.hardStop = true;
+            result.statusOverride = onDriveway ? 'FSD • Utfartsregeln (väjer)' : 'FSD • Högerregeln (väjer)';
+          }
+        }
+
+        // Bil rakt framför (eller bakom vid backning) i samma fil
+        const latLimit = isFinalReversePark ? 1.55 : 2.05;
+        if (along > 0.3 && Math.abs(lat) < latLimit) {
+          const stopGap = isFinalReversePark ? 0.95 : SWEDISH_TRAFFIC_RULES.minStopGapBumperM;
+          const followDist = stopGap + curSpeed * 1.15;
+
+          if (bumperGap < stopGap) {
             result.speedCap = 0;
             result.hardStop = true;
-            result.statusOverride = 'FSD • Utfartsregeln (väjer)';
-            continue;
+            result.statusOverride = isRev ? 'Autopark • Hinder bakom' : 'FSD • Stannar för bil';
+          } else if (bumperGap < followDist + 6.0) {
+            const safeMatch = Math.max(0, othSpeed * 0.92 + (bumperGap - stopGap) * 0.35);
+            result.speedCap = Math.min(result.speedCap, safeMatch);
+            if (!isRev) result.statusOverride = othSpeed < 0.25 ? 'FSD • Bil på vägen' : 'FSD • Håller avstånd';
+          }
+
+          // FSD-omkörning i vänster fil om fordonet framför är parkerat eller kör klart långsammare
+          const cfg = getFsdModeSpeedConfig(car);
+          const slowerAhead = headingDot > 0.45 && (othSpeed < 0.35 || othSpeed < cfg.baseMs * 0.78);
+          const blockedRoadAhead = othSpeed < 0.35 && bumperGap < 16.0;
+          if (!isRev && !isFinalReversePark && !ph.isSlowManeuver && !onDriveway && bumperGap > -0.5 && bumperGap < 16.5 && (slowerAhead || blockedRoadAhead)) {
+            wantOvertake = true;
           }
         }
 
-        // Svensk högerregel i T-korsningen: lämna företräde åt trafik som kommer från höger (lat > 0) eller redan är i korsningen
-        if (SWEDISH_TRAFFIC_RULES.priorityToRight && isCrossing && along > 1.2 && along < 14.0 && Math.abs(lat) < 8.5) {
-          const comingFromRight = lat > 0.5 && (oFwdX * (-rightX) + oFwdZ * (-rightZ)) > 0.35;
-          const alreadyInsideJunction = Math.abs(lat) < 3.6 && along < 9.5;
-          if (comingFromRight || alreadyInsideJunction) {
-            result.speedCap = Math.min(result.speedCap, along < 8.5 ? 0 : 1.4);
-            if (along < 8.5) result.hardStop = true;
-            result.statusOverride = comingFromRight ? 'FSD • Högerregeln (väjer)' : 'FSD • Lämnar företräde';
-            continue;
-          }
+        // Håll kvar i vänster fil tills omkörd bil är säkert passerad bakom oss
+        if (!isRev && (anim.avoidOffset || 0) < -1.2 && along > -6.5 && along <= 0.5 && lat > 0.8 && lat < 4.5) {
+          wantOvertake = true;
         }
+      }
 
-        // Flexibelt svenskt möte på smal villagata -> håll extra åt höger & sänk farten mjukt
-        if (isOncoming && !isFinalReversePark && !anim.overtake && Math.abs(lat) < 3.4 && along > 1.5 && along < 16.0) {
-          if (Math.abs(lat) > 1.35) {
-            result.desiredOffset = Math.max(result.desiredOffset, SWEDISH_TRAFFIC_RULES.flexibleRoadMargin);
-            result.speedCap = Math.min(result.speedCap, 4.5);
-            result.statusOverride = 'FSD • Mötande fordon';
-            continue;
-          }
+      if (wantOvertake && overtakeClear) {
+        const leftOff = pickClearSideOffset(-1, 2.95);
+        if (leftOff !== null) {
+          result.desiredOffset = leftOff;
+          result.overtakeBoost = true;
+          result.hardStop = false;
+          result.speedCap = Math.max(result.speedCap, getFsdModeSpeedConfig(car).baseMs);
+          result.statusOverride = 'FSD • Kör om i vänster fil';
+          anim.laneChangeBlink = (anim.avoidOffset || 0) > -1.8 ? -1 : 0;
         }
-
-        // Om vi redan kör om just den här bilen i vänster fil och har fritt sidoläge, låt omkörningen fortsätta obehindrat
-        if (anim.overtake && anim.overtake.targetId === other.id && anim.overtake.phase === 'passing' && Math.abs(lat) > 2.05) {
-          continue;
-        }
-
-        const laneHalfW = isFinalReversePark ? 1.40 : 2.05;
-        if (Math.abs(lat) < laneHalfW) {
-          const isSlowerAhead = !otherMoving || (anim.mode === 'fsd' && otherSpeed < cfg.baseMs - 0.55);
-
-          // FSD: Initiera realistisk omkörning i VÄNSTER fil när framförvarande bil är långsammare eller står stilla
-          if (anim.mode === 'fsd' && !ph.reverse && !anim.overtake && isSlowerAhead && along > 4.5 && along < 21.0) {
-            if (isLeftLaneClearForOvertake(34.0)) {
-              anim.overtake = { targetId: other.id, laneOffset: -3.1, phase: 'passing', timer: 0 };
-              result.desiredOffset = -3.1;
-              result.overtakeBoost = true;
-              anim.laneChangeBlink = -1;
-              result.statusOverride = 'FSD • Kör om i vänster fil';
-              continue;
-            }
-          }
-
-          if (otherMoving || isFinalReversePark) {
-            // Säkert, realistiskt följavstånd (~3,6 m stötfångare-till-stötfångare vid stopp, ~10–15 m i fart)
-            const stopDist = isFinalReversePark ? 5.8 : 8.4;
-            const followWindow = isFinalReversePark ? 10.5 : (13.5 + curSpeed * 1.05);
-            if (along < stopDist) {
-              result.speedCap = 0;
-              result.hardStop = true;
-              result.statusOverride = 'FSD • Håller säkert avstånd';
-            } else if (along < followWindow) {
-              const gapFactor = THREE.MathUtils.clamp((along - stopDist) / Math.max(1.0, followWindow - stopDist), 0, 1);
-              const matchSpeed = otherSpeed * (0.72 + 0.28 * gapFactor) + gapFactor * 1.4;
-              result.speedCap = Math.min(result.speedCap, Math.max(0.4, matchSpeed));
-              result.statusOverride = 'FSD • Följer fordon';
-            }
-          } else {
-            // Stillastående bil som blockerar vägen: prioritera vänster fil (-3,1 m), annars fri sida (grannparkering/gräs)
-            const passOffset = isLeftLaneClearForOvertake(26.0)
-              ? -3.1
-              : pickClearSideOffset(lat >= 0 ? -1 : 1, 2.85);
-            if (passOffset !== null && along > 3.2) {
-              result.desiredOffset = passOffset;
-              result.speedCap = Math.min(result.speedCap, 3.8);
-              result.statusOverride = 'FSD • Kör runt hinder';
-              if (Math.abs((anim.avoidOffset || 0) - passOffset) > 0.5) {
-                anim.laneChangeBlink = passOffset < 0 ? -1 : 1;
-              }
-            } else if (along < 7.6) {
-              result.speedCap = 0;
-              result.hardStop = true;
-              result.statusOverride = 'FSD • Hinder på vägen';
-            } else {
-              result.speedCap = Math.min(result.speedCap, 2.0);
-              result.statusOverride = 'FSD • Bromsar för hinder';
-            }
-          }
-        }
+      } else if ((anim.avoidOffset || 0) < -1.0) {
+        // Blinkar höger när bilen återgår till höger körfält efter omkörning
+        anim.laneChangeBlink = 1;
+      } else if (oncomingMargin > 0) {
+        result.desiredOffset = oncomingMargin;
       }
 
       // 2) Fotgängarväjning (både 1st Person & utplacerade 3D-personer utomhus – svensk väjningsplikt mot oskyddade trafikanter)
@@ -12719,17 +12650,29 @@
         if (pAlong > 0.4 && pAlong < SWEDISH_TRAFFIC_RULES.pedestrianYieldDistM && Math.abs(pLat) < 2.6) {
           const preferSign = pLat >= 0 ? -1 : 1;
           const dodgeOffset = pickClearSideOffset(preferSign, 2.35);
-          if (dodgeOffset !== null && pAlong > 3.2) {
-            result.desiredOffset = dodgeOffset;
-            result.speedCap = Math.min(result.speedCap, 2.3);
-            result.statusOverride = 'FSD • Väjer för fotgängare';
-          } else if (pAlong < 5.0 && Math.abs(pLat) < 1.8) {
+          if (pAlong < 4.2 && Math.abs(pLat) < 1.75) {
             result.speedCap = 0;
             result.hardStop = true;
-            result.statusOverride = 'FSD • Stannar för fotgängare';
+            result.statusOverride = 'FSD • Väjer för fotgängare';
           } else {
-            result.speedCap = Math.min(result.speedCap, 1.8);
-            result.statusOverride = 'FSD • Bromsar för fotgängare';
+            result.speedCap = Math.min(result.speedCap, 2.2);
+            if (dodgeOffset !== null) result.desiredOffset = dodgeOffset;
+            result.statusOverride = 'FSD • Saktar in för fotgängare';
+          }
+        }
+      }
+
+      // 3) Framåtriktad hinder-radar mot hus, staket, häckar & förråd (bromsar i tid före väggkontakt)
+      if (!isFinalReversePark && !ph.isSlowManeuver) {
+        const probeAhead = Math.min(3.2, 1.35 + curSpeed * 0.35);
+        const pxAhead = car.x + dirX * probeAhead;
+        const pzAhead = car.z + dirZ * probeAhead;
+        if (isStaticObstacleBlocked(car, pxAhead, pzAhead, car.rot || 0, 0.12)) {
+          result.speedCap = Math.min(result.speedCap, 1.15);
+          if (isStaticObstacleBlocked(car, car.x + dirX * 0.85, car.z + dirZ * 0.85, car.rot || 0, 0.08)) {
+            result.speedCap = 0;
+            result.hardStop = true;
+            result.statusOverride = 'FSD • Undviker byggnad/hinder';
           }
         }
       }
@@ -12990,6 +12933,32 @@
         if (pDepart) out.push(pDepart);
         if (pRoad) out.push(pRoad);
         return out;
+      }
+
+      // 1b) Står bilen utanför asfalten (t.ex. på gräsfältet eller vid vägkanten)? Anslut mjukt till närmaste fria vägpunkt först
+      const startsOffRoad = !inDriveway && !isPointOnCurvedRoad(car.x, car.z);
+      if (startsOffRoad && Math.hypot(targetX - car.x, targetZ - car.z) > 3.5 && ROAD_LOOP_SAMPLES.length >= 4) {
+        let bestRoadPt = null;
+        let bestRoadDist = Infinity;
+        for (let i = 0; i < ROAD_LOOP_SAMPLES.length; i += 2) {
+          const sp = ROAD_LOOP_SAMPLES[i];
+          const d = Math.hypot(sp.x - car.x, sp.z - car.z);
+          if (d < bestRoadDist && d > 1.8) {
+            bestRoadDist = d;
+            bestRoadPt = new THREE.Vector3(sp.x, 0, sp.z);
+          }
+        }
+        if (bestRoadPt && bestRoadDist < 38.0) {
+          const toRoadPts = findAutoparkPathRelentless(car, car.x, car.z, bestRoadPt.x, bestRoadPt.z);
+          const pRejoin = buildDrivePhase(toRoadPts, departSpeed, 'D', 'FSD • Kör ut på vägen', false, { isSlowManeuver: true });
+          const afterSmooth = buildSmoothRoadLoopRouteToGoal(car, bestRoadPt.x, bestRoadPt.z, targetX, targetZ);
+          const afterPts = afterSmooth || findAutoparkPathRelentless(car, bestRoadPt.x, bestRoadPt.z, targetX, targetZ);
+          const pRoad = buildDrivePhase(afterPts, speedMs, 'D', statusText, false);
+          const out = [];
+          if (pRejoin) out.push(pRejoin);
+          if (pRoad) out.push(pRoad);
+          if (out.length > 0) return out;
+        }
       }
 
       // 2) Räkna ut vägprioriterad rutt först

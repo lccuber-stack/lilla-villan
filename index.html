@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.36.0" />
+  <meta name="app-version" content="v1.37.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1503,7 +1503,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.36.0';
+    const APP_VERSION = 'v1.37.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6643,6 +6643,7 @@
         rearBlinkLeft: [],
         rearBlinkRight: []
       };
+      const rearBlinkBoxes = { left: null, right: null };
 
       const cloneLightMat = (m, offHex = 0x16181c) => {
         if (!m || !m.clone) return null;
@@ -6730,8 +6731,12 @@
                 buckets.rearBlinkRight.push(cm);
               } else if (tmpCenter.z < 0) {
                 buckets.rearBlinkLeft.push(cm);
+                if (!rearBlinkBoxes.left) rearBlinkBoxes.left = lb.clone();
+                else rearBlinkBoxes.left.union(lb);
               } else {
                 buckets.rearBlinkRight.push(cm);
+                if (!rearBlinkBoxes.right) rearBlinkBoxes.right = lb.clone();
+                else rearBlinkBoxes.right.union(lb);
               }
             } else if (isTeslaCenterBar || spansBothSides || Math.abs(tmpCenter.z) < 0.28 || /bar|strip|center/i.test(combined)) {
               const cm = cloneLightMat(mat, 0x220608);
@@ -6791,6 +6796,8 @@
       const frontBlinkGlowMats = [];
       const mirrorBlinkMeshes = { left: null, right: null };
       const mirrorBlinkGlows = { left: null, right: null };
+      const rearBlinkMeshes = { left: null, right: null };
+      const rearBlinkGlows = { left: null, right: null };
       const halfW = (item && item.d ? item.d / 200 : 0.94);
 
       // Hjälpare för att bygga mjukt lysande glow-band längs en 3D-kurva
@@ -6986,6 +6993,56 @@
             mirrorBlinkGlows.right = mGlow.mesh;
           }
         }
+
+        // Nya bakblinkers-meshar exakt på de befintliga materialmappade bakblinkersens positioner (samma färg & mjuka sken som fram)
+        const rbBox = side < 0 ? rearBlinkBoxes.left : rearBlinkBoxes.right;
+        const rbPts = [];
+        if (rbBox && !rbBox.isEmpty()) {
+          const rbCenter = rbBox.getCenter(new THREE.Vector3());
+          const rbSize = rbBox.getSize(new THREE.Vector3());
+          const rbY = rbCenter.y;
+          const zSpan = Math.max(0.14, Math.min(0.28, rbSize.z));
+          const zStart = rbCenter.z - zSpan * 0.45;
+          const zEnd = rbCenter.z + zSpan * 0.45;
+          for (let k = 0; k < 3; k++) {
+            const zv = THREE.MathUtils.lerp(zStart, zEnd, k / 2);
+            const rHit = sampleSurfaceLocal(-3.0, rbY, zv, 1, 0, 0);
+            const xSurf = (rHit && rHit.x < -halfL * 0.68 && rHit.x > -halfL - 0.30)
+              ? (rHit.x - 0.009)
+              : (rbBox.min.x - 0.009);
+            rbPts.push(new THREE.Vector3(xSurf, rbY, zv));
+          }
+        } else {
+          const rbY = isTesla ? 0.955 : Math.min(0.92, (item && item.h ? item.h / 100 * 0.56 : 0.85));
+          const zStops = [side * (halfW - 0.34), side * (halfW - 0.25), side * (halfW - 0.16)];
+          let lastRbX = -halfL + 0.08;
+          for (let k = 0; k < zStops.length; k++) {
+            const zv = zStops[k];
+            const rHit = sampleSurfaceLocal(-3.0, rbY, zv, 1, 0, 0);
+            const xSurf = (rHit && rHit.x < -halfL * 0.68 && rHit.x > -halfL - 0.30)
+              ? (rHit.x - 0.009)
+              : (lastRbX + k * 0.03);
+            if (rHit && rHit.x < -halfL * 0.68 && rHit.x > -halfL - 0.30) lastRbX = rHit.x - 0.009;
+            rbPts.push(new THREE.Vector3(xSurf, rbY, zv));
+          }
+        }
+        const rbCurve = new THREE.CatmullRomCurve3(rbPts);
+        const rbMesh = new THREE.Mesh(new THREE.TubeGeometry(rbCurve, 10, 0.011, 6, false), amberMat);
+        rbMesh.renderOrder = 4;
+        rbMesh.visible = false;
+        extraGrp.add(rbMesh);
+
+        const rbGlow = createCurvedGlowStrip(rbCurve, 10, 0.068, -0.015, getAmberGlowTexture(), 0.95);
+        extraGrp.add(rbGlow.mesh);
+        frontBlinkGlowMats.push(rbGlow.mat);
+
+        if (side < 0) {
+          rearBlinkMeshes.left = rbMesh;
+          rearBlinkGlows.left = rbGlow.mesh;
+        } else {
+          rearBlinkMeshes.right = rbMesh;
+          rearBlinkGlows.right = rbGlow.mesh;
+        }
       });
       clone.add(extraGrp);
 
@@ -7029,6 +7086,8 @@
         frontBlinkGlowMats,
         mirrorBlinkMeshes,
         mirrorBlinkGlows,
+        rearBlinkMeshes,
+        rearBlinkGlows,
         beamGroup,
         beamMat,
         prevSpeed: 0,
@@ -7223,15 +7282,25 @@
           }
         }
         if (rig.brakeGlowMats) {
-          const brakeOp = THREE.MathUtils.lerp(0.78, 1.0, nightFactor);
+          const brakeOp = THREE.MathUtils.lerp(0.84, 1.0, nightFactor);
           for (let bg = 0; bg < rig.brakeGlowMats.length; bg++) {
             rig.brakeGlowMats[bg].opacity = brakeOp;
           }
         }
 
-        // Bakre blinkers är helt släckta när de inte används, och blinkar skarpt orange vid korsningssväng
-        applyLightBucketState(b.rearBlinkLeft, leftBlink, 0xff9900, 0xff7b00, 2.6 * glowBoost);
-        applyLightBucketState(b.rearBlinkRight, rightBlink, 0xff9900, 0xff7b00, 2.6 * glowBoost);
+        // Bakre blinkers ersätts av de nya lysande blinkersmesharna med samma mjuka orange/gula sken som framblinkers
+        const hasRearBlinkMeshL = !!(rig.rearBlinkMeshes && rig.rearBlinkMeshes.left);
+        const hasRearBlinkMeshR = !!(rig.rearBlinkMeshes && rig.rearBlinkMeshes.right);
+        applyLightBucketState(b.rearBlinkLeft, hasRearBlinkMeshL ? false : leftBlink, 0xff9900, 0xff7b00, 2.6 * glowBoost);
+        applyLightBucketState(b.rearBlinkRight, hasRearBlinkMeshR ? false : rightBlink, 0xff9900, 0xff7b00, 2.6 * glowBoost);
+        if (rig.rearBlinkMeshes) {
+          if (rig.rearBlinkMeshes.left) rig.rearBlinkMeshes.left.visible = leftBlink;
+          if (rig.rearBlinkMeshes.right) rig.rearBlinkMeshes.right.visible = rightBlink;
+        }
+        if (rig.rearBlinkGlows) {
+          if (rig.rearBlinkGlows.left) rig.rearBlinkGlows.left.visible = leftBlink;
+          if (rig.rearBlinkGlows.right) rig.rearBlinkGlows.right.visible = rightBlink;
+        }
 
         if (rig.beamGroup) {
           rig.beamGroup.visible = isDriving;
@@ -12437,33 +12506,43 @@
       }
 
       // Klassisk 3-stegs fickparkering för 1P-rutorna:
-      // 1) Kör via vägnätet (med 3-punktsvändning om bilen står bakvänt) fram förbi rutan
-      const stageX = spot.x + fwdX * 3.4 + outX * 2.5;
-      const stageZ = spot.z + fwdZ * 3.4 + outZ * 2.5;
-      const appPhases = buildSmartDeparturePhases(car, stageX, stageZ, speedMs, transitLabel);
+      // 1) Kör via vägnätet fram och linjera upp bilen helt parallellt med 1P-rutan (inga "åka på is"-svängar!)
+      const outDist = 2.55;
+      const preStageX = spot.x + fwdX * 1.1 + outX * outDist;
+      const preStageZ = spot.z + fwdZ * 1.1 + outZ * outDist;
+      const stageX = spot.x + fwdX * 3.6 + outX * outDist;
+      const stageZ = spot.z + fwdZ * 3.6 + outZ * outDist;
+      const appPhases = buildSmartDeparturePhases(car, preStageX, preStageZ, speedMs, transitLabel);
       phases.push(...appPhases);
+      const pAlign = buildDrivePhase([
+        new THREE.Vector3(preStageX, 0, preStageZ),
+        new THREE.Vector3(stageX, 0, stageZ)
+      ], parkSpeed, 'D', 'Linjerar upp vid rutan', false);
+      if (pAlign) phases.push(pAlign);
 
-      // 2) Lägg i R och backa in i S-kurva
-      phases.push(buildPausePhase(0.42, 'R', 'Lägger i R • Fickparkerar'));
-      const backDepth = spot.id === 'right' ? 0.55 : 0.40;
-      const revEndX = spot.x - fwdX * backDepth;
-      const revEndZ = spot.z - fwdZ * backDepth;
-      const mid1X = THREE.MathUtils.lerp(stageX, revEndX, 0.38) + outX * 0.45;
-      const mid1Z = THREE.MathUtils.lerp(stageZ, revEndZ, 0.38) + outZ * 0.45;
-      const mid2X = THREE.MathUtils.lerp(stageX, revEndX, 0.72) - outX * 0.12;
-      const mid2Z = THREE.MathUtils.lerp(stageZ, revEndZ, 0.72) - outZ * 0.12;
-      const pRev = buildDrivePhase([
-        new THREE.Vector3(stageX, 0, stageZ),
-        new THREE.Vector3(mid1X, 0, mid1Z),
-        new THREE.Vector3(mid2X, 0, mid2Z),
-        new THREE.Vector3(revEndX, 0, revEndZ)
-      ], parkSpeed, 'R', 'Fickparkerar (backar)', true);
+      // 2) Lägg i R och backa in längs en matematiskt mjuk S-kurva (kosinusprofil: start- & sluttangent = exakt spot.rot)
+      phases.push(buildPausePhase(0.45, 'R', 'Lägger i R • Fickparkerar'));
+      const backDepth = spot.id === 'right' ? 0.55 : 0.42;
+      const sCurvePts = [];
+      const sSteps = 8;
+      for (let i = 0; i <= sSteps; i++) {
+        const t = i / sSteps;
+        const uAlong = THREE.MathUtils.lerp(3.6, -backDepth, t);
+        const vOut = outDist * 0.5 * (1.0 + Math.cos(Math.PI * t));
+        sCurvePts.push(new THREE.Vector3(
+          spot.x + fwdX * uAlong + outX * vOut,
+          0,
+          spot.z + fwdZ * uAlong + outZ * vOut
+        ));
+      }
+      const revEndPt = sCurvePts[sCurvePts.length - 1];
+      const pRev = buildDrivePhase(sCurvePts, parkSpeed, 'R', 'Fickparkerar (backar)', true);
       if (pRev) phases.push(pRev);
 
-      // 3) Lägg i D och rulla fram sista decimetrarna rakt in i rutan
+      // 3) Lägg i D och rulla fram sista decimetrarna helt rakt in i rutan
       phases.push(buildPausePhase(0.35, 'D', 'Lägger i D • Rättar till'));
       const pAdj = buildDrivePhase([
-        new THREE.Vector3(revEndX, 0, revEndZ),
+        revEndPt.clone(),
         new THREE.Vector3(spot.x, 0, spot.z)
       ], Math.min(parkSpeed, 1.05), 'D', 'Rättar till i rutan', false);
       if (pAdj) phases.push(pAdj);
@@ -12717,12 +12796,13 @@
             ? 58
             : (anim.mode === 'fsd'
               ? Math.min(72, 16 + anim.currentSpeedMs * 7.2)
-              : 78);
+              : (ph.reverse ? 92 : 78));
           const maxStepDeg = maxTurnDegPerSec * dt;
-          const steerDelta = THREE.MathUtils.clamp(diff * Math.min(1, dt * 5.2), -maxStepDeg, maxStepDeg);
-          const nextRot = normalizeAngleDeg((car.rot || 0) + steerDelta);
+          const steerGain = ph.reverse ? 8.5 : 5.2;
+          const steerDelta = THREE.MathUtils.clamp(diff * Math.min(1, dt * steerGain), -maxStepDeg, maxStepDeg);
           const rawSteerNorm = dt > 0.001 ? THREE.MathUtils.clamp((steerDelta / dt) / 48, -1, 1) : 0;
           anim.steerNorm = THREE.MathUtils.lerp(anim.steerNorm || 0, ph.reverse ? -rawSteerNorm : rawSteerNorm, Math.min(1, dt * 8));
+          const nextRot = normalizeAngleDeg((car.rot || 0) + steerDelta);
           if (anim.mode !== 'fsd' && !ph.reverse && !isThreePointSeg && anim.rerouteCount < 3 && isCarPoseBlocked(car, pt.x, pt.z, nextRot, 0.04)) {
             anim.rerouteCount++;
             anim.phases = buildParallelParkPhases(car, anim.target, anim.mode === 'autopark' ? 2.78 : cfg.baseMs, anim.mode);
@@ -17364,68 +17444,110 @@
           exitDroneFollow();
           return;
         }
-        if ((e.metaKey || e.ctrlKey) && ((key === 'z' && e.shiftKey) || key === 'y')) {
+        if ((e.metaKey || e.ctrlKey) && key === 'z' && !inInput) {
+          e.preventDefault();
+          if (e.shiftKey) performRedo();
+          else performUndo();
+        } else if ((e.metaKey || e.ctrlKey) && key === 'y' && !inInput) {
           e.preventDefault();
           performRedo();
-        } else if ((e.metaKey || e.ctrlKey) && key === 'z') {
+        } else if ((key === 'delete' || key === 'backspace') && state.selectedId && !inInput) {
           e.preventDefault();
-          performUndo();
-        } else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedId && !inInput) {
-          document.getElementById('btn-del-item').click();
+          const delBtn = document.getElementById('btn-del-item');
+          if (delBtn) delBtn.click();
         }
       });
 
       window.addEventListener('keyup', e => {
         const key = e.key.toLowerCase();
-        if (fpState.keys[key]) fpState.keys[key] = false;
+        if (key in fpState.keys) fpState.keys[key] = false;
       });
-      window.addEventListener('blur', () => { fpState.keys = {}; });
 
+      syncSnapUI();
       renderScenesList();
+      updateUndoRedoBtns();
       refreshChargerUI();
     }
 
     function getCameraFocusPosition(isCar, isOutdoor, isShed) {
-      let fx = null;
-      let fz = null;
+      if (isShed) return { x: 13.05, z: -0.10 };
       if (state.firstPerson) {
-        fx = fpState.pos.x - Math.sin(fpState.yaw) * 1.8;
-        fz = fpState.pos.z - Math.cos(fpState.yaw) * 1.8;
-      } else if (camera && floorPlane && raycaster) {
-        raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-        const hit = new THREE.Vector3();
-        if (raycaster.ray.intersectPlane(floorPlane, hit)) {
-          fx = hit.x;
-          fz = hit.z;
-        }
-      }
-      if (fx === null || fz === null) {
-        const tgt = (camCtrl && camCtrl.desiredTarget) || (camCtrl && camCtrl.target);
-        fx = tgt ? tgt.x : 7.3;
-        fz = tgt ? tgt.z : 9.4;
+        const fx = fpState.pos.x - Math.sin(fpState.yaw) * 1.6;
+        const fz = fpState.pos.z - Math.cos(fpState.yaw) * 1.6;
+        return {
+          x: Math.round(THREE.MathUtils.clamp(fx, isCar ? -50 : -1.5, isCar ? 85 : 14.2) * 20) / 20,
+          z: Math.round(THREE.MathUtils.clamp(fz, isCar ? -105 : -11.5, isCar ? 85 : 17.5) * 20) / 20
+        };
       }
       if (isCar) {
-        return {
-          x: THREE.MathUtils.clamp(fx, -28.0, 92.0),
-          z: THREE.MathUtils.clamp(fz, -26.0, 84.0)
-        };
-      }
-      if (isShed) {
-        return {
-          x: THREE.MathUtils.clamp(fx, 11.9, 14.1),
-          z: THREE.MathUtils.clamp(fz, -1.5, 1.3)
-        };
+        const tx = camCtrl ? camCtrl.target.x : 10.11;
+        const tz = camCtrl ? camCtrl.target.z : 16.10;
+        return { x: tx, z: tz };
       }
       if (isOutdoor) {
-        return {
-          x: THREE.MathUtils.clamp(fx, -1.8, 14.8),
-          z: THREE.MathUtils.clamp(fz, -12.4, 17.8)
-        };
+        const tx = camCtrl ? THREE.MathUtils.clamp(camCtrl.target.x, -1.0, 14.2) : 7.5;
+        const tz = camCtrl ? THREE.MathUtils.clamp(camCtrl.target.z, -11.5, 16.5) : -5.5;
+        return { x: Math.round(tx * 20) / 20, z: Math.round(tz * 20) / 20 };
       }
-      return {
-        x: THREE.MathUtils.clamp(fx, 0.5, 12.0),
-        z: THREE.MathUtils.clamp(fz, 0.5, 12.4)
-      };
+      const tx = camCtrl ? THREE.MathUtils.clamp(camCtrl.target.x, 0.8, 11.8) : 7.0;
+      const tz = camCtrl ? THREE.MathUtils.clamp(camCtrl.target.z, 0.8, 12.0) : 9.6;
+      return { x: Math.round(tx * 20) / 20, z: Math.round(tz * 20) / 20 };
+    }
+
+    function findSmartCarSpawnPose(def, focusX, focusZ) {
+      const probeCar = { id: '__spawn_probe__', w: def.w || 475, d: def.d || 190, type: def.type };
+      const dynList = getAutoparkDynamicObstacles('__spawn_probe__', 0.25);
+
+      // 1) Om kameran är nära Hus 178: prioritera ledig 1P-parkeringsplats på uppfarten
+      const nearHouse = Math.hypot(focusX - 7.5, focusZ - 14.0) < 22.0;
+      if (nearHouse) {
+        const halfW = (def.d || 190) / 200;
+        const halfL = (def.w || 475) / 200;
+        const spots = [
+          { x: 10.11, z: 16.10, rot: 5.5, label: ' på höger 1P-ruta' },
+          { x: 5.14,  z: 16.58, rot: 5.5, label: ' på vänster 1P-ruta' },
+          { x: Math.round((-1.075 + 0.50 + halfW) * 100) / 100, z: Math.round((13.15 + halfL) * 100) / 100, rot: 270, label: ' vid häcken' }
+        ];
+        for (let i = 0; i < spots.length; i++) {
+          const sp = spots[i];
+          if (!isCarPoseBlocked(probeCar, sp.x, sp.z, sp.rot, 0.14, dynList)) {
+            return sp;
+          }
+        }
+      }
+
+      // 2) Annars hitta närmaste fria körfältsplats på vägnätet (Gotö Allé / Gotö Långgata) – aldrig bland hus!
+      let best = null;
+      let bestDist = Infinity;
+      const n = ROAD_LOOP_SAMPLES.length;
+      for (let i = 0; i < n; i += 2) {
+        const prev = ROAD_LOOP_SAMPLES[Math.max(0, i - 1)];
+        const curr = ROAD_LOOP_SAMPLES[i];
+        const next = ROAD_LOOP_SAMPLES[Math.min(n - 1, i + 1)];
+        const dx = next.x - prev.x;
+        const dz = next.z - prev.z;
+        const len = Math.hypot(dx, dz) || 1;
+        const tx = dx / len, tz = dz / len;
+        const rx = curr.x - tz * 1.55;
+        const rz = curr.z + tx * 1.55;
+        const dist = Math.hypot(rx - focusX, rz - focusZ);
+        if (dist >= bestDist) continue;
+        const rot = normalizeAngleDeg(THREE.MathUtils.radToDeg(Math.atan2(-tz, tx)));
+        if (!isCarPoseBlocked(probeCar, rx, rz, rot, 0.20, dynList)) {
+          bestDist = dist;
+          best = { x: Math.round(rx * 100) / 100, z: Math.round(rz * 100) / 100, rot, label: ' på närmaste fria gata' };
+        }
+      }
+      // Södra Gotö Långgata (förbi Hus 175–65)
+      for (let z = 24.0; z <= 84.0; z += 4.0) {
+        const rx = 38.85;
+        const dist = Math.hypot(rx - focusX, z - focusZ);
+        if (dist < bestDist && !isCarPoseBlocked(probeCar, rx, z, 270, 0.20, dynList)) {
+          bestDist = dist;
+          best = { x: rx, z, rot: 270, label: ' på Gotö Långgata' };
+        }
+      }
+      return best || { x: 10.11, z: 22.0, rot: 5.5, label: ' på Gotö Allé' };
     }
 
     function addFurnitureFromDef(def) {
@@ -17439,6 +17561,14 @@
       let py = (def.defaultY || 0) / 100;
       let prot = isShed ? 90 : 0;
       let placedHint = '';
+
+      if (isCar) {
+        const smartPose = findSmartCarSpawnPose(def, px, pz);
+        px = smartPose.x;
+        pz = smartPose.z;
+        prot = smartPose.rot;
+        placedHint = smartPose.label || '';
+      }
 
       // Smart placering av köksapparater på ledig plats längs köksbänken (90 cm)
       if (['ricecooker', 'airfryer', 'toaster', 'knifeblock'].includes(def.type)) {

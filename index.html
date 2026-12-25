@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.54.0" />
+  <meta name="app-version" content="v1.55.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -393,11 +393,7 @@
       pointer-events: none !important;
       transition: opacity 0.25s ease;
     }
-    body.tesla-immersive .fps-pos {
-      top: calc(56px + var(--safe-top));
-      left: calc(12px + var(--safe-left));
-    }
-    /* GTA 6-inspirerad minimap i nedre vänstra hörnet */
+    /* GTA 6-inspirerad minimap i nedre vänstra hörnet (flyttbar med dra & släpp) */
     #minimap-wrap {
       position: fixed;
       left: calc(14px + var(--safe-left));
@@ -410,9 +406,13 @@
       background: rgba(14, 18, 23, 0.86);
       border: 1.5px solid rgba(255, 255, 255, 0.18);
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(0, 0, 0, 0.35);
-      cursor: pointer;
+      cursor: grab;
       transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), height 0.22s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.22s ease, opacity 0.2s ease;
-      touch-action: manipulation;
+      touch-action: none;
+    }
+    #minimap-wrap.dragging {
+      cursor: grabbing;
+      transition: none !important;
     }
     #minimap-wrap.expanded {
       width: 268px;
@@ -479,8 +479,9 @@
         gap: 4px;
       }
       .header-brand {
-        padding: 6px 8px !important;
-        gap: 6px !important;
+        padding: 4px !important;
+        gap: 0 !important;
+        border-radius: 12px !important;
       }
       .header-brand-icon {
         width: 26px !important;
@@ -656,7 +657,7 @@
           <path d="M48.8 90 V64.2 A2.8 2.8 0 0 1 51.6 61.4 H68.4 A2.8 2.8 0 0 1 71.2 64.2 V90" fill="none" stroke="#f7f7f4" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </div>
-      <div class="leading-tight">
+      <div class="leading-tight hidden sm:block">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
           <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.35</span>
@@ -690,11 +691,11 @@
         <span class="hidden sm:inline">Rum</span>
       </button>
       <button id="btn-cars" title="Alla bilar i kvarteret" class="top-icon-btn sm:w-auto sm:px-3 glass pill-btn w-10 h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-[#1c2421] relative">
-        <svg class="w-4 h-4 text-[#2f3e36]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg class="w-4 h-4 text-[#2f3e36] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M5 17h14v-5l-2-5H7l-2 5v5z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/><path d="M5 12h14"/>
         </svg>
         <span class="hidden sm:inline">Bilar</span>
-        <span id="cars-count-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/12 text-[#2f3e36] leading-none">1</span>
+        <span id="cars-count-badge" class="max-sm:absolute max-sm:-top-1 max-sm:-right-1 max-sm:min-w-[16px] max-sm:h-4 max-sm:px-1 max-sm:rounded-full max-sm:bg-[#2f3e36] max-sm:text-white max-sm:text-[9px] max-sm:flex max-sm:items-center max-sm:justify-center max-sm:shadow-sm sm:text-[10px] font-bold sm:px-1.5 sm:py-0.5 sm:rounded-md sm:bg-[#2f3e36]/12 sm:text-[#2f3e36] leading-none">1</span>
       </button>
       <button id="btn-furniture" title="Möblera" class="top-icon-btn sm:w-auto sm:px-3 glass pill-btn w-10 h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-[#1c2421]">
         <svg class="w-4 h-4 text-[#2f3e36]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -716,8 +717,8 @@
     <span><span id="fps-val">60</span> FPS</span>
   </div>
 
-  <!-- GTA 6-inspirerad Minimap (klicka för kompakt/utökad storlek, döljs i Tesla-kupén) -->
-  <div id="minimap-wrap" title="Klicka för att förstora/förminska minimap">
+  <!-- GTA 6-inspirerad Minimap (dra för att flytta, klicka för kompakt/utökad storlek, döljs i Tesla-kupén) -->
+  <div id="minimap-wrap" title="Dra för att flytta • Klicka för att förstora/förminska">
     <canvas id="minimap-canvas"></canvas>
     <div id="minimap-mode-tag" class="pointer-events-none absolute left-2 bottom-1.5 px-1.5 py-0.5 rounded bg-black/55 text-[9px] font-semibold tracking-wide text-white/80 uppercase">Gotö Allé</div>
   </div>
@@ -1630,7 +1631,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.54.0';
+    const APP_VERSION = 'v1.55.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1853,6 +1854,7 @@
       invertTeslaLook: true,
       showFps: true,
       showMinimap: true,
+      minimapPos: null,
       graphicsMode: 'performance',
       perfDefaultV2962: true,
       wetTileCm: 20,
@@ -17335,6 +17337,9 @@
           state.invertTeslaLook = data.settings.invertTeslaLook ?? true;
           state.showFps = data.settings.showFps ?? true;
           state.showMinimap = data.settings.showMinimap ?? true;
+          if (data.settings.minimapPos && typeof data.settings.minimapPos.x === 'number' && typeof data.settings.minimapPos.y === 'number') {
+            state.minimapPos = { x: data.settings.minimapPos.x, y: data.settings.minimapPos.y };
+          }
           if (data.settings.perfDefaultV2962 && (data.settings.graphicsMode === 'quality' || data.settings.graphicsMode === 'performance')) {
             state.graphicsMode = data.settings.graphicsMode;
           } else {
@@ -17416,6 +17421,7 @@
             invertTeslaLook: state.invertTeslaLook,
             showFps: state.showFps,
             showMinimap: state.showMinimap,
+            minimapPos: state.minimapPos,
             graphicsMode: state.graphicsMode,
             perfDefaultV2962: true,
             wetTileCm: state.wetTileCm,
@@ -17743,16 +17749,6 @@
         card.appendChild(topRow);
         card.appendChild(actionsRow);
         wrap.appendChild(card);
-      });
-    }
-
-    function closeAllDrawers() {
-      const sunPop = document.getElementById('sun-popover');
-      if (sunPop) sunPop.classList.add('opacity-0', 'pointer-events-none', '-translate-y-2');
-      ['drawer-rooms', 'drawer-furniture', 'drawer-settings'].forEach(dId => {
-        const el = document.getElementById(dId);
-        if (!el) return;
-        el.classList.add('opacity-0', 'pointer-events-none', 'translate-x-4');
       });
     }
 
@@ -19416,11 +19412,61 @@
       const chkMinimap = document.getElementById('chk-minimap');
       if (mmWrap) {
         mmWrap.classList.toggle('hidden', !state.showMinimap);
-        mmWrap.onclick = (e) => {
+        if (state.minimapPos) applyMinimapPosition(state.minimapPos.x, state.minimapPos.y, false);
+
+        let mmPointerId = null;
+        let mmStartX = 0, mmStartY = 0;
+        let mmOrigLeft = 0, mmOrigTop = 0;
+        let mmDragged = false;
+
+        mmWrap.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
           e.stopPropagation();
-          mmWrap.classList.toggle('expanded');
-          lastMinimapDrawMs = 0;
+          mmPointerId = e.pointerId;
+          if (mmWrap.setPointerCapture) mmWrap.setPointerCapture(e.pointerId);
+          const rect = mmWrap.getBoundingClientRect();
+          mmStartX = e.clientX;
+          mmStartY = e.clientY;
+          mmOrigLeft = rect.left;
+          mmOrigTop = rect.top;
+          mmDragged = false;
+        });
+
+        mmWrap.addEventListener('pointermove', (e) => {
+          if (e.pointerId !== mmPointerId) return;
+          e.stopPropagation();
+          const dx = e.clientX - mmStartX;
+          const dy = e.clientY - mmStartY;
+          if (!mmDragged && Math.hypot(dx, dy) > 6) {
+            mmDragged = true;
+            mmWrap.classList.add('dragging');
+          }
+          if (mmDragged) {
+            applyMinimapPosition(mmOrigLeft + dx, mmOrigTop + dy, false);
+          }
+        });
+
+        const endMmDrag = (e) => {
+          if (e.pointerId !== mmPointerId) return;
+          e.stopPropagation();
+          if (mmWrap.hasPointerCapture && mmWrap.hasPointerCapture(e.pointerId)) {
+            mmWrap.releasePointerCapture(e.pointerId);
+          }
+          mmPointerId = null;
+          mmWrap.classList.remove('dragging');
+          if (mmDragged) {
+            const rect = mmWrap.getBoundingClientRect();
+            applyMinimapPosition(rect.left, rect.top, true);
+          } else {
+            mmWrap.classList.toggle('expanded');
+            if (state.minimapPos) {
+              setTimeout(() => applyMinimapPosition(state.minimapPos.x, state.minimapPos.y, true), 230);
+            }
+            lastMinimapDrawMs = 0;
+          }
         };
+        mmWrap.addEventListener('pointerup', endMmDrag);
+        mmWrap.addEventListener('pointercancel', endMmDrag);
       }
       if (chkMinimap) {
         chkMinimap.checked = state.showMinimap;
@@ -20363,6 +20409,24 @@
       lastLabelStateKey = '';
     }
 
+    function applyMinimapPosition(x, y, persist = false) {
+      const mmWrap = document.getElementById('minimap-wrap');
+      if (!mmWrap) return;
+      const w = mmWrap.offsetWidth || 176;
+      const h = mmWrap.offsetHeight || 118;
+      const pad = 8;
+      const maxX = Math.max(pad, window.innerWidth - w - pad);
+      const maxY = Math.max(pad, window.innerHeight - h - pad);
+      const cx = Math.round(THREE.MathUtils.clamp(x, pad, maxX));
+      const cy = Math.round(THREE.MathUtils.clamp(y, pad, maxY));
+      mmWrap.style.left = `${cx}px`;
+      mmWrap.style.top = `${cy}px`;
+      mmWrap.style.bottom = 'auto';
+      mmWrap.style.right = 'auto';
+      state.minimapPos = { x: cx, y: cy };
+      if (persist) saveState();
+    }
+
     function onResize() {
       const wrap = document.getElementById('canvas-wrap');
       const w = Math.max(1, (wrap && wrap.clientWidth) || window.innerWidth, document.documentElement.clientWidth || 0);
@@ -20379,6 +20443,7 @@
       renderer.setPixelRatio(getOptimalPixelRatio());
       renderer.setSize(w, h, false);
       positionDroneHud();
+      if (state.minimapPos) applyMinimapPosition(state.minimapPos.x, state.minimapPos.y, false);
       lastLabelStateKey = '';
     }
 

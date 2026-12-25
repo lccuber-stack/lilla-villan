@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.56.0" />
+  <meta name="app-version" content="v1.56.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1631,7 +1631,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.56.0';
+    const APP_VERSION = 'v1.56.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -15739,6 +15739,76 @@
     const _camLocalFace = new THREE.Vector3();
     const _ptLocalFace = new THREE.Vector3();
 
+    function getTeslaSteeringRimData(carMesh) {
+      if (!carMesh) return null;
+      const stRig = carMesh.userData && carMesh.userData.teslaSteering;
+      const hasSpin = !!(stRig && stRig.spinGroup);
+      const cached = carMesh.userData && carMesh.userData.steeringRimData;
+      if (cached && cached.fromSpin === hasSpin) return cached;
+
+      carMesh.updateMatrixWorld(true);
+      const bins = 36;
+      const bestR = new Float32Array(bins);
+      const bestPts = new Array(bins).fill(null);
+
+      if (hasSpin) {
+        const spinGrp = stRig.spinGroup;
+        spinGrp.updateMatrixWorld(true);
+        const invSpin = new THREE.Matrix4().copy(spinGrp.matrixWorld).invert();
+        const toSpin = new THREE.Matrix4();
+        const wb = new THREE.Box3().setFromObject(spinGrp);
+        if (!wb.isEmpty()) {
+          wb.applyMatrix4(invSpin);
+          const center = wb.getCenter(new THREE.Vector3());
+          const v = new THREE.Vector3();
+          spinGrp.traverse(ch => {
+            if (!ch.isMesh || !ch.geometry || !ch.geometry.attributes || !ch.geometry.attributes.position) return;
+            const pos = ch.geometry.attributes.position;
+            toSpin.multiplyMatrices(invSpin, ch.matrixWorld);
+            const step = Math.max(1, Math.floor(pos.count / 1500));
+            for (let i = 0; i < pos.count; i += step) {
+              v.fromBufferAttribute(pos, i).applyMatrix4(toSpin);
+              const dx = v.x - center.x;
+              const dy = v.y - center.y;
+              const r = Math.hypot(dx, dy);
+              if (r < 0.06 || r > 0.23) continue;
+              let ang = Math.atan2(dy, dx);
+              if (ang < 0) ang += Math.PI * 2;
+              const b = Math.min(bins - 1, Math.floor((ang / (Math.PI * 2)) * bins));
+              if (r > bestR[b]) {
+                bestR[b] = r;
+                bestPts[b] = v.clone();
+              }
+            }
+          });
+          const pts = bestPts.filter(Boolean);
+          if (pts.length >= 12) {
+            const data = { fromSpin: true, host: spinGrp, pts };
+            carMesh.userData.steeringRimData = data;
+            return data;
+          }
+        }
+      }
+
+      // Fallback-kontur om ratt-riggen inte hunnit byggas
+      const sw = getTeslaSteeringWheelLocal(carMesh);
+      const pts = [];
+      const tilt = 0.30;
+      const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+      for (let i = 0; i < bins; i++) {
+        const ang = (i / bins) * Math.PI * 2;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        pts.push(new THREE.Vector3(
+          sw.center.x + sw.radius * sa * sinT,
+          sw.center.y + sw.radius * sa * cosT,
+          sw.center.z + sw.radius * ca
+        ));
+      }
+      const data = { fromSpin: false, host: carMesh, pts };
+      carMesh.userData.steeringRimData = data;
+      return data;
+    }
+
     function getTeslaSteeringWheelLocal(carMesh) {
       if (!carMesh) return { center: new THREE.Vector3(0.36, 1.07, -0.38), radius: 0.172 };
       if (carMesh.userData && carMesh.userData.steeringWheelLocal) {
@@ -15878,57 +15948,50 @@
       overlay.style.opacity = '1';
       overlay.style.pointerEvents = 'auto';
       overlay.style.transform = m3d;
-      // Exakt 3D-projicerad rattmask i overlayens egna 640x400-koordinater (följer rattkransens verkliga kant utan glipa)
-      let appliedMask = false;
+
+      // Exakt 3D-projicerad rattmask i overlayens 640x400-plan så ratten alltid ligger framför apparna
+      let nextMask = 'none';
       if (carMesh) {
-        const sw = getTeslaSteeringWheelLocal(carMesh);
-        const rMask = sw.radius * 0.905;
-        _invFaceMat.copy(face.matrixWorld).invert();
-        _camLocalFace.copy(camera.position).applyMatrix4(_invFaceMat);
-        const tilt = 0.30;
-        const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
-        let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
-        let hitCount = 0;
-        const segs = 20;
-        for (let i = 0; i < segs; i++) {
-          const ang = (i / segs) * Math.PI * 2;
-          const ca = Math.cos(ang), sa = Math.sin(ang);
-          // 3D-punkt på rattkransen i bilens lokala koordinatsystem
-          const lx = sw.center.x + rMask * sa * sinT;
-          const ly = sw.center.y + rMask * sa * cosT;
-          const lz = sw.center.z + rMask * ca;
-          _ptLocalFace.set(lx, ly, lz).applyMatrix4(carMesh.matrixWorld).applyMatrix4(_invFaceMat);
-          // Endast punkter framför skärmplanet (mellan kamera och skärm)
-          if (_camLocalFace.z * _ptLocalFace.z > 0 && Math.abs(_ptLocalFace.z) < Math.abs(_camLocalFace.z) - 0.01) {
-            const denom = _camLocalFace.z - _ptLocalFace.z;
-            if (Math.abs(denom) > 1e-5) {
-              const t = _camLocalFace.z / denom;
-              const hitX = _camLocalFace.x + t * (_ptLocalFace.x - _camLocalFace.x);
-              const hitY = _camLocalFace.y + t * (_ptLocalFace.y - _camLocalFace.y);
-              const u = ((hitX + 0.183) / 0.3645) * 640;
-              const v = ((0.113 - hitY) / 0.226) * 400;
-              if (u < minU) minU = u;
-              if (u > maxU) maxU = u;
-              if (v < minV) minV = v;
-              if (v > maxV) maxV = v;
-              hitCount++;
+        const rimData = getTeslaSteeringRimData(carMesh);
+        if (rimData && rimData.host && rimData.pts && rimData.pts.length >= 8) {
+          rimData.host.updateMatrixWorld(true);
+          _invFaceMat.copy(face.matrixWorld).invert();
+          _camLocalFace.copy(camera.position).applyMatrix4(_invFaceMat);
+          const polyPts = [];
+          let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+          for (let i = 0; i < rimData.pts.length; i++) {
+            _ptLocalFace.copy(rimData.pts[i]).applyMatrix4(rimData.host.matrixWorld).applyMatrix4(_invFaceMat);
+            if (_camLocalFace.z * _ptLocalFace.z > 0 && Math.abs(_ptLocalFace.z) < Math.abs(_camLocalFace.z) - 0.01) {
+              const denom = _camLocalFace.z - _ptLocalFace.z;
+              if (Math.abs(denom) > 1e-5) {
+                const t = _camLocalFace.z / denom;
+                const hitX = _camLocalFace.x + t * (_ptLocalFace.x - _camLocalFace.x);
+                const hitY = _camLocalFace.y + t * (_ptLocalFace.y - _camLocalFace.y);
+                const u = ((hitX + 0.183) / 0.3645) * 640;
+                const v = ((0.113 - hitY) / 0.226) * 400;
+                if (u < minU) minU = u;
+                if (u > maxU) maxU = u;
+                if (v < minV) minV = v;
+                if (v > maxV) maxV = v;
+                polyPts.push(`${u.toFixed(1)} ${v.toFixed(1)}`);
+              }
             }
           }
-        }
-        if (hitCount >= 6 && maxU > 0 && minU < 640 && maxV > 0 && minV < 400) {
-          const cx = (minU + maxU) * 0.5 - 6.0;
-          const cy = (minV + maxV) * 0.5 - 1.0;
-          const rx = Math.max(8, (maxU - minU) * 0.5 - 8.0);
-          const ry = Math.max(8, (maxV - minV) * 0.5 - 4.0);
-          const maskStr = `radial-gradient(ellipse ${rx.toFixed(1)}px ${ry.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, transparent 99%, #000 100%)`;
-          overlay.style.webkitMaskImage = maskStr;
-          overlay.style.maskImage = maskStr;
-          appliedMask = true;
+          if (polyPts.length >= 8 && maxU > 0 && minU < 640 && maxV > 0 && minV < 400) {
+            const pathD = `M0 0 H640 V400 H0 Z M${polyPts[0]} L${polyPts.slice(1).join(' L')} Z`;
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400"><path fill="#000" fill-rule="evenodd" d="${pathD}"/></svg>`;
+            nextMask = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+          }
         }
       }
-      if (!appliedMask) {
-        overlay.style.webkitMaskImage = 'none';
-        overlay.style.maskImage = 'none';
+      if (overlay.dataset.lastMask !== nextMask) {
+        overlay.dataset.lastMask = nextMask;
+        overlay.style.webkitMaskImage = nextMask;
+        overlay.style.maskImage = nextMask;
+        overlay.style.webkitMaskSize = '100% 100%';
+        overlay.style.maskSize = '100% 100%';
+        overlay.style.webkitMaskRepeat = 'no-repeat';
+        overlay.style.maskRepeat = 'no-repeat';
       }
     }
 

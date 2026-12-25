@@ -6206,7 +6206,7 @@
 
       // Tunn helsvart rundad frontram – höger inre kant indragen 0,5 mm för perfekt linjering där vitt möter svart bezel
       const bezelShape = makeRoundedRectShape(scrW + 0.002, scrH + 0.002, scrR + 0.001);
-      const bezelHole = makeRoundedRectShape(scrW - 0.012, scrH - 0.012, Math.max(0.004, scrR - 0.004), 0.0005);
+      const bezelHole = makeRoundedRectShape(scrW - 0.012, scrH - 0.012, Math.max(0.004, scrR - 0.004), -0.0005);
       bezelShape.holes.push(bezelHole);
       const bezelGeo = new THREE.ShapeGeometry(bezelShape, 12);
       const bezelMesh = new THREE.Mesh(bezelGeo, new THREE.MeshBasicMaterial({ color: 0x090b0f }));
@@ -15948,51 +15948,9 @@
       overlay.style.opacity = '1';
       overlay.style.pointerEvents = 'auto';
       overlay.style.transform = m3d;
-
-      // Exakt 3D-projicerad rattmask i overlayens 640x400-plan så ratten alltid ligger framför apparna
-      let nextMask = 'none';
-      if (carMesh) {
-        const rimData = getTeslaSteeringRimData(carMesh);
-        if (rimData && rimData.host && rimData.pts && rimData.pts.length >= 8) {
-          rimData.host.updateMatrixWorld(true);
-          _invFaceMat.copy(face.matrixWorld).invert();
-          _camLocalFace.copy(camera.position).applyMatrix4(_invFaceMat);
-          const polyPts = [];
-          let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
-          for (let i = 0; i < rimData.pts.length; i++) {
-            _ptLocalFace.copy(rimData.pts[i]).applyMatrix4(rimData.host.matrixWorld).applyMatrix4(_invFaceMat);
-            if (_camLocalFace.z * _ptLocalFace.z > 0 && Math.abs(_ptLocalFace.z) < Math.abs(_camLocalFace.z) - 0.01) {
-              const denom = _camLocalFace.z - _ptLocalFace.z;
-              if (Math.abs(denom) > 1e-5) {
-                const t = _camLocalFace.z / denom;
-                const hitX = _camLocalFace.x + t * (_ptLocalFace.x - _camLocalFace.x);
-                const hitY = _camLocalFace.y + t * (_ptLocalFace.y - _camLocalFace.y);
-                const u = ((hitX + 0.183) / 0.3645) * 640;
-                const v = ((0.113 - hitY) / 0.226) * 400;
-                if (u < minU) minU = u;
-                if (u > maxU) maxU = u;
-                if (v < minV) minV = v;
-                if (v > maxV) maxV = v;
-                polyPts.push(`${u.toFixed(1)} ${v.toFixed(1)}`);
-              }
-            }
-          }
-          if (polyPts.length >= 8 && maxU > 0 && minU < 640 && maxV > 0 && minV < 400) {
-            const pathD = `M0 0 H640 V400 H0 Z M${polyPts[0]} L${polyPts.slice(1).join(' L')} Z`;
-            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400"><path fill="#000" fill-rule="evenodd" d="${pathD}"/></svg>`;
-            nextMask = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-          }
-        }
-      }
-      if (overlay.dataset.lastMask !== nextMask) {
-        overlay.dataset.lastMask = nextMask;
-        overlay.style.webkitMaskImage = nextMask;
-        overlay.style.maskImage = nextMask;
-        overlay.style.webkitMaskSize = '100% 100%';
-        overlay.style.maskSize = '100% 100%';
-        overlay.style.webkitMaskRepeat = 'no-repeat';
-        overlay.style.maskRepeat = 'no-repeat';
-      }
+      overlay.dataset.lastMask = 'none';
+      overlay.style.webkitMaskImage = 'none';
+      overlay.style.maskImage = 'none';
     }
 
     function updateTeslaAppOverlay() {

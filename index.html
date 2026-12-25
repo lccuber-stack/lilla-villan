@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.46.1" />
+  <meta name="app-version" content="v1.46.2" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1514,7 +1514,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.46.1';
+    const APP_VERSION = 'v1.46.2';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6483,7 +6483,11 @@
             v1.fromBufferAttribute(pos, i1).applyMatrix4(toCloneMat);
             v2.fromBufferAttribute(pos, i2).applyMatrix4(toCloneMat);
             c.set((v0.x + v1.x + v2.x) / 3, (v0.y + v1.y + v2.y) / 3, (v0.z + v1.z + v2.z) / 3);
-            const inDisc = Math.hypot(c.y - 1.06, c.z + 0.38) < 0.195 && Math.abs(c.x - 0.35) < 0.105;
+            // Projicera längs rattens verkliga lutning (0.30 rad) så rattstångskåpan bakom ratten inte följer med
+            const dxW = c.x - 0.35, dyW = c.y - 1.06, dzW = c.z + 0.38;
+            const ax = dxW * Math.cos(0.30) - dyW * Math.sin(0.30);
+            const ay = dxW * Math.sin(0.30) + dyW * Math.cos(0.30);
+            const inDisc = Math.hypot(ay, dzW) < 0.192 && ax > -0.075 && ax < 0.038;
             if (inDisc) {
               wheelIdx.push(i0, i1, i2);
               extractedBox.expandByPoint(c);

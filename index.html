@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.52.0" />
+  <meta name="app-version" content="v1.53.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -397,6 +397,39 @@
       top: calc(56px + var(--safe-top));
       left: calc(12px + var(--safe-left));
     }
+    /* GTA 6-inspirerad minimap i nedre vänstra hörnet */
+    #minimap-wrap {
+      position: fixed;
+      left: calc(14px + var(--safe-left));
+      bottom: calc(18px + var(--safe-bottom));
+      width: 176px;
+      height: 118px;
+      z-index: 25;
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(14, 18, 23, 0.86);
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+      transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), height 0.22s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.22s ease, opacity 0.2s ease;
+      touch-action: manipulation;
+    }
+    #minimap-wrap.expanded {
+      width: 268px;
+      height: 186px;
+    }
+    #minimap-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    body.fp-active #minimap-wrap {
+      bottom: calc(200px + var(--safe-bottom));
+    }
+    body.tesla-immersive #minimap-wrap {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
     #drawer-rooms, #drawer-furniture, #drawer-settings {
       bottom: auto;
       max-height: calc(100dvh - 148px - var(--safe-top) - var(--safe-bottom));
@@ -472,6 +505,20 @@
         padding: 4px !important;
         gap: 2px !important;
         max-width: calc(100vw - 12px - var(--safe-left) - var(--safe-right)) !important;
+      }
+      #minimap-wrap {
+        left: calc(8px + var(--safe-left));
+        bottom: calc(64px + var(--safe-bottom));
+        width: 126px;
+        height: 86px;
+        border-radius: 12px;
+      }
+      #minimap-wrap.expanded {
+        width: 204px;
+        height: 142px;
+      }
+      body.fp-active #minimap-wrap {
+        bottom: calc(198px + var(--safe-bottom));
       }
       .bottom-nav-btn {
         padding: 6px 7px !important;
@@ -660,6 +707,12 @@
   <div id="fps-counter" class="fixed fps-pos z-20 glass rounded-xl px-2 py-1 flex items-center gap-1.5 text-[10px] font-semibold text-[#2f3e36] pointer-events-none select-none">
     <span id="fps-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
     <span><span id="fps-val">60</span> FPS</span>
+  </div>
+
+  <!-- GTA 6-inspirerad Minimap (klicka för kompakt/utökad storlek, döljs i Tesla-kupén) -->
+  <div id="minimap-wrap" title="Klicka för att förstora/förminska minimap">
+    <canvas id="minimap-canvas"></canvas>
+    <div id="minimap-mode-tag" class="pointer-events-none absolute left-2 bottom-1.5 px-1.5 py-0.5 rounded bg-black/55 text-[9px] font-semibold tracking-wide text-white/80 uppercase">Gotö Allé</div>
   </div>
 
   <!-- Kompakt sol- & tidspanel -->
@@ -1448,6 +1501,10 @@
           <span class="text-sm text-[#1c2421]">Visa FPS-räknare</span>
           <input id="chk-fps" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
         </label>
+        <label class="flex items-center justify-between py-1 cursor-pointer">
+          <span class="text-sm text-[#1c2421]">Visa minimap (GTA)</span>
+          <input id="chk-minimap" type="checkbox" checked class="w-4 h-4 accent-[#2f3e36] rounded" />
+        </label>
         <div class="pt-1.5">
           <div class="flex items-center justify-between text-xs text-[#1c2421] mb-1">
             <span>Kakelstorlek badrum</span>
@@ -1549,7 +1606,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.52.0';
+    const APP_VERSION = 'v1.53.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1771,6 +1828,7 @@
       invertFpResetV273: true,
       invertTeslaLook: true,
       showFps: true,
+      showMinimap: true,
       graphicsMode: 'performance',
       perfDefaultV2962: true,
       wetTileCm: 20,
@@ -14828,6 +14886,7 @@
       setOrthoMode(false);
       setRoofVisible(true);
       state.firstPerson = true;
+      document.body.classList.add('fp-active');
       setActiveViewBtn('view-fp');
       const hud = document.getElementById('fp-hud');
       if (hud) hud.classList.remove('hidden');
@@ -14843,6 +14902,7 @@
     function exitFirstPerson() {
       if (!state.firstPerson) return;
       state.firstPerson = false;
+      document.body.classList.remove('fp-active');
       fpState.keys = {};
       fpState.joyX = 0;
       fpState.joyY = 0;
@@ -17242,6 +17302,7 @@
           state.invertFpResetV273 = true;
           state.invertTeslaLook = data.settings.invertTeslaLook ?? true;
           state.showFps = data.settings.showFps ?? true;
+          state.showMinimap = data.settings.showMinimap ?? true;
           if (data.settings.perfDefaultV2962 && (data.settings.graphicsMode === 'quality' || data.settings.graphicsMode === 'performance')) {
             state.graphicsMode = data.settings.graphicsMode;
           } else {
@@ -17322,6 +17383,7 @@
             invertFpResetV273: true,
             invertTeslaLook: state.invertTeslaLook,
             showFps: state.showFps,
+            showMinimap: state.showMinimap,
             graphicsMode: state.graphicsMode,
             perfDefaultV2962: true,
             wetTileCm: state.wetTileCm,
@@ -19097,6 +19159,26 @@
         };
       }
 
+      const mmWrap = document.getElementById('minimap-wrap');
+      const chkMinimap = document.getElementById('chk-minimap');
+      if (mmWrap) {
+        mmWrap.classList.toggle('hidden', !state.showMinimap);
+        mmWrap.onclick = (e) => {
+          e.stopPropagation();
+          mmWrap.classList.toggle('expanded');
+          lastMinimapDrawMs = 0;
+        };
+      }
+      if (chkMinimap) {
+        chkMinimap.checked = state.showMinimap;
+        chkMinimap.onchange = (e) => {
+          state.showMinimap = e.target.checked;
+          if (mmWrap) mmWrap.classList.toggle('hidden', !state.showMinimap);
+          lastMinimapDrawMs = 0;
+          saveState();
+        };
+      }
+
       // Grafik & Prestanda (Kvalitet vs Prestanda)
       const refreshGraphicsModeUI = () => {
         const qBtn = document.getElementById('btn-mode-quality');
@@ -19562,18 +19644,299 @@
        9. RUMSETIKETTER I 2D-PROJEKTION, PWA-IKON/MANIFEST & RENDER-LOOP
        ========================================================================= */
     const tmpVec = new THREE.Vector3();
+    const _mmCamDir = new THREE.Vector3();
+    let lastMinimapDrawMs = 0;
     let lastFrameTime = performance.now();
     let fpsFrames = 0;
     let fpsAccum = 0;
 
-    function setupPWAAndAppIcon() {
-      // Ikoner & PWA-manifest är redan synkront genererade i <head> för Mac/Windows/iOS/iPadOS
-      window.addEventListener('beforeinstallprompt', (e) => {
-        e.preventDefault();
-        deferredInstallPrompt = e;
-        const btn = document.getElementById('btn-install-app');
-        if (btn) btn.textContent = 'Installera Lilla Villan som app nu';
+    // GTA 6-inspirerad realtids-minimap (roterar med kamerans blickriktning, små bilikoner & synfältskon)
+    function updateMinimap(nowMs) {
+      if (!state.showMinimap || teslaSeatState.active || !camera) return;
+      if (nowMs - lastMinimapDrawMs < 40) return; // ~25 Hz för jämn 60 FPS i 3D
+      lastMinimapDrawMs = nowMs;
+
+      const wrap = document.getElementById('minimap-wrap');
+      const canvas = document.getElementById('minimap-canvas');
+      if (!wrap || !canvas || wrap.classList.contains('hidden')) return;
+
+      const cw = Math.max(1, Math.round(wrap.clientWidth));
+      const ch = Math.max(1, Math.round(wrap.clientHeight));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pw = Math.round(cw * dpr);
+      const ph = Math.round(ch * dpr);
+      if (canvas.width !== pw || canvas.height !== ph) {
+        canvas.width = pw;
+        canvas.height = ph;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Bestäm spelarens/kamerans världskoordinat & blickriktning (heading-up i alla lägen utom Uppifrån)
+      let focusX = HOUSE_COG.x;
+      let focusZ = HOUSE_COG.z;
+      let fx = 0, fz = -1;
+      let isOrthoTop = false;
+      if (state.firstPerson) {
+        focusX = fpState.pos.x;
+        focusZ = fpState.pos.z;
+        fx = -Math.sin(fpState.yaw);
+        fz = -Math.cos(fpState.yaw);
+      } else if (camera.isOrthographicCamera) {
+        isOrthoTop = true;
+        focusX = camCtrl ? camCtrl.target.x : camera.position.x;
+        focusZ = camCtrl ? camCtrl.target.z : camera.position.z;
+        fx = 0; fz = -1;
+      } else {
+        focusX = camera.position.x;
+        focusZ = camera.position.z;
+        camera.getWorldDirection(_mmCamDir);
+        const hLen = Math.hypot(_mmCamDir.x, _mmCamDir.z);
+        if (hLen > 0.001) {
+          fx = _mmCamDir.x / hLen;
+          fz = _mmCamDir.z / hLen;
+        }
+      }
+
+      const mapRot = isOrthoTop ? 0 : -Math.atan2(fx, -fz);
+      const isExpanded = wrap.classList.contains('expanded');
+      const scale = isExpanded ? 2.55 : 1.95; // px per meter
+      const midX = cw * 0.5;
+      const midY = ch * 0.56;
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Mörk GTA 6-bakgrund
+      ctx.fillStyle = '#11161c';
+      ctx.fillRect(0, 0, cw, ch);
+
+      // Rotera kartan så att UPP alltid är framåt i kamerans blickriktning
+      ctx.save();
+      ctx.translate(midX, midY);
+      ctx.rotate(mapRot);
+      ctx.scale(scale, scale);
+      ctx.translate(-focusX, -focusZ);
+
+      const fillPoly = (pts, fill, stroke = null, lw = 0.2) => {
+        if (!pts || pts.length < 3) return;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lw;
+          ctx.stroke();
+        }
+      };
+
+      const fillRectW = (x0, z0, x1, z1, fill, stroke = null, lw = 0.25) => {
+        ctx.fillStyle = fill;
+        ctx.fillRect(x0, z0, x1 - x0, z1 - z0);
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lw;
+          ctx.strokeRect(x0, z0, x1 - x0, z1 - z0);
+        }
+      };
+
+      // 1) Grönområden & tomter (Tomt 178 diskret framhävd)
+      fillPoly([[-2.2, -13.0], [15.2, -13.0], [15.2, 17.35], [-2.2, 18.75]], '#1d2d23', '#2e4a38', 0.35);
+      fillPoly([[15.2, -13.0], [33.75, -13.0], [33.75, 18.0], [15.2, 17.35]], '#16201a');
+      fillPoly([[-2.2, 25.0], [33.75, 23.75], [33.75, 71.0], [-2.2, 71.0]], '#16201a');
+      fillPoly([
+        [-2.5, 18.6], [-18.5, 21.8], [-22.5, 10.0], [-25.2, -16.0], [-26.5, -45.0],
+        [-24.5, -67.0], [-14.0, -76.5], [12.5, -83.5], [13.5, -56.0], [13.0, -28.0],
+        [12.5, -13.4], [-2.5, -13.4]
+      ], '#18241d');
+
+      // Lekplats
+      ctx.save();
+      ctx.translate(-14.35, -4.75);
+      ctx.rotate(-THREE.MathUtils.degToRad(11));
+      ctx.fillStyle = '#292822';
+      ctx.fillRect(-4.2, -13.6, 8.4, 27.2);
+      ctx.restore();
+
+      // 2) Vägnät (Gotö Allé, Gotö Långgata & slingan) i skarp GTA-stil
+      const strokeRoad = (samples, widthM, color, dashed = false) => {
+        if (!samples || samples.length < 2) return;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = widthM;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (dashed) ctx.setLineDash([1.6, 1.8]);
+        ctx.beginPath();
+        ctx.moveTo(samples[0].x, samples[0].z);
+        for (let i = 1; i < samples.length; i++) ctx.lineTo(samples[i].x, samples[i].z);
+        ctx.stroke();
+        ctx.restore();
+      };
+      const alleCross = [{ x: 28.8, z: 20.85 }, { x: 37.3, z: 21.0 }];
+      const langSouth = [{ x: 37.3, z: 12.6 }, { x: 37.3, z: 92.0 }];
+      strokeRoad(ROAD_LOOP_SAMPLES, 7.3, '#4c5664');
+      strokeRoad(alleCross, 6.9, '#4c5664');
+      strokeRoad(langSouth, 7.5, '#4c5664');
+      strokeRoad(ROAD_LOOP_SAMPLES, 6.3, '#2d343e');
+      strokeRoad(alleCross, 5.9, '#2d343e');
+      strokeRoad(langSouth, 6.5, '#2d343e');
+      strokeRoad(ROAD_LOOP_SAMPLES, 0.25, 'rgba(255,255,255,0.22)', true);
+      strokeRoad(langSouth, 0.25, 'rgba(255,255,255,0.22)', true);
+
+      // Uppfart / parkeringsfickor
+      fillPoly([[0.15, 18.56], [2.52, 15.48], [12.47, 14.52], [15.2, 17.35], [15.2, 18.8], [0.15, 18.8]], '#323a45');
+      fillPoly([[0.1, 24.75], [2.4, 27.05], [12.35, 26.09], [14.7, 23.58]], '#2a313b');
+
+      // 3) Byggnader: grannhus + 14 inre husboxar + Hus 178 (Hem)
+      INNER_LOOP_HOUSES.forEach(h => {
+        ctx.save();
+        ctx.translate(h.cx, h.cz);
+        ctx.rotate(-THREE.MathUtils.degToRad(h.rotDeg || 0));
+        ctx.fillStyle = '#232a33';
+        ctx.strokeStyle = '#384350';
+        ctx.lineWidth = 0.35;
+        ctx.fillRect(-h.w / 2, -h.d / 2, h.w, h.d);
+        ctx.strokeRect(-h.w / 2, -h.d / 2, h.w, h.d);
+        ctx.restore();
       });
+      [
+        [16.8, -9.45, 29.8, 3.1],
+        [-1.55, 32.25, 11.45, 44.75],
+        [13.65, 29.55, 26.65, 42.05],
+        [15.3, 45.2, 28.3, 57.7],
+        [15.3, 60.3, 28.3, 72.8]
+      ].forEach(([x0, z0, x1, z1]) => fillRectW(x0, z0, x1, z1, '#232a33', '#384350', 0.35));
+
+      // Hus 178 (Hem) med skarp smaragdgrön kontur
+      fillRectW(4.50, 3.15, 8.95, 7.50, '#2c352f');
+      fillPoly([
+        [0, 0], [4.5, 0], [4.5, 7.5], [12.5, 7.5], [12.5, 12.6], [4.5, 12.6], [4.5, 13.0], [0, 13.0]
+      ], '#2b473a', '#34d399', 0.55);
+      fillRectW(11.92, -1.68, 14.18, 1.48, '#283831', '#4b7360', 0.3);
+
+      // 4) Alla bilar i kvarteret som små riktade bilikoner
+      for (let i = 0; i < state.furniture.length; i++) {
+        const car = state.furniture[i];
+        if (!car || !CAR_TYPES.includes(car.type)) continue;
+        const anim = autoParkAnims.get(car.id);
+        const bw = Math.max(4.4, (car.w || 475) / 100);
+        const bd = Math.max(2.1, (car.d || 190) / 100);
+        let bodyCol = car.type === 'teslay' ? '#f8fafc' : '#cbd5e1';
+        let strokeCol = '#0f172a';
+        if (anim) {
+          if (anim.mode === 'fsd') {
+            bodyCol = '#38bdf8';
+            strokeCol = '#0c4a6e';
+          } else {
+            bodyCol = '#fbbf24';
+            strokeCol = '#78350f';
+          }
+        }
+        ctx.save();
+        ctx.translate(car.x, car.z);
+        ctx.rotate(-THREE.MathUtils.degToRad(car.rot || 0));
+
+        // Mjuk glöd runt aktiva bilar
+        if (anim) {
+          ctx.fillStyle = anim.mode === 'fsd' ? 'rgba(56, 189, 248, 0.28)' : 'rgba(251, 191, 36, 0.28)';
+          ctx.beginPath();
+          ctx.arc(0, 0, bw * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Bilkaross
+        ctx.fillStyle = bodyCol;
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 0.38;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(-bw / 2, -bd / 2, bw, bd, 0.65);
+        else ctx.rect(-bw / 2, -bd / 2, bw, bd);
+        ctx.fill();
+        ctx.stroke();
+
+        // Liten mörk framruta så bilens nosriktning syns direkt
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(bw * 0.08, -bd * 0.34, bw * 0.24, bd * 0.68);
+        ctx.restore();
+      }
+      ctx.restore(); // Slut på världstransform
+
+      // 5) Spelare / Kameraposition i mitten med mjuk synfältskon (FOV)
+      ctx.save();
+      ctx.translate(midX, midY);
+      if (!isOrthoTop) {
+        const coneGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, isExpanded ? 38 : 28);
+        coneGrad.addColorStop(0, 'rgba(255, 255, 255, 0.32)');
+        coneGrad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+        ctx.fillStyle = coneGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, isExpanded ? 38 : 28, -Math.PI * 0.72, -Math.PI * 0.28);
+        ctx.closePath();
+        ctx.fill();
+
+        // GTA-pil pekande framåt (UPP)
+        ctx.beginPath();
+        ctx.moveTo(0, -7.5);
+        ctx.lineTo(5.8, 5.5);
+        ctx.lineTo(0, 2.6);
+        ctx.lineTo(-5.8, 5.5);
+        ctx.closePath();
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.6;
+        ctx.lineJoin = 'round';
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // I Uppifrån-vy: centrerad cirkelmarkör
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.6;
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 6) Rörlig Nord-indikator (N) längs minimapens ytterkant (klassisk GTA-stil)
+      const nDirX = Math.sin(mapRot);
+      const nDirY = -Math.cos(mapRot);
+      const halfW = cw * 0.5 - 12;
+      const halfH = ch * 0.5 - 12;
+      const tx = Math.abs(nDirX) > 1e-4 ? halfW / Math.abs(nDirX) : 1e6;
+      const ty = Math.abs(nDirY) > 1e-4 ? halfH / Math.abs(nDirY) : 1e6;
+      const tEdge = Math.min(tx, ty);
+      const nx = cw * 0.5 + nDirX * tEdge;
+      const ny = ch * 0.5 + nDirY * tEdge;
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+      ctx.beginPath();
+      ctx.arc(nx, ny, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 8.5px Inter, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('N', nx, ny + 0.5);
+
+      // Diskret statusetikett nere till vänster (visar aktuellt läge)
+      const tagEl = document.getElementById('minimap-mode-tag');
+      if (tagEl) {
+        const modeTxt = droneFollowState.active
+          ? 'Drönare'
+          : (state.firstPerson ? '1st Person' : (isOrthoTop ? 'Uppifrån' : 'Gotö Allé'));
+        if (tagEl.textContent !== modeTxt) tagEl.textContent = modeTxt;
+      }
+
+      ctx.restore();
     }
 
     function initRoomLabels() {
@@ -19822,6 +20185,7 @@
         }
         updateCarThoughtBubbles();
       }
+      updateMinimap(now);
       renderer.render(scene, camera);
     }
 
@@ -20203,6 +20567,15 @@
     /* =========================================================================
        10. INITIERING VID WINDOW.ONLOAD
        ========================================================================= */
+    function setupPWAAndAppIcon() {
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const hint = document.getElementById('install-hint');
+        if (hint) hint.textContent = 'Redo att installeras direkt som egen app i dockan/aktivitetsfältet.';
+      });
+    }
+
     function initApp() {
       setupPWAAndAppIcon();
       loadState();

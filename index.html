@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.31.43" />
+  <meta name="app-version" content="v1.32.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -352,7 +352,8 @@
       transform: translateY(-6px);
     }
     body.tesla-immersive header,
-    body.tesla-immersive nav {
+    body.tesla-immersive nav,
+    body.tesla-immersive .zoom-pos {
       opacity: 0 !important;
       pointer-events: none !important;
       transition: opacity 0.25s ease;
@@ -1491,7 +1492,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.31.43';
+    const APP_VERSION = 'v1.32.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4633,13 +4634,13 @@
 
     function ensureTeslaMiniScreen() {
       if (!teslaMiniRT) {
-        teslaMiniRT = new THREE.WebGLRenderTarget(1024, 640, {
+        teslaMiniRT = new THREE.WebGLRenderTarget(1536, 960, {
           minFilter: THREE.LinearFilter,
           magFilter: THREE.LinearFilter,
           format: THREE.RGBAFormat
         });
         teslaMiniRT.texture.encoding = THREE.sRGBEncoding;
-        teslaMiniRT.texture.anisotropy = renderer && renderer.capabilities ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+        teslaMiniRT.texture.anisotropy = renderer && renderer.capabilities ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 8;
       }
       if (!teslaRealityCamera) {
         teslaRealityCamera = new THREE.PerspectiveCamera(50, 966 / 493, 0.2, 260);
@@ -4873,8 +4874,8 @@
           baseY + 1.05,
           car.z + fwdZ * 2.2
         );
-        // Exakta pixlar på 1024x640-skärmen (indragen 1 mm per sida för perfekt linjering)
-        const scX = 27, scY = 76, scW = 970, scH = 504;
+        // Exakta pixlar på 1536x960-skärmen (1,5x av 1024x640, indragen 1 mm per sida för perfekt linjering)
+        const scX = 41, scY = 114, scW = 1455, scH = 756;
         teslaRealityCamera.aspect = scW / scH;
         if (teslaSeatState.realitySplit < 0.99) {
           const targetU = Math.max(0.24, teslaSeatState.realitySplit * 0.5);
@@ -4896,7 +4897,7 @@
         renderer.shadowMap.autoUpdate = false;
 
         teslaMiniRT.scissorTest = false;
-        teslaMiniRT.viewport.set(0, 0, 1024, 640);
+        teslaMiniRT.viewport.set(0, 0, 1536, 960);
         renderer.setRenderTarget(teslaMiniRT);
         renderer.setClearColor(0x000000, 0);
         renderer.clear(true, true, true);
@@ -4915,7 +4916,7 @@
         }
 
         teslaMiniRT.scissorTest = false;
-        teslaMiniRT.viewport.set(0, 0, 1024, 640);
+        teslaMiniRT.viewport.set(0, 0, 1536, 960);
         renderer.setRenderTarget(prevTarget);
         renderer.setClearColor(prevClearColor, prevClearAlpha);
         renderer.shadowMap.autoUpdate = prevShadowAuto;
@@ -5016,7 +5017,7 @@
       // Pass 1: Huvudbild (3D-Tesla + mörk kontaktskugga)
       if (teslaMiniShadowPlane) teslaMiniShadowPlane.visible = true;
       teslaMiniRT.scissorTest = false;
-      teslaMiniRT.viewport.set(0, 0, 1024, 640);
+      teslaMiniRT.viewport.set(0, 0, 1536, 960);
       renderer.setRenderTarget(teslaMiniRT);
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, true);
@@ -5043,11 +5044,11 @@
     function ensureTeslaOverlayTexture() {
       if (!teslaOverlayCanvas) {
         teslaOverlayCanvas = document.createElement('canvas');
-        teslaOverlayCanvas.width = 1024;
-        teslaOverlayCanvas.height = 640;
+        teslaOverlayCanvas.width = 1536;
+        teslaOverlayCanvas.height = 960;
         teslaOverlayTex = new THREE.CanvasTexture(teslaOverlayCanvas);
         teslaOverlayTex.encoding = THREE.sRGBEncoding;
-        teslaOverlayTex.anisotropy = renderer && renderer.capabilities ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+        teslaOverlayTex.anisotropy = renderer && renderer.capabilities ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 8;
         redrawTeslaScreenOverlay(teslaSeatState.carId);
       }
       return teslaOverlayTex;
@@ -5376,8 +5377,12 @@
     function redrawTeslaScreenOverlay(carId) {
       if (!teslaOverlayCanvas || !teslaOverlayTex) return;
       const ctx = teslaOverlayCanvas.getContext('2d');
-      const W = teslaOverlayCanvas.width;
-      const Hc = teslaOverlayCanvas.height;
+      const W = 1024;
+      const Hc = 640;
+      const scaleX = teslaOverlayCanvas.width / W;
+      const scaleY = teslaOverlayCanvas.height / Hc;
+      ctx.save();
+      ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
       ctx.clearRect(0, 0, W, Hc);
 
       const car = carId
@@ -5816,6 +5821,7 @@
         ctx.restore();
       }
 
+      ctx.restore();
       teslaOverlayTex.needsUpdate = true;
     }
 
@@ -5842,7 +5848,7 @@
         const loader = new THREE.TextureLoader();
         const applyLoadedTex = (tex) => {
           tex.encoding = THREE.sRGBEncoding;
-          tex.anisotropy = renderer && renderer.capabilities ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+          tex.anisotropy = renderer && renderer.capabilities ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 8;
           tex.needsUpdate = true;
           teslaScreenTexCache = tex;
           teslaScreenImgStatus = 'loaded';
@@ -6920,15 +6926,23 @@
       if (!teslaSeatState.active || !teslaSeatState.carId || !autoParkAnims.has(teslaSeatState.carId)) {
         return;
       }
+      const car = state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay');
+      if (!car) return;
       const anim = autoParkAnims.get(teslaSeatState.carId);
       const ph = anim && anim.phases && anim.phases[anim.phaseIdx];
       if (!ph || ph.type !== 'drive' || !ph.curve || ph.reverse) {
         return;
       }
 
-      const startDist = ph.traveled + 2.35; // Börjar strax framför Teslans front (aldrig bakom bilen)
-      const lookAhead = 22.0;
-      const halfWidth = 0.56;
+      const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
+      const fwdX = Math.cos(rotRad);
+      const fwdZ = -Math.sin(rotRad);
+      const startDist = ph.traveled + 2.85; // Börjar rent framför stötfångaren (aldrig över motorhuv/glastak)
+      const maxNoTailLen = anim.mode === 'fsd'
+        ? Math.min(20.0, Math.max(1.0, ph.totalLen - 12.0))
+        : Math.min(20.0, Math.max(0.5, ph.totalLen - startDist));
+      const lookAhead = Math.max(0.5, maxNoTailLen);
+      const halfWidth = 0.54;
       const posAttr = mesh.geometry.attributes.position;
       const nextPh = anim.phases[anim.phaseIdx + 1];
 
@@ -6936,28 +6950,47 @@
         const frac = i / FSD_RIBBON_SEGS;
         const d = startDist + frac * lookAhead;
         let pt, tan;
+        let clipped = false;
         if (d <= ph.totalLen) {
           const u = THREE.MathUtils.clamp(d / ph.totalLen, 0, 1);
           pt = ph.curve.getPointAt(u);
           tan = ph.curve.getTangentAt(u);
         } else if (nextPh && nextPh.type === 'drive' && nextPh.curve && !nextPh.reverse) {
-          const u2 = THREE.MathUtils.clamp((d - ph.totalLen) / nextPh.totalLen, 0, 1);
-          pt = nextPh.curve.getPointAt(u2);
-          tan = nextPh.curve.getTangentAt(u2);
-        } else if (anim.mode === 'fsd') {
-          const uWrap = THREE.MathUtils.clamp(((d - ph.totalLen) % ph.totalLen) / ph.totalLen, 0, 1);
-          pt = ph.curve.getPointAt(uWrap);
-          tan = ph.curve.getTangentAt(uWrap);
+          const rem = d - ph.totalLen;
+          if (rem <= nextPh.totalLen) {
+            const u2 = THREE.MathUtils.clamp(rem / nextPh.totalLen, 0, 1);
+            pt = nextPh.curve.getPointAt(u2);
+            tan = nextPh.curve.getTangentAt(u2);
+          } else {
+            pt = nextPh.curve.getPointAt(1);
+            tan = nextPh.curve.getTangentAt(1);
+            clipped = true;
+          }
+        } else if (anim.mode === 'fsd' && ph.totalLen > 32) {
+          const wrapped = (d - ph.totalLen) % ph.totalLen;
+          // Rita aldrig svansen bakom/nära bilen när slingan går runt ett varv
+          if (wrapped >= ph.traveled - 6.0 && wrapped <= ph.traveled + 2.5) {
+            clipped = true;
+            pt = ph.curve.getPointAt(1);
+            tan = ph.curve.getTangentAt(1);
+          } else {
+            const uWrap = THREE.MathUtils.clamp(wrapped / ph.totalLen, 0, 1);
+            pt = ph.curve.getPointAt(uWrap);
+            tan = ph.curve.getTangentAt(uWrap);
+          }
         } else {
           pt = ph.curve.getPointAt(1);
           tan = ph.curve.getTangentAt(1);
+          clipped = true;
         }
 
+        // Säkerställ att ingen punkt hamnar bakom eller under Teslan
+        const fwdDot = (pt.x - car.x) * fwdX + (pt.z - car.z) * fwdZ;
         const tLen = Math.hypot(tan.x, tan.z) || 1;
         const nx = -tan.z / tLen;
         const nz = tan.x / tLen;
         const y = getGroundHeightAt(pt.x, pt.z) + 0.052;
-        const w = halfWidth * (1.0 - frac * 0.22);
+        const w = (clipped || fwdDot < 2.2) ? 0.0 : halfWidth * (1.0 - frac * 0.22);
 
         posAttr.setXYZ(i * 2 + 0, pt.x - nx * w, y, pt.z - nz * w);
         posAttr.setXYZ(i * 2 + 1, pt.x + nx * w, y, pt.z + nz * w);

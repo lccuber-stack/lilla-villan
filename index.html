@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.34.0" />
+  <meta name="app-version" content="v1.34.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1492,7 +1492,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.34.0';
+    const APP_VERSION = 'v1.34.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6726,32 +6726,36 @@
           toneMapped: false
         });
         const mesh = new THREE.Mesh(glowGeo, glowMat);
+        mesh.renderOrder = 5;
         mesh.visible = false;
         return { mesh, mat: glowMat };
       };
 
-      // Röd Juniper-lightbar (+15 cm bredare, +8 cm högre, närmare karossen, djupare röd & ~20 % lugnare sken)
+      // Röd Juniper-lightbar (+15 cm bredare, +8 cm högre, dikt an mot lacken, djupare röd & ~20 % lugnare sken)
       if (isTesla) {
         const barY = 1.045;
         const barHalfZ = 0.595;
         const curvePts = [];
+        let lastBarX = -2.28;
         for (let s = 0; s <= 14; s++) {
           const t = (s / 14) * 2 - 1;
           const zPos = t * barHalfZ;
           const hit = sampleSurfaceLocal(-3.0, barY, zPos, 1, 0, 0);
-          const xSurface = (hit && hit.x < -1.10 && hit.x > -2.65)
-            ? (hit.x + 0.042)
-            : (-1.91 + (t * t) * 0.05);
+          const xSurface = (hit && hit.x < -1.55 && hit.x > -2.55)
+            ? (hit.x - 0.005)
+            : (lastBarX + (t * t) * 0.015);
+          if (hit && hit.x < -1.55 && hit.x > -2.55) lastBarX = hit.x - 0.005;
           curvePts.push(new THREE.Vector3(xSurface, barY, zPos));
         }
         const barCurve = new THREE.CatmullRomCurve3(curvePts);
-        const barGeo = new THREE.TubeGeometry(barCurve, 26, 0.0085, 8, false);
+        const barGeo = new THREE.TubeGeometry(barCurve, 26, 0.009, 8, false);
         const barMat = new THREE.MeshBasicMaterial({ color: 0xd90810, toneMapped: false });
         lightbarMesh = new THREE.Mesh(barGeo, barMat);
+        lightbarMesh.renderOrder = 4;
         lightbarMesh.visible = false;
         extraGrp.add(lightbarMesh);
 
-        const lbGlow = createCurvedGlowStrip(barCurve, 22, 0.068, -0.006, getRedLightbarGlowTexture(), 0.58);
+        const lbGlow = createCurvedGlowStrip(barCurve, 22, 0.068, -0.012, getRedLightbarGlowTexture(), 0.58);
         lightbarGlow = lbGlow.mesh;
         lightbarGlowMat = lbGlow.mat;
         extraGrp.add(lightbarGlow);
@@ -6762,21 +6766,24 @@
           const bPts = [];
           const zStops = [side * 0.61, side * 0.70, side * 0.78];
           const bY = 1.055;
+          let lastBX = lastBarX + 0.02;
           for (let k = 0; k < zStops.length; k++) {
             const zv = zStops[k];
             const hit = sampleSurfaceLocal(-3.0, bY, zv, 1, 0, 0);
-            const xs = (hit && hit.x < -1.10 && hit.x > -2.65)
-              ? (hit.x + 0.036)
-              : (-1.86 + k * 0.045);
+            const xs = (hit && hit.x < -1.55 && hit.x > -2.55)
+              ? (hit.x - 0.007)
+              : (lastBX + 0.035);
+            lastBX = xs;
             bPts.push(new THREE.Vector3(xs, bY, zv));
           }
           const bCurve = new THREE.CatmullRomCurve3(bPts);
           const bCore = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 12, 0.011, 8, false), brakeCoreMat);
+          bCore.renderOrder = 4;
           bCore.visible = false;
           extraGrp.add(bCore);
           brakeLightMeshes.push(bCore);
 
-          const bGlow = createCurvedGlowStrip(bCurve, 12, 0.088, -0.008, getRedLightbarGlowTexture(), 0.95);
+          const bGlow = createCurvedGlowStrip(bCurve, 12, 0.088, -0.014, getRedLightbarGlowTexture(), 0.95);
           extraGrp.add(bGlow.mesh);
           brakeLightMeshes.push(bGlow.mesh);
           brakeGlowMats.push(bGlow.mat);
@@ -6788,16 +6795,17 @@
         for (let k = 0; k <= 4; k++) {
           const zv = ((k / 4) * 2 - 1) * 0.16;
           const hit = sampleSurfaceLocal(-3.0, topY, zv, 1, 0, 0);
-          const xs = (hit && hit.x < -0.60 && hit.x > -2.40) ? (hit.x - 0.005) : -1.26;
+          const xs = (hit && hit.x < -0.60 && hit.x > -2.40) ? (hit.x - 0.006) : -1.26;
           topPts.push(new THREE.Vector3(xs, topY, zv));
         }
         const topCurve = new THREE.CatmullRomCurve3(topPts);
         const topCore = new THREE.Mesh(new THREE.TubeGeometry(topCurve, 10, 0.009, 6, false), brakeCoreMat);
+        topCore.renderOrder = 4;
         topCore.visible = false;
         extraGrp.add(topCore);
         brakeLightMeshes.push(topCore);
 
-        const topGlow = createCurvedGlowStrip(topCurve, 10, 0.055, -0.008, getRedLightbarGlowTexture(), 0.95);
+        const topGlow = createCurvedGlowStrip(topCurve, 10, 0.055, -0.012, getRedLightbarGlowTexture(), 0.95);
         extraGrp.add(topGlow.mesh);
         brakeLightMeshes.push(topGlow.mesh);
         brakeGlowMats.push(topGlow.mat);
@@ -6805,24 +6813,26 @@
 
       // Framblinkers flyttade ~25 cm längre ut mot respektive framhjul med starkt, mjukt orange/gult sken
       const drlY = isTesla ? 0.745 : Math.min(0.74, (item && item.h ? item.h / 100 * 0.48 : 0.68));
-      const amberMat = new THREE.MeshBasicMaterial({ color: 0xffa200, toneMapped: false });
+      const amberMat = new THREE.MeshBasicMaterial({ color: 0xffa600, toneMapped: false });
       [-1, 1].forEach(side => {
-        const zList = [side * 0.65, side * 0.74, side * 0.83];
+        const zList = [side * 0.62, side * 0.70, side * 0.78];
         const bPts = [];
+        let lastFrontX = 2.18;
         for (let k = 0; k < zList.length; k++) {
           const zVal = zList[k];
           const hit = sampleSurfaceLocal(3.0, drlY, zVal, -1, 0, 0);
-          const xSurf = (hit && hit.x > 1.05 && hit.x < 2.65)
-            ? (hit.x + 0.006)
-            : (1.84 - k * 0.06);
+          const validHit = hit && hit.x > 1.60 && hit.x < 2.55;
+          const xSurf = validHit ? (hit.x + 0.010) : (lastFrontX - 0.055);
+          lastFrontX = xSurf;
           bPts.push(new THREE.Vector3(xSurf, drlY, zVal));
         }
         const bCurve = new THREE.CatmullRomCurve3(bPts);
         const bMesh = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 10, 0.012, 6, false), amberMat);
+        bMesh.renderOrder = 4;
         bMesh.visible = false;
         extraGrp.add(bMesh);
 
-        const bGlow = createCurvedGlowStrip(bCurve, 10, 0.068, 0.012, getAmberGlowTexture(), 0.95);
+        const bGlow = createCurvedGlowStrip(bCurve, 10, 0.068, 0.016, getAmberGlowTexture(), 0.95);
         extraGrp.add(bGlow.mesh);
         frontBlinkGlowMats.push(bGlow.mat);
 
@@ -7086,7 +7096,7 @@
       });
       fsdPathMesh = new THREE.Mesh(geo, mat);
       fsdPathMesh.frustumCulled = false;
-      fsdPathMesh.renderOrder = 6;
+      fsdPathMesh.renderOrder = 1;
       fsdPathMesh.visible = false;
       fsdPathMesh.userData.hasActiveFsdPath = false;
       scene.add(fsdPathMesh);
@@ -7116,63 +7126,103 @@
       const dirSign = isRev ? -1 : 1;
       const dirX = Math.cos(rotRad) * dirSign;
       const dirZ = -Math.sin(rotRad) * dirSign;
-      const startDist = ph.traveled + 2.85; // Börjar rent framför nosen (eller bakom baken vid backning)
-      const maxNoTailLen = (!isRev && anim.mode === 'fsd')
-        ? Math.min(20.0, Math.max(1.0, ph.totalLen - 12.0))
-        : Math.min(18.0, Math.max(0.5, ph.totalLen - startDist));
-      const lookAhead = Math.max(0.5, maxNoTailLen);
+      const startOffset = isRev ? 2.55 : 2.68; // Rent utanför stötfångaren (aldrig under huven/bakluckan)
+      const startDist = ph.traveled + startOffset;
       const halfWidth = 0.54;
       const posAttr = mesh.geometry.attributes.position;
       const nextPh = anim.phases[anim.phaseIdx + 1];
 
+      const endPt = ph.curve.getPointAt(1);
+      const endTan = ph.curve.getTangentAt(1);
+      const endTanLen = Math.hypot(endTan.x, endTan.z) || 1;
+      const endTx = endTan.x / endTanLen;
+      const endTz = endTan.z / endTanLen;
+
+      // Vid backning: visa alltid en tydlig blå bana bakom stötfångaren (även sista biten när baken når förbi mittkurvans slut)
+      const lookAhead = isRev
+        ? 6.5
+        : (anim.mode === 'fsd'
+          ? Math.min(18.0, Math.max(1.0, ph.totalLen - 16.0))
+          : Math.min(16.0, Math.max(1.0, ph.totalLen - startDist + 1.2)));
+
+      let lastPt = new THREE.Vector3(car.x + dirX * startOffset, 0, car.z + dirZ * startOffset);
+      let lastNx = -dirZ;
+      let lastNz = dirX;
+      let stopped = false;
+
       for (let i = 0; i <= FSD_RIBBON_SEGS; i++) {
         const frac = i / FSD_RIBBON_SEGS;
         const d = startDist + frac * lookAhead;
-        let pt, tan;
-        let clipped = false;
-        if (d <= ph.totalLen) {
-          const u = THREE.MathUtils.clamp(d / ph.totalLen, 0, 1);
-          pt = ph.curve.getPointAt(u);
-          tan = ph.curve.getTangentAt(u);
-        } else if (!isRev && nextPh && nextPh.type === 'drive' && nextPh.curve && !nextPh.reverse) {
-          const rem = d - ph.totalLen;
-          if (rem <= nextPh.totalLen) {
-            const u2 = THREE.MathUtils.clamp(rem / nextPh.totalLen, 0, 1);
-            pt = nextPh.curve.getPointAt(u2);
-            tan = nextPh.curve.getTangentAt(u2);
+        let pt = null;
+        let nx = lastNx;
+        let nz = lastNz;
+
+        if (!stopped) {
+          if (d <= ph.totalLen) {
+            const u = THREE.MathUtils.clamp(d / ph.totalLen, 0, 1);
+            pt = ph.curve.getPointAt(u);
+            const tan = ph.curve.getTangentAt(u);
+            const tLen = Math.hypot(tan.x, tan.z) || 1;
+            nx = -tan.z / tLen;
+            nz = tan.x / tLen;
+          } else if (isRev) {
+            // Extrapolera mjukt längs backningsriktningen bakom bilen så banan alltid syns vid backning/3-punktsvändning
+            const over = d - ph.totalLen;
+            if (over <= 6.5) {
+              pt = new THREE.Vector3(endPt.x + endTx * over, 0, endPt.z + endTz * over);
+              nx = -endTz;
+              nz = endTx;
+            } else {
+              stopped = true;
+            }
+          } else if (nextPh && nextPh.type === 'drive' && nextPh.curve && !nextPh.reverse) {
+            const rem = d - ph.totalLen;
+            if (rem <= nextPh.totalLen) {
+              const u2 = THREE.MathUtils.clamp(rem / nextPh.totalLen, 0, 1);
+              pt = nextPh.curve.getPointAt(u2);
+              const tan2 = nextPh.curve.getTangentAt(u2);
+              const tLen2 = Math.hypot(tan2.x, tan2.z) || 1;
+              nx = -tan2.z / tLen2;
+              nz = tan2.x / tLen2;
+            } else {
+              stopped = true;
+            }
+          } else if (anim.mode === 'fsd' && ph.totalLen > 36) {
+            const wrapped = (d - ph.totalLen) % ph.totalLen;
+            // Rita aldrig nära eller bakom bilen när slingan går runt ett varv
+            if (wrapped >= ph.traveled - 10.0 && wrapped <= ph.traveled + 3.0) {
+              stopped = true;
+            } else {
+              const uWrap = THREE.MathUtils.clamp(wrapped / ph.totalLen, 0, 1);
+              pt = ph.curve.getPointAt(uWrap);
+              const tanW = ph.curve.getTangentAt(uWrap);
+              const tLenW = Math.hypot(tanW.x, tanW.z) || 1;
+              nx = -tanW.z / tLenW;
+              nz = tanW.x / tLenW;
+            }
           } else {
-            pt = nextPh.curve.getPointAt(1);
-            tan = nextPh.curve.getTangentAt(1);
-            clipped = true;
+            stopped = true;
           }
-        } else if (!isRev && anim.mode === 'fsd' && ph.totalLen > 32) {
-          const wrapped = (d - ph.totalLen) % ph.totalLen;
-          // Rita aldrig svansen bakom/nära bilen när slingan går runt ett varv
-          if (wrapped >= ph.traveled - 6.0 && wrapped <= ph.traveled + 2.5) {
-            clipped = true;
-            pt = ph.curve.getPointAt(1);
-            tan = ph.curve.getTangentAt(1);
-          } else {
-            const uWrap = THREE.MathUtils.clamp(wrapped / ph.totalLen, 0, 1);
-            pt = ph.curve.getPointAt(uWrap);
-            tan = ph.curve.getTangentAt(uWrap);
+
+          if (pt) {
+            const dirDot = (pt.x - car.x) * dirX + (pt.z - car.z) * dirZ;
+            if (dirDot < 2.45) {
+              // Punkt hamnade för nära eller bakom bilen -> avbryt rent utan att dra någon svans
+              if (i > 0) stopped = true;
+              pt = lastPt;
+            } else {
+              lastPt = pt;
+              lastNx = nx;
+              lastNz = nz;
+            }
           }
-        } else {
-          pt = ph.curve.getPointAt(1);
-          tan = ph.curve.getTangentAt(1);
-          clipped = true;
         }
 
-        // Säkerställ att ingen punkt hamnar under Teslan (varken framåt eller vid backning)
-        const dirDot = (pt.x - car.x) * dirX + (pt.z - car.z) * dirZ;
-        const tLen = Math.hypot(tan.x, tan.z) || 1;
-        const nx = -tan.z / tLen;
-        const nz = tan.x / tLen;
-        const y = getGroundHeightAt(pt.x, pt.z) + 0.052;
-        const w = (clipped || dirDot < 2.2) ? 0.0 : halfWidth * (1.0 - frac * 0.22);
-
-        posAttr.setXYZ(i * 2 + 0, pt.x - nx * w, y, pt.z - nz * w);
-        posAttr.setXYZ(i * 2 + 1, pt.x + nx * w, y, pt.z + nz * w);
+        const usePt = stopped ? lastPt : (pt || lastPt);
+        const y = getGroundHeightAt(usePt.x, usePt.z) + 0.052;
+        const w = stopped ? 0.0 : halfWidth * (1.0 - frac * 0.24);
+        posAttr.setXYZ(i * 2 + 0, usePt.x - lastNx * w, y, usePt.z - lastNz * w);
+        posAttr.setXYZ(i * 2 + 1, usePt.x + lastNx * w, y, usePt.z + lastNz * w);
       }
       posAttr.needsUpdate = true;
       mesh.userData.hasActiveFsdPath = true;

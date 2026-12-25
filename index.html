@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.37.0" />
+  <meta name="app-version" content="v1.38.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1503,7 +1503,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.37.0';
+    const APP_VERSION = 'v1.38.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -12151,10 +12151,10 @@
       let anchor = 0;
       while (anchor < rawPts.length - 1) {
         let furthest = anchor + 1;
-        const maxLook = Math.min(rawPts.length - 1, anchor + 4);
+        const maxLook = Math.min(rawPts.length - 1, anchor + 5);
         for (let j = maxLook; j > anchor + 1; j--) {
           const segDist = Math.hypot(rawPts[j].x - rawPts[anchor].x, rawPts[j].z - rawPts[anchor].z);
-          if (segDist <= 6.2 && isAutoparkSegmentFree(rawPts[anchor].x, rawPts[anchor].z, rawPts[j].x, rawPts[j].z, clearance * 0.90, dynList)) {
+          if (segDist <= 7.5 && isAutoparkSegmentFree(rawPts[anchor].x, rawPts[anchor].z, rawPts[j].x, rawPts[j].z, clearance * 0.90, dynList)) {
             const midX = (rawPts[anchor].x + rawPts[j].x) * 0.5;
             const midZ = (rawPts[anchor].z + rawPts[j].z) * 0.5;
             const onRoadOrDrive = isPointOnCurvedRoad(midX, midZ) || (midX >= -0.8 && midX <= 15.2 && midZ >= 13.8 && midZ <= 19.2);
@@ -12166,6 +12166,23 @@
         }
         smoothPts.push(rawPts[furthest]);
         anchor = furthest;
+      }
+
+      // Mjuk 2-pass kurvutjämning som eliminerar rutnätsvingel men håller varje punkt strikt på väg/uppfart & hinderfri
+      if (smoothPts.length >= 3) {
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 1; i < smoothPts.length - 1; i++) {
+            const prev = smoothPts[i - 1];
+            const curr = smoothPts[i];
+            const next = smoothPts[i + 1];
+            const candX = curr.x * 0.50 + (prev.x + next.x) * 0.25;
+            const candZ = curr.z * 0.50 + (prev.z + next.z) * 0.25;
+            const onRoadOrDrive = isPointOnCurvedRoad(candX, candZ) || (candX >= -0.8 && candX <= 15.2 && candZ >= 13.8 && candZ <= 19.2);
+            if (onRoadOrDrive && !isAutoparkPointBlocked(candX, candZ, clearance * 0.92, dynList)) {
+              smoothPts[i] = { x: candX, z: candZ };
+            }
+          }
+        }
       }
 
       return smoothPts.map(p => new THREE.Vector3(p.x, 0, p.z));
@@ -12189,7 +12206,37 @@
       return pts;
     }
 
-    function getAutoParkSpot(car) {
+    // 4 separata backplatser med baken mot husfasaden (säker marginal till fasad, entrétrappa, häck & staket)
+    function getFourCarReverseSpots() {
+      return [
+        { id: 'rev-1', x: 0.85,  z: 15.45, rot: 270, label: 'backplats 1 (vid häcken)',  reverseIn: true, fourCarSlot: 0 },
+        { id: 'rev-2', x: 6.15,  z: 15.45, rot: 270, label: 'backplats 2 (mot fasaden)', reverseIn: true, fourCarSlot: 1 },
+        { id: 'rev-3', x: 9.05,  z: 15.45, rot: 270, label: 'backplats 3 (mot fasaden)', reverseIn: true, fourCarSlot: 2 },
+        { id: 'rev-4', x: 11.95, z: 15.45, rot: 270, label: 'backplats 4 (vid staketet)', reverseIn: true, fourCarSlot: 3 }
+      ];
+    }
+
+    function getParkingDemandCarIds(includeCarId = null) {
+      const ids = [];
+      for (let i = 0; i < state.furniture.length; i++) {
+        const f = state.furniture[i];
+        if (!f || !CAR_TYPES.includes(f.type)) continue;
+        const anim = autoParkAnims.get(f.id);
+        const isParking = !!(anim && (anim.mode === 'autopark' || anim.mode === 'home'));
+        const isInDriveway = f.x >= -1.2 && f.x <= 15.0 && f.z >= 12.6 && f.z <= 18.6;
+        if (f.id === includeCarId || isParking || isInDriveway) {
+          ids.push(f.id);
+        }
+      }
+      return ids;
+    }
+
+    function getAutoParkSpot(car, forceFourCarSlot = null) {
+      if (forceFourCarSlot !== null) {
+        const revSpots = getFourCarReverseSpots();
+        return revSpots[THREE.MathUtils.clamp(forceFourCarSlot, 0, revSpots.length - 1)];
+      }
+
       const rightSpot = { id: 'right', x: 10.11, z: 16.10, rot: 5.5, label: 'höger 1P-ruta', reverseIn: false };
       const leftSpot  = { id: 'left',  x: 5.14,  z: 16.58, rot: 5.5, label: 'vänster 1P-ruta', reverseIn: false };
       const halfW = (car.d || 190) / 200;
@@ -12209,6 +12256,7 @@
           const other = state.furniture[i];
           if (other.id === car.id || !CAR_TYPES.includes(other.type)) continue;
           const anim = autoParkAnims.get(other.id);
+          if (anim && anim.target && anim.target.id === spot.id) return true;
           const ox = anim ? anim.target.x : other.x;
           const oz = anim ? anim.target.z : other.z;
           if (Math.hypot(ox - spot.x, oz - spot.z) < 2.25) return true;
@@ -12218,7 +12266,160 @@
 
       if (!isSpotOccupied(rightSpot)) return rightSpot;
       if (!isSpotOccupied(leftSpot)) return leftSpot;
-      return hedgeSpot;
+      if (!isSpotOccupied(hedgeSpot)) return hedgeSpot;
+
+      // Alla 3 standardplatser upptagna -> välj närmaste lediga backplats mot husfasaden
+      const revSpots = getFourCarReverseSpots();
+      for (let i = 0; i < revSpots.length; i++) {
+        if (!isSpotOccupied(revSpots[i])) return revSpots[i];
+      }
+      return revSpots[revSpots.length - 1];
+    }
+
+    // Mjuk högerfältsrutt längs slingan när bilen redan står på vägen och ska köra hem (0 vingel, 0 gräsmatta!)
+    function buildSmoothRoadLoopRouteToGoal(car, startX, startZ, goalX, goalZ) {
+      if (ROAD_LOOP_SAMPLES.length < 20) return null;
+      const ring = buildRedLoopRingPoints();
+      if (ring.length < 8) return null;
+
+      let startIdx = -1, startDist = Infinity;
+      let goalIdx = -1, goalDist = Infinity;
+      for (let i = 0; i < ring.length; i++) {
+        const ds = Math.hypot(ring[i].x - startX, ring[i].z - startZ);
+        if (ds < startDist) { startDist = ds; startIdx = i; }
+        const dg = Math.hypot(ring[i].x - goalX, ring[i].z - goalZ);
+        if (dg < goalDist) { goalDist = dg; goalIdx = i; }
+      }
+      if (startDist > 4.2 || goalDist > 6.5 || startIdx === -1 || goalIdx === -1) return null;
+
+      // Välj färdriktning längs ringen (normal högertrafik-slinga framåt)
+      const n = ring.length;
+      const stepsFwd = (goalIdx - startIdx + n) % n;
+      if (stepsFwd < 2 || stepsFwd > n - 2) return null;
+
+      const pts = [new THREE.Vector3(startX, 0, startZ)];
+      for (let k = 1; k <= stepsFwd; k++) {
+        pts.push(ring[(startIdx + k) % n].clone());
+      }
+      pts.push(new THREE.Vector3(goalX, 0, goalZ));
+
+      // Kontrollera att inga parkerade bilar blockerar den släta slingan (annars låt A* runda dem!)
+      const dynList = getAutoparkDynamicObstacles(car.id, 0.14);
+      const clearance = Math.max(0.95, (car.d || 190) / 200 + 0.12);
+      for (let i = 1; i < pts.length - 1; i++) {
+        if (isAutoparkPointBlocked(pts[i].x, pts[i].z, clearance, dynList)) return null;
+      }
+      return pts;
+    }
+
+    // Trafik- & fotgängarsensor (bil-mot-bil-köande, mjuk omkörning runt parkerad bil & 1st Person-fotgängarväjning)
+    function evaluateDynamicTraffic(car, anim, ph, dt) {
+      const result = { speedCap: Infinity, desiredOffset: 0, statusOverride: null, hardStop: false };
+      if (!ph || ph.type !== 'drive') return result;
+
+      const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
+      const dirSign = ph.reverse ? -1 : 1;
+      const dirX = Math.cos(rotRad) * dirSign;
+      const dirZ = -Math.sin(rotRad) * dirSign;
+      const rightX = -dirZ;
+      const rightZ = dirX;
+      const isFinalReversePark = !!ph.reverse && anim.mode !== 'fsd';
+
+      const pickClearSideOffset = (preferSign, mag) => {
+        const signs = [preferSign, -preferSign];
+        for (let s = 0; s < signs.length; s++) {
+          const sg = signs[s];
+          const testX = car.x + dirX * 3.8 + rightX * sg * mag;
+          const testZ = car.z + dirZ * 3.8 + rightZ * sg * mag;
+          const onSafeGround = isPointOnCurvedRoad(testX, testZ) || (testX >= -1.0 && testX <= 15.0 && testZ >= 13.0 && testZ <= 24.5);
+          if (onSafeGround && !isCarPoseBlocked(car, testX, testZ, car.rot || 0, 0.12)) {
+            return sg * mag;
+          }
+        }
+        return null;
+      };
+
+      // 1) Kontrollera andra bilar (både parkerade och körande)
+      for (let i = 0; i < state.furniture.length; i++) {
+        const other = state.furniture[i];
+        if (!other || other.id === car.id || !CAR_TYPES.includes(other.type)) continue;
+        const dx = other.x - car.x;
+        const dz = other.z - car.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 16.0) continue;
+
+        const along = dx * dirX + dz * dirZ;
+        const lat = dx * rightX + dz * rightZ;
+        if (along < -0.5 || along > 14.5) continue;
+
+        const otherAnim = autoParkAnims.get(other.id);
+        const otherSpeed = otherAnim ? Math.abs(otherAnim.currentSpeedMs || 0) : 0;
+        const otherMoving = otherSpeed > 0.35;
+        const laneHalfW = isFinalReversePark ? 1.85 : 2.15;
+
+        if (Math.abs(lat) < laneHalfW) {
+          if (otherMoving || isFinalReversePark) {
+            // Köa & håll säkert avstånd bakom fordon i rörelse (eller under trång parkering)
+            if (along < 6.4) {
+              result.speedCap = 0;
+              result.hardStop = true;
+              result.statusOverride = 'FSD • Väntar på fordon';
+            } else if (along < 12.5) {
+              const gapFactor = THREE.MathUtils.clamp((along - 6.2) / 6.3, 0, 1);
+              result.speedCap = Math.min(result.speedCap, Math.max(0.8, otherSpeed + gapFactor * 2.5));
+              result.statusOverride = 'FSD • Följer trafik';
+            }
+          } else {
+            // Parkerad/stillastående bil på vägen -> försök väja mjukt runt i motstående fil!
+            const preferSign = lat >= 0 ? -1 : 1; // Om hindret ligger till höger, väj vänster (-1)
+            const passOffset = pickClearSideOffset(preferSign, 2.55);
+            if (passOffset !== null && along > 2.6) {
+              result.desiredOffset = passOffset;
+              result.speedCap = Math.min(result.speedCap, 4.1); // Max ~15 km/h vid omkörning
+              result.statusOverride = 'FSD • Väjer runt fordon';
+            } else if (along < 6.2) {
+              // För trångt på båda sidor -> stanna helt (aldrig köra igenom!)
+              result.speedCap = 0;
+              result.hardStop = true;
+              result.statusOverride = 'FSD • Hinder på vägen';
+            } else {
+              result.speedCap = Math.min(result.speedCap, 2.2);
+              result.statusOverride = 'FSD • Bromsar för hinder';
+            }
+          }
+        } else if (!otherMoving && Math.abs(lat) < 3.4 && along > -2.5 && along < 6.5 && Math.abs(anim.avoidOffset || 0) > 0.3) {
+          // Håll kvar sidoförskjutningen tills vi passerat bilen helt
+          result.desiredOffset = anim.avoidOffset;
+          result.speedCap = Math.min(result.speedCap, 4.2);
+          result.statusOverride = 'FSD • Passerar fordon';
+        }
+      }
+
+      // 2) 1st Person-fotgängarväjning: bromsa försiktigt in och väj mjukt runt spelaren
+      if (state.firstPerson && fpState && fpState.pos) {
+        const pdx = fpState.pos.x - car.x;
+        const pdz = fpState.pos.z - car.z;
+        const pAlong = pdx * dirX + pdz * dirZ;
+        const pLat = pdx * rightX + pdz * rightZ;
+        if (pAlong > 0.4 && pAlong < 13.5 && Math.abs(pLat) < 2.6) {
+          const preferSign = pLat >= 0 ? -1 : 1;
+          const dodgeOffset = pickClearSideOffset(preferSign, 2.25);
+          if (dodgeOffset !== null && pAlong > 2.8) {
+            result.desiredOffset = dodgeOffset;
+            result.speedCap = Math.min(result.speedCap, 2.4); // Försiktigt ~8,5 km/h förbi fotgängare
+            result.statusOverride = 'FSD • Väjer för fotgängare';
+          } else if (pAlong < 4.6 && Math.abs(pLat) < 1.75) {
+            result.speedCap = 0;
+            result.hardStop = true;
+            result.statusOverride = 'FSD • Stannar för fotgängare';
+          } else {
+            result.speedCap = Math.min(result.speedCap, 1.8);
+            result.statusOverride = 'FSD • Bromsar för fotgängare';
+          }
+        }
+      }
+
+      return result;
     }
 
     function normalizeAngleDeg(deg) {
@@ -12465,7 +12666,8 @@
       }
 
       // 2) Räkna ut vägprioriterad rutt först så vi vet exakt initial körriktning
-      const rawRoute = findAutoparkPathRelentless(car, car.x, car.z, targetX, targetZ);
+      const smoothRoad = buildSmoothRoadLoopRouteToGoal(car, car.x, car.z, targetX, targetZ);
+      const rawRoute = smoothRoad || findAutoparkPathRelentless(car, car.x, car.z, targetX, targetZ);
       const nextPt = rawRoute.length > 1 ? rawRoute[1] : new THREE.Vector3(targetX, 0, targetZ);
       const desiredHeadingDeg = THREE.MathUtils.radToDeg(Math.atan2(-(nextPt.z - car.z), nextPt.x - car.x));
       const angDiff = Math.abs(shortestAngleDiffDeg(car.rot || 0, desiredHeadingDeg));
@@ -12473,7 +12675,8 @@
       // 3) Står bilen vänd > 100° fel (t.ex. fel sida av vägen)? Utför klassisk 3-punktsvändning i max 10 km/h!
       if (angDiff > 100 && Math.hypot(targetX - car.x, targetZ - car.z) > 4.5) {
         const turn = buildThreePointTurnPhases(car, car.x, car.z, car.rot || 0, desiredHeadingDeg);
-        const afterPts = findAutoparkPathRelentless(car, turn.endX, turn.endZ, targetX, targetZ);
+        const afterSmooth = buildSmoothRoadLoopRouteToGoal(car, turn.endX, turn.endZ, targetX, targetZ);
+        const afterPts = afterSmooth || findAutoparkPathRelentless(car, turn.endX, turn.endZ, targetX, targetZ);
         const pDrive = buildDrivePhase(afterPts, speedMs, 'D', statusText, false);
         return pDrive ? [...turn.phases, pDrive] : turn.phases;
       }
@@ -12483,8 +12686,11 @@
       return pDrive ? [pDrive] : [];
     }
 
-    function buildParallelParkPhases(car, spot, speedMs, mode = 'autopark') {
+    function buildParallelParkPhases(car, spot, speedMs, mode = 'autopark', staggerWaitSec = 0) {
       const phases = [];
+      if (staggerWaitSec > 0.05) {
+        phases.push(buildPausePhase(staggerWaitSec, 'D', 'Väntar på sin tur...'));
+      }
       const parkSpeed = Math.min(speedMs, 1.85); // Lugn och exakt fickparkering sista biten
       const rad = THREE.MathUtils.degToRad(spot.rot || 5.5);
       const fwdX = Math.cos(rad), fwdZ = -Math.sin(rad);
@@ -12492,15 +12698,17 @@
       const transitLabel = mode === 'home' ? 'FSD • Kör hem till Hus 178' : 'Autopark • Kör till platsen';
 
       if (spot.reverseIn) {
-        // Plats vid häcken: kör fram på vägen och backa rakt in
-        const stagingX = spot.x, stagingZ = Math.max(spot.z + 3.6, 19.2);
+        // Backa in mot husfasaden / vid häcken: kör fram längs Gotö Allé, linjera rakt söder om rutan och backa in
+        const stagingX = spot.x;
+        const stagingZ = Math.max(spot.z + 4.3, 19.75);
         const appPhases = buildSmartDeparturePhases(car, stagingX, stagingZ, speedMs, transitLabel);
         phases.push(...appPhases);
-        phases.push(buildPausePhase(0.42, 'R', 'Lägger i R • Backar in'));
+        phases.push(buildPausePhase(0.45, 'R', 'Lägger i R • Backar in mot fasad'));
         const revPhase = buildDrivePhase([
           new THREE.Vector3(stagingX, 0, stagingZ),
+          new THREE.Vector3(spot.x, 0, THREE.MathUtils.lerp(stagingZ, spot.z, 0.5)),
           new THREE.Vector3(spot.x, 0, spot.z)
-        ], parkSpeed, 'R', 'Backar in vid häcken', true);
+        ], parkSpeed, 'R', `Backar in (${spot.label})`, true);
         if (revPhase) phases.push(revPhase);
         return phases;
       }
@@ -12666,13 +12874,56 @@
       }
 
       pushUndo();
-      const spot = getAutoParkSpot(car);
       if (!car.driveMode) car.driveMode = 'chill';
       const fsdCfg = getFsdModeSpeedConfig(car);
       const speedMs = mode === 'autopark' ? 2.78 : fsdCfg.baseMs; // 10 km/h för autoparkera, bilens Chill/Normal/Insane för FSD & Home
+
+      // 4-bils-samarbete: om 4+ bilar ska parkera samtidigt vid Hus 178, växla alla till 4 backplatser mot husfasaden!
+      const demandIds = (mode === 'autopark' || mode === 'home') ? getParkingDemandCarIds(carId) : [];
+      if ((mode === 'autopark' || mode === 'home') && demandIds.length >= 4) {
+        const revSpots = getFourCarReverseSpots();
+        // Sortera bilarna efter X-position så de tilldelas närmaste backplats utan att korsa varandra i onödan
+        const orderedIds = demandIds.slice(0, 4).sort((aId, bId) => {
+          const ca = state.furniture.find(f => f.id === aId);
+          const cb = state.furniture.find(f => f.id === bId);
+          return (ca ? ca.x : 0) - (cb ? cb.x : 0);
+        });
+        orderedIds.forEach((cid, slotIdx) => {
+          const cObj = state.furniture.find(f => f.id === cid);
+          if (!cObj) return;
+          const existing = autoParkAnims.get(cid);
+          const cMode = cid === carId ? mode : (existing ? existing.mode : 'autopark');
+          const cSpeed = cMode === 'autopark' ? 2.78 : getFsdModeSpeedConfig(cObj).baseMs;
+          const spot = revSpots[slotIdx];
+          // Hoppa över om bilen redan står perfekt på sin tilldelade backplats
+          if (cid !== carId && !existing && Math.hypot(cObj.x - spot.x, cObj.z - spot.z) < 0.65 && Math.abs(shortestAngleDiffDeg(cObj.rot || 0, spot.rot)) < 15) {
+            return;
+          }
+          const waitSec = slotIdx * 1.15; // Samordnad turordning in på uppfarten
+          const cPhases = buildParallelParkPhases(cObj, spot, cSpeed, cMode, waitSec);
+          if (cPhases && cPhases.length > 0) {
+            autoParkAnims.set(cid, {
+              mode: cMode,
+              target: spot,
+              phases: cPhases,
+              phaseIdx: 0,
+              currentSpeedMs: 0,
+              avoidOffset: 0,
+              rerouteCount: 0,
+              rerouteCooldown: 0
+            });
+            if (state.selectedId === cid) updateAutoParkButtonUI(cObj);
+            if (teslaSeatState.active && teslaSeatState.carId === cid) redrawTeslaScreenOverlay(cid);
+          }
+        });
+        showToast('4-bils-autoparkering: alla 4 bilar backar in mot husfasaden!', 2800);
+        return;
+      }
+
+      const spot = getAutoParkSpot(car);
       const phases = mode === 'fsd'
         ? buildFsdLoopPhases(car, car.x, car.z, speedMs, false)
-        : buildParallelParkPhases(car, spot, speedMs, mode);
+        : buildParallelParkPhases(car, spot, speedMs, mode, 0);
 
       if (!phases || phases.length === 0) {
         showToast('Kunde inte beräkna rutt just nu', 2000);
@@ -12685,7 +12936,9 @@
         phases,
         phaseIdx: 0,
         currentSpeedMs: 0,
-        rerouteCount: 0
+        avoidOffset: 0,
+        rerouteCount: 0,
+        rerouteCooldown: 0
       });
 
       if (state.selectedId === carId) updateAutoParkButtonUI(car);
@@ -12708,6 +12961,8 @@
           autoParkAnims.delete(carId);
           return;
         }
+        if (anim.rerouteCooldown > 0) anim.rerouteCooldown = Math.max(0, anim.rerouteCooldown - dt);
+
         if (anim.phaseIdx >= anim.phases.length) {
           if (anim.mode === 'fsd') {
             const cfg = getFsdModeSpeedConfig(car);
@@ -12775,9 +13030,25 @@
             targetSpd = Math.max(0.45, targetSpd * (remaining / 2.6));
           }
 
+          // Live trafik-, bil-mot-bil- & 1st Person-fotgängarsensor
+          const traffic = evaluateDynamicTraffic(car, anim, ph, dt);
+          if (traffic.statusOverride) {
+            if (!ph.baseStatusText) ph.baseStatusText = ph.statusText;
+            ph.statusText = traffic.statusOverride;
+          } else if (ph.baseStatusText) {
+            ph.statusText = ph.baseStatusText;
+          }
+          targetSpd = Math.min(targetSpd, traffic.speedCap);
+
+          // Mjuk sidoförskjutning vid omkörning runt parkerad bil eller fotgängare
+          const prevAvoid = anim.avoidOffset || 0;
+          const avoidRate = Math.abs(traffic.desiredOffset) > 0.05 ? 3.2 : 1.8;
+          anim.avoidOffset = prevAvoid + (traffic.desiredOffset - prevAvoid) * Math.min(1, dt * avoidRate);
+          if (Math.abs(anim.avoidOffset) < 0.01 && traffic.desiredOffset === 0) anim.avoidOffset = 0;
+
           const rate = targetSpd >= anim.currentSpeedMs
             ? ((anim.mode === 'autopark' || isThreePointSeg) ? 2.8 : cfg.accel)
-            : ((anim.mode === 'autopark' || isThreePointSeg) ? 3.8 : cfg.decel);
+            : (traffic.hardStop ? 9.5 : ((anim.mode === 'autopark' || isThreePointSeg) ? 3.8 : cfg.decel));
           if (anim.currentSpeedMs < targetSpd) {
             anim.currentSpeedMs = Math.min(targetSpd, anim.currentSpeedMs + rate * dt);
           } else {
@@ -12788,10 +13059,23 @@
           const u = THREE.MathUtils.clamp(nextTraveled / ph.totalLen, 0, 1);
           const pt = ph.curve.getPointAt(u);
           const tan = ph.curve.getTangentAt(u);
+          const tanLen = Math.hypot(tan.x, tan.z) || 1;
+          const tx = tan.x / tanLen;
+          const tz = tan.z / tanLen;
+          // Applicera ev. mjuk sidoförskjutning (vänster/höger om mittlinjen vid omkörning)
+          const candX = pt.x + (-tz) * (anim.avoidOffset || 0);
+          const candZ = pt.z + tx * (anim.avoidOffset || 0);
+
           let desiredRot = THREE.MathUtils.radToDeg(Math.atan2(-tan.z, tan.x));
           if (ph.reverse) desiredRot = normalizeAngleDeg(desiredRot + 180);
+          // Liten mjuk kursjustering när bilen byter sidoläge under väjning
+          const avoidVel = dt > 0.001 ? (anim.avoidOffset - prevAvoid) / dt : 0;
+          if (Math.abs(avoidVel) > 0.05 && anim.currentSpeedMs > 0.4) {
+            const latAngleDeg = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(Math.atan2(avoidVel, Math.max(1.2, anim.currentSpeedMs))), -18, 18);
+            desiredRot = normalizeAngleDeg(desiredRot - latAngleDeg * (ph.reverse ? -1 : 1));
+          }
+
           const diff = shortestAngleDiffDeg(car.rot || 0, desiredRot);
-          // Fysikalisk max svänghastighet (Ackermann-begränsad) så bilen aldrig vrider sig onaturligt på stället
           const maxTurnDegPerSec = isThreePointSeg
             ? 58
             : (anim.mode === 'fsd'
@@ -12803,17 +13087,42 @@
           const rawSteerNorm = dt > 0.001 ? THREE.MathUtils.clamp((steerDelta / dt) / 48, -1, 1) : 0;
           anim.steerNorm = THREE.MathUtils.lerp(anim.steerNorm || 0, ph.reverse ? -rawSteerNorm : rawSteerNorm, Math.min(1, dt * 8));
           const nextRot = normalizeAngleDeg((car.rot || 0) + steerDelta);
-          if (anim.mode !== 'fsd' && !ph.reverse && !isThreePointSeg && anim.rerouteCount < 3 && isCarPoseBlocked(car, pt.x, pt.z, nextRot, 0.04)) {
+
+          // Hårt kollisionsskydd för ALLA lägen (inkl. FSD!): ingen bil får någonsin köra igenom en annan bil
+          const dynOthers = getAutoparkDynamicObstacles(car.id, 0.06);
+          const carObbNext = makeCarObb(candX, candZ, nextRot, car.w, car.d, 0.04);
+          let hitsOtherCar = false;
+          for (let dIdx = 0; dIdx < dynOthers.length; dIdx++) {
+            if (obbIntersects(carObbNext, dynOthers[dIdx])) {
+              hitsOtherCar = true;
+              break;
+            }
+          }
+          if (hitsOtherCar) {
+            anim.currentSpeedMs = 0;
+            if (anim.mode !== 'fsd' && !ph.reverse && !isThreePointSeg && anim.rerouteCount < 3 && anim.rerouteCooldown <= 0) {
+              anim.rerouteCount++;
+              anim.rerouteCooldown = 1.5;
+              anim.phases = buildParallelParkPhases(car, anim.target, anim.mode === 'autopark' ? 2.78 : cfg.baseMs, anim.mode, 0);
+              anim.phaseIdx = 0;
+              anim.avoidOffset = 0;
+            }
+            return;
+          }
+
+          if (anim.mode !== 'fsd' && !ph.reverse && !isThreePointSeg && anim.rerouteCount < 3 && anim.rerouteCooldown <= 0 && isCarPoseBlocked(car, candX, candZ, nextRot, 0.04, dynOthers)) {
             anim.rerouteCount++;
-            anim.phases = buildParallelParkPhases(car, anim.target, anim.mode === 'autopark' ? 2.78 : cfg.baseMs, anim.mode);
+            anim.rerouteCooldown = 1.5;
+            anim.phases = buildParallelParkPhases(car, anim.target, anim.mode === 'autopark' ? 2.78 : cfg.baseMs, anim.mode, 0);
             anim.phaseIdx = 0;
             anim.currentSpeedMs = 0;
+            anim.avoidOffset = 0;
             return;
           }
 
           ph.traveled = nextTraveled;
-          car.x = pt.x;
-          car.z = pt.z;
+          car.x = candX;
+          car.z = candZ;
           car.rot = nextRot;
 
           const mesh = furnitureMeshes.get(carId);

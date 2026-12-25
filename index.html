@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.35.0" />
+  <meta name="app-version" content="v1.36.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -689,8 +689,8 @@
   <div id="tesla-sit-hud" class="hidden fixed tesla-sit-pos z-40 glass rounded-2xl px-2.5 py-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#1c2421] whitespace-nowrap">
     <button id="btn-tesla-invert-toggle" class="pill-btn px-2.5 py-1 rounded-full bg-black/5 hover:bg-black/10 text-[11px] font-medium text-[#1c2421]">Kamera: Inverterad</button>
     <div id="tesla-drive-modes" class="hidden flex items-center gap-1 pl-1 border-l border-black/10">
-      <button data-dmode="chill" class="tesla-dmode-btn pill-btn px-2 py-1 rounded-full bg-black/5 hover:bg-black/10 text-[10px] font-semibold text-[#1c2421]">Chill</button>
-      <button data-dmode="normal" class="tesla-dmode-btn pill-btn px-2 py-1 rounded-full bg-[#2f3e36] text-[10px] font-semibold text-white">Normal</button>
+      <button data-dmode="chill" class="tesla-dmode-btn pill-btn px-2 py-1 rounded-full bg-[#2f3e36] text-[10px] font-semibold text-white">Chill</button>
+      <button data-dmode="normal" class="tesla-dmode-btn pill-btn px-2 py-1 rounded-full bg-black/5 hover:bg-black/10 text-[10px] font-semibold text-[#1c2421]">Normal</button>
       <button data-dmode="insane" class="tesla-dmode-btn pill-btn px-2 py-1 rounded-full bg-black/5 hover:bg-black/10 text-[10px] font-semibold text-[#1c2421]">Insane</button>
       <button id="btn-tesla-park" title="Lägg i Park (P)" class="pill-btn px-2 py-1 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-[10px] font-bold text-rose-700">P</button>
     </div>
@@ -1182,6 +1182,17 @@
         <button id="btn-tesla-fsd-ext" class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold pill-btn">
           Start Self-Driving (FSD)
         </button>
+        <div>
+          <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
+            <span>Körläge (FSD & Manuell)</span>
+            <span id="insp-tesla-mode-val" class="font-semibold text-[#1c2421]">Chill</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1">
+            <button data-tmode="chill" class="insp-tesla-mode-btn pill-btn py-1.5 rounded-lg bg-[#2f3e36] text-[11px] font-medium text-white">Chill</button>
+            <button data-tmode="normal" class="insp-tesla-mode-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Normal</button>
+            <button data-tmode="insane" class="insp-tesla-mode-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Insane</button>
+          </div>
+        </div>
         <div class="flex items-center justify-between text-[11px] text-[#3b4742]">
           <span class="font-semibold text-[#1c2421]">Tesla-kontroller</span>
           <button id="btn-tesla-all" class="text-[10px] font-semibold text-[#2f3e36] hover:underline">Öppna alla</button>
@@ -1492,7 +1503,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.35.0';
+    const APP_VERSION = 'v1.36.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1824,6 +1835,8 @@
       fsdBtnRect: { u0: 0.074, u1: 0.248, y0: 0.312, y1: 0.384 },
       driveModeRect: { u0: 0.074, u1: 0.248, y0: 0.244, y1: 0.297 },
       dragBtnRect: { u0: 0.074, u1: 0.248, y0: 0.392, y1: 0.445 },
+      homePanelRect: null,
+      homeMapRect: null,
       appOpen: false,
       appMode: 'youtube',
       grokOpen: false,
@@ -1835,7 +1848,7 @@
       screenTab: 'car',
       ytVideoId: 'jfKfPfyJRdk',
       manualArmed: false,
-      driveMode: 'normal',
+      driveMode: 'chill',
       speedMs: 0,
       steerAngle: 0,
       gear: 'P',
@@ -5408,6 +5421,41 @@
       ctx.fillText('N', compX, compY + 1);
       ctx.textBaseline = 'alphabetic';
 
+      // Klickbar 🏠 Hem-knapp nere till höger i kartvyn (kör hem & parkerar direkt utan att avbryta FSD)
+      if (mapW >= 96) {
+        const hbW = 86, hbH = 34;
+        const hbX = mx + mw - hbW - 14;
+        const hbY = my + mh - hbH - 14;
+        ctx.save();
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 2;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(hbX, hbY, hbW, hbH, 10);
+        else ctx.rect(hbX, hbY, hbW, hbH);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = 'rgba(47, 62, 54, 0.24)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillStyle = '#1e293b';
+        ctx.font = '700 12px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🏠 Hem', hbX + hbW * 0.5, hbY + hbH * 0.52);
+        ctx.textBaseline = 'alphabetic';
+        ctx.restore();
+        teslaSeatState.homeMapRect = {
+          u0: hbX / W,
+          u1: (hbX + hbW) / W,
+          y0: hbY / Hc,
+          y1: (hbY + hbH) / Hc
+        };
+      } else {
+        teslaSeatState.homeMapRect = null;
+      }
+
       ctx.restore();
     }
 
@@ -5519,6 +5567,8 @@
         const split = THREE.MathUtils.clamp(teslaSeatState.realitySplit, 0, 1);
         if (split < 0.995) {
           drawTeslaNeighborhoodMap(ctx, W, Hc, car, split);
+        } else {
+          teslaSeatState.homeMapRect = null;
         }
 
         // Vertikal delningslinje & dragbar handlebar (svep åt vänster/höger för Split View / Karta / Reality View)
@@ -5585,6 +5635,7 @@
         ctx.restore();
         ctx.restore();
       } else {
+        teslaSeatState.homeMapRect = null;
         ctx.save();
         ctx.globalAlpha = ovAlpha;
         // 3D-projicerade ankarpunkter på bilen så etiketter, linjer och ikoner följer rotationen exakt
@@ -5740,10 +5791,10 @@
           : (isManual ? (teslaSeatState.dragRaceActive ? 'DRAGRACE' : 'MAX 30') : 'PARK');
         ctx.fillText(subTag, panelX + panelW - 14, panelY + 70);
 
-        // B) Klickbar körlägesknapp (Normal -> Insane -> Chill) med 3-stegs-indikator
+        // B) Klickbar körlägesknapp (Chill -> Normal -> Insane) med 3-stegs-indikator
         const modeY = panelY + 94;
         const modeH = 34;
-        const carMode = (car && car.driveMode) || teslaSeatState.driveMode || 'normal';
+        const carMode = (car && car.driveMode) || teslaSeatState.driveMode || 'chill';
         const modeName = carMode === 'insane'
           ? 'INSANE'
           : (carMode === 'chill' ? 'CHILL' : 'NORMAL');
@@ -5853,7 +5904,40 @@
           y1: (dragY + dragH) / Hc
         };
 
-        // D) Diskret statusrad under Dragrace-knappen (aktiv FSD-manöver eller Dragrace 0–100-tid)
+        // C3) Klickbar 🏠 Kör hem-knapp i vänsterpanelen (alltid tillgänglig under FSD/körning – även i helskärm Reality View)
+        let nextBlockY = dragY + dragH + 8;
+        if (driving) {
+          const hmY = nextBlockY;
+          const hmH = 34;
+          const isGoingHome = !!(anim && anim.mode === 'home');
+          ctx.shadowColor = isGoingHome ? 'rgba(47, 62, 54, 0.30)' : 'rgba(15, 23, 42, 0.08)';
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetY = 2;
+          ctx.fillStyle = isGoingHome ? '#2f3e36' : 'rgba(255, 255, 255, 0.96)';
+          rrPath(panelX, hmY, panelW, hmH, 10);
+          ctx.fill();
+          ctx.shadowColor = 'transparent';
+          ctx.strokeStyle = isGoingHome ? 'rgba(255, 255, 255, 0.30)' : 'rgba(15, 23, 42, 0.12)';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+
+          ctx.fillStyle = isGoingHome ? '#ffffff' : '#0f172a';
+          ctx.font = '700 12px Inter, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(isGoingHome ? '🏠 Kör hem (aktiv)' : '🏠 Kör hem', panelX + panelW * 0.5, hmY + hmH * 0.52);
+
+          teslaSeatState.homePanelRect = {
+            u0: panelX / W,
+            u1: (panelX + panelW) / W,
+            y0: hmY / Hc,
+            y1: (hmY + hmH) / Hc
+          };
+          nextBlockY = hmY + hmH + 8;
+        } else {
+          teslaSeatState.homePanelRect = null;
+        }
+
+        // D) Diskret statusrad under knapparna (aktiv FSD-manöver eller Dragrace 0–100-tid)
         const extraTxt = anim
           ? ((curPhase && curPhase.statusText) || 'FSD • Aktiv körning')
           : (isManual && (teslaSeatState.dragRaceActive || teslaSeatState.dragLast0to100)
@@ -5864,7 +5948,7 @@
                 : '🏁 DRAGRACE REDO'))
             : '');
         if (extraTxt) {
-          const stY = dragY + dragH + 8;
+          const stY = nextBlockY;
           ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
           rrPath(panelX, stY, panelW, 27, 8);
           ctx.fill();
@@ -6829,7 +6913,7 @@
         brakeGlowMats.push(topBrakeGlow.mat);
       }
 
-      // Framblinkers flyttade ~10 cm längre utåt och vinklade längs den svarta DRL-remsan mot framhjulen
+      // Framblinkers flyttade ~5 cm bakåt mot framhjulet längs den svarta DRL-remsan (dikt an mot karossen)
       const drlBaseY = isTesla ? 0.755 : Math.min(0.74, (item && item.h ? item.h / 100 * 0.48 : 0.68));
       const amberMat = new THREE.MeshBasicMaterial({ color: 0xffa600, toneMapped: false });
       [-1, 1].forEach(side => {
@@ -6842,13 +6926,15 @@
           const yVal = yList[k];
           let hit = sampleSurfaceLocal(3.0, yVal, zVal, -1, 0, 0);
           if (!hit || hit.x < 1.55 || hit.x > 2.55) {
-            // Snett inåt mot skärmkanten för ytterpunkten längs den svarta remsan
             hit = sampleSurfaceLocal(2.45, yVal, side * 1.45, -0.58, 0, -side * 0.81);
           }
           const validHit = hit && hit.x > 1.55 && hit.x < 2.55;
-          const xSurf = validHit ? (hit.x + 0.010) : (lastFrontX - 0.095);
-          const zSurf = validHit ? (hit.z + side * 0.006) : zVal;
-          lastFrontX = xSurf;
+          const xTarget = (validHit ? hit.x : (lastFrontX - 0.095)) - (isTesla ? 0.05 : 0);
+          const sideHit = isTesla ? sampleSurfaceLocal(xTarget, yVal, side * 1.45, 0, 0, -side) : null;
+          const validSide = sideHit && Math.abs(sideHit.z) > 0.55 && Math.abs(sideHit.z) < 1.05;
+          const xSurf = xTarget + (validSide ? 0.004 : 0.010);
+          const zSurf = validSide ? (sideHit.z + side * 0.008) : ((validHit ? hit.z : zVal) + side * 0.006);
+          lastFrontX = validHit ? hit.x : (lastFrontX - 0.095);
           bPts.push(new THREE.Vector3(xSurf, yVal, zSurf));
         }
         const bCurve = new THREE.CatmullRomCurve3(bPts);
@@ -7050,8 +7136,8 @@
                   : null;
                 const nearJunctionNowOrAhead = isCarInJunctionOrRoadChange(car.x, car.z)
                   || (aheadPt && isCarInJunctionOrRoadChange(aheadPt.x, aheadPt.z));
-                const thresh = nearJunctionNowOrAhead ? 0.34 : 0.62;
-                if (Math.abs(turnRad) > thresh) {
+                // Blinka endast vid korsning/vägbyte eller in-/utfart (aldrig i vanliga vägkurvor)
+                if (nearJunctionNowOrAhead && Math.abs(turnRad) > 0.34) {
                   detectedBlink = turnRad > 0 ? -1 : 1; // -1 = vänster, +1 = höger
                 }
               }
@@ -12078,21 +12164,32 @@
 
     function updateAutoParkButtonUI(item) {
       const btn = document.getElementById('btn-car-autopark');
+      const anim = item ? autoParkAnims.get(item.id) : null;
       if (btn && item) {
-        const running = autoParkAnims.has(item.id);
-        btn.textContent = running ? 'Avbryt autoparkering' : 'Autoparkera (10 km/h)';
-        btn.className = running
+        const autoParkRunning = !!(anim && anim.mode !== 'fsd');
+        btn.textContent = autoParkRunning ? 'Avbryt autoparkering' : 'Autoparkera (10 km/h)';
+        btn.className = autoParkRunning
           ? 'w-full py-2 rounded-xl bg-amber-600 text-white text-xs font-medium pill-btn'
           : 'w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn';
       }
       const fsdBtn = document.getElementById('btn-tesla-fsd-ext');
       if (fsdBtn && item && item.type === 'teslay') {
-        const anim = autoParkAnims.get(item.id);
         const fsdRunning = !!(anim && anim.mode === 'fsd');
         fsdBtn.textContent = fsdRunning ? 'Stop Self-Driving (FSD)' : 'Start Self-Driving (FSD)';
         fsdBtn.className = fsdRunning
           ? 'w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold pill-btn'
           : 'w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold pill-btn';
+      }
+      if (item && item.type === 'teslay') {
+        const mode = item.driveMode || 'chill';
+        const lbl = document.getElementById('insp-tesla-mode-val');
+        if (lbl) lbl.textContent = mode === 'insane' ? 'Insane' : (mode === 'normal' ? 'Normal' : 'Chill');
+        document.querySelectorAll('.insp-tesla-mode-btn').forEach(b => {
+          const act = b.dataset.tmode === mode;
+          b.className = act
+            ? 'insp-tesla-mode-btn pill-btn py-1.5 rounded-lg bg-[#2f3e36] text-[11px] font-medium text-white'
+            : 'insp-tesla-mode-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]';
+        });
       }
       const droneBtn = document.getElementById('btn-car-drone');
       if (droneBtn && item) {
@@ -12460,7 +12557,7 @@
     }
 
     function getFsdModeSpeedConfig(car = null) {
-      const mode = (car && car.driveMode) || teslaSeatState.driveMode || 'normal';
+      const mode = (car && car.driveMode) || teslaSeatState.driveMode || 'chill';
       if (mode === 'insane') {
         return { baseMs: 13.89, accel: 6.8, decel: 7.8, minCornerMs: 4.4 }; // 50 km/h
       }
@@ -12491,7 +12588,7 @@
 
       pushUndo();
       const spot = getAutoParkSpot(car);
-      if (!car.driveMode) car.driveMode = 'normal';
+      if (!car.driveMode) car.driveMode = 'chill';
       const fsdCfg = getFsdModeSpeedConfig(car);
       const speedMs = mode === 'autopark' ? 2.78 : fsdCfg.baseMs; // 10 km/h för autoparkera, bilens Chill/Normal/Insane för FSD & Home
       const phases = mode === 'fsd'
@@ -12516,7 +12613,7 @@
       if (teslaSeatState.active && teslaSeatState.carId === carId) {
         redrawTeslaScreenOverlay(carId);
       }
-      const modeName = (car.driveMode || 'normal').toUpperCase();
+      const modeName = (car.driveMode || 'chill').toUpperCase();
       const msg = mode === 'fsd'
         ? `FSD aktiv (${modeName} • Gotö-slingan)`
         : (mode === 'home' ? `FSD kör hem (${modeName}) till ${spot.label}` : `Autoparkerar i max 10 km/h (${spot.label})`);
@@ -12893,6 +12990,7 @@
         : null;
       if (activeCar) {
         activeCar.driveMode = mode;
+        if (state.selectedId === activeCar.id) updateAutoParkButtonUI(activeCar);
         saveState();
       }
       updateTeslaDriveModeUI();
@@ -12967,7 +13065,7 @@
         teslaSeatState.dragRaceActive = false;
       }
 
-      const mode = (car && car.driveMode) || teslaSeatState.driveMode || 'normal';
+      const mode = (car && car.driveMode) || teslaSeatState.driveMode || 'chill';
       const maxFwdMs = teslaSeatState.dragRaceActive ? (mode === 'insane' ? 42.0 : 32.0) : (30 / 3.6);
       const accelRate = mode === 'insane' ? 7.51 : (mode === 'chill' ? 2.6 : 4.8); // 27.78 m/s / 3.7s = 7.51 m/s²
       const maxRevMs = 12 / 3.6;
@@ -13078,7 +13176,7 @@
       teslaSeatState.modeBlend = isTeslaDriving(car) ? 1 : 0;
       teslaSeatState.lastOverlayYaw = null;
       teslaSeatState.manualArmed = false;
-      teslaSeatState.driveMode = car.driveMode || 'normal';
+      teslaSeatState.driveMode = car.driveMode || 'chill';
       teslaSeatState.speedMs = 0;
       teslaSeatState.steerAngle = 0;
       teslaSeatState.gear = 'P';
@@ -14314,6 +14412,18 @@
         return;
       }
 
+      // 0a3) 🏠 Kör hem-knapp i vänsterpanelen eller nere till höger i kartvyn (fungerar direkt under FSD)
+      const hp = teslaSeatState.homePanelRect;
+      if (hp && u >= hp.u0 && u <= hp.u1 && y >= hp.y0 && y <= hp.y1) {
+        startCarAutopark(car.id, { mode: 'home', forceSwitch: true });
+        return;
+      }
+      const hm = teslaSeatState.homeMapRect;
+      if (hm && u >= hm.u0 && u <= hm.u1 && y >= hm.y0 && y <= hm.y1) {
+        startCarAutopark(car.id, { mode: 'home', forceSwitch: true });
+        return;
+      }
+
       // 0b) Home-knapp i Navigate-kortet -> FSD-hastighet hem och parkera vid Hus 178
       if (u >= 0.550 && u <= 0.658 && y >= 0.770 && y <= 0.860) {
         startCarAutopark(car.id, { mode: 'home', forceSwitch: true });
@@ -14571,11 +14681,13 @@
           if (pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
             const u = teslaSeatState.lastScreenUv.u;
             const y = 1 - teslaSeatState.lastScreenUv.v;
-            const onLeftHud = u >= 0.032 && u <= 0.220 && y >= 0.092 && y <= 0.460;
+            const onLeftHud = u >= 0.032 && u <= 0.220 && y >= 0.092 && y <= 0.560;
+            const hm = teslaSeatState.homeMapRect;
+            const onHomeMapBtn = !!(hm && u >= hm.u0 && u <= hm.u1 && y >= hm.y0 && y <= hm.y1);
             if (drv && !teslaSeatState.appOpen && !teslaSeatState.grokOpen) {
               const uSplit = 0.0264 + teslaSeatState.realitySplit * 0.9473;
               const handleU = THREE.MathUtils.clamp(uSplit, 0.044, 0.956);
-              if (!onLeftHud && y >= 0.094 && y <= 0.881 && Math.abs(u - handleU) <= 0.075) {
+              if (!onLeftHud && !onHomeMapBtn && y >= 0.094 && y <= 0.881 && Math.abs(u - handleU) <= 0.075) {
                 teslaSeatState.draggingSplit = true;
                 teslaSeatState.draggingCar = false;
                 teslaSeatState.draggingReality = false;
@@ -14583,7 +14695,7 @@
                 redrawTeslaScreenOverlay(teslaSeatState.carId);
                 return;
               }
-              if (!onLeftHud && teslaSeatState.realitySplit > 0.05 && u >= 0.0264 && u <= uSplit && y >= 0.094 && y <= 0.881) {
+              if (!onLeftHud && !onHomeMapBtn && teslaSeatState.realitySplit > 0.05 && u >= 0.0264 && u <= uSplit && y >= 0.094 && y <= 0.881) {
                 teslaSeatState.draggingReality = true;
                 teslaSeatState.realityYawVel = 0;
                 teslaSeatState.realityAutoReturning = false;
@@ -16410,10 +16522,14 @@
       if (btnCarAutoPark) {
         btnCarAutoPark.onclick = () => {
           if (!state.selectedId) return;
-          startCarAutopark(state.selectedId);
+          const curAnim = autoParkAnims.get(state.selectedId);
+          if (curAnim && curAnim.mode === 'fsd') {
+            startCarAutopark(state.selectedId, { mode: 'autopark', forceSwitch: true });
+          } else {
+            startCarAutopark(state.selectedId, { mode: 'autopark' });
+          }
         };
       }
-
       const btnCarDrone = document.getElementById('btn-car-drone');
       if (btnCarDrone) {
         btnCarDrone.onclick = () => {
@@ -16679,6 +16795,23 @@
           if (state.selectedId) startCarAutopark(state.selectedId, { mode: 'fsd' });
         };
       }
+      document.querySelectorAll('.insp-tesla-mode-btn').forEach(btn => {
+        btn.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId && f.type === 'teslay');
+          if (!item) return;
+          const nextMode = btn.dataset.tmode;
+          if (!['chill', 'normal', 'insane'].includes(nextMode)) return;
+          item.driveMode = nextMode;
+          if (teslaSeatState.active && teslaSeatState.carId === item.id) {
+            teslaSeatState.driveMode = nextMode;
+            updateTeslaDriveModeUI();
+            redrawTeslaScreenOverlay(item.id);
+          }
+          updateAutoParkButtonUI(item);
+          saveState();
+          showToast(`${item.name}: ${nextMode.toUpperCase()}`, 1400);
+        };
+      });
       const btnTeslaExit = document.getElementById('btn-tesla-exit');
       if (btnTeslaExit) {
         btnTeslaExit.onclick = () => exitTeslaSeat();

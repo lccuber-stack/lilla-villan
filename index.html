@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.46.2" />
+  <meta name="app-version" content="v1.46.3" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1514,7 +1514,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.46.2';
+    const APP_VERSION = 'v1.46.3';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6356,7 +6356,7 @@
         const pName = (obj.parent && obj.parent !== clone && obj.parent.name) ? obj.parent.name : '';
         return `${obj.name || ''} ${pName} ${matName}`;
       };
-      const steerIgnoreSelfRe = /column|stalk|shaft|rack|pedal|seat|glass|window|door|screen|mirror|wheel.?fl|wheel.?fr|wheel.?rl|wheel.?rr|tire|tyre|rim|roof|pillar|carpet|floor|vent|cover|shroud|housing|base|mount|dash|panel|airbag.?cover/i;
+      const steerIgnoreSelfRe = /column|stalk|shaft|rack|pedal|seat|glass|window|door|screen|mirror|wheel.?fl|wheel.?fr|wheel.?rl|wheel.?rr|tire|tyre|rim|roof|pillar|carpet|floor|vent|shroud|housing|airbag.?cover/i;
       const wheelNodes = [];
       const seenWheelObjs = new Set();
       const addWheelNode = (ch, lb) => {

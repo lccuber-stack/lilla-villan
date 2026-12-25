@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.46.2" />
+  <meta name="app-version" content="v1.46.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1514,7 +1514,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.46.2';
+    const APP_VERSION = 'v1.46.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6347,26 +6347,16 @@
           parts[key].struts = struts;
         }
       });
+
       parent.userData.teslaParts = parts;
 
-      // Robust detektering av rörlig ratt inuti tesla.glb (namn + geometri + automatisk triangelseparation i rattens lutande plan)
+      // Robust detektering av rörlig ratt inuti tesla.glb (namn + geometri + automatisk triangelseparation)
       const getOwnAndMatName = (obj) => {
         const matName = (obj.material && !Array.isArray(obj.material) && obj.material.name) || '';
         const pName = (obj.parent && obj.parent !== clone && obj.parent.name) ? obj.parent.name : '';
         return `${obj.name || ''} ${pName} ${matName}`;
       };
-      const steerIgnoreSelfRe = /column|stalk|shaft|rack|cover|shroud|housing|base|mount|dash|console|panel|pedal|seat|glass|window|door|screen|mirror|wheel.?fl|wheel.?fr|wheel.?rl|wheel.?rr|tire|tyre|rim|roof|pillar|carpet|floor|vent|wiper|hood|fender/i;
-      const tiltCos = Math.cos(0.30);
-      const tiltSin = Math.sin(0.30);
-      const toWheelPlane = (pt, origin) => {
-        const dx = pt.x - origin.x;
-        const dy = pt.y - origin.y;
-        const dz = pt.z - origin.z;
-        return {
-          ax: dx * tiltCos - dy * tiltSin,
-          radial: Math.hypot(dx * tiltSin + dy * tiltCos, dz)
-        };
-      };
+      const steerIgnoreSelfRe = /column|stalk|shaft|rack|pedal|seat|glass|window|door|screen|mirror|wheel.?fl|wheel.?fr|wheel.?rl|wheel.?rr|tire|tyre|rim|roof|pillar|carpet|floor|vent/i;
       const wheelNodes = [];
       const seenWheelObjs = new Set();
       const addWheelNode = (ch, lb) => {
@@ -6375,7 +6365,7 @@
         wheelNodes.push({ obj: ch, box: lb });
       };
 
-      // Steg 1: Namnbaserad sökning i förarzonen (exkluderar rattstångskåpa & djupa delar)
+      // Steg 1: Namnbaserad sökning i förarzonen (ignorerar INTE p.g.a. föräldranamn som Body/Dashboard)
       clone.traverse(ch => {
         if (!ch.isMesh) return;
         const nm = getOwnAndMatName(ch);
@@ -6384,7 +6374,7 @@
         if (!lb) return;
         const c = lb.getCenter(new THREE.Vector3());
         const s = lb.getSize(new THREE.Vector3());
-        if (c.y > 0.78 && c.y < 1.34 && c.z < -0.10 && c.z > -0.68 && c.x > 0.05 && c.x < 0.72 && s.x < 0.25 && Math.max(s.y, s.z) < 0.52) {
+        if (c.y > 0.72 && c.y < 1.38 && c.z < -0.05 && c.z > -0.75 && c.x > -0.05 && c.x < 0.85 && Math.max(s.x, s.y, s.z) < 0.62) {
           addWheelNode(ch, lb);
         }
       });
@@ -6400,10 +6390,10 @@
           if (!lb) return;
           const c = lb.getCenter(new THREE.Vector3());
           const s = lb.getSize(new THREE.Vector3());
-          if (c.x > 0.08 && c.x < 0.65 && c.y > 0.84 && c.y < 1.28 && c.z < -0.16 && c.z > -0.58
-              && s.y > 0.22 && s.y < 0.46 && s.z > 0.22 && s.z < 0.46 && s.x < 0.24) {
+          if (c.x > 0.06 && c.x < 0.68 && c.y > 0.82 && c.y < 1.30 && c.z < -0.15 && c.z > -0.60
+              && s.y > 0.20 && s.y < 0.48 && s.z > 0.20 && s.z < 0.48 && s.x < 0.34) {
             const roundErr = Math.abs(s.y - s.z);
-            const distFromIdeal = Math.hypot(c.x - 0.35, c.y - 1.06, c.z + 0.38);
+            const distFromIdeal = Math.hypot(c.x - 0.36, c.y - 1.07, c.z + 0.38);
             const sc = distFromIdeal + roundErr * 1.4;
             if (sc < bestScore) {
               bestScore = sc;
@@ -6415,12 +6405,12 @@
       }
 
       if (wheelNodes.length > 0) {
-        // Fånga enbart tillhörande smådelar (emblem, scrollhjul, nav) strikt i rattens tunna lutande plan
+        // Fånga även tillhörande smådelar (emblem, scrollhjul, krockkudde, ekrar) inuti rattens sfär
         const primaryBox = new THREE.Box3();
         wheelNodes.forEach(w => primaryBox.union(w.box));
         const pCenter = primaryBox.getCenter(new THREE.Vector3());
         const pSize = primaryBox.getSize(new THREE.Vector3());
-        const wheelRadius = Math.max(0.16, Math.min(0.22, Math.max(pSize.y, pSize.z) * 0.52));
+        const wheelRadius = Math.max(0.16, Math.min(0.24, Math.max(pSize.y, pSize.z) * 0.54));
 
         clone.traverse(ch => {
           if (!ch.isMesh || seenWheelObjs.has(ch)) return;
@@ -6430,8 +6420,7 @@
           const c = lb.getCenter(new THREE.Vector3());
           const s = lb.getSize(new THREE.Vector3());
           const maxS = Math.max(s.x, s.y, s.z);
-          const wp = toWheelPlane(c, pCenter);
-          if (maxS < wheelRadius * 1.25 && wp.radial < wheelRadius * 0.86 && wp.ax >= -0.065 && wp.ax <= 0.036) {
+          if (maxS < wheelRadius * 1.75 && Math.hypot(c.y - pCenter.y, c.z - pCenter.z) < wheelRadius * 0.94 && Math.abs(c.x - pCenter.x) < 0.16) {
             addWheelNode(ch, lb);
           }
         });
@@ -6459,11 +6448,10 @@
         cleanWheelNodes.forEach(w => spinGroup.attach(w.obj));
         parent.userData.teslaSteering = { spinGroup, axis: 'z', sign: -1, currentAngle: 0, lastCarRot: item ? (item.rot || 0) : 0 };
       } else {
-        // Steg 3: Om ratten sitter sammanslagen i en större interiörmesh, extrahera ENBART trianglar i det tunna lutande rattplanet
-        const wheelOrigin = new THREE.Vector3(0.34, 1.06, -0.38);
+        // Steg 3: Om ratten sitter sammanslagen i en större interiörmesh, extrahera rattens trianglar till en egen roterbar mesh
         const wheelZoneBox = new THREE.Box3(
-          new THREE.Vector3(0.18, 0.86, -0.58),
-          new THREE.Vector3(0.50, 1.26, -0.18)
+          new THREE.Vector3(0.16, 0.86, -0.58),
+          new THREE.Vector3(0.54, 1.26, -0.18)
         );
         const extractedMeshes = [];
         const extractedBox = new THREE.Box3();
@@ -6473,7 +6461,7 @@
         clone.traverse(ch => {
           if (!ch.isMesh || !ch.geometry || !ch.geometry.attributes || !ch.geometry.attributes.position) return;
           if (Array.isArray(ch.material)) return;
-          if (/glass|window|screen|seat|door|tire|tyre|body|paint|exterior|wiper|hood/i.test(ch.name || '')) return;
+          if (/glass|window|screen|seat|door|tire|tyre|body|paint|exterior/i.test(ch.name || '')) return;
           const lb = getLocalBox(ch);
           if (lb && lb.intersectsBox(wheelZoneBox)) candidates.push(ch);
         });
@@ -6495,8 +6483,8 @@
             v1.fromBufferAttribute(pos, i1).applyMatrix4(toCloneMat);
             v2.fromBufferAttribute(pos, i2).applyMatrix4(toCloneMat);
             c.set((v0.x + v1.x + v2.x) / 3, (v0.y + v1.y + v2.y) / 3, (v0.z + v1.z + v2.z) / 3);
-            const wp = toWheelPlane(c, wheelOrigin);
-            if (wp.radial < 0.190 && wp.ax >= -0.068 && wp.ax <= 0.038) {
+            const inDisc = Math.hypot(c.y - 1.06, c.z + 0.38) < 0.195 && Math.abs(c.x - 0.35) < 0.105;
+            if (inDisc) {
               wheelIdx.push(i0, i1, i2);
               extractedBox.expandByPoint(c);
             } else {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.33.0" />
+  <meta name="app-version" content="v1.33.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1492,7 +1492,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.33.0';
+    const APP_VERSION = 'v1.33.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6899,7 +6899,28 @@
           blinkDir = steerNorm > 0 ? -1 : 1; // -1 = vänster, +1 = höger
         }
 
+        const lightbarOn = rig.isTesla ? (isDriving || isSeated) : isDriving;
+        const leftBlink = blinkDir === -1 && blinkOn;
+        const rightBlink = blinkDir === 1 && blinkOn;
+
         const b = rig.buckets;
+        // Strålkastare fram (starka vita vid körning; vänster/höger blinkar skarpt orange vid korsning)
+        applyLightBucketState(b.frontCenter, isDriving, 0xf8fbff, 0xe8f3ff, 2.2 * glowBoost);
+        applyLightBucketState(
+          b.frontLeft,
+          leftBlink || isDriving,
+          leftBlink ? 0xff9900 : 0xf8fbff,
+          leftBlink ? 0xff7b00 : 0xe8f3ff,
+          (leftBlink ? 2.8 : 2.1) * glowBoost
+        );
+        applyLightBucketState(
+          b.frontRight,
+          rightBlink || isDriving,
+          rightBlink ? 0xff9900 : 0xf8fbff,
+          rightBlink ? 0xff7b00 : 0xe8f3ff,
+          (rightBlink ? 2.8 : 2.1) * glowBoost
+        );
+
         // Bakre röda Juniper-lightbar (djupröd glöd + ~20 % lugnare mjuk ljusaura)
         applyLightBucketState(b.rearLightbar, lightbarOn, 0xd90810, 0xb8060c, 1.5 * glowBoost);
         if (rig.lightbarMesh) rig.lightbarMesh.visible = lightbarOn;
@@ -7673,6 +7694,45 @@
       if (parent && parent.userData) {
         parent.userData.teslaSteering = { spinGroup: wheelSpin, axis: 'z', sign: 1, currentAngle: 0 };
       }
+
+      // Vita säten inuti kupén (syns genom glastaket på reservmodellen)
+      [-0.40, 0.40].forEach(sz => {
+        car.add(makeRoundedBox(0.42, 0.12, 0.44, interiorWhite, -0.10, 0.62, sz, 0.04, false, false));
+        const seatBack = makeRoundedBox(0.11, 0.56, 0.42, interiorWhite, -0.32, 0.70, sz, 0.03, false, false);
+        seatBack.rotation.z = 0.18;
+        car.add(seatBack);
+      });
+      car.add(makeRoundedBox(0.44, 0.14, 1.24, interiorWhite, -0.96, 0.64, 0, 0.04, false, false));
+      const rearBack = makeRoundedBox(0.12, 0.50, 1.22, interiorWhite, -1.20, 0.72, 0, 0.03, false, false);
+      rearBack.rotation.z = 0.22;
+      car.add(rearBack);
+
+      // 3) KUPÉ & MÖRKTONAT PANORAMAGLASTAK (Model Y Juniper-profil)
+      const cabinProfile = new THREE.Shape();
+      cabinProfile.moveTo(0.92, 0.94);
+      cabinProfile.quadraticCurveTo(0.32, 1.54, -0.32, 1.60);
+      cabinProfile.quadraticCurveTo(-1.12, 1.56, -1.96, 1.04);
+      cabinProfile.lineTo(-1.90, 0.94);
+      cabinProfile.closePath();
+      const cabinGeo = new THREE.ExtrudeGeometry(cabinProfile, {
+        depth: W - 0.50,
+        bevelEnabled: true,
+        bevelThickness: 0.12,
+        bevelSize: 0.04,
+        bevelSegments: 3
+      });
+      cabinGeo.translate(0, 0, -(W - 0.50) / 2);
+      const cabinMesh = new THREE.Mesh(cabinGeo, tintedGlass);
+      cabinMesh.renderOrder = 2;
+      car.add(cabinMesh);
+
+      // Sidospeglar, främre vit LED-lightbar & bakre röd Juniper-lightbar
+      [-W / 2 - 0.04, W / 2 + 0.04].forEach(mz => {
+        car.add(makeRoundedBox(0.16, 0.08, 0.15, darkTrim, 0.62, 1.00, mz, 0.02, false, false));
+      });
+      car.add(makeBox(0.03, 0.028, W - 0.36, frontLED, L / 2 - 0.05, 0.74, 0, false, false));
+      car.add(makeBox(0.03, 0.034, W - 0.34, rearLED, -L / 2 + 0.02, 0.96, 0, false, false));
+      car.add(makeBox(0.02, 0.065, W - 0.30, rearGlow, -L / 2 + 0.01, 0.945, 0, false, false));
 
       // Enkla reservhjul tills tesla.glb laddats
       const fbWheelR = 0.36;

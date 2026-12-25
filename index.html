@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.55.0" />
+  <meta name="app-version" content="v1.56.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1631,7 +1631,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.55.0';
+    const APP_VERSION = 'v1.56.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6160,16 +6160,16 @@
       // Flyttad 2 cm åt vänster (mot förarsidan -Z) för exakt linjering mot mittkonsolen
       scrGrp.position.set(0.46, 1.07, -0.02);
       scrGrp.rotation.z = -0.16;
-
-      const makeRoundedRectShape = (w, h, r) => {
+      const makeRoundedRectShape = (w, h, r, insetRight = 0) => {
         const sh = new THREE.Shape();
         const hw = w / 2, hh = h / 2;
+        const xMax = hw - insetRight;
         const rr = Math.min(r, hw * 0.45, hh * 0.45);
         sh.moveTo(-hw + rr, -hh);
-        sh.lineTo(hw - rr, -hh);
-        sh.quadraticCurveTo(hw, -hh, hw, -hh + rr);
-        sh.lineTo(hw, hh - rr);
-        sh.quadraticCurveTo(hw, hh, hw - rr, hh);
+        sh.lineTo(xMax - rr, -hh);
+        sh.quadraticCurveTo(xMax, -hh, xMax, -hh + rr);
+        sh.lineTo(xMax, hh - rr);
+        sh.quadraticCurveTo(xMax, hh, xMax - rr, hh);
         sh.lineTo(-hw + rr, hh);
         sh.quadraticCurveTo(-hw, hh, -hw, hh - rr);
         sh.lineTo(-hw, -hh + rr);
@@ -6204,9 +6204,9 @@
       const backing = new THREE.Mesh(backingGeo, chassisMat);
       backing.position.set(-0.0022, 0, 0);
 
-      // Tunn helsvart rundad frontram som täcker silverkanten runt tesla_screen.png utan att ändra UV-koordinater
+      // Tunn helsvart rundad frontram – höger inre kant indragen 0,5 mm för perfekt linjering där vitt möter svart bezel
       const bezelShape = makeRoundedRectShape(scrW + 0.002, scrH + 0.002, scrR + 0.001);
-      const bezelHole = makeRoundedRectShape(scrW - 0.012, scrH - 0.012, Math.max(0.004, scrR - 0.004));
+      const bezelHole = makeRoundedRectShape(scrW - 0.012, scrH - 0.012, Math.max(0.004, scrR - 0.004), 0.0005);
       bezelShape.holes.push(bezelHole);
       const bezelGeo = new THREE.ShapeGeometry(bezelShape, 12);
       const bezelMesh = new THREE.Mesh(bezelGeo, new THREE.MeshBasicMaterial({ color: 0x090b0f }));
@@ -13216,8 +13216,10 @@
       // 1) Trafiksensor mot andra fordon (följavstånd, omkörning i vänster fil, mötande trafik & högerregeln)
       anim.laneChangeBlink = 0;
       const myHalfL = (car.w || 475) / 200;
+      let realOvertakeNeed = false;
       let wantOvertake = false;
       let overtakeClear = true;
+      let rightMergeBlocked = false;
       let dualLaneBlocked = false;
       let oncomingMargin = 0;
       let sidePassTooClose = false;
@@ -13293,6 +13295,7 @@
           const slowerAhead = headingDot > 0.45 && (othSpeed < 0.35 || othSpeed < cfg.baseMs * 0.85);
           const blockedRoadAhead = othSpeed < 0.35 && bumperGap < 26.0;
           if (!isRev && !isFinalReversePark && !isParkingManeuver && !ph.isSlowManeuver && !onDriveway && bumperGap > -0.5 && bumperGap < 27.0 && (slowerAhead || blockedRoadAhead)) {
+            realOvertakeNeed = true;
             wantOvertake = true;
             if (othSpeed < 0.45 && bumperGap < 20.0) dualLaneBlocked = true;
             if (bumperGap < 4.8 && Math.abs(lat) < 2.75) {
@@ -13301,8 +13304,9 @@
           }
         }
 
-        // Håll kvar i vänster fil med säkert avstånd tills den omkörda bilen är ordentligt bakom oss (~4,5 m bakom stötfångaren)
-        if (!isRev && !isParkingManeuver && curAvoid < -1.1 && along > -9.5 && along <= 4.0 && lat > 0.35 && lat < 6.2) {
+        // Döda-vinkeln-koll på höger sida: håll kvar vänster fil tills omkörd bil är ordentligt passerad (~6 m bakom)
+        if (!isRev && !isParkingManeuver && curAvoid < -0.9 && along > -7.5 && along <= 6.5 && lat > 0.7 && lat < 5.4) {
+          rightMergeBlocked = true;
           wantOvertake = true;
         }
       }
@@ -13323,7 +13327,10 @@
         }
 
         if (chosenOff !== null) {
-          anim.overtakeCommitTimer = Math.max(anim.overtakeCommitTimer || 0, 1.25);
+          // Förläng bara commit-timern när ett faktiskt hinder framför kräver omkörning (aldrig oändlig själv-loop!)
+          if (realOvertakeNeed) {
+            anim.overtakeCommitTimer = Math.max(anim.overtakeCommitTimer || 0, 0.90);
+          }
           result.desiredOffset = chosenOff;
           if (!sidePassTooClose) {
             result.overtakeBoost = !usedOffRoadBypass;
@@ -13334,7 +13341,7 @@
             result.speedCap = Math.max(result.speedCap, passSpd);
             result.statusOverride = usedOffRoadBypass
               ? 'FSD • Väjer runt blockering (gräs/parkering)'
-              : 'FSD • Kör om i vänster fil';
+              : (rightMergeBlocked ? 'FSD • Passerar bil i vänster fil' : 'FSD • Kör om i vänster fil');
           } else {
             // Styr bestämt ut i vänster fil / runt hindret utan att tveka vid mittlinjen
             result.hardStop = false;
@@ -13347,11 +13354,14 @@
             ? (curAvoid > (chosenOff + 0.65) ? -1 : 0)
             : (curAvoid < (chosenOff - 0.65) ? 1 : 0);
         }
-      } else if (curAvoid < -1.0) {
-        // Återgår alltid till höger körfält efter avslutad omkörning
+      } else if (curAvoid < -0.25) {
+        // Vägen är fri efter omkörning -> återgå bestämt och mjukt till höger körfält med högerblinkers
+        anim.overtakeCommitTimer = 0;
         result.desiredOffset = 0;
         anim.laneChangeBlink = 1;
-      } else if (curAvoid > 1.0) {
+        if (!isRev && !isParkingManeuver) result.statusOverride = 'FSD • Återgår till höger fil';
+      } else if (curAvoid > 0.25) {
+        anim.overtakeCommitTimer = 0;
         result.desiredOffset = 0;
         anim.laneChangeBlink = -1;
       } else if (oncomingMargin > 0) {
@@ -14533,49 +14543,85 @@
         }
 
         const ph = anim.phases[anim.phaseIdx];
+        if (!ph) {
+          anim.phaseIdx++;
+          return;
+        }
+
         if (ph.type === 'pause') {
           anim.currentSpeedMs = 0;
-          anim.stuckTimer = 0;
-          anim.laneChangeBlink = 0;
-          ph.elapsed += dt;
-          if (ph.elapsed >= ph.duration) {
+          anim.steerNorm = 0;
+          ph.elapsed = (ph.elapsed || 0) + dt;
+          if (ph.elapsed >= (ph.duration || 0.35)) {
             anim.phaseIdx++;
           }
         } else if (ph.type === 'drive') {
-          // Samarbets-kö: vänta prydligt ute på gatan tills bilen före har backat in på uppfarten
-          const waitingForTurn = shouldWaitForParkingTurn(carId, car, anim);
-
-          const remaining = Math.max(0, ph.totalLen - ph.traveled);
           const cfg = getFsdModeSpeedConfig(car);
-          const isSlowManeuver = !!ph.isSlowManeuver || !!(ph.statusText && ph.statusText.includes('3-punkts'));
-          const isFinalParkSeg = anim.mode !== 'fsd' && (ph.reverse || anim.phaseIdx >= anim.phases.length - 1);
-          const isInitialLaunch = anim.launchElapsed < 3.5 && anim.phaseIdx === 0 && ph.traveled < 6.0;
-          const nearHomeParking = anim.mode !== 'fsd' && car.x >= -5.0 && car.x <= 18.5 && car.z >= 12.6 && car.z <= 23.2;
-          let targetSpd = isSlowManeuver
-            ? Math.min(ph.speedMs, 1.80)
-            : (isInitialLaunch
-              ? Math.min(ph.speedMs, 1.75)
-              : (isFinalParkSeg ? Math.min(ph.speedMs, 1.80) : cfg.baseMs));
-          if (nearHomeParking) {
-            targetSpd = Math.min(targetSpd, 1.80); // Max 6,5 km/h (6–7 km/h) nära parkering
-          }
-
+          const remaining = Math.max(0, ph.totalLen - ph.traveled);
+          const isSlowManeuver = !!ph.isSlowManeuver;
+          const isFinalParkSeg = anim.mode !== 'fsd' && anim.phaseIdx >= anim.phases.length - 1;
+          const nearHomeParking = anim.mode !== 'fsd' && car.x >= -5.5 && car.x <= 18.5 && car.z >= 12.6 && car.z <= 27.5;
+          const isInitialLaunch = (anim.launchElapsed || 0) < 1.2;
+          const waitingForTurn = shouldWaitForParkingTurn(carId, car, anim);
           if (waitingForTurn) {
-            targetSpd = 0;
             if (!ph.baseStatusText) ph.baseStatusText = ph.statusText;
             ph.statusText = 'Autopark • Väntar på sin tur';
           }
+          let targetSpd = waitingForTurn
+            ? 0
+            : (isSlowManeuver
+              ? Math.min(ph.speedMs, 1.80)
+              : (anim.mode === 'fsd' ? cfg.baseMs : Math.min(cfg.baseMs, ph.speedMs)));
+          if (!waitingForTurn && nearHomeParking && !isSlowManeuver) {
+            targetSpd = Math.min(targetSpd, 1.80);
+          }
 
-          // Förutseende kurvhastighetsanpassning inför hörn & korsningar
+          // Förutseende kurvhastighetsanpassning med fysikbaserad sidokraftsbegränsning (G-kraft) inför hörn & korsningar
           const uCur = THREE.MathUtils.clamp(ph.traveled / ph.totalLen, 0, 1);
-          const uLook = THREE.MathUtils.clamp((ph.traveled + Math.max(4.5, anim.currentSpeedMs * 0.95)) / ph.totalLen, 0, 1);
-          if (!waitingForTurn && uLook > uCur + 0.002 && !ph.reverse && !isSlowManeuver) {
+          if (!waitingForTurn && !ph.reverse && !isSlowManeuver) {
+            const modeKey = (car && car.driveMode) || teslaSeatState.driveMode || 'chill';
+            const maxLatAccel = modeKey === 'insane' ? 4.5 : (modeKey === 'normal' ? 3.2 : 2.2);
             const tanNow = ph.curve.getTangentAt(uCur);
-            const tanAhead = ph.curve.getTangentAt(uLook);
-            const turnAngle = Math.acos(THREE.MathUtils.clamp(tanNow.dot(tanAhead), -1, 1));
-            if (turnAngle > 0.12) {
-              const slowFactor = THREE.MathUtils.clamp(1.0 - (turnAngle - 0.12) * 0.85, 0.34, 1.0);
-              targetSpd = Math.max(cfg.minCornerMs, targetSpd * slowFactor);
+            const lookSteps = [5.0, 9.5, 14.0];
+            for (let li = 0; li < lookSteps.length; li++) {
+              const ld = lookSteps[li];
+              let uAh;
+              if (ph.traveled + ld <= ph.totalLen) {
+                uAh = (ph.traveled + ld) / ph.totalLen;
+              } else if (anim.mode === 'fsd' && ph.totalLen > 30) {
+                uAh = ((ph.traveled + ld) % ph.totalLen) / ph.totalLen;
+              } else {
+                continue;
+              }
+              const tanAhead = ph.curve.getTangentAt(THREE.MathUtils.clamp(uAh, 0, 1));
+              const turnAngle = Math.acos(THREE.MathUtils.clamp(tanNow.dot(tanAhead), -1, 1));
+              if (turnAngle > 0.14) {
+                const estRadius = Math.max(3.2, ld / turnAngle);
+                const maxCornerSpd = Math.sqrt(maxLatAccel * estRadius);
+                targetSpd = Math.min(targetSpd, Math.max(cfg.minCornerMs, maxCornerSpd));
+              }
+            }
+          }
+
+          // Live omval av parkeringsruta: om målplatsen plötsligt blir upptagen av en annan bil, byt direkt i farten
+          if (anim.mode !== 'fsd' && !anim.isCoopParking && anim.target && !isFinalParkSeg && anim.rerouteCooldown <= 0) {
+            const distToTarget = Math.hypot(car.x - anim.target.x, car.z - anim.target.z);
+            if (distToTarget > 3.0 && distToTarget < 15.0) {
+              const dynSpotCheck = getAutoparkDynamicObstacles(car.id, 0.08);
+              if (isCarPoseBlocked(car, anim.target.x, anim.target.z, anim.target.rot || 0, 0.06, dynSpotCheck)) {
+                const altSpot = getAutoParkSpot(car);
+                if (altSpot && altSpot.id !== anim.target.id) {
+                  const altPhases = buildParallelParkPhases(car, altSpot, cfg.baseMs, anim.mode, 0);
+                  if (altPhases && altPhases.length > 0) {
+                    anim.target = altSpot;
+                    anim.phases = altPhases;
+                    anim.phaseIdx = 0;
+                    anim.rerouteCooldown = 2.8;
+                    showToast(`${car.name}: rutan blev upptagen → byter till ${altSpot.label}`, 2200);
+                    return;
+                  }
+                }
+              }
             }
           }
 
@@ -14605,7 +14651,7 @@
           const prevAvoid = anim.avoidOffset || 0;
           const targetAvoid = (remaining < 2.2 && willStopAfter) ? 0 : traffic.desiredOffset;
           anim.targetAvoidOffset = targetAvoid;
-          const avoidRate = Math.abs(targetAvoid) > 0.05 ? 3.4 : 2.1;
+          const avoidRate = Math.abs(targetAvoid) > 0.05 ? 3.2 : 1.75;
           anim.avoidOffset = prevAvoid + (targetAvoid - prevAvoid) * Math.min(1, dt * avoidRate);
           if (Math.abs(anim.avoidOffset) < 0.01 && targetAvoid === 0) anim.avoidOffset = 0;
 
@@ -15681,8 +15727,8 @@
 
     const _tappCorners = [
       new THREE.Vector3(-0.183,  0.113, 0),
-      new THREE.Vector3( 0.183,  0.113, 0),
-      new THREE.Vector3( 0.183, -0.113, 0),
+      new THREE.Vector3( 0.1815, 0.113, 0),
+      new THREE.Vector3( 0.1815,-0.113, 0),
       new THREE.Vector3(-0.183, -0.113, 0)
     ];
     const _tappProj = new THREE.Vector3();
@@ -15694,23 +15740,36 @@
     const _ptLocalFace = new THREE.Vector3();
 
     function getTeslaSteeringWheelLocal(carMesh) {
-      if (!carMesh) return { center: new THREE.Vector3(0.36, 1.07, -0.38), radius: 0.175 };
+      if (!carMesh) return { center: new THREE.Vector3(0.36, 1.07, -0.38), radius: 0.172 };
       if (carMesh.userData && carMesh.userData.steeringWheelLocal) {
         return carMesh.userData.steeringWheelLocal;
       }
       carMesh.updateMatrixWorld(true);
       const invCar = new THREE.Matrix4().copy(carMesh.matrixWorld).invert();
+      // Prioritera den exakta ratt-riggen från setupTeslaDoorPivots (helt fri från spakar/rattstång)
+      const stRig = carMesh.userData && carMesh.userData.teslaSteering;
+      if (stRig && stRig.spinGroup) {
+        const wb = new THREE.Box3().setFromObject(stRig.spinGroup);
+        if (!wb.isEmpty()) {
+          wb.applyMatrix4(invCar);
+          const c = wb.getCenter(new THREE.Vector3());
+          const s = wb.getSize(new THREE.Vector3());
+          const info = { center: c, radius: THREE.MathUtils.clamp(Math.min(s.y, s.z) * 0.48, 0.145, 0.185) };
+          carMesh.userData.steeringWheelLocal = info;
+          return info;
+        }
+      }
       const wheelBox = new THREE.Box3();
       const tmpB = new THREE.Box3();
       carMesh.traverse(ch => {
         if (!ch.isMesh) return;
         const nm = `${ch.name || ''} ${(ch.material && !Array.isArray(ch.material) && ch.material.name) || ''}`;
-        if (!/steer|steering|ratt/i.test(nm)) return;
+        if (!/steer|steering|ratt/i.test(nm) || /column|stalk|shaft|shroud/i.test(nm)) return;
         tmpB.setFromObject(ch);
         if (tmpB.isEmpty()) return;
         tmpB.applyMatrix4(invCar);
         const c = tmpB.getCenter(new THREE.Vector3());
-        if (c.y > 0.82 && c.z < -0.10 && c.x > -0.10 && c.x < 0.85) {
+        if (c.y > 0.82 && c.z < -0.15 && c.x > 0.05 && c.x < 0.72) {
           wheelBox.union(tmpB);
         }
       });
@@ -15718,9 +15777,9 @@
       if (!wheelBox.isEmpty()) {
         const c = wheelBox.getCenter(new THREE.Vector3());
         const s = wheelBox.getSize(new THREE.Vector3());
-        info = { center: c, radius: THREE.MathUtils.clamp(Math.max(s.y, s.z) * 0.495, 0.145, 0.205) };
+        info = { center: c, radius: THREE.MathUtils.clamp(Math.min(s.y, s.z) * 0.48, 0.145, 0.185) };
       } else {
-        info = { center: new THREE.Vector3(0.36, 1.07, -0.38), radius: 0.175 };
+        info = { center: new THREE.Vector3(0.36, 1.07, -0.38), radius: 0.172 };
       }
       carMesh.userData.steeringWheelLocal = info;
       return info;
@@ -15819,18 +15878,18 @@
       overlay.style.opacity = '1';
       overlay.style.pointerEvents = 'auto';
       overlay.style.transform = m3d;
-      // Exakt 3D-projicerad rattmask i overlayens egna 640x400-koordinater (tajt mot rattkransen utan att klippa in i videon)
+      // Exakt 3D-projicerad rattmask i overlayens egna 640x400-koordinater (följer rattkransens verkliga kant utan glipa)
       let appliedMask = false;
       if (carMesh) {
         const sw = getTeslaSteeringWheelLocal(carMesh);
-        const rMask = sw.radius * 0.965;
+        const rMask = sw.radius * 0.905;
         _invFaceMat.copy(face.matrixWorld).invert();
         _camLocalFace.copy(camera.position).applyMatrix4(_invFaceMat);
-        const tilt = 0.34;
+        const tilt = 0.30;
         const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
         let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
         let hitCount = 0;
-        const segs = 16;
+        const segs = 20;
         for (let i = 0; i < segs; i++) {
           const ang = (i / segs) * Math.PI * 2;
           const ca = Math.cos(ang), sa = Math.sin(ang);
@@ -15846,7 +15905,7 @@
               const t = _camLocalFace.z / denom;
               const hitX = _camLocalFace.x + t * (_ptLocalFace.x - _camLocalFace.x);
               const hitY = _camLocalFace.y + t * (_ptLocalFace.y - _camLocalFace.y);
-              const u = ((hitX + 0.183) / 0.366) * 640;
+              const u = ((hitX + 0.183) / 0.3645) * 640;
               const v = ((0.113 - hitY) / 0.226) * 400;
               if (u < minU) minU = u;
               if (u > maxU) maxU = u;
@@ -15857,11 +15916,11 @@
           }
         }
         if (hitCount >= 6 && maxU > 0 && minU < 640 && maxV > 0 && minV < 400) {
-          const cx = (minU + maxU) * 0.5 - 2.0;
-          const cy = (minV + maxV) * 0.5 - 1.5;
-          const rx = Math.max(8, (maxU - minU) * 0.5 - 2.0);
-          const ry = Math.max(8, (maxV - minV) * 0.5 - 2.0);
-          const maskStr = `radial-gradient(ellipse ${rx.toFixed(1)}px ${ry.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, transparent 98.5%, #000 100%)`;
+          const cx = (minU + maxU) * 0.5 - 6.0;
+          const cy = (minV + maxV) * 0.5 - 1.0;
+          const rx = Math.max(8, (maxU - minU) * 0.5 - 8.0);
+          const ry = Math.max(8, (maxV - minV) * 0.5 - 4.0);
+          const maskStr = `radial-gradient(ellipse ${rx.toFixed(1)}px ${ry.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, transparent 99%, #000 100%)`;
           overlay.style.webkitMaskImage = maskStr;
           overlay.style.maskImage = maskStr;
           appliedMask = true;

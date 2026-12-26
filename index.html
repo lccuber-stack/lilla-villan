@@ -7280,7 +7280,7 @@
         rearBlinkRight: []
       };
       const rearBlinkBoxes = { left: null, right: null };
-      const rearBrakeCandidates = { left: [], right: [] };
+
       const cloneLightMat = (m, offHex = 0x16181c) => {
         if (!m || !m.clone) return null;
         const cm = m.clone();
@@ -7367,10 +7367,12 @@
                 buckets.rearBlinkRight.push(cm);
               } else if (tmpCenter.z < 0) {
                 buckets.rearBlinkLeft.push(cm);
-                rearBrakeCandidates.left.push(ch);
+                if (!rearBlinkBoxes.left) rearBlinkBoxes.left = lb.clone();
+                else rearBlinkBoxes.left.union(lb);
               } else {
                 buckets.rearBlinkRight.push(cm);
-                rearBrakeCandidates.right.push(ch);
+                if (!rearBlinkBoxes.right) rearBlinkBoxes.right = lb.clone();
+                else rearBlinkBoxes.right.union(lb);
               }
             } else if (isTeslaCenterBar || spansBothSides || Math.abs(tmpCenter.z) < 0.28 || /bar|strip|center/i.test(combined)) {
               const cm = cloneLightMat(mat, 0x220608);
@@ -7523,65 +7525,206 @@
         extraGrp.add(topBrakeGlow.mesh);
         brakeLightMeshes.push(topBrakeGlow.mesh);
         brakeGlowMats.push(topBrakeGlow.mat);
+      }
 
-        // Klona vänster och höger bromsljus direkt från modellens egna meshar med samma glöd som övre bromsljuset
-        const sideBrakeCoreMat = new THREE.MeshBasicMaterial({ color: 0xff1218, toneMapped: false });
-        const sideBrakeGlowMat = new THREE.MeshBasicMaterial({
-          map: getRedLightbarGlowTexture(),
-          transparent: true,
-          opacity: 0.92,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          side: THREE.DoubleSide,
-          toneMapped: false
-        });
-        const seenSideBrake = new Set();
-        const tmpPos = new THREE.Vector3();
-        const tmpQuat = new THREE.Quaternion();
-        const tmpScale = new THREE.Vector3();
-        const tmpOutDir = new THREE.Vector3();
-        const tmpRelMat = new THREE.Matrix4();
-
-        ['left', 'right'].forEach(sideKey => {
-          const list = rearBrakeCandidates[sideKey] || [];
-          const sideSign = sideKey === 'left' ? -1 : 1;
-          for (let i = 0; i < list.length; i++) {
-            const srcMesh = list[i];
-            if (!srcMesh || !srcMesh.geometry || seenSideBrake.has(srcMesh)) continue;
-            seenSideBrake.add(srcMesh);
-
-            const lb = getLocalBox(srcMesh);
-            if (!lb) continue;
-            const c = lb.getCenter(new THREE.Vector3());
-            const s = lb.getSize(new THREE.Vector3());
-            if (Math.sign(c.z) !== sideSign || Math.max(s.x, s.y, s.z) < 0.06) continue;
-
-            tmpRelMat.multiplyMatrices(invClone, srcMesh.matrixWorld);
-            tmpRelMat.decompose(tmpPos, tmpQuat, tmpScale);
-            tmpOutDir.set(-1, 0, 0).applyQuaternion(tmpQuat).normalize();
-            tmpPos.addScaledVector(tmpOutDir, 0.012);
-
-            const coreClone = new THREE.Mesh(srcMesh.geometry, sideBrakeCoreMat);
-            coreClone.position.copy(tmpPos);
-            coreClone.quaternion.copy(tmpQuat);
-            coreClone.scale.copy(tmpScale);
-            coreClone.renderOrder = 4;
-            coreClone.visible = false;
-            extraGrp.add(coreClone);
-            brakeLightMeshes.push(coreClone);
-
-            const glowClone = new THREE.Mesh(srcMesh.geometry, sideBrakeGlowMat);
-            glowClone.position.copy(tmpPos);
-            glowClone.quaternion.copy(tmpQuat);
-            glowClone.scale.copy(tmpScale).multiplyScalar(1.06);
-            glowClone.renderOrder = 5;
-            glowClone.visible = false;
-            extraGrp.add(glowClone);
-            brakeLightMeshes.push(glowClone);
+      // Framblinkers flyttade ~5 cm bakåt mot framhjulet längs den svarta DRL-remsan (dikt an mot karossen)
+      const drlBaseY = isTesla ? 0.755 : Math.min(0.74, (item && item.h ? item.h / 100 * 0.48 : 0.68));
+      const amberMat = new THREE.MeshBasicMaterial({ color: 0xffa600, toneMapped: false });
+      [-1, 1].forEach(side => {
+        const zList = [side * 0.72, side * 0.795, side * 0.86];
+        const yList = isTesla ? [drlBaseY, drlBaseY + 0.014, drlBaseY + 0.028] : [drlBaseY, drlBaseY, drlBaseY];
+        const bPts = [];
+        let lastFrontX = 2.08;
+        for (let k = 0; k < zList.length; k++) {
+          const zVal = zList[k];
+          const yVal = yList[k];
+          let hit = sampleSurfaceLocal(3.0, yVal, zVal, -1, 0, 0);
+          if (!hit || hit.x < 1.55 || hit.x > 2.55) {
+            hit = sampleSurfaceLocal(2.45, yVal, side * 1.45, -0.58, 0, -side * 0.81);
           }
-        });
-        if (brakeLightMeshes.length > 1) {
-          brakeGlowMats.push(sideBrakeGlowMat);
+          const validHit = hit && hit.x > 1.55 && hit.x < 2.55;
+          const xTarget = (validHit ? hit.x : (lastFrontX - 0.095)) - (isTesla ? 0.05 : 0);
+          const sideHit = isTesla ? sampleSurfaceLocal(xTarget, yVal, side * 1.45, 0, 0, -side) : null;
+          const validSide = sideHit && Math.abs(sideHit.z) > 0.55 && Math.abs(sideHit.z) < 1.05;
+          const xSurf = xTarget + (validSide ? 0.004 : 0.010);
+          const zSurf = validSide ? (sideHit.z + side * 0.008) : ((validHit ? hit.z : zVal) + side * 0.006);
+          lastFrontX = validHit ? hit.x : (lastFrontX - 0.095);
+          bPts.push(new THREE.Vector3(xSurf, yVal, zSurf));
+        }
+        const bCurve = new THREE.CatmullRomCurve3(bPts);
+        const bMesh = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 12, 0.011, 6, false), amberMat);
+        bMesh.renderOrder = 4;
+        bMesh.visible = false;
+        extraGrp.add(bMesh);
+
+        const bGlow = createCurvedGlowStrip(bCurve, 12, 0.068, 0.015, getAmberGlowTexture(), 0.95);
+        extraGrp.add(bGlow.mesh);
+        frontBlinkGlowMats.push(bGlow.mat);
+
+        if (side < 0) {
+          frontBlinkMeshes.left = bMesh;
+          frontBlinkGlows.left = bGlow.mesh;
+        } else {
+          frontBlinkMeshes.right = bMesh;
+          frontBlinkGlows.right = bGlow.mesh;
+        }
+
+        // Sidoblinkers på respektive backspegel (samma färg & mjuka sken som framblinkers)
+        if (isTesla) {
+          const mY = 1.035;
+          const mZ0 = side * 0.925;
+          const mZ1 = side * 1.015;
+          const mHit0 = sampleSurfaceLocal(1.45, mY, mZ0, -1, 0, 0);
+          const mHit1 = sampleSurfaceLocal(1.45, mY, mZ1, -1, 0, 0);
+          const mx0 = (mHit0 && mHit0.x > 0.35 && mHit0.x < 1.05) ? (mHit0.x + 0.008) : 0.72;
+          const mx1 = (mHit1 && mHit1.x > 0.30 && mHit1.x < 1.05) ? (mHit1.x + 0.008) : (mx0 - 0.03);
+          const mCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(mx0, mY, mZ0),
+            new THREE.Vector3((mx0 + mx1) * 0.5 + 0.004, mY, (mZ0 + mZ1) * 0.5),
+            new THREE.Vector3(mx1, mY, mZ1)
+          ]);
+          const mMesh = new THREE.Mesh(new THREE.TubeGeometry(mCurve, 8, 0.008, 6, false), amberMat);
+          mMesh.renderOrder = 4;
+          mMesh.visible = false;
+          extraGrp.add(mMesh);
+
+          const mGlow = createCurvedGlowStrip(mCurve, 8, 0.042, 0.012, getAmberGlowTexture(), 0.95);
+          extraGrp.add(mGlow.mesh);
+          frontBlinkGlowMats.push(mGlow.mat);
+
+          if (side < 0) {
+            mirrorBlinkMeshes.left = mMesh;
+            mirrorBlinkGlows.left = mGlow.mesh;
+          } else {
+            mirrorBlinkMeshes.right = mMesh;
+            mirrorBlinkGlows.right = mGlow.mesh;
+          }
+        }
+
+        // Nya bakblinkers-meshar exakt på de befintliga materialmappade bakblinkersens positioner (samma färg & mjuka sken som fram)
+        const rbBox = side < 0 ? rearBlinkBoxes.left : rearBlinkBoxes.right;
+        const rbPts = [];
+        if (rbBox && !rbBox.isEmpty()) {
+          const rbCenter = rbBox.getCenter(new THREE.Vector3());
+          const rbSize = rbBox.getSize(new THREE.Vector3());
+          const rbY = rbCenter.y;
+          const zSpan = Math.max(0.14, Math.min(0.28, rbSize.z));
+          const zStart = rbCenter.z - zSpan * 0.45;
+          const zEnd = rbCenter.z + zSpan * 0.45;
+          for (let k = 0; k < 3; k++) {
+            const zv = THREE.MathUtils.lerp(zStart, zEnd, k / 2);
+            const rHit = sampleSurfaceLocal(-3.0, rbY, zv, 1, 0, 0);
+            const xSurf = (rHit && rHit.x < -halfL * 0.68 && rHit.x > -halfL - 0.30)
+              ? (rHit.x - 0.009)
+              : (rbBox.min.x - 0.009);
+            rbPts.push(new THREE.Vector3(xSurf, rbY, zv));
+          }
+        } else {
+          const rbY = isTesla ? 0.955 : Math.min(0.92, (item && item.h ? item.h / 100 * 0.56 : 0.85));
+          const zStops = [side * (halfW - 0.34), side * (halfW - 0.25), side * (halfW - 0.16)];
+          let lastRbX = -halfL + 0.08;
+          for (let k = 0; k < zStops.length; k++) {
+            const zv = zStops[k];
+            const rHit = sampleSurfaceLocal(-3.0, rbY, zv, 1, 0, 0);
+            const xSurf = (rHit && rHit.x < -halfL * 0.68 && rHit.x > -halfL - 0.30)
+              ? (rHit.x - 0.009)
+              : (lastRbX + k * 0.03);
+            if (rHit && rHit.x < -halfL * 0.68 && rHit.x > -halfL - 0.30) lastRbX = rHit.x - 0.009;
+            rbPts.push(new THREE.Vector3(xSurf, rbY, zv));
+          }
+        }
+        const rbCurve = new THREE.CatmullRomCurve3(rbPts);
+        const rbMesh = new THREE.Mesh(new THREE.TubeGeometry(rbCurve, 10, 0.011, 6, false), amberMat);
+        rbMesh.renderOrder = 4;
+        rbMesh.visible = false;
+        extraGrp.add(rbMesh);
+
+        const rbGlow = createCurvedGlowStrip(rbCurve, 10, 0.068, -0.015, getAmberGlowTexture(), 0.95);
+        extraGrp.add(rbGlow.mesh);
+        frontBlinkGlowMats.push(rbGlow.mat);
+
+        if (side < 0) {
+          rearBlinkMeshes.left = rbMesh;
+          rearBlinkGlows.left = rbGlow.mesh;
+        } else {
+          rearBlinkMeshes.right = rbMesh;
+          rearBlinkGlows.right = rbGlow.mesh;
+        }
+      });
+      clone.add(extraGrp);
+
+      // Mjukt uttonade V-formade strålkastarkäglor på asfalten framför bilen (utan hårda kanter)
+      const oldBeam = parent.children.find(c => c.userData && c.userData.isCarBeamGroup);
+      if (oldBeam) parent.remove(oldBeam);
+      const beamGroup = new THREE.Group();
+      beamGroup.userData.isCarBeamGroup = true;
+      const beamMat = new THREE.MeshBasicMaterial({
+        map: getCarBeamTexture(),
+        transparent: true,
+        opacity: 0.36,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+      const beamLen = 20.0;
+      [-1, 1].forEach(side => {
+        const beamPivot = new THREE.Group();
+        beamPivot.position.set(halfL - 0.12, 0.036, side * (halfW - 0.34));
+        beamPivot.rotation.y = side * -0.055; // Mjuk V-spridning som möts naturligt i mitten
+        const beam = new THREE.Mesh(new THREE.PlaneGeometry(beamLen, 7.6), beamMat);
+        beam.rotation.x = -Math.PI / 2;
+        beam.position.set(beamLen * 0.5, 0, 0);
+        beamPivot.add(beam);
+        beamGroup.add(beamPivot);
+      });
+      beamGroup.visible = false;
+      parent.add(beamGroup);
+
+      parent.userData.carLights = {
+        isTesla: !!isTesla,
+        buckets,
+        lightbarMesh,
+        lightbarGlow,
+        lightbarGlowMat,
+        brakeLightMeshes,
+        brakeGlowMats,
+        frontBlinkMeshes,
+        frontBlinkGlows,
+        frontBlinkGlowMats,
+        mirrorBlinkMeshes,
+        mirrorBlinkGlows,
+        rearBlinkMeshes,
+        rearBlinkGlows,
+        beamGroup,
+        beamMat,
+        prevSpeed: 0,
+        brakeHold: 0,
+        blinkDir: 0,
+        blinkHoldTime: 0
+      };
+    }
+
+    function isCarInJunctionOrRoadChange(x, z) {
+      // T-korsningen Gotö Allé / Gotö Långgata eller in-/utfart mellan uppfarten och Gotö Allé
+      const inTJunction = x >= 25.0 && x <= 42.5 && z >= 12.0 && z <= 29.0;
+      const inDrivewayMerge = x >= -1.5 && x <= 16.5 && z >= 13.5 && z <= 22.8;
+      return inTJunction || inDrivewayMerge;
+    }
+
+    function applyLightBucketState(mats, active, colorHex, emissiveHex, intensity) {
+      if (!mats || mats.length === 0) return;
+      for (let i = 0; i < mats.length; i++) {
+        const m = mats[i];
+        if (!m || !m.emissive) continue;
+        if (active) {
+          if (m.color) m.color.setHex(colorHex);
+          m.emissive.setHex(emissiveHex);
+          m.emissiveIntensity = intensity;
+        } else {
+          const ud = m.userData || {};
+          if (m.color) m.color.setHex(ud.offColorHex !== undefined ? ud.offColorHex : 0x181a1e);
+          m.emissive.setHex(0x000000);
+          m.emissiveIntensity = 0;
         }
       }
     }

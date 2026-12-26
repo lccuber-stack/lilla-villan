@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.56.3" />
+  <meta name="app-version" content="v1.56.4" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1631,7 +1631,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.56.3';
+    const APP_VERSION = 'v1.56.4';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -15768,7 +15768,7 @@
             xs.push(v.x);
             ys.push(v.y);
             zs.push(v.z);
-            samples.push(v.x, v.y);
+            samples.push(v.x, v.y, v.z);
           }
         });
 
@@ -15781,15 +15781,17 @@
           const hi = Math.min(n - 1, Math.floor(n * 0.99));
           const cx = (xs[lo] + xs[hi]) * 0.5;
           const cy = (ys[lo] + ys[hi]) * 0.5;
-          const cz = zs[Math.floor(n * 0.5)];
 
-          // Beräkna rattens verkliga ytterradie som median över 64 sektorer (helt slät cirkel utan utstickande spikar)
+          // Beräkna rattens verkliga ytterradie (85:e percentilen) & framkant (rimZs) över 64 sektorer – helt slät cirkel utan spik
           const binMax = new Float32Array(bins).fill(0);
-          for (let i = 0; i < samples.length; i += 2) {
+          const rimZs = [];
+          for (let i = 0; i < samples.length; i += 3) {
             const dx = samples[i] - cx;
             const dy = samples[i + 1] - cy;
+            const vz = samples[i + 2];
             const r = Math.hypot(dx, dy);
-            if (r < 0.08 || r > 0.28) continue;
+            if (r < 0.09 || r > 0.27) continue;
+            if (r > 0.13) rimZs.push(vz);
             let ang = Math.atan2(dy, dx);
             if (ang < 0) ang += Math.PI * 2;
             const b = Math.min(bins - 1, Math.floor((ang / (Math.PI * 2)) * bins));
@@ -15801,15 +15803,17 @@
           }
           if (radii.length >= 12) {
             radii.sort((a, b) => a - b);
-            const rimR = THREE.MathUtils.clamp(radii[Math.floor(radii.length * 0.5)], 0.155, 0.215);
-            const tubeZ = 0.017;
+            const rimR = THREE.MathUtils.clamp(radii[Math.floor(radii.length * 0.85)] + 0.005, 0.165, 0.220);
+            rimZs.sort((a, b) => a - b);
+            const frontZ = rimZs.length >= 12 ? rimZs[Math.floor(rimZs.length * 0.12)] : zs[Math.floor(n * 0.15)];
+            const backZ = frontZ + 0.036;
             const pts = [];
             for (let i = 0; i < bins; i++) {
               const ang = (i / bins) * Math.PI * 2;
               const px = cx + Math.cos(ang) * rimR;
               const py = cy + Math.sin(ang) * rimR;
-              pts.push(new THREE.Vector3(px, py, cz - tubeZ));
-              pts.push(new THREE.Vector3(px, py, cz + tubeZ));
+              pts.push(new THREE.Vector3(px, py, frontZ));
+              pts.push(new THREE.Vector3(px, py, backZ));
             }
             const data = { fromSpin: true, host: spinGrp, pts };
             carMesh.userData.steeringRimData = data;

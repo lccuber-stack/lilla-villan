@@ -6766,6 +6766,7 @@
 
     function updateTeslaSteeringWheel(dt) {
       const damp = 1 - Math.exp(-9.5 * dt);
+      const safeDt = Math.max(0.004, Math.min(0.05, dt || 0.016));
       for (let i = 0; i < state.furniture.length; i++) {
         const car = state.furniture[i];
         if (!car || car.type !== 'teslay') continue;
@@ -6773,20 +6774,31 @@
         const st = grp && grp.userData && grp.userData.teslaSteering;
         if (!st || !st.spinGroup) continue;
 
-        // Mät bilens verkliga svänghastighet (grader/sek) så ratten följer varje sväng helt realistiskt
+        // Mät bilens svänghastighet med lågpassfilter så små frame-variationer i FSD inte skapar vobbel
         const curRot = car.rot || 0;
         const prevRot = st.lastCarRot !== undefined ? st.lastCarRot : curRot;
-        const yawRateDeg = dt > 0.001 ? shortestAngleDiffDeg(prevRot, curRot) / dt : 0;
+        const rawYawRateDeg = shortestAngleDiffDeg(prevRot, curRot) / safeDt;
         st.lastCarRot = curRot;
+        const prevYawRate = st.smoothYawRateDeg || 0;
+        const yawRateDeg = prevYawRate + (rawYawRateDeg - prevYawRate) * Math.min(1, safeDt * 12.0);
+        st.smoothYawRateDeg = yawRateDeg;
 
         let targetAngle = 0;
         const anim = autoParkAnims.has(car.id) ? autoParkAnims.get(car.id) : null;
         if (anim) {
-          const fromSteer = (anim.steerNorm || 0) * 4.8;
-          const fromYaw = THREE.MathUtils.clamp(yawRateDeg * 0.065, -4.8, 4.8);
-          targetAngle = THREE.MathUtils.clamp(fromSteer * 0.72 + fromYaw * 0.45, -5.6, 5.6);
+          const rawSteer = anim.steerNorm || 0;
+          const prevSteer = st.smoothSteerNorm || 0;
+          const smoothSteer = prevSteer + (rawSteer - prevSteer) * Math.min(1, safeDt * 10.0);
+          st.smoothSteerNorm = smoothSteer;
+
+          const fromSteer = smoothSteer * 3.8;
+          const fromYaw = THREE.MathUtils.clamp(yawRateDeg * 0.042, -3.4, 3.4);
+          targetAngle = THREE.MathUtils.clamp(fromSteer * 0.65 + fromYaw * 0.35, -4.6, 4.6);
         } else if (teslaSeatState.active && teslaSeatState.carId === car.id && teslaSeatState.manualArmed) {
-          targetAngle = THREE.MathUtils.clamp((teslaSeatState.steerAngle || 0) * 14.5, -5.6, 5.6);
+          st.smoothSteerNorm = teslaSeatState.steerAngle || 0;
+          targetAngle = THREE.MathUtils.clamp((teslaSeatState.steerAngle || 0) * 13.5, -5.2, 5.2);
+        } else {
+          st.smoothSteerNorm *= Math.exp(-8.0 * safeDt);
         }
         st.currentAngle += (targetAngle - st.currentAngle) * damp;
         st.spinGroup.rotation[st.axis || 'z'] = st.currentAngle * (st.sign !== undefined ? st.sign : -1);

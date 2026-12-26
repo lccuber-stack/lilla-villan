@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.58.0" />
+  <meta name="app-version" content="v1.58.1" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -660,7 +660,7 @@
       <div class="leading-tight hidden sm:block">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.29.35</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.58.1</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -730,7 +730,10 @@
         <div class="text-xs font-semibold text-[#1c2421]">Solljus & tid på dagen</div>
         <div id="sun-phase-label" class="text-[11px] text-[#5c6b64]">Eftermiddag • Gotö, Västerås</div>
       </div>
-      <span id="sun-time-val" class="text-xs font-bold text-[#2f3e36] bg-[#2f3e36]/10 px-2 py-0.5 rounded-lg">14:00</span>
+      <div class="flex items-center gap-1.5">
+        <button id="btn-sun-now" title="Ställ efter aktuell lokal tid" class="pill-btn px-2 py-0.5 rounded-lg bg-black/5 hover:bg-black/10 text-[10px] font-semibold text-[#2f3e36]">Nu</button>
+        <span id="sun-time-val" class="text-xs font-bold text-[#2f3e36] bg-[#2f3e36]/10 px-2 py-0.5 rounded-lg">14:00</span>
+      </div>
     </div>
     <input id="sun-slider" type="range" min="5" max="22" step="0.25" value="14" class="w-full rounded-lg cursor-pointer mt-1 mb-4" />
     <div class="grid grid-cols-4 gap-1">
@@ -1627,7 +1630,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.29.35</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.58.1</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1648,7 +1651,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.58.0';
+    const APP_VERSION = 'v1.58.1';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -4155,12 +4158,20 @@
       return tube;
     }
 
+    // Cachade laddkabelmaterial (undviker GPU-materialläckage vid dragning/körning av elbil)
+    let _chargerCableMat = null;
+    let _chargerHandleMat = null;
+    let _outletCableMat = null;
+    let _outletPlugMat = null;
+
     function updateChargerCable() {
       if (!chargerCableGroup) return;
       while (chargerCableGroup.children.length > 0) chargerCableGroup.remove(chargerCableGroup.children[0]);
 
-      const cableMat = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.62, metalness: 0.12 });
-      const handleMat = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.35, metalness: 0.35 });
+      if (!_chargerCableMat) _chargerCableMat = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.62, metalness: 0.12 });
+      if (!_chargerHandleMat) _chargerHandleMat = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.35, metalness: 0.35 });
+      const cableMat = _chargerCableMat;
+      const handleMat = _chargerHandleMat;
       const sx = CHARGER_POS.x, sy = CHARGER_POS.y, sz = CHARGER_POS.z + 0.07;
 
       const car = state.chargerMode === 'charging'
@@ -4247,8 +4258,10 @@
         || state.furniture.find(f => EV_CAR_TYPES.includes(f.type));
       if (!outPos || !car) return;
 
-      const slimCableMat = new THREE.MeshStandardMaterial({ color: 0x1d2026, roughness: 0.65 });
-      const plugMat = new THREE.MeshStandardMaterial({ color: 0x2c3038, roughness: 0.45 });
+      if (!_outletCableMat) _outletCableMat = new THREE.MeshStandardMaterial({ color: 0x1d2026, roughness: 0.65 });
+      if (!_outletPlugMat) _outletPlugMat = new THREE.MeshStandardMaterial({ color: 0x2c3038, roughness: 0.45 });
+      const slimCableMat = _outletCableMat;
+      const plugMat = _outletPlugMat;
       const port = getCarChargePortWorld(car);
       const sx = outPos.x, sy = outPos.y, sz = outPos.z + 0.055;
       const midX = (sx + port.x) * 0.5;
@@ -4805,6 +4818,10 @@
     let teslaMiniCarHolder = null;
     let teslaMiniBuiltGlb = false;
     let teslaRealityFrameTick = 0;
+    const _tmpClearColor = new THREE.Color();
+    const _tdUpVec = new THREE.Vector3(0, 1, 0);
+    const _tdTmpLid = new THREE.Vector3();
+    const _tdTmpDir = new THREE.Vector3();
 
     function ensureTeslaMiniScreen() {
       if (!teslaMiniRT) {
@@ -5083,7 +5100,7 @@
         setTeslaMiniCarVisible(car.id, false, false);
         setTeslaGlassForRealityView(car.id, true);
         const prevTarget = renderer.getRenderTarget();
-        const prevClearColor = renderer.getClearColor(new THREE.Color());
+        const prevClearColor = renderer.getClearColor(_tmpClearColor);
         const prevClearAlpha = renderer.getClearAlpha();
         const prevShadowAuto = renderer.shadowMap.autoUpdate;
         renderer.shadowMap.autoUpdate = false;
@@ -5207,7 +5224,7 @@
 
       // Rendera till transparent RenderTarget utan att störa huvudscenens skuggkarta
       const prevTarget = renderer.getRenderTarget();
-      const prevClearColor = renderer.getClearColor(new THREE.Color());
+      const prevClearColor = renderer.getClearColor(_tmpClearColor);
       const prevClearAlpha = renderer.getClearAlpha();
       const prevShadowAuto = renderer.shadowMap.autoUpdate;
       renderer.shadowMap.autoUpdate = false;
@@ -6803,6 +6820,162 @@
         wheels.push({ steerPivot, spinPivot, isFront: key[0] === 'F', radius });
       });
 
+      // Fallback för bilar (t.ex. Porsche 911) där däck/fälgar sitter sammanslagna i en gemensam mesh
+      if (wheels.length < 4) {
+        const carBox = new THREE.Box3();
+        clone.traverse(ch => {
+          if (!ch.isMesh || !ch.geometry) return;
+          const lb = getLocalBox(ch);
+          if (lb) carBox.union(lb);
+        });
+        const carSize = carBox.getSize(new THREE.Vector3());
+        const halfL = Math.max(1.8, carSize.x * 0.5);
+        const halfW = Math.max(0.75, carSize.z * 0.5);
+        const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), c = new THREE.Vector3();
+        const toClone = new THREE.Matrix4();
+
+        // Steg A: Hitta exakta hjulnav via däckens markkontakt (lägsta punkterna i varje hjulhörn)
+        const contactAcc = {
+          FL: { sx: 0, sz: 0, n: 0 }, FR: { sx: 0, sz: 0, n: 0 },
+          RL: { sx: 0, sz: 0, n: 0 }, RR: { sx: 0, sz: 0, n: 0 }
+        };
+        const candidateMeshes = [];
+        clone.traverse(ch => {
+          if (!ch.isMesh || !ch.geometry || !ch.geometry.attributes || !ch.geometry.attributes.position) return;
+          if (Array.isArray(ch.material)) return;
+          const nm = `${ch.name || ''} ${(ch.material && ch.material.name) || ''}`;
+          if (/glass|window|windshield|screen|seat|interior|dash|steering|mirror|caliper|brake.?pad|brembo|light|lamp/i.test(nm)) return;
+          const lb = getLocalBox(ch);
+          if (!lb || lb.min.y > 0.35) return;
+          candidateMeshes.push(ch);
+
+          const pos = ch.geometry.attributes.position;
+          toClone.multiplyMatrices(invClone, ch.matrixWorld);
+          const step = Math.max(1, Math.floor(pos.count / 6000));
+          for (let i = 0; i < pos.count; i += step) {
+            v0.fromBufferAttribute(pos, i).applyMatrix4(toClone);
+            if (v0.y < 0.14 && Math.abs(v0.z) > halfW * 0.52 && Math.abs(v0.x) > halfL * 0.34 && Math.abs(v0.x) < halfL * 0.88) {
+              const k = (v0.x >= 0 ? 'F' : 'R') + (v0.z >= 0 ? 'R' : 'L');
+              contactAcc[k].sx += v0.x;
+              contactAcc[k].sz += v0.z;
+              contactAcc[k].n++;
+            }
+          }
+        });
+
+        const existingKeys = new Set(wheels.map(w => (w.steerPivot && w.steerPivot.name ? w.steerPivot.name.slice(-2) : '')));
+        const wheelZones = {};
+        ['FL', 'FR', 'RL', 'RR'].forEach(k => {
+          if (existingKeys.has(k)) return;
+          const acc = contactAcc[k];
+          if (acc.n >= 3) {
+            const wx = acc.sx / acc.n;
+            const wz = acc.sz / acc.n;
+            const wr = 0.34;
+            wheelZones[k] = { cx: wx, cy: wr, cz: wz, r: wr, meshes: [] };
+          }
+        });
+
+        const zoneKeys = Object.keys(wheelZones);
+        if (zoneKeys.length > 0) {
+          // Steg B: Dela upp sammanslagna hjultrianglar per hjulhörn till 4 separata roter- & styrbara hjul
+          for (let ci = 0; ci < candidateMeshes.length; ci++) {
+            const ch = candidateMeshes[ci];
+            const geo = ch.geometry;
+            const pos = geo.attributes.position;
+            const idxAttr = geo.index;
+            const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(pos.count / 3);
+            if (triCount <= 0 || triCount > 180000) continue;
+            toClone.multiplyMatrices(invClone, ch.matrixWorld);
+
+            const keepIdx = [];
+            const splitMap = {};
+            zoneKeys.forEach(k => { splitMap[k] = []; });
+            let movedAny = false;
+
+            for (let t = 0; t < triCount; t++) {
+              const i0 = idxAttr ? idxAttr.getX(t * 3) : t * 3;
+              const i1 = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
+              const i2 = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
+              v0.fromBufferAttribute(pos, i0).applyMatrix4(toClone);
+              v1.fromBufferAttribute(pos, i1).applyMatrix4(toClone);
+              v2.fromBufferAttribute(pos, i2).applyMatrix4(toClone);
+              c.set((v0.x + v1.x + v2.x) / 3, (v0.y + v1.y + v2.y) / 3, (v0.z + v1.z + v2.z) / 3);
+
+              let matchedKey = null;
+              if (c.y < 0.76 && Math.abs(c.z) > halfW * 0.50) {
+                for (let zi = 0; zi < zoneKeys.length; zi++) {
+                  const zk = zoneKeys[zi];
+                  const zInfo = wheelZones[zk];
+                  if (Math.sign(c.z) !== Math.sign(zInfo.cz)) continue;
+                  if (Math.abs(c.z - zInfo.cz) > 0.24) continue;
+                  if (Math.hypot(c.x - zInfo.cx, c.y - zInfo.cy) <= zInfo.r + 0.045) {
+                    matchedKey = zk;
+                    break;
+                  }
+                }
+              }
+
+              if (matchedKey) {
+                splitMap[matchedKey].push(i0, i1, i2);
+                movedAny = true;
+              } else {
+                keepIdx.push(i0, i1, i2);
+              }
+            }
+
+            if (movedAny) {
+              if (keepIdx.length > 0) {
+                const keepGeo = geo.clone();
+                keepGeo.setIndex(keepIdx);
+                ch.geometry = keepGeo;
+              } else {
+                ch.visible = false;
+              }
+              zoneKeys.forEach(zk => {
+                if (splitMap[zk].length < 18) return;
+                const wGeo = geo.clone();
+                wGeo.setIndex(splitMap[zk]);
+                const wMesh = new THREE.Mesh(wGeo, ch.material);
+                wMesh.position.copy(ch.position);
+                wMesh.quaternion.copy(ch.quaternion);
+                wMesh.scale.copy(ch.scale);
+                wMesh.castShadow = true;
+                wMesh.receiveShadow = true;
+                wMesh.userData.furnitureId = ch.userData.furnitureId;
+                if (ch.parent) ch.parent.add(wMesh);
+                wheelZones[zk].meshes.push(wMesh);
+              });
+            }
+          }
+
+          clone.updateMatrixWorld(true);
+          zoneKeys.forEach(zk => {
+            const zInfo = wheelZones[zk];
+            if (!zInfo.meshes.length) return;
+            const wb = new THREE.Box3();
+            zInfo.meshes.forEach(m => {
+              const lb = getLocalBox(m);
+              if (lb) wb.union(lb);
+            });
+            if (wb.isEmpty()) return;
+            const wc = wb.getCenter(new THREE.Vector3());
+            const ws = wb.getSize(new THREE.Vector3());
+            const radius = Math.max(0.28, Math.max(ws.x, ws.y) * 0.5);
+            const steerPivot = new THREE.Group();
+            steerPivot.name = 'car_wheel_steer_' + zk;
+            steerPivot.position.copy(wc);
+            const spinPivot = new THREE.Group();
+            spinPivot.name = 'car_wheel_spin_' + zk;
+            steerPivot.add(spinPivot);
+            clone.add(steerPivot);
+            clone.updateMatrixWorld(true);
+            zInfo.meshes.forEach(m => spinPivot.attach(m));
+            wheels.push({ steerPivot, spinPivot, isFront: zk[0] === 'F', radius });
+          });
+        }
+      }
+
       if (wheels.length > 0) {
         parent.userData.carWheels = wheels;
       }
@@ -7867,9 +8040,9 @@
 
     function updateTeslaDoorsAnim(dt) {
       const step = Math.min(1, dt * 6.5);
-      const upVec = new THREE.Vector3(0, 1, 0);
-      const tmpLid = new THREE.Vector3();
-      const tmpDir = new THREE.Vector3();
+      const upVec = _tdUpVec;
+      const tmpLid = _tdTmpLid;
+      const tmpDir = _tdTmpDir;
       state.furniture.forEach(item => {
         if (item.type !== 'teslay') return;
         const grp = furnitureMeshes.get(item.id);
@@ -8610,7 +8783,8 @@
             const rotBox = new THREE.Box3().setFromObject(wrapper);
             const rotSize = rotBox.getSize(new THREE.Vector3());
             if (rotSize.x > 0.001) {
-              root.scale.multiplyScalar(entry.targetLen / rotSize.x);
+              const scale = entry.targetLen / rotSize.x;
+              root.scale.multiplyScalar(scale);
               wrapper.updateMatrixWorld(true);
             }
             const finalBox = new THREE.Box3().setFromObject(wrapper);
@@ -8620,7 +8794,7 @@
             root.position.y -= finalBox.min.y + 0.006;
             wrapper.updateMatrixWorld(true);
 
-            // Ta bort den lösa/öppna extra dörren på Porsche 911 och centrera om bilen på den synliga karossen
+            // Stäng Porsche 911:s öppna vänstra förardörr exakt runt dess verkliga gångjärn och centrera om karossen
             if (type === 'porsche911') {
               const invWrap = new THREE.Matrix4().copy(wrapper.matrixWorld).invert();
               const getWrapBox = (obj) => {
@@ -8665,17 +8839,66 @@
               collectLeftDoor(root);
 
               if (doorCandidates.length > 0) {
+                const doorBox = new THREE.Box3();
                 doorCandidates.forEach(node => {
-                  if (node.parent) node.parent.remove(node);
+                  const lb = getWrapBox(node);
+                  if (lb) doorBox.union(lb);
                 });
-                wrapper.updateMatrixWorld(true);
-                const cleanBox = new THREE.Box3().setFromObject(wrapper);
-                if (!cleanBox.isEmpty()) {
-                  const cleanCenter = cleanBox.getCenter(new THREE.Vector3());
-                  root.position.x -= cleanCenter.x;
-                  root.position.z -= cleanCenter.z;
-                  root.position.y -= cleanBox.min.y + 0.006;
+                if (!doorBox.isEmpty()) {
+                  // Beräkna exakt gångjärn (främre inre kant) & öppningsvinkel direkt från dörrens egna hörn
+                  const toWrapMat = new THREE.Matrix4();
+                  const vTmp = new THREE.Vector3();
+                  let fSumX = 0, fSumZ = 0, fCnt = 0;
+                  let rSumX = 0, rSumZ = 0, rCnt = 0;
+                  const frontCutX = doorBox.max.x - 0.14;
+                  const rearCutZ = doorBox.min.z + 0.16;
+
+                  doorCandidates.forEach(node => {
+                    node.traverse(ch => {
+                      if (!ch.isMesh || !ch.geometry || !ch.geometry.attributes || !ch.geometry.attributes.position) return;
+                      const pos = ch.geometry.attributes.position;
+                      toWrapMat.multiplyMatrices(invWrap, ch.matrixWorld);
+                      const step = Math.max(1, Math.floor(pos.count / 1200));
+                      for (let i = 0; i < pos.count; i += step) {
+                        vTmp.fromBufferAttribute(pos, i).applyMatrix4(toWrapMat);
+                        if (vTmp.x >= frontCutX && vTmp.z >= doorBox.max.z - 0.24) {
+                          fSumX += vTmp.x; fSumZ += vTmp.z; fCnt++;
+                        }
+                        if (vTmp.z <= rearCutZ) {
+                          rSumX += vTmp.x; rSumZ += vTmp.z; rCnt++;
+                        }
+                      }
+                    });
+                  });
+
+                  const hingeX = fCnt > 0 ? (fSumX / fCnt) : (doorBox.max.x - 0.04);
+                  const hingeZ = fCnt > 0 ? (fSumZ / fCnt) : (doorBox.max.z - 0.03);
+                  const tipX = rCnt > 0 ? (rSumX / rCnt) : doorBox.min.x;
+                  const tipZ = rCnt > 0 ? (rSumZ / rCnt) : doorBox.min.z;
+                  const openAngle = THREE.MathUtils.clamp(Math.atan2(hingeZ - tipZ, hingeX - tipX), 0.12, 1.35);
+
+                  const doorCenterY = (doorBox.min.y + doorBox.max.y) * 0.5;
+                  const doorPivot = new THREE.Group();
+                  doorPivot.name = 'porsche_left_door_closed';
+                  doorPivot.position.set(hingeX, doorCenterY, hingeZ);
+                  wrapper.add(doorPivot);
                   wrapper.updateMatrixWorld(true);
+                  doorCandidates.forEach(node => doorPivot.attach(node));
+                  doorPivot.rotation.y = openAngle;
+                  wrapper.updateMatrixWorld(true);
+
+                  const cleanBox = new THREE.Box3().setFromObject(wrapper);
+                  if (!cleanBox.isEmpty()) {
+                    const cleanCenter = cleanBox.getCenter(new THREE.Vector3());
+                    const dy = cleanBox.min.y + 0.006;
+                    root.position.x -= cleanCenter.x;
+                    root.position.z -= cleanCenter.z;
+                    root.position.y -= dy;
+                    doorPivot.position.x -= cleanCenter.x;
+                    doorPivot.position.z -= cleanCenter.z;
+                    doorPivot.position.y -= dy;
+                    wrapper.updateMatrixWorld(true);
+                  }
                 }
               }
             }
@@ -15397,45 +15620,65 @@
       closeTeslaAppOverlay();
       closeTeslaGrokOverlay();
       closeTeslaScreenModal();
+      closeAllDrawers();
       disarmTeslaManualDrive(true);
       teslaSeatState.active = false;
       teslaSeatState.carId = null;
       teslaSeatState.screenFaceMesh = null;
-      teslaSeatState.pinchTarget = null;
-      clearTimeout(teslaSitHudTimer);
-
       if (perspCamera) {
         perspCamera.fov = 44;
         perspCamera.updateProjectionMatrix();
       }
-
       document.body.classList.remove('tesla-immersive');
-      const hud = document.getElementById('tesla-sit-hud');
-      if (hud) hud.classList.add('hidden', 'hud-faded');
-      if (prevCarId) setTeslaInteriorGlassClarity(prevCarId, false);
-      updateTeslaCabinLighting();
-      lastLabelStateKey = '';
-      // Kliv ur precis bredvid bilens förardörr istället för att hoppa tillbaka till gammal kameraposition
-      if (prevCar && camCtrl) {
-        const rot = THREE.MathUtils.degToRad(prevCar.rot || 0);
-        const cosR = Math.cos(rot), sinR = Math.sin(rot);
-        const baseY = getGroundHeightAt(prevCar.x, prevCar.z);
-        const sideX = prevCar.x + (-0.25) * cosR + (-2.15) * sinR;
-        const sideZ = prevCar.z - (-0.25) * sinR + (-2.15) * cosR;
-        fpState.pos.set(sideX, baseY, sideZ);
-        fpState.yaw = Math.atan2(sideX - prevCar.x, sideZ - prevCar.z);
-        fpState.pitch = -0.06;
+    function syncTopBarActiveStates() {
+      const pairs = [
+        ['btn-sun', 'sun-popover'],
+        ['btn-rooms', 'drawer-rooms'],
+        ['btn-cars', 'drawer-cars'],
+        ['btn-furniture', 'drawer-furniture'],
+        ['btn-settings', 'drawer-settings']
+      ];
+      pairs.forEach(([btnId, panelId]) => {
+        const btn = document.getElementById(btnId);
+        const panel = document.getElementById(panelId);
+        if (!btn || !panel) return;
+        const open = !panel.classList.contains('pointer-events-none');
+        btn.classList.toggle('ring-2', open);
+        btn.classList.toggle('ring-[#2f3e36]', open);
+      });
+    }
 
-        const standTheta = Math.atan2(sideX - prevCar.x, sideZ - prevCar.z);
-        camCtrl.target.set(prevCar.x, baseY + 1.0, prevCar.z);
-        camCtrl.desiredTarget.set(prevCar.x, baseY + 1.0, prevCar.z);
-        camCtrl.radius = camCtrl.desiredRadius = 4.4;
-        camCtrl.phi = camCtrl.desiredPhi = 1.24;
-        camCtrl.theta = camCtrl.desiredTheta = standTheta;
-        camCtrl.update(1);
-      } else if (camCtrl) {
-        camCtrl.update(1);
+    function openDrawer(id) {
+      const target = document.getElementById(id);
+      if (!target) return;
+      const isOpen = !target.classList.contains('pointer-events-none');
+      closeAllDrawers();
+      if (!isOpen) {
+        if (id === 'drawer-cars') renderCarsList(true);
+        target.classList.remove('opacity-0', 'pointer-events-none', 'translate-x-4');
       }
+      syncTopBarActiveStates();
+    }
+
+    function hasOpenPanels() {
+      const sunPop = document.getElementById('sun-popover');
+      if (sunPop && !sunPop.classList.contains('pointer-events-none')) return true;
+      return ['drawer-rooms', 'drawer-cars', 'drawer-furniture', 'drawer-settings'].some(dId => {
+        const el = document.getElementById(dId);
+        return el && !el.classList.contains('pointer-events-none');
+      });
+    }
+
+    function closeAllDrawers() {
+      const sunPop = document.getElementById('sun-popover');
+      if (sunPop) sunPop.classList.add('opacity-0', 'pointer-events-none', '-translate-y-2');
+      ['drawer-rooms', 'drawer-cars', 'drawer-furniture', 'drawer-settings'].forEach(dId => {
+        const el = document.getElementById(dId);
+        if (!el) return;
+        el.classList.add('opacity-0', 'pointer-events-none', 'translate-x-4');
+      });
+      syncTopBarActiveStates();
+    }
     }
 
     function updateTeslaInvertHudBtn() {
@@ -18631,7 +18874,21 @@
         if (willOpen) {
           sunPop.classList.remove('opacity-0', 'pointer-events-none', '-translate-y-2');
         }
+        syncTopBarActiveStates();
       };
+      const btnSunNow = document.getElementById('btn-sun-now');
+      if (btnSunNow) {
+        btnSunNow.onclick = () => {
+          const now = new Date();
+          const hNow = THREE.MathUtils.clamp(now.getHours() + now.getMinutes() / 60, 5, 22);
+          state.sunHour = Math.round(hNow * 4) / 4;
+          const sl = document.getElementById('sun-slider');
+          if (sl) sl.value = state.sunHour;
+          updateSunPosition(state.sunHour);
+          saveState();
+          showToast('Solljus synkat med nuvarande tid', 1500);
+        };
+      }
       document.getElementById('btn-rooms').onclick = () => openDrawer('drawer-rooms');
       document.getElementById('btn-cars').onclick = () => openDrawer('drawer-cars');
       document.getElementById('btn-furniture').onclick = () => openDrawer('drawer-furniture');
@@ -20097,6 +20354,29 @@
           exitDroneFollow();
           return;
         }
+        if (key === 'escape' && !inInput) {
+          if (hasOpenPanels()) {
+            e.preventDefault();
+            closeAllDrawers();
+            return;
+          }
+          if (state.selectedId || state.selectedDoorId) {
+            e.preventDefault();
+            selectFurniture(null);
+            selectDoor(null);
+            return;
+          }
+        }
+        if (key === 'r' && !e.metaKey && !e.ctrlKey && !e.altKey && state.selectedId && !inInput) {
+          const item = state.furniture.find(f => f.id === state.selectedId);
+          if (item) {
+            e.preventDefault();
+            pushUndo();
+            applyItemRotation(item, (item.rot || 0) - 90);
+            saveState();
+            return;
+          }
+        }
         if ((e.metaKey || e.ctrlKey) && !inInput) {
           if (key === 'z' && e.shiftKey) { e.preventDefault(); performRedo(); return; }
           if (key === 'z') { e.preventDefault(); performUndo(); return; }
@@ -21022,10 +21302,12 @@
       const badge = document.getElementById('sun-time-badge');
       const valEl = document.getElementById('sun-time-val');
       const teslaSunEl = document.getElementById('tesla-hud-sun-time');
+      const tsClockEl = document.getElementById('ts-clock');
       const phaseEl = document.getElementById('sun-phase-label');
       if (badge) badge.textContent = timeStr;
       if (valEl) valEl.textContent = timeStr;
       if (teslaSunEl) teslaSunEl.textContent = timeStr;
+      if (tsClockEl) tsClockEl.textContent = timeStr;
       if (phaseEl) {
         let phase = '';
         if (hour < 6.5) phase = 'Natt / Gryning';

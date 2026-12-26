@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.58.3" />
+  <meta name="app-version" content="v1.58.4" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -660,7 +660,7 @@
       <div class="leading-tight hidden sm:block">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.58.3</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.58.4</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -1634,7 +1634,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.58.3</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.58.4</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1655,7 +1655,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.58.3';
+    const APP_VERSION = 'v1.58.4';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6758,7 +6758,7 @@
 
       const slots = { FL: [], FR: [], RL: [], RR: [] };
       const wheelNameRe = /wheel|tire|tyre|rim|alloy|spoke|hub|disc|rotor|lug|bolt|tread|falg|hjul/i;
-      const ignoreRe = /caliper|brake.?pad|brembo|body|fender|arch|liner|bumper|door|hood|trunk|mirror|steer|glass|window|light|lamp|susp|arm|strut|coil|spring/i;
+      const ignoreRe = /caliper|brake.?pad|brembo|body|fender|arch|liner|well|housing|mud|guard|shield|splash|dust|cover|bumper|door|hood|trunk|mirror|steer|glass|window|light|lamp|susp|arm|strut|coil|spring/i;
 
       clone.traverse(ch => {
         if (!ch.isMesh) return;
@@ -6809,8 +6809,11 @@
         const size = primary ? primary.sz : combined.getSize(new THREE.Vector3());
         const radius = Math.max(0.30, Math.max(size.x, size.y) * 0.5);
 
-        // Håll bara delar som ligger nära samma hjulnav (hindrar att lösa kaross-/hjulhusdelar dras med)
-        const cleanList = list.filter(w => Math.hypot(w.c.x - center.x, w.c.y - center.y) < radius * 0.65);
+        // Håll bara koncentriska hjuldelar (däck, fälg, nav) så inga hjulhus- eller innerskärmsrester dras med
+        const cleanList = list.filter(w =>
+          Math.hypot(w.c.x - center.x, w.c.y - center.y) < radius * 0.28
+          && Math.max(w.sz.x, w.sz.y) <= radius * 2.12
+        );
         if (cleanList.length === 0) return;
 
         const steerPivot = new THREE.Group();
@@ -6859,7 +6862,7 @@
           if (!ch.isMesh || !ch.geometry || !ch.geometry.attributes || !ch.geometry.attributes.position) return;
           if (Array.isArray(ch.material)) return;
           const nm = `${ch.name || ''} ${(ch.material && ch.material.name) || ''}`;
-          if (/glass|window|windshield|screen|seat|interior|dash|steering|mirror|caliper|brake.?pad|brembo|light|lamp/i.test(nm)) return;
+          if (/glass|window|windshield|screen|seat|interior|dash|steering|mirror|caliper|brake.?pad|brembo|light|lamp|arch|liner|well|fender|mud|guard|shield|splash|housing|body|paint|chassis|under|bumper|skirt|sill/i.test(nm)) return;
           const lb = getLocalBox(ch);
           if (!lb || lb.min.y > 0.25) return;
           candidateMeshes.push(ch);
@@ -6929,8 +6932,8 @@
               for (let zi = 0; zi < zoneKeys.length; zi++) {
                 const zInfo = wheelZones[zoneKeys[zi]];
                 if (Math.sign(v0.z) !== Math.sign(zInfo.cz)) continue;
-                if (Math.abs(v0.z - zInfo.cz) > 0.16) continue;
-                if (Math.abs(v0.x - zInfo.cx) <= 0.37 && v0.y >= zInfo.minY + 0.18 && v0.y <= zInfo.minY + 0.46) {
+                if (Math.abs(v0.z - zInfo.cz) > 0.10) continue;
+                if (Math.abs(v0.x - zInfo.cx) <= 0.36 && v0.y >= zInfo.minY + 0.22 && v0.y <= zInfo.minY + 0.44) {
                   if (v0.x < zInfo.midMinX) zInfo.midMinX = v0.x;
                   if (v0.x > zInfo.midMaxX) zInfo.midMaxX = v0.x;
                 }
@@ -6940,14 +6943,14 @@
           zoneKeys.forEach(zk => {
             const zInfo = wheelZones[zk];
             if (isFinite(zInfo.midMinX) && isFinite(zInfo.midMaxX) && (zInfo.midMaxX - zInfo.midMinX) > 0.48) {
-              const estR = THREE.MathUtils.clamp((zInfo.midMaxX - zInfo.midMinX) * 0.5, 0.29, 0.37);
+              const estR = THREE.MathUtils.clamp((zInfo.midMaxX - zInfo.midMinX) * 0.5, 0.29, 0.365);
               zInfo.cx = (zInfo.midMinX + zInfo.midMaxX) * 0.5;
               zInfo.r = estR;
               zInfo.cy = zInfo.minY + estR;
             }
           });
 
-          // Steg B: Dela upp sammanslagna hjultrianglar med tät radie kring det exakta navcentrumet
+          // Steg B: Dela upp sammanslagna hjultrianglar — kräv att ALLA 3 hörn ligger inom däckcylindern (0 hjulhusrester)
           for (let ci = 0; ci < candidateMeshes.length; ci++) {
             const ch = candidateMeshes[ci];
             const geo = ch.geometry;
@@ -6972,13 +6975,17 @@
               c.set((v0.x + v1.x + v2.x) / 3, (v0.y + v1.y + v2.y) / 3, (v0.z + v1.z + v2.z) / 3);
 
               let matchedKey = null;
-              if (c.y < 0.74 && Math.abs(c.z) > halfW * 0.50) {
+              if (c.y < 0.72 && Math.abs(c.z) > halfW * 0.52) {
                 for (let zi = 0; zi < zoneKeys.length; zi++) {
                   const zk = zoneKeys[zi];
                   const zInfo = wheelZones[zk];
                   if (Math.sign(c.z) !== Math.sign(zInfo.cz)) continue;
-                  if (Math.abs(c.z - zInfo.cz) > 0.22) continue;
-                  if (Math.hypot(c.x - zInfo.cx, c.y - zInfo.cy) <= zInfo.r + 0.018) {
+                  const maxDZ = Math.max(Math.abs(v0.z - zInfo.cz), Math.abs(v1.z - zInfo.cz), Math.abs(v2.z - zInfo.cz));
+                  if (maxDZ > 0.165) continue;
+                  const r0 = Math.hypot(v0.x - zInfo.cx, v0.y - zInfo.cy);
+                  const r1 = Math.hypot(v1.x - zInfo.cx, v1.y - zInfo.cy);
+                  const r2 = Math.hypot(v2.x - zInfo.cx, v2.y - zInfo.cy);
+                  if (Math.max(r0, r1, r2) <= zInfo.r + 0.008) {
                     matchedKey = zk;
                     break;
                   }
@@ -13173,6 +13180,29 @@
       return Array.from(ids);
     }
 
+    // Central rutbokning med TTL-lås (35 s) för att förhindra race conditions vid flerbils-parkering
+    const parkingSpotReservations = new Map();
+    function reserveParkingSpot(spotId, carId, ttlMs = 35000) {
+      if (!spotId || !carId) return;
+      releaseParkingSpot(carId);
+      parkingSpotReservations.set(spotId, { carId, expiresAt: performance.now() + ttlMs });
+    }
+    function releaseParkingSpot(carId) {
+      if (!carId) return;
+      parkingSpotReservations.forEach((rec, sid) => {
+        if (rec.carId === carId) parkingSpotReservations.delete(sid);
+      });
+    }
+    function isParkingSpotReservedByOther(spotId, carId) {
+      const rec = parkingSpotReservations.get(spotId);
+      if (!rec) return false;
+      if (performance.now() > rec.expiresAt) {
+        parkingSpotReservations.delete(spotId);
+        return false;
+      }
+      return rec.carId !== carId;
+    }
+
     function getAutoParkSpot(car) {
       const pDir = (car && car.parkDir) || 'auto';
       const fromLeft = car ? (car.x < 7.5) : true;
@@ -13184,7 +13214,7 @@
       });
 
       const isSpotFree = (id, x, z, rot) => {
-        if (reservedIds.has(id)) return false;
+        if (reservedIds.has(id) || isParkingSpotReservedByOther(id, car ? car.id : null)) return false;
         return !isCarPoseBlocked(car, x, z, rot, 0.08, dynList);
       };
 
@@ -13995,6 +14025,7 @@
     function cancelCarAutopark(carId) {
       if (!carId || !autoParkAnims.has(carId)) return;
       autoParkAnims.delete(carId);
+      releaseParkingSpot(carId);
       const car = state.furniture.find(f => f.id === carId);
       if (car && state.selectedId === carId) updateAutoParkButtonUI(car);
       if (teslaSeatState.active && teslaSeatState.carId === carId) {
@@ -14687,6 +14718,7 @@
             || guestSpots[guestSpots.length - 1];
           const gPhases = buildParallelParkPhases(car, guestSpot, cfg.baseMs, mode, 0);
           if (gPhases && gPhases.length > 0) {
+            reserveParkingSpot(guestSpot.id, carId);
             autoParkAnims.set(carId, {
               mode,
               target: guestSpot,
@@ -14721,6 +14753,7 @@
           }
           const cPhases = buildParallelParkPhases(cObj, spot, cSpeed, cMode, 0);
           if (cPhases && cPhases.length > 0) {
+            reserveParkingSpot(spot.id, cid);
             autoParkAnims.set(cid, {
               mode: cMode,
               target: spot,
@@ -14763,6 +14796,9 @@
         return;
       }
 
+      if (mode !== 'fsd' && spot && spot.id) {
+        reserveParkingSpot(spot.id, carId);
+      }
       autoParkAnims.set(carId, {
         mode,
         fsdDir: fsdBuild ? fsdBuild.fsdDir : 1,
@@ -14858,6 +14894,12 @@
       anim.avoidOffset = 0;
       anim.currentSpeedMs = 0;
 
+      // Deterministisk fallback: växla mellan 90° nos-in och 270° 3-punkts back-in efter 2 fastnade försök
+      if (anim.mode !== 'fsd' && anim.target && anim.target.allowBothFacadeDirs && anim.recoveryCount >= 2 && (anim.recoveryCount % 2 === 0)) {
+        anim.target.reverseIn = !anim.target.reverseIn;
+        anim.target.rot = anim.target.reverseIn ? 270 : 90;
+      }
+
       const startNextX = escapeMove ? escapeMove.x : car.x;
       const startNextZ = escapeMove ? escapeMove.z : car.z;
       const freshFsd = anim.mode === 'fsd'
@@ -14931,6 +14973,7 @@
             mesh.rotation.y = THREE.MathUtils.degToRad(car.rot);
           }
           autoParkAnims.delete(carId);
+          releaseParkingSpot(carId);
           if (state.selectedId === carId) updateAutoParkButtonUI(car);
           if (state.chargingCarId === carId) updateChargerCable();
           if (state.outletCarId === carId) updateOutletCable();
@@ -15130,7 +15173,10 @@
           const alphaRad = THREE.MathUtils.degToRad(shortestAngleDiffDeg(car.rot || 0, desiredHeadingDeg));
 
           const wheelBase = 2.89;
-          const maxSteerRad = isExact ? 0.72 : ((ph.reverse || isFinalParkSeg || isSlowManeuver) ? 0.68 : 0.54);
+          const speedSteerScale = (!isExact && !ph.reverse && !isSlowManeuver && anim.currentSpeedMs > 5.0)
+            ? THREE.MathUtils.clamp(1.0 - (anim.currentSpeedMs - 5.0) * 0.045, 0.58, 1.0)
+            : 1.0;
+          const maxSteerRad = (isExact ? 0.72 : ((ph.reverse || isFinalParkSeg || isSlowManeuver) ? 0.68 : 0.54)) * speedSteerScale;
           let curvature = (2.0 * Math.sin(alphaRad)) / Math.max(1.05, toDist);
           // När bilen är i skarp vinkel (> 45°), tillåt fullt rattutslag i rätt riktning
           if (Math.abs(alphaRad) > 0.85) {

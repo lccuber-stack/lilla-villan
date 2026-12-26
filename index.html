@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.58.2" />
+  <meta name="app-version" content="v1.58.3" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -660,7 +660,7 @@
       <div class="leading-tight hidden sm:block">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.58.2</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.58.3</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -1634,7 +1634,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.58.2</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.58.3</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1655,7 +1655,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.58.2';
+    const APP_VERSION = 'v1.58.3';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -6839,11 +6839,21 @@
         const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), c = new THREE.Vector3();
         const toClone = new THREE.Matrix4();
 
-        // Steg A: Hitta exakta hjulnav via däckens markkontakt (lägsta punkterna i varje hjulhörn)
-        const contactAcc = {
-          FL: { sx: 0, sz: 0, n: 0 }, FR: { sx: 0, sz: 0, n: 0 },
-          RL: { sx: 0, sz: 0, n: 0 }, RR: { sx: 0, sz: 0, n: 0 }
+        const setIndexedBounds = (geo, indices) => {
+          const pAttr = geo.attributes && geo.attributes.position;
+          if (!pAttr || !indices || indices.length === 0) return;
+          const b = new THREE.Box3();
+          const tmp = new THREE.Vector3();
+          for (let i = 0; i < indices.length; i++) {
+            tmp.fromBufferAttribute(pAttr, indices[i]);
+            b.expandByPoint(tmp);
+          }
+          geo.boundingBox = b;
+          geo.boundingSphere = b.getBoundingSphere(new THREE.Sphere());
         };
+
+        // Steg A: Hitta exakta däckbottnar (minY per hjulhörn) så låga sidokjolar & frontspoiler aldrig stör
+        const cornerMinY = { FL: Infinity, FR: Infinity, RL: Infinity, RR: Infinity };
         const candidateMeshes = [];
         clone.traverse(ch => {
           if (!ch.isMesh || !ch.geometry || !ch.geometry.attributes || !ch.geometry.attributes.position) return;
@@ -6851,39 +6861,93 @@
           const nm = `${ch.name || ''} ${(ch.material && ch.material.name) || ''}`;
           if (/glass|window|windshield|screen|seat|interior|dash|steering|mirror|caliper|brake.?pad|brembo|light|lamp/i.test(nm)) return;
           const lb = getLocalBox(ch);
-          if (!lb || lb.min.y > 0.35) return;
+          if (!lb || lb.min.y > 0.25) return;
           candidateMeshes.push(ch);
 
           const pos = ch.geometry.attributes.position;
           toClone.multiplyMatrices(invClone, ch.matrixWorld);
-          const step = Math.max(1, Math.floor(pos.count / 6000));
+          const step = Math.max(1, Math.floor(pos.count / 8000));
           for (let i = 0; i < pos.count; i += step) {
             v0.fromBufferAttribute(pos, i).applyMatrix4(toClone);
-            if (v0.y < 0.14 && Math.abs(v0.z) > halfW * 0.52 && Math.abs(v0.x) > halfL * 0.34 && Math.abs(v0.x) < halfL * 0.88) {
+            if (v0.y < 0.10 && Math.abs(v0.z) > halfW * 0.56 && Math.abs(v0.x) > halfL * 0.36 && Math.abs(v0.x) < halfL * 0.84) {
               const k = (v0.x >= 0 ? 'F' : 'R') + (v0.z >= 0 ? 'R' : 'L');
-              contactAcc[k].sx += v0.x;
-              contactAcc[k].sz += v0.z;
-              contactAcc[k].n++;
+              if (v0.y < cornerMinY[k]) cornerMinY[k] = v0.y;
             }
           }
         });
+
+        // Steg A2: Samla enbart punkter inom 3,5 cm från varje däcks verkliga markkontakt -> exakt (cx, cz)
+        const contactAcc = {
+          FL: { sx: 0, sz: 0, n: 0 }, FR: { sx: 0, sz: 0, n: 0 },
+          RL: { sx: 0, sz: 0, n: 0 }, RR: { sx: 0, sz: 0, n: 0 }
+        };
+        for (let ci = 0; ci < candidateMeshes.length; ci++) {
+          const ch = candidateMeshes[ci];
+          const pos = ch.geometry.attributes.position;
+          toClone.multiplyMatrices(invClone, ch.matrixWorld);
+          const step = Math.max(1, Math.floor(pos.count / 8000));
+          for (let i = 0; i < pos.count; i += step) {
+            v0.fromBufferAttribute(pos, i).applyMatrix4(toClone);
+            if (Math.abs(v0.z) > halfW * 0.56 && Math.abs(v0.x) > halfL * 0.36 && Math.abs(v0.x) < halfL * 0.84) {
+              const k = (v0.x >= 0 ? 'F' : 'R') + (v0.z >= 0 ? 'R' : 'L');
+              if (isFinite(cornerMinY[k]) && v0.y <= cornerMinY[k] + 0.035) {
+                contactAcc[k].sx += v0.x;
+                contactAcc[k].sz += v0.z;
+                contactAcc[k].n++;
+              }
+            }
+          }
+        }
 
         const existingKeys = new Set(wheels.map(w => (w.steerPivot && w.steerPivot.name ? w.steerPivot.name.slice(-2) : '')));
         const wheelZones = {};
         ['FL', 'FR', 'RL', 'RR'].forEach(k => {
           if (existingKeys.has(k)) return;
           const acc = contactAcc[k];
-          if (acc.n >= 3) {
+          if (acc.n >= 2 && isFinite(cornerMinY[k])) {
             const wx = acc.sx / acc.n;
             const wz = acc.sz / acc.n;
-            const wr = 0.34;
-            wheelZones[k] = { cx: wx, cy: wr, cz: wz, r: wr, meshes: [], box: new THREE.Box3() };
+            wheelZones[k] = {
+              cx: wx, cy: cornerMinY[k] + 0.33, cz: wz, minY: cornerMinY[k], r: 0.34,
+              midMinX: Infinity, midMaxX: -Infinity, topY: cornerMinY[k] + 0.64,
+              meshes: [], box: new THREE.Box3()
+            };
           }
         });
 
         const zoneKeys = Object.keys(wheelZones);
         if (zoneKeys.length > 0) {
-          // Steg B: Dela upp sammanslagna hjultrianglar per hjulhörn & mät exakt navcentrum direkt från hjultrianglarna
+          // Steg A3: Förfina varje hjuls verkliga radie & exakta X-centrum på däckets mitthöjd (immun mot skärmkanter)
+          for (let ci = 0; ci < candidateMeshes.length; ci++) {
+            const ch = candidateMeshes[ci];
+            const pos = ch.geometry.attributes.position;
+            toClone.multiplyMatrices(invClone, ch.matrixWorld);
+            const step = Math.max(1, Math.floor(pos.count / 10000));
+            for (let i = 0; i < pos.count; i += step) {
+              v0.fromBufferAttribute(pos, i).applyMatrix4(toClone);
+              if (v0.y > 0.74 || Math.abs(v0.z) < halfW * 0.52) continue;
+              for (let zi = 0; zi < zoneKeys.length; zi++) {
+                const zInfo = wheelZones[zoneKeys[zi]];
+                if (Math.sign(v0.z) !== Math.sign(zInfo.cz)) continue;
+                if (Math.abs(v0.z - zInfo.cz) > 0.16) continue;
+                if (Math.abs(v0.x - zInfo.cx) <= 0.37 && v0.y >= zInfo.minY + 0.18 && v0.y <= zInfo.minY + 0.46) {
+                  if (v0.x < zInfo.midMinX) zInfo.midMinX = v0.x;
+                  if (v0.x > zInfo.midMaxX) zInfo.midMaxX = v0.x;
+                }
+              }
+            }
+          }
+          zoneKeys.forEach(zk => {
+            const zInfo = wheelZones[zk];
+            if (isFinite(zInfo.midMinX) && isFinite(zInfo.midMaxX) && (zInfo.midMaxX - zInfo.midMinX) > 0.48) {
+              const estR = THREE.MathUtils.clamp((zInfo.midMaxX - zInfo.midMinX) * 0.5, 0.29, 0.37);
+              zInfo.cx = (zInfo.midMinX + zInfo.midMaxX) * 0.5;
+              zInfo.r = estR;
+              zInfo.cy = zInfo.minY + estR;
+            }
+          });
+
+          // Steg B: Dela upp sammanslagna hjultrianglar med tät radie kring det exakta navcentrumet
           for (let ci = 0; ci < candidateMeshes.length; ci++) {
             const ch = candidateMeshes[ci];
             const geo = ch.geometry;
@@ -6908,13 +6972,13 @@
               c.set((v0.x + v1.x + v2.x) / 3, (v0.y + v1.y + v2.y) / 3, (v0.z + v1.z + v2.z) / 3);
 
               let matchedKey = null;
-              if (c.y < 0.76 && Math.abs(c.z) > halfW * 0.50) {
+              if (c.y < 0.74 && Math.abs(c.z) > halfW * 0.50) {
                 for (let zi = 0; zi < zoneKeys.length; zi++) {
                   const zk = zoneKeys[zi];
                   const zInfo = wheelZones[zk];
                   if (Math.sign(c.z) !== Math.sign(zInfo.cz)) continue;
-                  if (Math.abs(c.z - zInfo.cz) > 0.24) continue;
-                  if (Math.hypot(c.x - zInfo.cx, c.y - zInfo.cy) <= zInfo.r + 0.045) {
+                  if (Math.abs(c.z - zInfo.cz) > 0.22) continue;
+                  if (Math.hypot(c.x - zInfo.cx, c.y - zInfo.cy) <= zInfo.r + 0.018) {
                     matchedKey = zk;
                     break;
                   }
@@ -6937,6 +7001,7 @@
               if (keepIdx.length > 0) {
                 const keepGeo = geo.clone();
                 keepGeo.setIndex(keepIdx);
+                setIndexedBounds(keepGeo, keepIdx);
                 ch.geometry = keepGeo;
               } else {
                 ch.visible = false;
@@ -6945,6 +7010,7 @@
                 if (splitMap[zk].length < 18) return;
                 const wGeo = geo.clone();
                 wGeo.setIndex(splitMap[zk]);
+                setIndexedBounds(wGeo, splitMap[zk]);
                 const wMesh = new THREE.Mesh(wGeo, ch.material);
                 wMesh.position.copy(ch.position);
                 wMesh.quaternion.copy(ch.quaternion);
@@ -6963,9 +7029,9 @@
           zoneKeys.forEach(zk => {
             const zInfo = wheelZones[zk];
             if (!zInfo.meshes.length || zInfo.box.isEmpty()) return;
-            const wc = zInfo.box.getCenter(new THREE.Vector3());
-            const ws = zInfo.box.getSize(new THREE.Vector3());
-            const radius = Math.max(0.28, Math.max(ws.x, ws.y) * 0.5);
+            // Använd det förfinade cirkulära navcentrumet (cx, cy, cz) så hjulet roterar helt utan vobbel
+            const wc = new THREE.Vector3(zInfo.cx, zInfo.cy, (zInfo.box.min.z + zInfo.box.max.z) * 0.5);
+            const radius = zInfo.r;
             const steerPivot = new THREE.Group();
             steerPivot.name = 'car_wheel_steer_' + zk;
             steerPivot.position.copy(wc);

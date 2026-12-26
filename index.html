@@ -7505,36 +7505,8 @@
         lightbarGlowMat = lbGlow.mat;
         extraGrp.add(lightbarGlow);
 
-        // 3 bromsljus bak (vänster, höger & övre tredje i bakrutan) med starkt mjukt rött sken vid inbromsning
+        // Övre tredje bromsljuset upptill i bakrutan (vänster & höger bromsljus använder tesla.glb:s egna material)
         const brakeCoreMat = new THREE.MeshBasicMaterial({ color: 0xff1218, toneMapped: false });
-        [-1, 1].forEach(side => {
-          const bPts = [];
-          const zStops = [side * 0.61, side * 0.70, side * 0.78];
-          const bY = 1.055;
-          let lastBX = lastBarX + 0.02;
-          for (let k = 0; k < zStops.length; k++) {
-            const zv = zStops[k];
-            const hit = sampleSurfaceLocal(-3.0, bY, zv, 1, 0, 0);
-            const xs = (hit && hit.x < -1.55 && hit.x > -2.55)
-              ? (hit.x - 0.007)
-              : (lastBX + k * 0.04);
-            if (hit && hit.x < -1.55 && hit.x > -2.55) lastBX = hit.x - 0.007;
-            bPts.push(new THREE.Vector3(xs, bY, zv));
-          }
-          const bCurve = new THREE.CatmullRomCurve3(bPts);
-          const bMesh = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 10, 0.011, 6, false), brakeCoreMat);
-          bMesh.renderOrder = 4;
-          bMesh.visible = false;
-          extraGrp.add(bMesh);
-          brakeLightMeshes.push(bMesh);
-
-          const bGlow = createCurvedGlowStrip(bCurve, 10, 0.064, -0.014, getRedLightbarGlowTexture(), 0.92);
-          extraGrp.add(bGlow.mesh);
-          brakeLightMeshes.push(bGlow.mesh);
-          brakeGlowMats.push(bGlow.mat);
-        });
-
-        // Övre tredje bromsljuset upptill i bakrutan
         const topBrakeY = 1.44;
         const topBrakePts = [];
         for (let k = -2; k <= 2; k++) {
@@ -7548,7 +7520,6 @@
         topBrakeMesh.renderOrder = 4;
         topBrakeMesh.visible = false;
         extraGrp.add(topBrakeMesh);
-        brakeLightMeshes.push(topBrakeMesh);
 
         const topBrakeGlow = createCurvedGlowStrip(topBrakeCurve, 10, 0.048, -0.014, getRedLightbarGlowTexture(), 0.92);
         extraGrp.add(topBrakeGlow.mesh);

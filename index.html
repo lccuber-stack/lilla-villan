@@ -15433,7 +15433,7 @@
           if (state.selectedId === carId) updateSelectionRing();
           if (state.chargingCarId === carId) updateChargerCable();
           if (state.outletCarId === carId) updateOutletCable();
-          requestShadowUpdate(false);
+          requestShadowUpdate(true);
 
           const endPtCheck = ph.curve.getPointAt(1);
           const distToEnd = Math.hypot(car.x - endPtCheck.x, car.z - endPtCheck.z);
@@ -15833,9 +15833,9 @@
             mesh.position.set(car.x, getGroundHeightAt(car.x, car.z), car.z);
             mesh.rotation.y = THREE.MathUtils.degToRad(car.rot);
           }
-          if (state.chargingCarId === car.id) updateChargerCable();
-          if (state.outletCarId === car.id) updateOutletCable();
-          requestShadowUpdate(false);
+          if (state.chargingCarId === carId) updateChargerCable();
+          if (state.outletCarId === carId) updateOutletCable();
+          requestShadowUpdate(true);
         } else {
           teslaSeatState.speedMs = 0;
         }
@@ -17799,6 +17799,7 @@
             if (selectionRing) selectionRing.material.color.setHex(blocked ? 0xf59e0b : 0x10b981);
             updateSelectionRing();
             updateInspectorReadout();
+            requestShadowUpdate(true);
           }
         } else if (isPanning) {
           camCtrl.panScreen(dx, dy);

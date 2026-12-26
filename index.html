@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.58.5" />
+  <meta name="app-version" content="v1.58.6" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -660,7 +660,7 @@
       <div class="leading-tight hidden sm:block">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.58.5</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.58.6</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -1636,7 +1636,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.58.5</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.58.6</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1657,7 +1657,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.58.5';
+    const APP_VERSION = 'v1.58.6';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -7734,8 +7734,8 @@
         const decel = dt > 0.001 ? (rig.prevSpeed - curSpeed) / dt : 0;
         rig.prevSpeed = curSpeed;
 
-        if (manualBraking || phasePaused || (isDriving && decel > 0.55 && curSpeed > 0.15)) {
-          rig.brakeHold = 0.30;
+        if (manualBraking || phasePaused || (isDriving && decel > 1.15 && curSpeed > 0.25)) {
+          rig.brakeHold = 0.28;
         } else {
           rig.brakeHold = Math.max(0, rig.brakeHold - dt);
         }
@@ -13976,30 +13976,6 @@
       if (sitBtn) sitBtn.classList.add('hidden');
 
       const prevCar = prevCarId ? state.furniture.find(f => f.id === prevCarId) : null;
-    function setTeslaDriveMode(mode, showHud = true) {
-      if (!['chill', 'normal', 'insane'].includes(mode)) return;
-      teslaSeatState.driveMode = mode;
-      const activeCar = teslaSeatState.carId
-        ? state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay')
-        : null;
-      if (activeCar) {
-        activeCar.driveMode = mode;
-        if (state.selectedId === activeCar.id) updateAutoParkButtonUI(activeCar);
-        saveState();
-      }
-      updateTeslaDriveModeUI();
-      if (teslaSeatState.active && teslaSeatState.carId) {
-        redrawTeslaScreenOverlay(teslaSeatState.carId);
-      }
-      if (showHud) showTeslaSitHud(4500);
-      showToast(`Körläge: ${mode.toUpperCase()}`, 1400);
-    }
-
-    function cycleTeslaDriveMode(showHud = true) {
-      const order = ['normal', 'insane', 'chill'];
-      const idx = order.indexOf(teslaSeatState.driveMode);
-      setTeslaDriveMode(order[(idx + 1) % order.length], showHud);
-    }
       if (prevCar && state.selectedId === prevCarId) updateAutoParkButtonUI(prevCar);
       renderCarsList();
       lastLabelStateKey = '';
@@ -14007,10 +13983,10 @@
     }
 
     function updateDroneFollowCamera(dt = 0.016) {
-      // 0) Körlägesknapp på Teslaskärmen (stegar Normal -> Insane -> Chill utan att visa kupé-HUD)
-      const dm = teslaSeatState.driveModeRect;
-      if (dm && u >= dm.u0 && u <= dm.u1 && y >= dm.y0 && y <= dm.y1) {
-        cycleTeslaDriveMode(false);
+      if (!droneFollowState.active || !camera) return;
+      const car = state.furniture.find(f => f.id === droneFollowState.carId && CAR_TYPES.includes(f.type));
+      if (!car) {
+        exitDroneFollow(true);
         return;
       }
       if (!droneFollowState.dragging && Math.abs(droneFollowState.yawVel) > 0.008) {
@@ -15068,6 +15044,7 @@
 
           // Live omval av parkeringsruta: om målplatsen plötsligt blir upptagen av en annan bil, byt direkt i farten
           if (anim.mode !== 'fsd' && !anim.isCoopParking && anim.target && !isFinalParkSeg && anim.rerouteCooldown <= 0) {
+            if (anim.target.id) reserveParkingSpot(anim.target.id, carId);
             const distToTarget = Math.hypot(car.x - anim.target.x, car.z - anim.target.z);
             if (distToTarget > 3.0 && distToTarget < 15.0) {
               const dynSpotCheck = getAutoparkDynamicObstacles(car.id, 0.08);
@@ -15091,8 +15068,9 @@
           // Mjuk inbromsning inför paus/stopp eller 3-punktsväxling
           const nextPh = anim.phases[anim.phaseIdx + 1];
           const willStopAfter = anim.mode !== 'fsd' || isSlowManeuver || (nextPh && nextPh.type === 'pause');
-          if (!waitingForTurn && willStopAfter && remaining < 2.6) {
-            targetSpd = Math.max(0.45, targetSpd * (remaining / 2.6));
+          if (!waitingForTurn && willStopAfter && remaining < 3.4) {
+            const easeRatio = Math.pow(THREE.MathUtils.clamp(remaining / 3.4, 0, 1), 0.72);
+            targetSpd = Math.max(0.42, targetSpd * easeRatio);
           }
 
           // Live trafik-, V2V-, omkörnings- & 1st Person-fotgängarsensor
@@ -15205,7 +15183,11 @@
             const finalErrRad = THREE.MathUtils.degToRad(shortestAngleDiffDeg(car.rot || 0, anim.target.rot || 0));
             curvature += finalErrRad * 0.55;
           }
-          const steerRad = THREE.MathUtils.clamp(Math.atan(curvature * wheelBase), -maxSteerRad, maxSteerRad);
+          const rawSteerRad = THREE.MathUtils.clamp(Math.atan(curvature * wheelBase), -maxSteerRad, maxSteerRad);
+          const prevSteer = typeof anim.smoothSteerRad === 'number' ? anim.smoothSteerRad : rawSteerRad;
+          const steerDamp = 1 - Math.exp(-(isExact ? 16.0 : 10.5) * dt);
+          const steerRad = prevSteer + (rawSteerRad - prevSteer) * steerDamp;
+          anim.smoothSteerRad = steerRad;
           const dRotRad = (stepDist / wheelBase) * Math.tan(steerRad);
           const nextRot = normalizeAngleDeg((car.rot || 0) + THREE.MathUtils.radToDeg(dRotRad));
           const midRotRad = THREE.MathUtils.degToRad((car.rot || 0) + THREE.MathUtils.radToDeg(dRotRad) * 0.5);
@@ -15524,7 +15506,7 @@
       });
     }
 
-    function setTeslaDriveMode(mode) {
+    function setTeslaDriveMode(mode, showHud = true) {
       if (!['chill', 'normal', 'insane'].includes(mode)) return;
       teslaSeatState.driveMode = mode;
       const activeCar = teslaSeatState.carId
@@ -15539,14 +15521,14 @@
       if (teslaSeatState.active && teslaSeatState.carId) {
         redrawTeslaScreenOverlay(teslaSeatState.carId);
       }
-      showTeslaSitHud(4500);
+      if (showHud) showTeslaSitHud(4500);
       showToast(`Körläge: ${mode.toUpperCase()}`, 1400);
     }
 
-    function cycleTeslaDriveMode() {
+    function cycleTeslaDriveMode(showHud = true) {
       const order = ['normal', 'insane', 'chill'];
       const idx = order.indexOf(teslaSeatState.driveMode);
-      setTeslaDriveMode(order[(idx + 1) % order.length]);
+      setTeslaDriveMode(order[(idx + 1) % order.length], showHud);
     }
 
     function armTeslaManualDrive() {
@@ -17073,10 +17055,10 @@
       const u = uv.u;
       const y = 1 - uv.v;
 
-      // 0) Körlägesknapp på Teslaskärmen (stegar Normal -> Insane -> Chill)
+      // 0) Körlägesknapp på Teslaskärmen (stegar Normal -> Insane -> Chill utan att visa kupé-HUD)
       const dm = teslaSeatState.driveModeRect;
       if (dm && u >= dm.u0 && u <= dm.u1 && y >= dm.y0 && y <= dm.y1) {
-        cycleTeslaDriveMode();
+        cycleTeslaDriveMode(false);
         return;
       }
 
@@ -18354,9 +18336,33 @@
           renderCarsList(true);
           showToast(`Raderade ${car.name}`);
         };
-        // Rad 2: Autoparkera | NPC (FSD) | Hoppa in (Tesla) + Drönare
+
+        if (isTesla) {
+          const droneIconBtn = document.createElement('button');
+          droneIconBtn.title = isDrone ? 'Avsluta drönarvy' : 'Följ Teslan med drönare';
+          droneIconBtn.className = isDrone
+            ? 'pill-btn w-7 h-7 rounded-lg bg-amber-600 text-white text-xs flex items-center justify-center'
+            : 'pill-btn w-7 h-7 rounded-lg bg-sky-600/15 hover:bg-sky-600/25 text-sky-700 text-xs flex items-center justify-center';
+          droneIconBtn.textContent = '🎥';
+          droneIconBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (isDrone) exitDroneFollow();
+            else {
+              closeAllDrawers();
+              startDroneFollow(car.id);
+            }
+            renderCarsList(true);
+          };
+          rightControls.appendChild(droneIconBtn);
+        }
+        rightControls.appendChild(modeBtn);
+        rightControls.appendChild(delBtn);
+        topRow.appendChild(titleBtn);
+        topRow.appendChild(rightControls);
+
+        // Rad 2: Autoparkera | NPC (FSD) | Hoppa in (Tesla) eller Drönare (övriga bilar)
         const actionsRow = document.createElement('div');
-        actionsRow.className = isTesla ? 'grid grid-cols-4 gap-1' : 'grid grid-cols-3 gap-1';
+        actionsRow.className = 'grid grid-cols-3 gap-1';
 
         const parkBtn = document.createElement('button');
         parkBtn.className = isPark
@@ -18389,8 +18395,8 @@
           const isSeatedHere = teslaSeatState.active && teslaSeatState.carId === car.id;
           const sitBtn = document.createElement('button');
           sitBtn.className = isSeatedHere
-            ? 'pill-btn py-1.5 px-1 rounded-lg bg-emerald-600 text-white text-[10px] font-semibold truncate'
-            : 'pill-btn py-1.5 px-1 rounded-lg bg-white hover:bg-white/90 border border-black/10 text-[#1c2421] text-[10px] font-semibold truncate';
+            ? 'pill-btn py-1.5 px-1.5 rounded-lg bg-emerald-600 text-white text-[10px] font-semibold truncate'
+            : 'pill-btn py-1.5 px-1.5 rounded-lg bg-white hover:bg-white/90 border border-black/10 text-[#1c2421] text-[10px] font-semibold truncate';
           sitBtn.textContent = isSeatedHere ? 'Kliv ur' : 'Hoppa in';
           sitBtn.onclick = () => {
             closeAllDrawers();
@@ -18398,23 +18404,23 @@
             else enterTeslaSeat(car.id);
           };
           actionsRow.appendChild(sitBtn);
+        } else {
+          const droneBtn = document.createElement('button');
+          droneBtn.className = isDrone
+            ? 'pill-btn py-1.5 px-1.5 rounded-lg bg-amber-600 text-white text-[10px] font-semibold truncate'
+            : 'pill-btn py-1.5 px-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-semibold truncate';
+          droneBtn.textContent = isDrone ? 'Avsluta' : 'Drönare';
+          droneBtn.onclick = () => {
+            if (isDrone) {
+              exitDroneFollow();
+            } else {
+              closeAllDrawers();
+              startDroneFollow(car.id);
+            }
+            renderCarsList(true);
+          };
+          actionsRow.appendChild(droneBtn);
         }
-
-        const droneBtn = document.createElement('button');
-        droneBtn.className = isDrone
-          ? 'pill-btn py-1.5 px-1 rounded-lg bg-amber-600 text-white text-[10px] font-semibold truncate'
-          : 'pill-btn py-1.5 px-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-semibold truncate';
-        droneBtn.textContent = isDrone ? 'Avsluta' : 'Drönare';
-        droneBtn.onclick = () => {
-          if (isDrone) {
-            exitDroneFollow();
-          } else {
-            closeAllDrawers();
-            startDroneFollow(car.id);
-          }
-          renderCarsList(true);
-        };
-        actionsRow.appendChild(droneBtn);
 
         card.appendChild(topRow);
         card.appendChild(actionsRow);
@@ -20127,6 +20133,11 @@
             else exitTeslaSeat();
             return;
           }
+          if (key === 'v' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            e.preventDefault();
+            if (teslaSeatState.carId) startDroneFollow(teslaSeatState.carId);
+            return;
+          }
           if (key === 'p' && teslaSeatState.manualArmed) {
             e.preventDefault();
             disarmTeslaManualDrive();
@@ -20160,6 +20171,14 @@
           e.preventDefault();
           exitDroneFollow();
           return;
+        }
+        if (droneFollowState.active && key === 'v' && !e.metaKey && !e.ctrlKey && !e.altKey && !inInput) {
+          const dCar = state.furniture.find(f => f.id === droneFollowState.carId && f.type === 'teslay');
+          if (dCar) {
+            e.preventDefault();
+            enterTeslaSeat(dCar.id);
+            return;
+          }
         }
         if (key === 'escape' && !inInput) {
           if (hasOpenPanels()) {

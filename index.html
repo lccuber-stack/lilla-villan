@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.58.7" />
+  <meta name="app-version" content="v1.59.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -660,7 +660,7 @@
       <div class="leading-tight hidden sm:block">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.58.7</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.59.0</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -1502,7 +1502,18 @@
           <button id="btn-mode-quality" class="pill-btn py-2 rounded-xl text-xs font-medium bg-[#2f3e36] text-white">Kvalitet</button>
           <button id="btn-mode-performance" class="pill-btn py-2 rounded-xl text-xs font-medium bg-white text-[#1c2421] border border-black/10">Prestanda</button>
         </div>
-        <p class="text-[11px] text-[#5c6b64] leading-snug">I Prestanda-läge används lätta genererade träd och häck för högre FPS (uppladdade bilmodeller behålls alltid).</p>
+        <div class="pt-1.5 space-y-1.5 border-t border-black/10">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-[#1c2421]">Bildfrekvens & värmeskydd</span>
+            <span id="fps-mode-hint" class="text-[10px] font-medium text-[#5c6b64]">60 aktiv / 15 vila</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1">
+            <button data-fpslimit="auto" class="fps-limit-btn pill-btn py-1.5 rounded-xl text-[11px] font-medium bg-[#2f3e36] text-white">Auto</button>
+            <button data-fpslimit="30" class="fps-limit-btn pill-btn py-1.5 rounded-xl text-[11px] font-medium bg-white text-[#1c2421] border border-black/10">30 FPS</button>
+            <button data-fpslimit="60" class="fps-limit-btn pill-btn py-1.5 rounded-xl text-[11px] font-medium bg-white text-[#1c2421] border border-black/10">60 FPS</button>
+          </div>
+        </div>
+        <p class="text-[11px] text-[#5c6b64] leading-snug">Auto varvar mjukt ned till 15 FPS i vila för svalare iPad & bättre batteritid, och vaknar direkt vid beröring.</p>
       </div>
 
       <!-- Visningsval -->
@@ -1636,7 +1647,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.58.7</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.59.0</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1657,7 +1668,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.58.7';
+    const APP_VERSION = 'v1.59.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -1883,6 +1894,7 @@
       showCarThoughts: true,
       minimapPos: null,
       graphicsMode: 'performance',
+      fpsLimit: 'auto',
       perfDefaultV2962: true,
       wetTileCm: 20,
       klinkerTileCm: 20,
@@ -4171,9 +4183,22 @@
     let _outletCableMat = null;
     let _outletPlugMat = null;
 
+    function clearGroupAndDisposeGeos(grp) {
+      if (!grp) return;
+      while (grp.children.length > 0) {
+        const ch = grp.children[0];
+        grp.remove(ch);
+        ch.traverse(node => {
+          if (node.isMesh && node.geometry && !roundedBoxGeoCache.has(node.geometry)) {
+            node.geometry.dispose();
+          }
+        });
+      }
+    }
+
     function updateChargerCable() {
       if (!chargerCableGroup) return;
-      while (chargerCableGroup.children.length > 0) chargerCableGroup.remove(chargerCableGroup.children[0]);
+      clearGroupAndDisposeGeos(chargerCableGroup);
 
       if (!_chargerCableMat) _chargerCableMat = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.62, metalness: 0.12 });
       if (!_chargerHandleMat) _chargerHandleMat = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.35, metalness: 0.35 });
@@ -4257,7 +4282,7 @@
         if (lid) lid.rotation.x = (state.outletMode === key) ? -1.45 : 0;
       });
       if (!outletCableGroup) return;
-      while (outletCableGroup.children.length > 0) outletCableGroup.remove(outletCableGroup.children[0]);
+      clearGroupAndDisposeGeos(outletCableGroup);
       if (state.outletMode === 'off') return;
 
       const outPos = OUTLET_POSITIONS[state.outletMode];
@@ -4825,26 +4850,33 @@
     let teslaMiniCarHolder = null;
     let teslaMiniBuiltGlb = false;
     let teslaRealityFrameTick = 0;
+    let teslaMiniDirty = true;
     const _tmpClearColor = new THREE.Color();
     const _tdUpVec = new THREE.Vector3(0, 1, 0);
     const _tdTmpLid = new THREE.Vector3();
     const _tdTmpDir = new THREE.Vector3();
+    const _miniProjVec = new THREE.Vector3();
+    const _droneDesiredCam = new THREE.Vector3();
+    const _droneDesiredLook = new THREE.Vector3();
 
     function ensureTeslaMiniScreen() {
+      const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints > 0);
+      const rtW = (isTouch || state.graphicsMode === 'performance') ? 1024 : 1280;
+      const rtH = (isTouch || state.graphicsMode === 'performance') ? 640 : 800;
       if (!teslaMiniRT) {
-        teslaMiniRT = new THREE.WebGLRenderTarget(1536, 960, {
+        teslaMiniRT = new THREE.WebGLRenderTarget(rtW, rtH, {
           minFilter: THREE.LinearFilter,
           magFilter: THREE.LinearFilter,
           format: THREE.RGBAFormat
         });
         teslaMiniRT.texture.encoding = THREE.sRGBEncoding;
-        teslaMiniRT.texture.anisotropy = renderer && renderer.capabilities ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 8;
+        teslaMiniRT.texture.anisotropy = renderer && renderer.capabilities ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
       }
       if (!teslaRealityCamera) {
         teslaRealityCamera = new THREE.PerspectiveCamera(50, 966 / 493, 0.2, 260);
       }
       if (!teslaMiniReflRT) {
-        teslaMiniReflRT = new THREE.WebGLRenderTarget(512, 320, {
+        teslaMiniReflRT = new THREE.WebGLRenderTarget(384, 240, {
           minFilter: THREE.LinearFilter,
           magFilter: THREE.LinearFilter,
           format: THREE.RGBAFormat
@@ -4975,6 +5007,7 @@
         teslaMiniCarHolder.add(clone);
         setupTeslaDoorPivots(clone, teslaMiniCarHolder, car);
         teslaMiniBuiltGlb = true;
+        teslaMiniDirty = true;
       } else if (!teslaMiniBuiltGlb && teslaMiniCarHolder.children.length === 0) {
         // Diskret reservsiluett medan tesla.glb laddas (eller i lokal förhandsvisning utan .glb)
         const fbMat = new THREE.MeshPhysicalMaterial({ color: 0xf4f6f9, roughness: 0.18, metalness: 0.1, clearcoat: 0.9 });
@@ -4988,6 +5021,7 @@
           wh.position.set(wx, 0.36, wz);
           teslaMiniCarHolder.add(wh);
         });
+        teslaMiniDirty = true;
       }
     }
 
@@ -5069,29 +5103,28 @@
         // Rendera i full 60 Hz under drag/zoom/tröghet och 30 Hz i jämn färd
         teslaRealityFrameTick++;
         if ((teslaRealityFrameTick & 1) !== 0 && !realityMoving) return;
-
         ensureTeslaMiniScreen();
         const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
+        const camAng = rotRad + (teslaSeatState.realityYaw || 0);
+        const backX = -Math.cos(camAng);
+        const backZ = Math.sin(camAng);
         const fwdX = Math.cos(rotRad);
         const fwdZ = -Math.sin(rotRad);
         const baseY = getGroundHeightAt(car.x, car.z);
-
-        // Drönarkamera runt Teslan (roterbar med vänsterdrag & zoombar med scrollhjul precis som i drönarläget)
-        const camAng = rotRad + teslaSeatState.realityYaw;
-        const backX = -Math.cos(camAng);
-        const backZ = Math.sin(camAng);
         teslaRealityCamera.position.set(
           car.x + backX * teslaSeatState.realityDist,
-          Math.max(baseY + 1.1, baseY + teslaSeatState.realityHeight),
+          baseY + teslaSeatState.realityHeight,
           car.z + backZ * teslaSeatState.realityDist
         );
-        teslaRealityCamera.lookAt(
-          car.x + fwdX * 2.2,
-          baseY + 1.05,
-          car.z + fwdZ * 2.2
-        );
-        // Exakta pixlar på 1536x960-skärmen (1,5x av 1024x640, indragen 1 mm per sida för perfekt linjering)
-        const scX = 41, scY = 114, scW = 1455, scH = 756;
+        teslaRealityCamera.lookAt(car.x + fwdX * 3.8, baseY + 1.05, car.z + fwdZ * 3.8);
+
+        // Exakta pixlar på aktiv RenderTarget-upplösning (indragen 1 mm per sida för perfekt linjering)
+        const rtW = teslaMiniRT.width;
+        const rtH = teslaMiniRT.height;
+        const scX = Math.round(rtW * (41 / 1536));
+        const scY = Math.round(rtH * (114 / 960));
+        const scW = Math.round(rtW * (1455 / 1536));
+        const scH = Math.round(rtH * (756 / 960));
         teslaRealityCamera.aspect = scW / scH;
         if (teslaSeatState.realitySplit < 0.99) {
           const targetU = Math.max(0.24, teslaSeatState.realitySplit * 0.5);
@@ -5113,7 +5146,7 @@
         renderer.shadowMap.autoUpdate = false;
 
         teslaMiniRT.scissorTest = false;
-        teslaMiniRT.viewport.set(0, 0, 1536, 960);
+        teslaMiniRT.viewport.set(0, 0, rtW, rtH);
         renderer.setRenderTarget(teslaMiniRT);
         renderer.setClearColor(0x000000, 0);
         renderer.clear(true, true, true);
@@ -5132,13 +5165,14 @@
         }
 
         teslaMiniRT.scissorTest = false;
-        teslaMiniRT.viewport.set(0, 0, 1536, 960);
+        teslaMiniRT.viewport.set(0, 0, rtW, rtH);
         renderer.setRenderTarget(prevTarget);
         renderer.setClearColor(prevClearColor, prevClearAlpha);
         renderer.shadowMap.autoUpdate = prevShadowAuto;
         setTeslaGlassForRealityView(car.id, false);
         setTeslaMiniCarVisible(car.id, true, false);
         setTeslaMiniScreenOpacity(car.id, passAlpha, 0);
+        teslaMiniDirty = true;
         return;
       }
 
@@ -5148,12 +5182,16 @@
       syncTeslaMiniCarModel(car);
       if (scene && scene.environment && teslaMiniScene && !teslaMiniScene.environment) {
         teslaMiniScene.environment = scene.environment;
+        teslaMiniDirty = true;
       }
+      if (teslaSeatState.appOpen || teslaSeatState.grokOpen) return;
 
       // Mjuk tröghetsrotation (inertia) efter att användaren släppt bilen
+      let miniNeedsRender = teslaMiniDirty || Math.abs(targetBlend - prevBlend) > 0.002;
       if (!teslaSeatState.draggingCar && !teslaSeatState.carAutoReturning && Math.abs(teslaSeatState.carYawVel) > 0.008) {
         teslaSeatState.carTargetYaw += teslaSeatState.carYawVel * dt;
         teslaSeatState.carYawVel *= Math.exp(-3.4 * dt);
+        miniNeedsRender = true;
         if (Math.abs(teslaSeatState.carYawVel) > 0.08) {
           teslaSeatState.carLastInteractTime = performance.now();
         }
@@ -5175,6 +5213,7 @@
           teslaSeatState.carTargetYaw = teslaSeatState.carYaw + diff;
           teslaSeatState.carTargetDist = teslaSeatState.carDefaultDist;
           teslaSeatState.carAutoReturning = true;
+          miniNeedsRender = true;
           if (Math.abs(diff) < 0.002 && Math.abs(teslaSeatState.carDist - teslaSeatState.carDefaultDist) < 0.015) {
             teslaSeatState.carYaw = defYaw;
             teslaSeatState.carTargetYaw = defYaw;
@@ -5189,9 +5228,14 @@
       // Mjuk, dämpad 360°-rotation & mjuk zoom (±10 %) runt 3D-Teslan
       const dampRate = teslaSeatState.carAutoReturning ? 3.8 : 8.5;
       const damp = 1 - Math.exp(-dampRate * dt);
+      const prevCarYaw = teslaSeatState.carYaw;
+      const prevCarDist = teslaSeatState.carDist;
       teslaSeatState.carYaw += (teslaSeatState.carTargetYaw - teslaSeatState.carYaw) * damp;
       teslaSeatState.carDist += (teslaSeatState.carTargetDist - teslaSeatState.carDist) * damp;
       teslaSeatState.carPitch = 0.085;
+      if (Math.abs(teslaSeatState.carYaw - prevCarYaw) > 0.0002 || Math.abs(teslaSeatState.carDist - prevCarDist) > 0.002 || teslaSeatState.draggingCar) {
+        miniNeedsRender = true;
+      }
 
       // Synka Frunk, Trunk & dörrar i realtid med din riktiga 3D-Tesla
       const parts = teslaMiniCarHolder && teslaMiniCarHolder.userData && teslaMiniCarHolder.userData.teslaParts;
@@ -5206,9 +5250,14 @@
             p.current += (target - p.current) * step;
             if (Math.abs(p.current - target) <= 0.001) p.current = target;
             p.pivot.rotation[p.axis] = p.openAngle * p.current;
+            miniNeedsRender = true;
           }
         });
       }
+
+      // Hoppa över de 2 extra GPU-renderpasserna när 3D-Teslan på skärmen är helt stilla (sparar kraftigt på iPad-värmen)
+      if (!miniNeedsRender) return;
+      teslaMiniDirty = false;
 
       // Placera minikameran så 3D-Teslan hamnar centrerad i den öppna ytan till höger om vänsterpanelen (fri sikt för Open Frunk)
       const dist = teslaSeatState.carDist || 10.7;
@@ -5239,7 +5288,7 @@
       // Pass 1: Huvudbild (3D-Tesla + mörk kontaktskugga)
       if (teslaMiniShadowPlane) teslaMiniShadowPlane.visible = true;
       teslaMiniRT.scissorTest = false;
-      teslaMiniRT.viewport.set(0, 0, 1536, 960);
+      teslaMiniRT.viewport.set(0, 0, teslaMiniRT.width, teslaMiniRT.height);
       renderer.setRenderTarget(teslaMiniRT);
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, true);
@@ -5646,10 +5695,10 @@
 
     function projectTeslaMiniPoint(x, y, z) {
       if (!teslaMiniCamera) return null;
-      const v = new THREE.Vector3(x, y, z).project(teslaMiniCamera);
+      _miniProjVec.set(x, y, z).project(teslaMiniCamera);
       return {
-        u: v.x * 0.5 + 0.5,
-        y: 0.5 - v.y * 0.5
+        u: _miniProjVec.x * 0.5 + 0.5,
+        y: 0.5 - _miniProjVec.y * 0.5
       };
     }
 
@@ -12467,14 +12516,25 @@
       grp.position.set(item.x, baseY, item.z);
       grp.rotation.y = THREE.MathUtils.degToRad(item.rot || 0);
       grp.traverse(child => {
-        if (child.isMesh) child.userData.furnitureId = item.id;
+        if (child.isMesh) {
+          child.userData.furnitureId = item.id;
+        }
       });
       return grp;
     }
 
-    // Begär uppdatering av den bakade huvudskuggkartan endast när scenen faktiskt ändras
-    function requestShadowUpdate() {
-      if (renderer && renderer.shadowMap) {
+    // Begär uppdatering av den bakade huvudskuggkartan (throttlad under körning för svalare iPad & högre FPS)
+    let lastShadowUpdateMs = 0;
+    function requestShadowUpdate(immediate = true) {
+      if (!renderer || !renderer.shadowMap) return;
+      if (immediate) {
+        lastShadowUpdateMs = performance.now();
+        renderer.shadowMap.needsUpdate = true;
+        return;
+      }
+      const now = performance.now();
+      if (now - lastShadowUpdateMs >= 95) {
+        lastShadowUpdateMs = now;
         renderer.shadowMap.needsUpdate = true;
       }
     }
@@ -14006,15 +14066,15 @@
       const backX = -Math.cos(camAng);
       const backZ = Math.sin(camAng);
       const baseY = getGroundHeightAt(car.x, car.z);
-      const desiredCam = new THREE.Vector3(
+      _droneDesiredCam.set(
         car.x + backX * droneFollowState.dist,
         Math.max(baseY + 1.1, baseY + droneFollowState.height),
         car.z + backZ * droneFollowState.dist
       );
-      const desiredLook = new THREE.Vector3(car.x, baseY + 1.0, car.z);
+      _droneDesiredLook.set(car.x, baseY + 1.0, car.z);
       const damp = dt >= 1 ? 1 : (1 - Math.exp(-8.5 * dt));
-      camera.position.lerp(desiredCam, damp);
-      droneFollowState.lookPos.lerp(desiredLook, damp);
+      camera.position.lerp(_droneDesiredCam, damp);
+      droneFollowState.lookPos.lerp(_droneDesiredLook, damp);
       camera.lookAt(droneFollowState.lookPos);
     }
 
@@ -15373,7 +15433,7 @@
           if (state.selectedId === carId) updateSelectionRing();
           if (state.chargingCarId === carId) updateChargerCable();
           if (state.outletCarId === carId) updateOutletCable();
-          requestShadowUpdate();
+          requestShadowUpdate(false);
 
           const endPtCheck = ph.curve.getPointAt(1);
           const distToEnd = Math.hypot(car.x - endPtCheck.x, car.z - endPtCheck.z);
@@ -15775,7 +15835,7 @@
           }
           if (state.chargingCarId === car.id) updateChargerCable();
           if (state.outletCarId === car.id) updateOutletCable();
-          requestShadowUpdate();
+          requestShadowUpdate(false);
         } else {
           teslaSeatState.speedMs = 0;
         }
@@ -15812,6 +15872,7 @@
       teslaSeatState.carDist = teslaSeatState.carDefaultDist;
       teslaSeatState.carTargetDist = teslaSeatState.carDefaultDist;
       teslaSeatState.pinchTarget = null;
+      teslaMiniDirty = true;
       teslaSeatState.modeBlend = isTeslaDriving(car) ? 1 : 0;
       teslaSeatState.lastOverlayYaw = null;
       teslaSeatState.manualArmed = false;
@@ -18091,6 +18152,9 @@
           } else {
             state.graphicsMode = 'performance';
           }
+          if (['auto', '30', '60'].includes(data.settings.fpsLimit)) {
+            state.fpsLimit = data.settings.fpsLimit;
+          }
           state.perfDefaultV2962 = true;
           if (typeof data.settings.wetTileCm === 'number') {
             state.wetTileCm = THREE.MathUtils.clamp(Math.round(data.settings.wetTileCm), 20, 30);
@@ -18170,6 +18234,7 @@
             showCarThoughts: state.showCarThoughts,
             minimapPos: state.minimapPos,
             graphicsMode: state.graphicsMode,
+            fpsLimit: state.fpsLimit,
             perfDefaultV2962: true,
             wetTileCm: state.wetTileCm,
             klinkerTileCm: state.klinkerTileCm,
@@ -19648,6 +19713,218 @@
         };
       }
 
+      // Inspektör: exakta mått (Bredd, Djup, Höjd) & höjd över golv
+      [['insp-w', 'w', 15, 500], ['insp-d', 'd', 5, 500], ['insp-h', 'h', 2, 350]].forEach(([elId, prop, minV, maxV]) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.onchange = (e) => {
+          const item = state.furniture.find(f => f.id === state.selectedId);
+          if (!item) return;
+          pushUndo();
+          const val = THREE.MathUtils.clamp(parseInt(e.target.value, 10) || item[prop], minV, maxV);
+          item[prop] = val;
+          e.target.value = val;
+          rebuildFurnitureItem(item.id);
+          saveState();
+        };
+      });
+      const inspYEl = document.getElementById('insp-y');
+      if (inspYEl) {
+        let yUndoPushed = false;
+        inspYEl.oninput = (e) => {
+          const item = state.furniture.find(f => f.id === state.selectedId);
+          if (!item) return;
+          if (!yUndoPushed) { pushUndo(); yUndoPushed = true; }
+          const cm = THREE.MathUtils.clamp(parseInt(e.target.value, 10) || 0, 0, 180);
+          item.y = cm / 100;
+          const yVal = document.getElementById('insp-y-val');
+          if (yVal) yVal.textContent = `${cm} cm`;
+          const mesh = furnitureMeshes.get(item.id);
+          if (mesh && !item.outdoor && !item.shed) {
+            mesh.position.y = H.FLOOR_Y + item.y;
+          }
+          updateSelectionRing();
+          requestShadowUpdate(false);
+        };
+        inspYEl.onchange = () => {
+          yUndoPushed = false;
+          requestShadowUpdate(true);
+          saveState();
+        };
+      }
+
+      // Alex-hurtsar i sidledes
+      [['insp-alex-l', 'insp-alex-l-val', 'alexLeftX'], ['insp-alex-r', 'insp-alex-r-val', 'alexRightX']].forEach(([elId, valId, prop]) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.oninput = (e) => {
+          const item = state.furniture.find(f => f.id === state.selectedId);
+          if (!item) return;
+          const v = parseInt(e.target.value, 10) || 0;
+          item[prop] = v;
+          const vEl = document.getElementById(valId);
+          if (vEl) vEl.textContent = `${v > 0 ? '+' : ''}${v} cm`;
+          rebuildFurnitureItem(item.id);
+        };
+        el.onchange = () => saveState();
+      });
+
+      // ÅLHULT matbord (170 / 220 cm)
+      const btnAlhult = document.getElementById('btn-toggle-alhult');
+      if (btnAlhult) {
+        btnAlhult.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId && f.type === 'alhult');
+          if (!item) return;
+          pushUndo();
+          const willExtend = !(item.w >= 200 || !!item.extended);
+          item.extended = willExtend;
+          item.w = willExtend ? 220 : 170;
+          rebuildFurnitureItem(item.id);
+          selectFurniture(item.id);
+          saveState();
+        };
+      }
+
+      // Gymstick WalkingPad Elite (utfällt / ihopfällt)
+      const btnWalkpad = document.getElementById('btn-toggle-walkpad');
+      if (btnWalkpad) {
+        btnWalkpad.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId && f.type === 'walkingpad');
+          if (!item) return;
+          pushUndo();
+          item.folded = !item.folded;
+          rebuildFurnitureItem(item.id);
+          selectFurniture(item.id);
+          saveState();
+        };
+      }
+
+      // Utdragbara lådor (sängar, byråer, TV-bänk, Alex)
+      const inspDrawerEl = document.getElementById('insp-drawer');
+      if (inspDrawerEl) {
+        inspDrawerEl.oninput = (e) => {
+          const item = state.furniture.find(f => f.id === state.selectedId);
+          if (!item) return;
+          const cm = parseInt(e.target.value, 10) || 0;
+          item.drawerPull = cm;
+          const dVal = document.getElementById('insp-drawer-val');
+          if (dVal) dVal.textContent = `${cm} cm`;
+          rebuildFurnitureItem(item.id);
+        };
+        inspDrawerEl.onchange = () => saveState();
+      }
+
+      // Bäddsoffa & dagbädd (sängläge)
+      const btnSofabed = document.getElementById('btn-toggle-sofabed');
+      if (btnSofabed) {
+        btnSofabed.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId && (f.type === 'grunnarp' || f.type === 'hemnesbed'));
+          if (!item) return;
+          pushUndo();
+          item.bedMode = !item.bedMode;
+          rebuildFurnitureItem(item.id);
+          selectFurniture(item.id);
+          saveState();
+        };
+      }
+
+      // Satsbord (inskjutbart litet bord)
+      const inspNestEl = document.getElementById('insp-nest');
+      if (inspNestEl) {
+        inspNestEl.oninput = (e) => {
+          const item = state.furniture.find(f => f.id === state.selectedId && f.type === 'coffeetable');
+          if (!item) return;
+          const nr = parseInt(e.target.value, 10) || 0;
+          item.nestRatio = nr;
+          const nVal = document.getElementById('insp-nest-val');
+          if (nVal) nVal.textContent = nr >= 95 ? 'Inskjutet' : (nr <= 5 ? 'Utdraget' : `${nr}% inskjutet`);
+          const nBtn = document.getElementById('btn-toggle-nest');
+          if (nBtn) nBtn.textContent = nr >= 50 ? 'Dra ut lilla bordet' : 'Skjut in under stora bordet';
+          rebuildFurnitureItem(item.id);
+        };
+        inspNestEl.onchange = () => saveState();
+      }
+      const btnNest = document.getElementById('btn-toggle-nest');
+      if (btnNest) {
+        btnNest.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId && f.type === 'coffeetable');
+          if (!item) return;
+          pushUndo();
+          item.nestRatio = (item.nestRatio || 0) >= 50 ? 0 : 100;
+          rebuildFurnitureItem(item.id);
+          selectFurniture(item.id);
+          saveState();
+        };
+      }
+
+      // Pianopall (Yamaha CSP-170)
+      const inspPianoBenchEl = document.getElementById('insp-piano-bench');
+      if (inspPianoBenchEl) {
+        inspPianoBenchEl.oninput = (e) => {
+          const item = state.furniture.find(f => f.id === state.selectedId && f.type === 'piano');
+          if (!item) return;
+          const br = parseInt(e.target.value, 10) || 0;
+          item.benchInRatio = br;
+          const pVal = document.getElementById('insp-piano-bench-val');
+          if (pVal) pVal.textContent = br >= 95 ? 'Inskjuten' : (br <= 5 ? 'Utdragen' : `${br}% inskjuten`);
+          const pBtn = document.getElementById('btn-toggle-piano-bench');
+          if (pBtn) pBtn.textContent = br >= 50 ? 'Dra ut pianopallen' : 'Skjut in under pianot';
+          rebuildFurnitureItem(item.id);
+        };
+        inspPianoBenchEl.onchange = () => saveState();
+      }
+      const btnPianoBench = document.getElementById('btn-toggle-piano-bench');
+      if (btnPianoBench) {
+        btnPianoBench.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId && f.type === 'piano');
+          if (!item) return;
+          pushUndo();
+          item.benchInRatio = (item.benchInRatio || 0) >= 50 ? 0 : 100;
+          rebuildFurnitureItem(item.id);
+          selectFurniture(item.id);
+          saveState();
+        };
+      }
+
+      // 16" MacBook Pro, 3×3 Speedcube & klädhängarställ
+      const btnMbp = document.getElementById('btn-toggle-mbp');
+      if (btnMbp) {
+        btnMbp.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId && f.type === 'mbp16');
+          if (!item) return;
+          pushUndo();
+          item.closed = !item.closed;
+          rebuildFurnitureItem(item.id);
+          selectFurniture(item.id);
+          saveState();
+        };
+      }
+      const btnCube = document.getElementById('btn-toggle-cube');
+      if (btnCube) {
+        btnCube.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId && f.type === 'speedcube');
+          if (!item) return;
+          pushUndo();
+          item.scrambled = !item.scrambled;
+          rebuildFurnitureItem(item.id);
+          selectFurniture(item.id);
+          saveState();
+        };
+      }
+      [['btn-toggle-rack-left', 'foldLeft'], ['btn-toggle-rack-right', 'foldRight']].forEach(([bId, prop]) => {
+        const btn = document.getElementById(bId);
+        if (!btn) return;
+        btn.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId && f.type === 'laundryrack');
+          if (!item) return;
+          pushUndo();
+          item[prop] = !item[prop];
+          rebuildFurnitureItem(item.id);
+          selectFurniture(item.id);
+          saveState();
+        };
+      });
+
       const btnCarAutoPark = document.getElementById('btn-car-autopark');
       if (btnCarAutoPark) {
         btnCarAutoPark.onclick = () => {
@@ -20233,6 +20510,39 @@
       if (btnModePerf) btnModePerf.onclick = () => setGraphicsMode('performance');
       refreshGraphicsModeUI();
 
+      // Bildfrekvens & termiskt värmeskydd (Auto / 30 FPS / 60 FPS)
+      const refreshFpsLimitUI = () => {
+        const hint = document.getElementById('fps-mode-hint');
+        const mode = state.fpsLimit || 'auto';
+        if (hint) {
+          hint.textContent = mode === '30'
+            ? 'Max 30 FPS (svalast)'
+            : (mode === '60' ? 'Max 60 FPS' : '60 aktiv / 15 vila');
+        }
+        document.querySelectorAll('.fps-limit-btn').forEach(btn => {
+          const act = btn.dataset.fpslimit === mode;
+          btn.className = act
+            ? 'fps-limit-btn pill-btn py-1.5 rounded-xl text-[11px] font-medium bg-[#2f3e36] text-white'
+            : 'fps-limit-btn pill-btn py-1.5 rounded-xl text-[11px] font-medium bg-white text-[#1c2421] border border-black/10';
+        });
+      };
+      document.querySelectorAll('.fps-limit-btn').forEach(btn => {
+        btn.onclick = () => {
+          const next = btn.dataset.fpslimit;
+          if (!['auto', '30', '60'].includes(next)) return;
+          state.fpsLimit = next;
+          markUserActivity();
+          refreshFpsLimitUI();
+          saveState();
+          showToast(
+            next === '30' ? 'Bildfrekvens begränsad till 30 FPS (svalare enhet)'
+              : (next === '60' ? 'Bildfrekvens inställd på max 60 FPS' : 'Smart värmeskydd (Auto) aktiverat'),
+            2000
+          );
+        };
+      });
+      refreshFpsLimitUI();
+
       updateWetTileSize(state.wetTileCm);
       document.getElementById('rng-wet-tile').oninput = (e) => {
         updateWetTileSize(parseInt(e.target.value, 10));
@@ -20699,21 +21009,64 @@
     const _mmCamDir = new THREE.Vector3();
     let lastMinimapDrawMs = 0;
     let lastFrameTime = performance.now();
+    let lastUserActivityMs = performance.now();
     let fpsFrames = 0;
     let fpsAccum = 0;
 
-    // GTA 6-inspirerad realtids-minimap (roterar med kamerans blickriktning, små bilikoner & synfältskon)
+    function markUserActivity() {
+      lastUserActivityMs = performance.now();
+    }
+
+    function isSceneActivelyMoving(nowMs) {
+      if (nowMs - lastUserActivityMs < 2500) return true;
+      if (autoParkAnims.size > 0) return true;
+      if (state.firstPerson) {
+        if (Math.abs(fpState.joyX) > 0.02 || Math.abs(fpState.joyY) > 0.02 || !fpState.grounded) return true;
+        for (const k in fpState.keys) { if (fpState.keys[k]) return true; }
+      }
+      if (teslaSeatState.active) {
+        if (teslaSeatState.manualArmed && (Math.abs(teslaSeatState.speedMs) > 0.02 || Math.abs(teslaSeatState.steerAngle) > 0.01)) return true;
+        if (teslaSeatState.draggingCar || teslaSeatState.draggingReality || teslaSeatState.draggingSplit) return true;
+        if (Math.abs(teslaSeatState.carYawVel) > 0.02 || Math.abs(teslaSeatState.realityYawVel) > 0.02) return true;
+        if (Math.abs(teslaSeatState.targetYaw - teslaSeatState.yaw) > 0.002 || Math.abs(teslaSeatState.targetPitch - teslaSeatState.pitch) > 0.002) return true;
+        if (Math.abs(teslaSeatState.cabinTargetFov - teslaSeatState.cabinFov) > 0.05) return true;
+      } else if (droneFollowState.active) {
+        if (droneFollowState.dragging || Math.abs(droneFollowState.yawVel) > 0.02) return true;
+        if (Math.abs(droneFollowState.targetDist - droneFollowState.dist) > 0.02 || Math.abs(droneFollowState.targetYawOffset - droneFollowState.yawOffset) > 0.002) return true;
+      } else if (camCtrl) {
+        if (Math.abs(camCtrl.desiredRadius - camCtrl.radius) > 0.015
+          || Math.abs(camCtrl.desiredTheta - camCtrl.theta) > 0.0015
+          || Math.abs(camCtrl.desiredPhi - camCtrl.phi) > 0.0015
+          || camCtrl.target.distanceToSquared(camCtrl.desiredTarget) > 0.0004) {
+          return true;
+        }
+      }
+      if (renderer && renderer.shadowMap && renderer.shadowMap.needsUpdate) return true;
+      return false;
+    }
+
+    function getTargetFrameIntervalMs(nowMs) {
+      const mode = state.fpsLimit || 'auto';
+      const active = isSceneActivelyMoving(nowMs);
+      if (mode === '30') {
+        return active ? (1000 / 30) : (1000 / 15);
+      }
+      if (mode === '60') {
+        return active ? (1000 / 60) : (1000 / 20);
+      }
+      // Auto (Smart): 60 FPS aktivt (blockerar 120 Hz ProMotion-överkörning på iPad Pro), 15 FPS i vila
+      return active ? (1000 / 60) : (1000 / 15);
+    }
+
     function updateMinimap(nowMs) {
       if (!state.showMinimap || teslaSeatState.active || !camera) return;
-      if (nowMs - lastMinimapDrawMs < 40) return; // ~25 Hz för jämn 60 FPS i 3D
+      if (nowMs - lastMinimapDrawMs < 48) return;
       lastMinimapDrawMs = nowMs;
-
       const wrap = document.getElementById('minimap-wrap');
       const canvas = document.getElementById('minimap-canvas');
       if (!wrap || !canvas || wrap.classList.contains('hidden')) return;
-
-      const cw = Math.max(1, Math.round(wrap.clientWidth));
-      const ch = Math.max(1, Math.round(wrap.clientHeight));
+      const cw = wrap.clientWidth || 176;
+      const ch = wrap.clientHeight || 118;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const pw = Math.round(cw * dpr);
       const ph = Math.round(ch * dpr);
@@ -21208,8 +21561,17 @@
 
     function animate() {
       requestAnimationFrame(animate);
+      // Pausa all WebGL-rendering när fliken/appen ligger i bakgrunden på iPad/iPhone
+      if (document.hidden) {
+        lastFrameTime = performance.now();
+        return;
+      }
       const now = performance.now();
-      const rawDt = Math.max(0.0001, (now - lastFrameTime) / 1000);
+      const elapsedMs = now - lastFrameTime;
+      const targetInterval = getTargetFrameIntervalMs(now);
+      if (elapsedMs < targetInterval - 1.2) return;
+
+      const rawDt = Math.max(0.0001, elapsedMs / 1000);
       const dt = Math.min(0.05, rawDt);
       lastFrameTime = now;
       if (state.showFps) {
@@ -21758,8 +22120,12 @@
       // Säkerställ att all lokal data alltid sparas innan sidan stängs, laddas om eller läggs i bakgrunden (iOS/iPadOS)
       window.addEventListener('pagehide', saveState);
       window.addEventListener('beforeunload', saveState);
+      ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'].forEach(evName => {
+        window.addEventListener(evName, markUserActivity, { passive: true });
+      });
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') saveState();
+        else markUserActivity();
       });
       if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
       window.addEventListener('resize', onResize);

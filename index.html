@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.56.5" />
+  <meta name="app-version" content="v1.57.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1631,7 +1631,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.56.5';
+    const APP_VERSION = 'v1.57.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -2006,8 +2006,13 @@
       active: false,
       carId: null,
       dist: 8.6,
+      targetDist: 8.6,
       height: 3.3,
+      targetHeight: 3.3,
       yawOffset: 0,
+      targetYawOffset: 0,
+      yawVel: 0,
+      dragging: false,
       lookPos: new THREE.Vector3()
     };
     const furnitureMeshes = new Map();
@@ -8598,6 +8603,113 @@
             root.position.y -= finalBox.min.y + 0.006;
             wrapper.updateMatrixWorld(true);
 
+            // Stäng öppen vänster förardörr på Porsche 911 (både riggad och bakad öppen) och centrera om i sidled
+            if (type === 'porsche911') {
+              const invWrap = new THREE.Matrix4().copy(wrapper.matrixWorld).invert();
+              const tmpM = new THREE.Matrix4();
+              const getWrapBox = (obj) => {
+                const wb = new THREE.Box3().setFromObject(obj);
+                if (wb.isEmpty()) return null;
+                const pts = [
+                  new THREE.Vector3(wb.min.x, wb.min.y, wb.min.z),
+                  new THREE.Vector3(wb.min.x, wb.min.y, wb.max.z),
+                  new THREE.Vector3(wb.min.x, wb.max.y, wb.min.z),
+                  new THREE.Vector3(wb.min.x, wb.max.y, wb.max.z),
+                  new THREE.Vector3(wb.max.x, wb.min.y, wb.min.z),
+                  new THREE.Vector3(wb.max.x, wb.min.y, wb.max.z),
+                  new THREE.Vector3(wb.max.x, wb.max.y, wb.min.z),
+                  new THREE.Vector3(wb.max.x, wb.max.y, wb.max.z)
+                ];
+                const lb = new THREE.Box3();
+                for (let k = 0; k < 8; k++) {
+                  pts[k].applyMatrix4(invWrap);
+                  lb.expandByPoint(pts[k]);
+                }
+                return lb;
+              };
+
+              const doorCandidates = [];
+              const collectLeftDoor = (obj) => {
+                if (obj !== root) {
+                  const nm = (obj.name || '').toLowerCase();
+                  const lb = getWrapBox(obj);
+                  if (lb) {
+                    const sz = lb.getSize(new THREE.Vector3());
+                    const c = lb.getCenter(new THREE.Vector3());
+                    const isLeftOpen = lb.min.z < -1.04 && c.z < -0.55 && sz.x < 1.85 && sz.z < 1.45;
+                    const isNamedLeftDoor = /(door|dorr)/i.test(nm) && !/(right|fr|rr|pass|frame|sill|jamb)/i.test(nm) && c.z < -0.35;
+                    if (isLeftOpen && (isNamedLeftDoor || (obj.isMesh && c.x > -1.35 && c.x < 1.45))) {
+                      doorCandidates.push(obj);
+                      return;
+                    }
+                  }
+                }
+                for (let i = 0; i < obj.children.length; i++) collectLeftDoor(obj.children[i]);
+              };
+              collectLeftDoor(root);
+
+              if (doorCandidates.length > 0) {
+                let closedByZero = false;
+                doorCandidates.forEach(node => {
+                  if (Math.abs(node.rotation.x) > 0.05 || Math.abs(node.rotation.y) > 0.05 || Math.abs(node.rotation.z) > 0.05) {
+                    const oldRot = node.rotation.clone();
+                    const beforeBox = getWrapBox(node);
+                    node.rotation.set(0, 0, 0);
+                    wrapper.updateMatrixWorld(true);
+                    const afterBox = getWrapBox(node);
+                    if (beforeBox && afterBox && afterBox.min.z > beforeBox.min.z + 0.12 && afterBox.min.z > -1.05) {
+                      closedByZero = true;
+                    } else {
+                      node.rotation.copy(oldRot);
+                      wrapper.updateMatrixWorld(true);
+                    }
+                  }
+                });
+
+                if (!closedByZero) {
+                  const combined = new THREE.Box3();
+                  doorCandidates.forEach(n => {
+                    const b = getWrapBox(n);
+                    if (b) combined.union(b);
+                  });
+                  if (!combined.isEmpty() && combined.min.z < -1.02) {
+                    const c = combined.getCenter(new THREE.Vector3());
+                    const hingePivot = new THREE.Group();
+                    hingePivot.position.set(combined.max.x - 0.06, c.y, -0.89);
+                    wrapper.add(hingePivot);
+                    wrapper.updateMatrixWorld(true);
+                    doorCandidates.forEach(n => hingePivot.attach(n));
+
+                    let bestAng = 0;
+                    let bestScore = Infinity;
+                    for (let a = -1.25; a <= 1.25; a += 0.025) {
+                      hingePivot.rotation.y = a;
+                      wrapper.updateMatrixWorld(true);
+                      const tb = getWrapBox(hingePivot);
+                      if (!tb) continue;
+                      const outErr = Math.abs(tb.min.z - (-0.91));
+                      const inPenalty = tb.max.z > -0.58 ? (tb.max.z + 0.58) * 6 : 0;
+                      const score = outErr + inPenalty;
+                      if (score < bestScore) {
+                        bestScore = score;
+                        bestAng = a;
+                      }
+                    }
+                    hingePivot.rotation.y = bestAng;
+                    wrapper.updateMatrixWorld(true);
+                  }
+                }
+
+                // Centrera om Porsche 911 efter att dörren stängts
+                const closedBox = new THREE.Box3().setFromObject(wrapper);
+                const closedCenter = closedBox.getCenter(new THREE.Vector3());
+                root.position.x -= closedCenter.x;
+                root.position.z -= closedCenter.z;
+                root.position.y -= closedBox.min.y + 0.006;
+                wrapper.updateMatrixWorld(true);
+              }
+            }
+
             entry.template = wrapper;
             entry.status = 'loaded';
             while (entry.waiters.length > 0) {
@@ -13519,8 +13631,13 @@
       droneFollowState.active = true;
       droneFollowState.carId = car.id;
       droneFollowState.dist = 8.6;
+      droneFollowState.targetDist = 8.6;
       droneFollowState.height = 3.3;
+      droneFollowState.targetHeight = 3.3;
       droneFollowState.yawOffset = 0;
+      droneFollowState.targetYawOffset = 0;
+      droneFollowState.yawVel = 0;
+      droneFollowState.dragging = false;
 
       const baseY = getGroundHeightAt(car.x, car.z);
       droneFollowState.lookPos.set(car.x, baseY + 1.0, car.z);
@@ -13573,6 +13690,16 @@
         exitDroneFollow(true);
         return;
       }
+      if (!droneFollowState.dragging && Math.abs(droneFollowState.yawVel) > 0.008) {
+        droneFollowState.targetYawOffset += droneFollowState.yawVel * dt;
+        droneFollowState.yawVel *= Math.exp(-3.4 * dt);
+        if (Math.abs(droneFollowState.yawVel) <= 0.008) droneFollowState.yawVel = 0;
+      }
+      const ctrlDamp = dt >= 1 ? 1 : (1 - Math.exp(-8.5 * dt));
+      droneFollowState.yawOffset += (droneFollowState.targetYawOffset - droneFollowState.yawOffset) * ctrlDamp;
+      droneFollowState.dist += (droneFollowState.targetDist - droneFollowState.dist) * ctrlDamp;
+      droneFollowState.height += (droneFollowState.targetHeight - droneFollowState.height) * ctrlDamp;
+
       const rotRad = THREE.MathUtils.degToRad(car.rot || 0);
       const camAng = rotRad + (droneFollowState.yawOffset || 0);
       const backX = -Math.cos(camAng);
@@ -16879,8 +17006,8 @@
         }
         if (droneFollowState.active) {
           const f = e.deltaY > 0 ? 1.08 : 0.92;
-          droneFollowState.dist = THREE.MathUtils.clamp(droneFollowState.dist * f, 4.5, 22.0);
-          droneFollowState.height = THREE.MathUtils.clamp(droneFollowState.height * f, 1.6, 10.5);
+          droneFollowState.targetDist = THREE.MathUtils.clamp(droneFollowState.targetDist * f, 4.5, 22.0);
+          droneFollowState.targetHeight = THREE.MathUtils.clamp(droneFollowState.targetHeight * f, 1.6, 10.5);
           return;
         }
         camCtrl.zoomBy(e.deltaY > 0 ? 1.10 : 0.91);
@@ -17009,6 +17136,10 @@
 
         if (activeTouches.size === 2) {
           isOrbiting = false; isPanning = false; isDraggingItem = false;
+          if (droneFollowState.active) {
+            droneFollowState.dragging = false;
+            droneFollowState.yawVel = 0;
+          }
           const pts = Array.from(activeTouches.values());
           lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
           lastPinchMidX = (pts[0].x + pts[1].x) / 2;
@@ -17033,6 +17164,10 @@
           if (fl && item) dragOffset.set(item.x - fl.x, 0, item.z - fl.z);
         } else {
           isOrbiting = true;
+          if (droneFollowState.active) {
+            droneFollowState.dragging = true;
+            droneFollowState.yawVel = 0;
+          }
         }
       });
 
@@ -17054,8 +17189,7 @@
               } else if (teslaSeatState.pinchTarget === 'car') {
                 const minD = teslaSeatState.carDefaultDist * 0.90;
                 const maxD = teslaSeatState.carDefaultDist * 1.10;
-                const gentleRatio = 1 + (ratio - 1) * 0.65;
-                teslaSeatState.carTargetDist = THREE.MathUtils.clamp(teslaSeatState.carTargetDist * gentleRatio, minD, maxD);
+                teslaSeatState.carTargetDist = THREE.MathUtils.clamp(teslaSeatState.carTargetDist * ratio, minD, maxD);
                 teslaSeatState.carAutoReturning = false;
                 teslaSeatState.carLastInteractTime = performance.now();
               } else {
@@ -17067,28 +17201,31 @@
           }
           const dx = e.clientX - lastX;
           const dy = e.clientY - lastY;
-          lastX = e.clientX; lastY = e.clientY;
+          lastX = e.clientX;
+          lastY = e.clientY;
           if (teslaSeatState.draggingSplit) {
             if (pickTeslaScreen(e.clientX, e.clientY) && teslaSeatState.lastScreenUv) {
               const u = teslaSeatState.lastScreenUv.u;
               teslaSeatState.realitySplit = THREE.MathUtils.clamp((u - 0.0264) / 0.9473, 0, 1);
-            } else {
-              teslaSeatState.realitySplit = THREE.MathUtils.clamp(teslaSeatState.realitySplit + dx * 0.0028, 0, 1);
+              redrawTeslaScreenOverlay(teslaSeatState.carId);
             }
-            redrawTeslaScreenOverlay(teslaSeatState.carId);
-          } else if (teslaSeatState.draggingReality) {
-            const deltaYaw = -dx * 0.0068;
+            return;
+          }
+          if (teslaSeatState.draggingReality) {
+            const deltaYaw = -dx * 0.0062;
             teslaSeatState.realityTargetYaw += deltaYaw;
             teslaSeatState.realityYawVel = THREE.MathUtils.clamp(
               THREE.MathUtils.lerp(teslaSeatState.realityYawVel, deltaYaw * 52, 0.42),
               -8.5,
               8.5
             );
-            teslaSeatState.realityTargetHeight = THREE.MathUtils.clamp(teslaSeatState.realityTargetHeight + dy * 0.022, 1.4, 11.0);
+            teslaSeatState.realityTargetHeight = THREE.MathUtils.clamp(teslaSeatState.realityTargetHeight + dy * 0.020, 1.4, 11.0);
             teslaSeatState.realityAutoReturning = false;
             teslaSeatState.realityLastInteractTime = performance.now();
-          } else if (teslaSeatState.draggingCar) {
-            const deltaYaw = dx * 0.0088;
+            return;
+          }
+          if (teslaSeatState.draggingCar) {
+            const deltaYaw = dx * 0.0075;
             teslaSeatState.carTargetYaw += deltaYaw;
             teslaSeatState.carYawVel = THREE.MathUtils.clamp(
               THREE.MathUtils.lerp(teslaSeatState.carYawVel, deltaYaw * 52, 0.42),
@@ -17097,23 +17234,12 @@
             );
             teslaSeatState.carAutoReturning = false;
             teslaSeatState.carLastInteractTime = performance.now();
-          } else if (isOrbiting) {
-            const hDir = state.invertTeslaLook ? 1 : -1;
-            const vDir = state.invertTeslaLook ? -1 : 1;
-            teslaSeatState.targetYaw += dx * 0.0028 * hDir;
-            teslaSeatState.targetPitch = THREE.MathUtils.clamp(teslaSeatState.targetPitch + dy * 0.0020 * vDir, -0.72, 0.58);
+            return;
           }
-          return;
-        }
-
-        if (state.firstPerson && !isDraggingItem) {
-          const dx = e.clientX - lastX;
-          const dy = e.clientY - lastY;
-          lastX = e.clientX; lastY = e.clientY;
           if (isOrbiting) {
-            const lookDir = state.invertFpLook ? -1 : 1;
-            fpState.yaw -= dx * 0.0042 * lookDir;
-            fpState.pitch = THREE.MathUtils.clamp(fpState.pitch - dy * 0.0036 * lookDir, -1.25, 1.25);
+            const inv = state.invertTeslaLook ? -1 : 1;
+            teslaSeatState.targetYaw = THREE.MathUtils.clamp(teslaSeatState.targetYaw + dx * 0.0038 * inv, -1.65, 1.65);
+            teslaSeatState.targetPitch = THREE.MathUtils.clamp(teslaSeatState.targetPitch - dy * 0.0034 * inv, -0.78, 0.72);
           }
           return;
         }
@@ -17123,109 +17249,92 @@
           const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
           const midX = (pts[0].x + pts[1].x) / 2;
           const midY = (pts[0].y + pts[1].y) / 2;
-          if (lastPinchDist > 5 && dist > 5) camCtrl.zoomBy(lastPinchDist / dist);
-          camCtrl.panScreen(midX - lastPinchMidX, midY - lastPinchMidY);
-          lastPinchDist = dist; lastPinchMidX = midX; lastPinchMidY = midY;
+          if (droneFollowState.active) {
+            if (lastPinchDist > 5 && dist > 5) {
+              const ratio = lastPinchDist / dist;
+              droneFollowState.targetDist = THREE.MathUtils.clamp(droneFollowState.targetDist * ratio, 4.5, 22.0);
+              droneFollowState.targetHeight = THREE.MathUtils.clamp(droneFollowState.targetHeight * ratio, 1.6, 10.5);
+            }
+          } else if (!state.firstPerson) {
+            if (lastPinchDist > 5 && dist > 5) camCtrl.zoomBy(lastPinchDist / dist);
+            camCtrl.panScreen(midX - lastPinchMidX, midY - lastPinchMidY);
+          }
+          lastPinchDist = dist;
+          lastPinchMidX = midX;
+          lastPinchMidY = midY;
           return;
         }
 
         const dx = e.clientX - lastX;
         const dy = e.clientY - lastY;
-        lastX = e.clientX; lastY = e.clientY;
+        lastX = e.clientX;
+        lastY = e.clientY;
 
-        if (isDraggingItem && state.selectedId) {
-          const fl = intersectFloor(e.clientX, e.clientY);
-          const item = state.furniture.find(f => f.id === state.selectedId);
-          if (fl && item && (!state.firstPerson || Math.hypot(fl.x - fpState.pos.x, fl.z - fpState.pos.z) < 14)) {
-            if (autoParkAnims.has(item.id)) cancelCarAutopark(item.id);
-            if (!dragSnapshotPushed) { pushUndo(); dragSnapshotPushed = true; }
-            const inspPanel = document.getElementById('inspector-panel');
-            if (inspPanel) inspPanel.classList.add('insp-dragging');
-            let nx = fl.x + dragOffset.x;
-            let nz = fl.z + dragOffset.z;
-            if (state.snapEnabled) {
-              nx = Math.round(nx / 0.05) * 0.05;
-              nz = Math.round(nz / 0.05) * 0.05;
-            }
-            const isCarItem = CAR_TYPES.includes(item.type);
-            nx = THREE.MathUtils.clamp(nx, isCarItem ? -58.0 : -2.0, isCarItem ? 94.0 : 14.8);
-            nz = THREE.MathUtils.clamp(nz, isCarItem ? -114.0 : -12.5, isCarItem ? 90.0 : 17.8);
-
-            // Smart yt-snappning: små bords- & bänkobjekt fastnar automatiskt på köksbänk, skrivbord, byrå eller bord
-            const isSurfaceObj = SURFACE_OBJECT_TYPES.includes(item.type);
-            const prevY = item.y || 0;
-            if (isSurfaceObj) {
-              const surfY = getSupportSurfaceY(item, nx, nz);
-              item.y = Math.round(surfY * 100) / 100;
-            }
-
-            // Smart kollisionskontroll: mjuk glidning mot väggar/möbler, men dra > 55 cm förbi ett hinder för att passera igenom till nästa rum!
-            let blocked = false;
-            const collidesAtTarget = checkFurnitureCollision(item, nx, nz, item.rot);
-            const pullDist = Math.hypot(nx - item.x, nz - item.z);
-
-            if (!collidesAtTarget) {
-              item.x = nx;
-              item.z = nz;
-              isPassingThrough = false;
-            } else if (isPassingThrough || pullDist > 0.55) {
-              // Användaren drar medvetet igenom hindret -> låt möbeln följa pekaren fritt tills den når fri yta
-              isPassingThrough = true;
-              item.x = nx;
-              item.z = nz;
-              blocked = true;
-            } else if (!checkFurnitureCollision(item, nx, item.z, item.rot)) {
-              item.x = nx;
-              blocked = true;
-            } else if (!checkFurnitureCollision(item, item.x, nz, item.rot)) {
-              item.z = nz;
-              blocked = true;
-            } else {
-              if (isSurfaceObj) item.y = prevY;
-              blocked = true;
-            }
-            if (isSurfaceObj) {
-              const snappedY = Math.round(getSupportSurfaceY(item, item.x, item.z) * 100) / 100;
-              item.y = snappedY;
-              const yCm = Math.round(snappedY * 100);
-              const ySlider = document.getElementById('insp-y');
-              const yVal = document.getElementById('insp-y-val');
-              if (ySlider) ySlider.value = yCm;
-              if (yVal) yVal.textContent = `${yCm} cm`;
-            }
-            if (selectionRing) {
-              selectionRing.material.color.setHex(isPassingThrough ? 0xf59e0b : (blocked ? 0xdc2626 : 0x10b981));
-            }
-
-            const mesh = furnitureMeshes.get(item.id);
-            if (mesh) {
-              mesh.position.x = item.x;
-              mesh.position.z = item.z;
-              if (isCarItem) {
-                mesh.position.y = getGroundHeightAt(item.x, item.z);
-              } else if (isSurfaceObj) {
-                mesh.position.y = item.outdoor ? 0.02 : (item.shed ? 0.145 : H.FLOOR_Y + (item.y || 0));
-              }
-            }
-            if (CAR_TYPES.includes(item.type) && state.chargingCarId === item.id) {
-              updateChargerCable();
-            }
-            if (CAR_TYPES.includes(item.type) && state.outletCarId === item.id) {
-              updateOutletCable();
-            }
-            updateSelectionRing();
-            updateInspectorReadout();
-            if ((frameCounter & 3) === 0) requestShadowUpdate();
-          }
+        if (state.firstPerson && isOrbiting) {
+          const inv = state.invertFpLook ? -1 : 1;
+          fpState.yaw -= dx * 0.0038 * inv;
+          fpState.pitch = THREE.MathUtils.clamp(fpState.pitch - dy * 0.0034 * inv, -1.25, 1.25);
           return;
         }
 
-        if (isPanning) {
+        if (isDraggingItem && state.selectedId) {
+          const item = state.furniture.find(f => f.id === state.selectedId);
+          const fl = intersectFloor(e.clientX, e.clientY);
+          if (item && fl) {
+            if (!dragSnapshotPushed) {
+              pushUndo();
+              dragSnapshotPushed = true;
+              cancelCarAutopark(item.id);
+              const inspPanel = document.getElementById('inspector-panel');
+              if (inspPanel) inspPanel.classList.add('insp-dragging');
+            }
+            let nx = fl.x + dragOffset.x;
+            let nz = fl.z + dragOffset.z;
+            if (state.snapEnabled && !CAR_TYPES.includes(item.type)) {
+              nx = Math.round(nx * 20) / 20;
+              nz = Math.round(nz * 20) / 20;
+            }
+            const isCar = CAR_TYPES.includes(item.type);
+            nx = THREE.MathUtils.clamp(nx, isCar ? -58 : -2.1, isCar ? 94 : 15.0);
+            nz = THREE.MathUtils.clamp(nz, isCar ? -114 : -12.6, isCar ? 90 : 18.6);
+            const blocked = checkFurnitureCollision(item, nx, nz, item.rot || 0);
+            if (!blocked || isPassingThrough) {
+              item.x = nx;
+              item.z = nz;
+              if (SURFACE_OBJECT_TYPES.includes(item.type) && !item.outdoor && !item.shed) {
+                const surfY = getSupportSurfaceY(item, nx, nz);
+                item.y = Math.round(surfY * 100) / 100;
+                const yEl = document.getElementById('insp-y');
+                const yVal = document.getElementById('insp-y-val');
+                if (yEl) yEl.value = Math.round(item.y * 100);
+                if (yVal) yVal.textContent = `${Math.round(item.y * 100)} cm`;
+              }
+              const mesh = furnitureMeshes.get(item.id);
+              if (mesh) {
+                const baseY = isCar
+                  ? getGroundHeightAt(item.x, item.z)
+                  : (item.outdoor ? 0.02 : (item.shed ? 0.145 : H.FLOOR_Y + (item.y || 0)));
+                mesh.position.set(item.x, baseY, item.z);
+              }
+              if (isCar && state.chargingCarId === item.id) updateChargerCable();
+              if (isCar && state.outletCarId === item.id) updateOutletCable();
+            }
+            if (selectionRing) selectionRing.material.color.setHex(blocked ? 0xf59e0b : 0x10b981);
+            updateSelectionRing();
+            updateInspectorReadout();
+          }
+        } else if (isPanning) {
           camCtrl.panScreen(dx, dy);
         } else if (isOrbiting) {
           if (droneFollowState.active) {
-            droneFollowState.yawOffset -= dx * 0.0045;
-            droneFollowState.height = THREE.MathUtils.clamp(droneFollowState.height + dy * 0.022, 1.4, 11.0);
+            const deltaYaw = -dx * 0.0055;
+            droneFollowState.targetYawOffset += deltaYaw;
+            droneFollowState.yawVel = THREE.MathUtils.clamp(
+              THREE.MathUtils.lerp(droneFollowState.yawVel, deltaYaw * 52, 0.42),
+              -8.5,
+              8.5
+            );
+            droneFollowState.targetHeight = THREE.MathUtils.clamp(droneFollowState.targetHeight + dy * 0.022, 1.4, 11.0);
           } else {
             camCtrl.rotateBy(dx, dy);
           }
@@ -17271,10 +17380,8 @@
           if (teslaSeatState.draggingReality) {
             teslaSeatState.realityLastInteractTime = performance.now();
           }
-          teslaSeatState.draggingCar = false;
-          teslaSeatState.draggingReality = false;
-          if (moved < 8 && activeTouches.size === 0) {
-            if (pickTeslaScreen(e.clientX, e.clientY)) {
+          if (moved < 6 && activeTouches.size === 0) {
+            if (!teslaSeatState.appOpen && !teslaSeatState.grokOpen && pickTeslaScreen(e.clientX, e.clientY)) {
               onTeslaScreenClick();
             } else {
               showTeslaSitHud(4500);
@@ -17284,9 +17391,12 @@
             isOrbiting = false;
             isPanning = false;
             isDraggingItem = false;
+            teslaSeatState.draggingCar = false;
+            teslaSeatState.draggingReality = false;
           }
           return;
         }
+
         // Klick / tap utan drag -> stäng först eventuell öppen panel, kolla sedan lampa, dörr eller möbel
         if (moved < 6 && activeTouches.size === 0 && !isPanning && !(state.firstPerson && downButton === 2)) {
           if (hasOpenPanels()) {
@@ -17319,6 +17429,7 @@
           isOrbiting = false;
           isPanning = false;
           isDraggingItem = false;
+          if (droneFollowState.active) droneFollowState.dragging = false;
         }
       };
 
@@ -18620,16 +18731,16 @@
 
       document.getElementById('btn-zoom-in').onclick = () => {
         if (droneFollowState.active) {
-          droneFollowState.dist = THREE.MathUtils.clamp(droneFollowState.dist * 0.84, 4.5, 22.0);
-          droneFollowState.height = THREE.MathUtils.clamp(droneFollowState.height * 0.84, 1.6, 10.5);
+          droneFollowState.targetDist = THREE.MathUtils.clamp(droneFollowState.targetDist * 0.84, 4.5, 22.0);
+          droneFollowState.targetHeight = THREE.MathUtils.clamp(droneFollowState.targetHeight * 0.84, 1.6, 10.5);
           return;
         }
         camCtrl.zoomBy(0.80);
       };
       document.getElementById('btn-zoom-out').onclick = () => {
         if (droneFollowState.active) {
-          droneFollowState.dist = THREE.MathUtils.clamp(droneFollowState.dist * 1.18, 4.5, 22.0);
-          droneFollowState.height = THREE.MathUtils.clamp(droneFollowState.height * 1.18, 1.6, 10.5);
+          droneFollowState.targetDist = THREE.MathUtils.clamp(droneFollowState.targetDist * 1.18, 4.5, 22.0);
+          droneFollowState.targetHeight = THREE.MathUtils.clamp(droneFollowState.targetHeight * 1.18, 1.6, 10.5);
           return;
         }
         camCtrl.zoomBy(1.25);
@@ -19929,17 +20040,14 @@
           exitDroneFollow();
           return;
         }
-        if ((e.metaKey || e.ctrlKey) && key === 'z' && !inInput) {
+        if ((e.metaKey || e.ctrlKey) && !inInput) {
+          if (key === 'z' && e.shiftKey) { e.preventDefault(); performRedo(); return; }
+          if (key === 'z') { e.preventDefault(); performUndo(); return; }
+          if (key === 'y') { e.preventDefault(); performRedo(); return; }
+        }
+        if ((key === 'delete' || key === 'backspace') && state.selectedId && !inInput) {
           e.preventDefault();
-          if (e.shiftKey) performRedo();
-          else performUndo();
-        } else if ((e.metaKey || e.ctrlKey) && key === 'y' && !inInput) {
-          e.preventDefault();
-          performRedo();
-        } else if ((key === 'delete' || key === 'backspace') && state.selectedId && !inInput) {
-          e.preventDefault();
-          const delBtn = document.getElementById('btn-del-item');
-          if (delBtn) delBtn.click();
+          document.getElementById('btn-del-item').click();
         }
       });
 
@@ -20256,8 +20364,7 @@
           ctx.stroke();
         }
       };
-
-      const fillRectW = (x0, z0, x1, z1, fill, stroke = null, lw = 0.25) => {
+      const fillRectW = (x0, z0, x1, z1, fill, stroke = null, lw = 0.2) => {
         ctx.fillStyle = fill;
         ctx.fillRect(x0, z0, x1 - x0, z1 - z0);
         if (stroke) {

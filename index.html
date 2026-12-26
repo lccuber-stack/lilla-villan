@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.56.1" />
+  <meta name="app-version" content="v1.56.2" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1631,7 +1631,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.56.1';
+    const APP_VERSION = 'v1.56.2';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -15742,17 +15742,21 @@
     function getTeslaSteeringRimData(carMesh) {
       if (!carMesh) return null;
       const stRig = carMesh.userData && carMesh.userData.teslaSteering;
-      const hasSpin = !!(stRig && stRig.spinGroup);
+      const spinGrp = (stRig && stRig.spinGroup) || null;
+      const hasSpin = !!spinGrp;
       const cached = carMesh.userData && carMesh.userData.steeringRimData;
-      if (cached && cached.fromSpin === hasSpin) return cached;
+      if (cached && cached.fromSpin === hasSpin && (!hasSpin || cached.host === spinGrp)) return cached;
 
       carMesh.updateMatrixWorld(true);
-      const bins = 72;
-      const bestR = new Float32Array(bins);
-      const bestPts = new Array(bins).fill(null);
+      const bins = 60;
+      const bestOut = new Float32Array(bins).fill(-1e9);
+      const bestFront = new Float32Array(bins).fill(-1e9);
+      const bestBack = new Float32Array(bins).fill(-1e9);
+      const ptsOut = new Array(bins).fill(null);
+      const ptsFront = new Array(bins).fill(null);
+      const ptsBack = new Array(bins).fill(null);
 
       if (hasSpin) {
-        const spinGrp = stRig.spinGroup;
         spinGrp.updateMatrixWorld(true);
         const invSpin = new THREE.Matrix4().copy(spinGrp.matrixWorld).invert();
         const toSpin = new THREE.Matrix4();
@@ -15765,23 +15769,39 @@
             if (!ch.isMesh || !ch.geometry || !ch.geometry.attributes || !ch.geometry.attributes.position) return;
             const pos = ch.geometry.attributes.position;
             toSpin.multiplyMatrices(invSpin, ch.matrixWorld);
-            const step = Math.max(1, Math.floor(pos.count / 6000));
+            const step = Math.max(1, Math.floor(pos.count / 8000));
             for (let i = 0; i < pos.count; i += step) {
               v.fromBufferAttribute(pos, i).applyMatrix4(toSpin);
               const dx = v.x - center.x;
               const dy = v.y - center.y;
+              const dz = v.z - center.z;
               const r = Math.hypot(dx, dy);
-              if (r < 0.06 || r > 0.25) continue;
+              if (r < 0.05 || r > 0.30) continue;
               let ang = Math.atan2(dy, dx);
               if (ang < 0) ang += Math.PI * 2;
               const b = Math.min(bins - 1, Math.floor((ang / (Math.PI * 2)) * bins));
-              if (r > bestR[b]) {
-                bestR[b] = r;
-                bestPts[b] = v.clone();
+              if (r > bestOut[b]) {
+                bestOut[b] = r;
+                ptsOut[b] = v.clone();
+              }
+              const sFront = r + dz * 0.65;
+              if (sFront > bestFront[b]) {
+                bestFront[b] = sFront;
+                ptsFront[b] = v.clone();
+              }
+              const sBack = r - dz * 0.65;
+              if (sBack > bestBack[b]) {
+                bestBack[b] = sBack;
+                ptsBack[b] = v.clone();
               }
             }
           });
-          const pts = bestPts.filter(Boolean);
+          const pts = [];
+          for (let i = 0; i < bins; i++) {
+            if (ptsOut[i]) pts.push(ptsOut[i]);
+            if (ptsFront[i]) pts.push(ptsFront[i]);
+            if (ptsBack[i]) pts.push(ptsBack[i]);
+          }
           if (pts.length >= 16) {
             const data = { fromSpin: true, host: spinGrp, pts };
             carMesh.userData.steeringRimData = data;
@@ -15790,23 +15810,47 @@
         }
       }
 
-      // Fallback-kontur om ratt-riggen inte hunnit byggas
+      // Fallback-kontur om ratt-riggen inte hunnit byggas (inkl. främre & bakre 3D-kranskant)
       const sw = getTeslaSteeringWheelLocal(carMesh);
       const pts = [];
       const tilt = 0.30;
       const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+      const rOuter = sw.radius + 0.018;
       for (let i = 0; i < bins; i++) {
         const ang = (i / bins) * Math.PI * 2;
         const ca = Math.cos(ang), sa = Math.sin(ang);
-        pts.push(new THREE.Vector3(
-          sw.center.x + sw.radius * sa * sinT,
-          sw.center.y + sw.radius * sa * cosT,
-          sw.center.z + sw.radius * ca
-        ));
+        const bx = sw.center.x + rOuter * sa * sinT;
+        const by = sw.center.y + rOuter * sa * cosT;
+        const bz = sw.center.z + rOuter * ca;
+        pts.push(new THREE.Vector3(bx - 0.016, by, bz));
+        pts.push(new THREE.Vector3(bx + 0.016, by, bz));
       }
       const data = { fromSpin: false, host: carMesh, pts };
       carMesh.userData.steeringRimData = data;
       return data;
+    }
+
+    function computeConvexHull2D(points) {
+      if (!points || points.length < 3) return points || [];
+      const pts = points.slice().sort((a, b) => (a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1]));
+      const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const lower = [];
+      for (let i = 0; i < pts.length; i++) {
+        while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], pts[i]) <= 0) {
+          lower.pop();
+        }
+        lower.push(pts[i]);
+      }
+      const upper = [];
+      for (let i = pts.length - 1; i >= 0; i--) {
+        while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], pts[i]) <= 0) {
+          upper.pop();
+        }
+        upper.push(pts[i]);
+      }
+      lower.pop();
+      upper.pop();
+      return lower.concat(upper);
     }
 
     function getTeslaSteeringWheelLocal(carMesh) {
@@ -15949,7 +15993,7 @@
       overlay.style.pointerEvents = 'auto';
       overlay.style.transform = m3d;
 
-      // Exakt 3D-projicerad alpha-mask för ratten så 3D-ratten alltid hamnar framför YouTube, YT Music, Spotify & Grok
+      // Exakt 3D-siluett (2D Convex Hull) + synkron clip-path så 3D-ratten alltid ligger framför YouTube, YT Music, Spotify & Grok
       let maskKey = 'none';
       if (carMesh) {
         _invFaceMat.copy(face.matrixWorld).invert();
@@ -15958,8 +16002,7 @@
           const rimData = getTeslaSteeringRimData(carMesh);
           if (rimData && rimData.host && rimData.pts && rimData.pts.length >= 12) {
             rimData.host.updateWorldMatrix(true, false);
-            const poly = [];
-            let sumOx = 0, sumOy = 0;
+            const rawPoly = [];
             let overlaps = false;
             for (let i = 0; i < rimData.pts.length; i++) {
               _ptLocalFace.copy(rimData.pts[i]).applyMatrix4(rimData.host.matrixWorld).applyMatrix4(_invFaceMat);
@@ -15969,25 +16012,30 @@
               const iy = _camLocalFace.y + t * (_ptLocalFace.y - _camLocalFace.y);
               const ox = ((ix + 0.183) / 0.3645) * 640;
               const oy = ((0.113 - iy) / 0.226) * 400;
-              poly.push([ox, oy]);
-              sumOx += ox;
-              sumOy += oy;
-              if (ox > -6 && ox < 646 && oy > -6 && oy < 406) overlaps = true;
+              rawPoly.push([ox, oy]);
+              if (ox > -8 && ox < 648 && oy > -8 && oy < 408) overlaps = true;
             }
-            if (overlaps && poly.length >= 12) {
-              const cx = sumOx / poly.length;
-              const cy = sumOy / poly.length;
-              let dStr = '';
-              for (let i = 0; i < poly.length; i++) {
-                const vx = poly[i][0] - cx;
-                const vy = poly[i][1] - cy;
-                const vLen = Math.hypot(vx, vy) || 1;
-                // Minimal 1,5 px marginal för skarpt möte mot rattkransen utan ljusglipa
-                const px = poly[i][0] + (vx / vLen) * 1.5;
-                const py = poly[i][1] + (vy / vLen) * 1.5;
-                dStr += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ' ' + py.toFixed(1) + ' ';
+            if (overlaps && rawPoly.length >= 6) {
+              const hull = computeConvexHull2D(rawPoly);
+              if (hull.length >= 6) {
+                let sumOx = 0, sumOy = 0;
+                for (let i = 0; i < hull.length; i++) {
+                  sumOx += hull[i][0];
+                  sumOy += hull[i][1];
+                }
+                const cx = sumOx / hull.length;
+                const cy = sumOy / hull.length;
+                let dStr = '';
+                for (let i = 0; i < hull.length; i++) {
+                  const vx = hull[i][0] - cx;
+                  const vy = hull[i][1] - cy;
+                  const vLen = Math.hypot(vx, vy) || 1;
+                  const px = hull[i][0] + (vx / vLen) * 1.0;
+                  const py = hull[i][1] + (vy / vLen) * 1.0;
+                  dStr += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ' ' + py.toFixed(1) + ' ';
+                }
+                maskKey = dStr + 'Z';
               }
-              maskKey = dStr + 'Z';
             }
           }
         }
@@ -15995,19 +16043,12 @@
 
       if (overlay.dataset.lastMask !== maskKey) {
         overlay.dataset.lastMask = maskKey;
+        overlay.style.webkitMaskImage = 'none';
+        overlay.style.maskImage = 'none';
         if (maskKey === 'none') {
-          overlay.style.webkitMaskImage = 'none';
-          overlay.style.maskImage = 'none';
+          overlay.style.clipPath = 'none';
         } else {
-          // fill-rule="evenodd" gör urtaget för ratten helt transparent (alpha = 0) så WebGL-ratten syns igenom
-          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400"><path fill="white" fill-rule="evenodd" d="M0 0 H640 V400 H0 Z ${maskKey}"/></svg>`;
-          const maskUrl = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-          overlay.style.webkitMaskImage = maskUrl;
-          overlay.style.maskImage = maskUrl;
-          overlay.style.webkitMaskSize = '640px 400px';
-          overlay.style.maskSize = '640px 400px';
-          overlay.style.webkitMaskRepeat = 'no-repeat';
-          overlay.style.maskRepeat = 'no-repeat';
+          overlay.style.clipPath = `path(evenodd, "M0 0 H640 V400 H0 Z ${maskKey}")`;
         }
       }
     }

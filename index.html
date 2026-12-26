@@ -15747,7 +15747,7 @@
       if (cached && cached.fromSpin === hasSpin) return cached;
 
       carMesh.updateMatrixWorld(true);
-      const bins = 36;
+      const bins = 72;
       const bestR = new Float32Array(bins);
       const bestPts = new Array(bins).fill(null);
 
@@ -15765,13 +15765,13 @@
             if (!ch.isMesh || !ch.geometry || !ch.geometry.attributes || !ch.geometry.attributes.position) return;
             const pos = ch.geometry.attributes.position;
             toSpin.multiplyMatrices(invSpin, ch.matrixWorld);
-            const step = Math.max(1, Math.floor(pos.count / 1500));
+            const step = Math.max(1, Math.floor(pos.count / 6000));
             for (let i = 0; i < pos.count; i += step) {
               v.fromBufferAttribute(pos, i).applyMatrix4(toSpin);
               const dx = v.x - center.x;
               const dy = v.y - center.y;
               const r = Math.hypot(dx, dy);
-              if (r < 0.06 || r > 0.23) continue;
+              if (r < 0.06 || r > 0.25) continue;
               let ang = Math.atan2(dy, dx);
               if (ang < 0) ang += Math.PI * 2;
               const b = Math.min(bins - 1, Math.floor((ang / (Math.PI * 2)) * bins));
@@ -15782,7 +15782,7 @@
             }
           });
           const pts = bestPts.filter(Boolean);
-          if (pts.length >= 12) {
+          if (pts.length >= 16) {
             const data = { fromSpin: true, host: spinGrp, pts };
             carMesh.userData.steeringRimData = data;
             return data;
@@ -15948,9 +15948,68 @@
       overlay.style.opacity = '1';
       overlay.style.pointerEvents = 'auto';
       overlay.style.transform = m3d;
-      overlay.dataset.lastMask = 'none';
-      overlay.style.webkitMaskImage = 'none';
-      overlay.style.maskImage = 'none';
+
+      // Exakt 3D-projicerad alpha-mask för ratten så 3D-ratten alltid hamnar framför YouTube, YT Music, Spotify & Grok
+      let maskKey = 'none';
+      if (carMesh) {
+        _invFaceMat.copy(face.matrixWorld).invert();
+        _camLocalFace.copy(camera.position).applyMatrix4(_invFaceMat);
+        if (_camLocalFace.z > 0.05) {
+          const rimData = getTeslaSteeringRimData(carMesh);
+          if (rimData && rimData.host && rimData.pts && rimData.pts.length >= 12) {
+            rimData.host.updateWorldMatrix(true, false);
+            const poly = [];
+            let sumOx = 0, sumOy = 0;
+            let overlaps = false;
+            for (let i = 0; i < rimData.pts.length; i++) {
+              _ptLocalFace.copy(rimData.pts[i]).applyMatrix4(rimData.host.matrixWorld).applyMatrix4(_invFaceMat);
+              if (_ptLocalFace.z <= 0.002 || _ptLocalFace.z >= _camLocalFace.z - 0.02) continue;
+              const t = _camLocalFace.z / (_camLocalFace.z - _ptLocalFace.z);
+              const ix = _camLocalFace.x + t * (_ptLocalFace.x - _camLocalFace.x);
+              const iy = _camLocalFace.y + t * (_ptLocalFace.y - _camLocalFace.y);
+              const ox = ((ix + 0.183) / 0.3645) * 640;
+              const oy = ((0.113 - iy) / 0.226) * 400;
+              poly.push([ox, oy]);
+              sumOx += ox;
+              sumOy += oy;
+              if (ox > -6 && ox < 646 && oy > -6 && oy < 406) overlaps = true;
+            }
+            if (overlaps && poly.length >= 12) {
+              const cx = sumOx / poly.length;
+              const cy = sumOy / poly.length;
+              let dStr = '';
+              for (let i = 0; i < poly.length; i++) {
+                const vx = poly[i][0] - cx;
+                const vy = poly[i][1] - cy;
+                const vLen = Math.hypot(vx, vy) || 1;
+                // Minimal 1,5 px marginal för skarpt möte mot rattkransen utan ljusglipa
+                const px = poly[i][0] + (vx / vLen) * 1.5;
+                const py = poly[i][1] + (vy / vLen) * 1.5;
+                dStr += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ' ' + py.toFixed(1) + ' ';
+              }
+              maskKey = dStr + 'Z';
+            }
+          }
+        }
+      }
+
+      if (overlay.dataset.lastMask !== maskKey) {
+        overlay.dataset.lastMask = maskKey;
+        if (maskKey === 'none') {
+          overlay.style.webkitMaskImage = 'none';
+          overlay.style.maskImage = 'none';
+        } else {
+          // fill-rule="evenodd" gör urtaget för ratten helt transparent (alpha = 0) så WebGL-ratten syns igenom
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400"><path fill="white" fill-rule="evenodd" d="M0 0 H640 V400 H0 Z ${maskKey}"/></svg>`;
+          const maskUrl = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+          overlay.style.webkitMaskImage = maskUrl;
+          overlay.style.maskImage = maskUrl;
+          overlay.style.webkitMaskSize = '640px 400px';
+          overlay.style.maskSize = '640px 400px';
+          overlay.style.webkitMaskRepeat = 'no-repeat';
+          overlay.style.maskRepeat = 'no-repeat';
+        }
+      }
     }
 
     function updateTeslaAppOverlay() {

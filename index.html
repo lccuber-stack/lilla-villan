@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.58.6" />
+  <meta name="app-version" content="v1.58.7" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -660,7 +660,7 @@
       <div class="leading-tight hidden sm:block">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.58.6</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.58.7</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -1636,7 +1636,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.58.6</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.58.7</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1657,7 +1657,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.58.6';
+    const APP_VERSION = 'v1.58.7';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -13698,10 +13698,12 @@
           }
 
           // FSD v14-omkörning: planera tidigt (~27 m i förväg) och ta ut bestämt till vänster (ej under pågående parkeringsmanöver)
+          // Under autoparkering/kör hem kör bilar bara om helt parkerade hinder (aldrig varandra i parkeringskö)
           const cfg = getFsdModeSpeedConfig(car);
+          const allowOvertakeThisCar = anim.mode === 'fsd' || othIsParked;
           const slowerAhead = headingDot > 0.45 && (othSpeed < 0.35 || othSpeed < cfg.baseMs * 0.85);
           const blockedRoadAhead = othSpeed < 0.35 && bumperGap < 26.0;
-          if (!isRev && !isFinalReversePark && !isParkingManeuver && !ph.isSlowManeuver && !onDriveway && bumperGap > -0.5 && bumperGap < 27.0 && (slowerAhead || blockedRoadAhead)) {
+          if (allowOvertakeThisCar && !isRev && !isFinalReversePark && !isParkingManeuver && !ph.isSlowManeuver && !onDriveway && bumperGap > -0.5 && bumperGap < 27.0 && (slowerAhead || blockedRoadAhead)) {
             realOvertakeNeed = true;
             wantOvertake = true;
             if (othSpeed < 0.45 && bumperGap < 20.0) dualLaneBlocked = true;
@@ -14819,6 +14821,119 @@
         ? `Self-Driving (${fsdBuild && fsdBuild.fsdDir < 0 ? 'medurs' : 'moturs'})`
         : (mode === 'home' ? `Kör hem → ${spot.label}` : `Autoparkering → ${spot.label}`);
       showToast(`${car.name}: ${modeLabel}`, 2200);
+    }
+
+    // Samordnad batch-parkering för "Parkera alla": tilldelar alla 4 vinkelräta platser + 5:e+ gästplats i ett svep med förskjuten start
+    function startParkAllCars() {
+      const cars = state.furniture.filter(f => f && CAR_TYPES.includes(f.type));
+      if (cars.length === 0) return;
+
+      if (cars.length < 4) {
+        cars.forEach(c => {
+          const cur = autoParkAnims.get(c.id);
+          if (!cur || cur.mode === 'fsd') {
+            startCarAutopark(c.id, { mode: 'autopark', forceSwitch: true });
+          }
+        });
+        renderCarsList(true);
+        return;
+      }
+
+      // Avbryt ev. tidigare FSD/autopark på alla bilar först för en ren gemensam tilldelning
+      cars.forEach(c => {
+        if (autoParkAnims.has(c.id)) cancelCarAutopark(c.id);
+        if (teslaSeatState.active && teslaSeatState.carId === c.id && teslaSeatState.manualArmed) {
+          disarmTeslaManualDrive(true);
+        }
+      });
+
+      // Sortera efter närhet till tomt 178 (bilar redan på uppfarten/närmast först -> får de 4 vinkelräta platserna)
+      const sortedCars = cars.slice().sort((a, b) => {
+        const aIn = a.x >= -1.8 && a.x <= 15.2 && a.z >= 12.8 && a.z <= 19.2;
+        const bIn = b.x >= -1.8 && b.x <= 15.2 && b.z >= 12.8 && b.z <= 19.2;
+        if (aIn !== bIn) return aIn ? -1 : 1;
+        return Math.hypot(a.x - 7.5, a.z - 16.0) - Math.hypot(b.x - 7.5, b.z - 16.0);
+      });
+
+      const homeFourCars = sortedCars.slice(0, 4);
+      const overflowCars = sortedCars.slice(4);
+      const revSpots = getFourCarReverseSpots();
+      const assignedSpots = assignOptimalFourCarSpots(homeFourCars, revSpots);
+
+      // 1) Tilldela de 4 närmaste bilarna var sin vinkelrät plats (90°/270°) med förskjuten start (staggered dispatch)
+      homeFourCars.forEach((cObj, slotIdx) => {
+        const cSpeed = getFsdModeSpeedConfig(cObj).baseMs;
+        const spot = choosePerpParkOrientation(cObj, assignedSpots[slotIdx], null, slotIdx === 0);
+        if (isCarInsideParkingSpot(cObj, spot)) return;
+        const cPhases = buildParallelParkPhases(cObj, spot, cSpeed, 'autopark', 0);
+        if (cPhases && cPhases.length > 0) {
+          const delaySec = slotIdx * 0.9;
+          if (delaySec > 0.05) {
+            cPhases.unshift(buildPausePhase(delaySec, 'D', `Köplats ${slotIdx + 1} • Väntar på start`));
+          }
+          reserveParkingSpot(spot.id, cObj.id);
+          autoParkAnims.set(cObj.id, {
+            mode: 'autopark',
+            target: spot,
+            phases: cPhases,
+            phaseIdx: 0,
+            currentSpeedMs: 0,
+            avoidOffset: 0,
+            queueOrder: slotIdx,
+            isCoopParking: true,
+            launchElapsed: 0,
+            stuckTimer: 0,
+            stoppedTimer: 0,
+            recoveryCount: 0,
+            rerouteCooldown: 0
+          });
+          if (state.selectedId === cObj.id) updateAutoParkButtonUI(cObj);
+          if (teslaSeatState.active && teslaSeatState.carId === cObj.id) redrawTeslaScreenOverlay(cObj.id);
+        }
+      });
+
+      // 2) Skicka 5:e bil (och fler) direkt till ledig gäst-/vägkantsparkering utan att trängas på tomt 178
+      const usedGuestIds = new Set();
+      overflowCars.forEach((cObj, ovIdx) => {
+        const guestSpots = getGuestParkingSpots(cObj);
+        const dynList = getAutoparkDynamicObstacles(cObj.id, 0.12);
+        const guestSpot = guestSpots.find(gs => !usedGuestIds.has(gs.id) && !isCarPoseBlocked(cObj, gs.x, gs.z, gs.rot, 0.08, dynList))
+          || guestSpots[guestSpots.length - 1];
+        usedGuestIds.add(guestSpot.id);
+        if (isCarInsideParkingSpot(cObj, guestSpot)) return;
+        const cSpeed = getFsdModeSpeedConfig(cObj).baseMs;
+        const gPhases = buildParallelParkPhases(cObj, guestSpot, cSpeed, 'autopark', 0);
+        if (gPhases && gPhases.length > 0) {
+          const delaySec = (1 + ovIdx) * 0.7;
+          gPhases.unshift(buildPausePhase(delaySec, 'D', `Gästparkering • Väntar på start`));
+          reserveParkingSpot(guestSpot.id, cObj.id);
+          autoParkAnims.set(cObj.id, {
+            mode: 'autopark',
+            target: guestSpot,
+            phases: gPhases,
+            phaseIdx: 0,
+            currentSpeedMs: 0,
+            avoidOffset: 0,
+            queueOrder: 10 + ovIdx,
+            isCoopParking: false,
+            launchElapsed: 0,
+            stuckTimer: 0,
+            stoppedTimer: 0,
+            recoveryCount: 0,
+            rerouteCooldown: 0
+          });
+          if (state.selectedId === cObj.id) updateAutoParkButtonUI(cObj);
+          if (teslaSeatState.active && teslaSeatState.carId === cObj.id) redrawTeslaScreenOverlay(cObj.id);
+        }
+      });
+
+      renderCarsList(true);
+      showToast(
+        overflowCars.length > 0
+          ? `Parkerar 4 bilar vinkelrätt på tomt 178 + ${overflowCars.length} på gästparkering`
+          : 'Parkerar 4 bilar vinkelrätt på tomt 178 i turordning',
+        2800
+      );
     }
 
     // Kontrollerar om en annan samarbets-parkerande bil med högre prioritet just nu aktivt manövrerar på uppfarten
@@ -19041,17 +19156,7 @@
       }
       const btnParkAll = document.getElementById('btn-cars-park-all');
       if (btnParkAll) {
-        btnParkAll.onclick = () => {
-          const cars = state.furniture.filter(f => f && CAR_TYPES.includes(f.type));
-          if (cars.length === 0) return;
-          cars.forEach(c => {
-            const cur = autoParkAnims.get(c.id);
-            if (!cur || cur.mode === 'fsd') {
-              startCarAutopark(c.id, { mode: 'autopark', forceSwitch: true });
-            }
-          });
-          renderCarsList(true);
-        };
+        btnParkAll.onclick = () => startParkAllCars();
       }
       const btnStopAll = document.getElementById('btn-cars-stop-all');
       if (btnStopAll) {
@@ -19610,6 +19715,158 @@
           }
         };
       }
+      const btnTeslaInvertToggle = document.getElementById('btn-tesla-invert-toggle');
+      if (btnTeslaInvertToggle) {
+        btnTeslaInvertToggle.onclick = () => {
+          state.invertTeslaLook = !state.invertTeslaLook;
+          updateTeslaInvertHudBtn();
+          saveState();
+          showTeslaSitHud(4500);
+        };
+      }
+      document.querySelectorAll('.tesla-dmode-btn').forEach(btn => {
+        btn.onclick = () => setTeslaDriveMode(btn.dataset.dmode, true);
+      });
+      const btnTeslaPark = document.getElementById('btn-tesla-park');
+      if (btnTeslaPark) {
+        btnTeslaPark.onclick = () => {
+          disarmTeslaManualDrive();
+          showTeslaSitHud(4500);
+        };
+      }
+
+      // YouTube / YouTube Music / Spotify-överlägget på 16"-skärmen
+      const btnTappBack = document.getElementById('btn-tapp-back');
+      if (btnTappBack) btnTappBack.onclick = () => closeTeslaAppOverlay();
+      const btnTappClose = document.getElementById('btn-tapp-close');
+      if (btnTappClose) btnTappClose.onclick = () => closeTeslaAppOverlay();
+      const tappUrlForm = document.getElementById('tapp-url-form');
+      if (tappUrlForm) {
+        tappUrlForm.onsubmit = (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('tapp-url-input');
+          if (inp && loadTeslaAppMedia(inp.value)) {
+            inp.value = '';
+          } else {
+            showToast('Klistra in en giltig YouTube- eller Spotify-länk', 2400);
+          }
+        };
+      }
+
+      // Grok AI-överlägget på 16"-skärmen
+      const btnGrokBack = document.getElementById('btn-grok-back');
+      if (btnGrokBack) btnGrokBack.onclick = () => closeTeslaGrokOverlay();
+      const btnGrokClose = document.getElementById('btn-grok-close');
+      if (btnGrokClose) btnGrokClose.onclick = () => closeTeslaGrokOverlay();
+      const btnGrokTts = document.getElementById('btn-grok-tts');
+      if (btnGrokTts) {
+        btnGrokTts.onclick = () => {
+          state.grokVoiceReply = !state.grokVoiceReply;
+          const chkTts = document.getElementById('chk-grok-tts');
+          if (chkTts) chkTts.checked = state.grokVoiceReply;
+          refreshGrokKeyUI();
+          saveState();
+        };
+      }
+      const btnGrokMic = document.getElementById('btn-grok-mic');
+      if (btnGrokMic) btnGrokMic.onclick = () => toggleGrokMic();
+      const grokForm = document.getElementById('grok-form');
+      if (grokForm) {
+        grokForm.onsubmit = (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('grok-input');
+          if (!inp) return;
+          const q = inp.value.trim();
+          if (!q) return;
+          inp.value = '';
+          handleGrokSubmit(q);
+        };
+      }
+      document.querySelectorAll('.grok-chip').forEach(btn => {
+        btn.onclick = () => {
+          if (btn.dataset.grokCmd) handleGrokSubmit(btn.dataset.grokCmd);
+        };
+      });
+
+      // Bilinspektör: körläge (alla bilar), linjera 1P, elbilsladdning, Hoppa in & FSD
+      document.querySelectorAll('.insp-tesla-mode-btn').forEach(btn => {
+        btn.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId && CAR_TYPES.includes(f.type));
+          const mode = btn.dataset.tmode;
+          if (!item || !['chill', 'normal', 'insane'].includes(mode)) return;
+          item.driveMode = mode;
+          if (teslaSeatState.active && teslaSeatState.carId === item.id) {
+            teslaSeatState.driveMode = mode;
+            updateTeslaDriveModeUI();
+            redrawTeslaScreenOverlay(item.id);
+          }
+          updateAutoParkButtonUI(item);
+          renderCarsList();
+          saveState();
+          showToast(`${item.name}: Körläge ${mode.toUpperCase()}`, 1400);
+        };
+      });
+      const btnCarAlign1p = document.getElementById('btn-car-align-1p');
+      if (btnCarAlign1p) {
+        btnCarAlign1p.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId && CAR_TYPES.includes(f.type));
+          if (!item) return;
+          pushUndo();
+          const dEast = Math.abs(shortestAngleDiffDeg(item.rot || 0, 5.5));
+          const dWest = Math.abs(shortestAngleDiffDeg(item.rot || 0, 185.5));
+          applyItemRotation(item, dEast <= dWest ? 5.5 : 185.5);
+          saveState();
+          showToast('Linjerad med 1P-ruta', 1400);
+        };
+      }
+      const btnToggleCarCharge = document.getElementById('btn-toggle-car-charge');
+      if (btnToggleCarCharge) {
+        btnToggleCarCharge.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId && EV_CAR_TYPES.includes(f.type));
+          if (!item) return;
+          const isThis = state.chargerMode === 'charging' && state.chargingCarId === item.id;
+          if (isThis) {
+            state.chargerMode = 'holstered';
+          } else {
+            state.chargerMode = 'charging';
+            state.chargingCarId = item.id;
+          }
+          updateChargerCable();
+          refreshChargerUI();
+          saveState();
+        };
+      }
+      document.querySelectorAll('.car-outlet-btn').forEach(btn => {
+        btn.onclick = () => {
+          const item = state.furniture.find(f => f.id === state.selectedId && EV_CAR_TYPES.includes(f.type));
+          if (!item) return;
+          const mode = btn.dataset.outlet;
+          if (mode === 'off') {
+            if (state.outletCarId === item.id) state.outletMode = 'off';
+          } else {
+            state.outletMode = mode;
+            state.outletCarId = item.id;
+          }
+          updateOutletCable();
+          refreshChargerUI();
+          saveState();
+        };
+      });
+      const btnTeslaSit = document.getElementById('btn-tesla-sit');
+      if (btnTeslaSit) {
+        btnTeslaSit.onclick = () => {
+          if (state.selectedId) enterTeslaSeat(state.selectedId);
+        };
+      }
+      const btnTeslaFsdExt = document.getElementById('btn-tesla-fsd-ext');
+      if (btnTeslaFsdExt) {
+        btnTeslaFsdExt.onclick = () => {
+          if (state.selectedId) startCarAutopark(state.selectedId, { mode: 'fsd' });
+        };
+      }
+
+      const btnTsClose = document.getElementById('btn-ts-close');
+      if (btnTsClose) btnTsClose.onclick = () => closeTeslaScreenModal();
       const tsModalEl = document.getElementById('tesla-screen-modal');
       if (tsModalEl) {
         tsModalEl.onclick = (e) => {

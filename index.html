@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.56.2" />
+  <meta name="app-version" content="v1.56.3" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1631,7 +1631,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.56.2';
+    const APP_VERSION = 'v1.56.3';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -15748,61 +15748,69 @@
       if (cached && cached.fromSpin === hasSpin && (!hasSpin || cached.host === spinGrp)) return cached;
 
       carMesh.updateMatrixWorld(true);
-      const bins = 60;
-      const bestOut = new Float32Array(bins).fill(-1e9);
-      const bestFront = new Float32Array(bins).fill(-1e9);
-      const bestBack = new Float32Array(bins).fill(-1e9);
-      const ptsOut = new Array(bins).fill(null);
-      const ptsFront = new Array(bins).fill(null);
-      const ptsBack = new Array(bins).fill(null);
+      const bins = 64;
 
       if (hasSpin) {
         spinGrp.updateMatrixWorld(true);
         const invSpin = new THREE.Matrix4().copy(spinGrp.matrixWorld).invert();
         const toSpin = new THREE.Matrix4();
-        const wb = new THREE.Box3().setFromObject(spinGrp);
-        if (!wb.isEmpty()) {
-          wb.applyMatrix4(invSpin);
-          const center = wb.getCenter(new THREE.Vector3());
-          const v = new THREE.Vector3();
-          spinGrp.traverse(ch => {
-            if (!ch.isMesh || !ch.geometry || !ch.geometry.attributes || !ch.geometry.attributes.position) return;
-            const pos = ch.geometry.attributes.position;
-            toSpin.multiplyMatrices(invSpin, ch.matrixWorld);
-            const step = Math.max(1, Math.floor(pos.count / 8000));
-            for (let i = 0; i < pos.count; i += step) {
-              v.fromBufferAttribute(pos, i).applyMatrix4(toSpin);
-              const dx = v.x - center.x;
-              const dy = v.y - center.y;
-              const dz = v.z - center.z;
-              const r = Math.hypot(dx, dy);
-              if (r < 0.05 || r > 0.30) continue;
-              let ang = Math.atan2(dy, dx);
-              if (ang < 0) ang += Math.PI * 2;
-              const b = Math.min(bins - 1, Math.floor((ang / (Math.PI * 2)) * bins));
-              if (r > bestOut[b]) {
-                bestOut[b] = r;
-                ptsOut[b] = v.clone();
-              }
-              const sFront = r + dz * 0.65;
-              if (sFront > bestFront[b]) {
-                bestFront[b] = sFront;
-                ptsFront[b] = v.clone();
-              }
-              const sBack = r - dz * 0.65;
-              if (sBack > bestBack[b]) {
-                bestBack[b] = sBack;
-                ptsBack[b] = v.clone();
-              }
-            }
-          });
-          const pts = [];
-          for (let i = 0; i < bins; i++) {
-            if (ptsOut[i]) pts.push(ptsOut[i]);
-            if (ptsFront[i]) pts.push(ptsFront[i]);
-            if (ptsBack[i]) pts.push(ptsBack[i]);
+        const v = new THREE.Vector3();
+        const xs = [], ys = [], zs = [];
+        const samples = [];
+
+        spinGrp.traverse(ch => {
+          if (!ch.isMesh || !ch.geometry || !ch.geometry.attributes || !ch.geometry.attributes.position) return;
+          const pos = ch.geometry.attributes.position;
+          toSpin.multiplyMatrices(invSpin, ch.matrixWorld);
+          const step = Math.max(1, Math.floor(pos.count / 4000));
+          for (let i = 0; i < pos.count; i += step) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(toSpin);
+            xs.push(v.x);
+            ys.push(v.y);
+            zs.push(v.z);
+            samples.push(v.x, v.y);
           }
-          if (pts.length >= 16) {
+        });
+
+        if (xs.length >= 24) {
+          xs.sort((a, b) => a - b);
+          ys.sort((a, b) => a - b);
+          zs.sort((a, b) => a - b);
+          const n = xs.length;
+          const lo = Math.floor(n * 0.01);
+          const hi = Math.min(n - 1, Math.floor(n * 0.99));
+          const cx = (xs[lo] + xs[hi]) * 0.5;
+          const cy = (ys[lo] + ys[hi]) * 0.5;
+          const cz = zs[Math.floor(n * 0.5)];
+
+          // Beräkna rattens verkliga ytterradie som median över 64 sektorer (helt slät cirkel utan utstickande spikar)
+          const binMax = new Float32Array(bins).fill(0);
+          for (let i = 0; i < samples.length; i += 2) {
+            const dx = samples[i] - cx;
+            const dy = samples[i + 1] - cy;
+            const r = Math.hypot(dx, dy);
+            if (r < 0.08 || r > 0.28) continue;
+            let ang = Math.atan2(dy, dx);
+            if (ang < 0) ang += Math.PI * 2;
+            const b = Math.min(bins - 1, Math.floor((ang / (Math.PI * 2)) * bins));
+            if (r > binMax[b]) binMax[b] = r;
+          }
+          const radii = [];
+          for (let b = 0; b < bins; b++) {
+            if (binMax[b] > 0.10) radii.push(binMax[b]);
+          }
+          if (radii.length >= 12) {
+            radii.sort((a, b) => a - b);
+            const rimR = THREE.MathUtils.clamp(radii[Math.floor(radii.length * 0.5)], 0.155, 0.215);
+            const tubeZ = 0.017;
+            const pts = [];
+            for (let i = 0; i < bins; i++) {
+              const ang = (i / bins) * Math.PI * 2;
+              const px = cx + Math.cos(ang) * rimR;
+              const py = cy + Math.sin(ang) * rimR;
+              pts.push(new THREE.Vector3(px, py, cz - tubeZ));
+              pts.push(new THREE.Vector3(px, py, cz + tubeZ));
+            }
             const data = { fromSpin: true, host: spinGrp, pts };
             carMesh.userData.steeringRimData = data;
             return data;
@@ -15810,12 +15818,12 @@
         }
       }
 
-      // Fallback-kontur om ratt-riggen inte hunnit byggas (inkl. främre & bakre 3D-kranskant)
+      // Fallback-cirkel om ratt-riggen inte hunnit byggas
       const sw = getTeslaSteeringWheelLocal(carMesh);
       const pts = [];
       const tilt = 0.30;
       const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
-      const rOuter = sw.radius + 0.018;
+      const rOuter = sw.radius + 0.016;
       for (let i = 0; i < bins; i++) {
         const ang = (i / bins) * Math.PI * 2;
         const ca = Math.cos(ang), sa = Math.sin(ang);

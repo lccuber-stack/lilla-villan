@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.57.0" />
+  <meta name="app-version" content="v1.58.0" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -724,7 +724,7 @@
   </div>
 
   <!-- Kompakt sol- & tidspanel -->
-  <div id="sun-popover" class="fixed sun-pop-pos z-30 w-72 glass rounded-2xl p-3.5 transition-all duration-200 opacity-0 pointer-events-none -translate-y-2">
+  <div id="sun-popover" class="fixed sun-pop-pos z-50 w-72 glass rounded-2xl p-3.5 transition-all duration-200 opacity-0 pointer-events-none -translate-y-2">
     <div class="flex items-center justify-between mb-3.5">
       <div>
         <div class="text-xs font-semibold text-[#1c2421]">Solljus & tid på dagen</div>
@@ -783,6 +783,14 @@
 
   <!-- Kupé-HUD när man sitter i Teslan (övre vänstra hörnet, tonas bort automatiskt efter 4,5 s) -->
   <div id="tesla-sit-hud" class="hidden fixed tesla-sit-pos z-40 glass rounded-2xl px-2.5 py-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#1c2421] whitespace-nowrap">
+    <button id="btn-tesla-hud-sun" title="Solljus & tid på dagen" class="pill-btn px-2.5 py-1 rounded-full bg-black/5 hover:bg-black/10 text-[11px] font-medium text-[#1c2421] flex items-center gap-1">
+      <span class="text-amber-500 leading-none">☀</span>
+      <span id="tesla-hud-sun-time">14:00</span>
+    </button>
+    <button id="btn-tesla-hud-cars" title="Bilar i kvarteret" class="pill-btn px-2.5 py-1 rounded-full bg-black/5 hover:bg-black/10 text-[11px] font-medium text-[#1c2421] flex items-center gap-1">
+      <span>Bilar</span>
+      <span id="tesla-hud-cars-count" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#2f3e36]/12 text-[#2f3e36] leading-none">1</span>
+    </button>
     <button id="btn-tesla-invert-toggle" class="pill-btn px-2.5 py-1 rounded-full bg-black/5 hover:bg-black/10 text-[11px] font-medium text-[#1c2421]">Kamera: Inverterad</button>
     <div id="tesla-drive-modes" class="hidden flex items-center gap-1 pl-1 border-l border-black/10">
       <button data-dmode="chill" class="tesla-dmode-btn pill-btn px-2 py-1 rounded-full bg-[#2f3e36] text-[10px] font-semibold text-white">Chill</button>
@@ -1241,6 +1249,9 @@
         <button id="btn-car-autopark" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
           Autoparkera (10 km/h)
         </button>
+        <button id="btn-car-npc" class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold pill-btn">
+          Starta NPC (FSD)
+        </button>
         <div>
           <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
             <span>Riktning (1P-rutor)</span>
@@ -1259,32 +1270,31 @@
           Linjera med 1P-ruta (5,5°)
         </button>
       </div>
-      <div id="insp-ev-charging" class="space-y-2">
+      <div id="insp-ev-charging" class="pt-2 border-t border-black/10 space-y-2">
         <div>
           <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
-            <span>Tesla Wall Connector</span>
+            <span>Wall Connector</span>
             <span id="insp-car-charge-state" class="font-semibold text-[#1c2421]">Ej inkopplad</span>
           </div>
-          <button id="btn-toggle-car-charge" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
-            Ladda denna bil
+          <button id="btn-toggle-car-charge" class="w-full py-1.5 rounded-xl bg-black/5 hover:bg-black/10 text-xs font-medium text-[#1c2421] pill-btn">
+            Koppla in laddkabel här
           </button>
         </div>
         <div>
           <div class="flex items-center justify-between text-[11px] text-[#3b4742] mb-1">
-            <span>Utomhusuttag (230V)</span>
-            <span id="insp-car-outlet-state" class="font-semibold text-[#1c2421]">I bilen</span>
+            <span>230V utomhusuttag</span>
+            <span id="insp-car-outlet-state" class="font-semibold text-[#1c2421]">Sladd i bilen</span>
           </div>
           <div class="grid grid-cols-3 gap-1">
-            <button data-outlet="off" class="car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Ur</button>
+            <button data-outlet="off" class="car-outlet-btn pill-btn py-1.5 rounded-lg bg-[#2f3e36] text-[11px] font-medium text-white">Av</button>
             <button data-outlet="outlet1" class="car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Uttag 1</button>
             <button data-outlet="outlet2" class="car-outlet-btn pill-btn py-1.5 rounded-lg bg-black/5 text-[11px] font-medium text-[#1c2421]">Uttag 2</button>
           </div>
         </div>
       </div>
-      <!-- Tesla-app-kontroller (visas när Tesla Model Y är markerad) -->
       <div id="insp-tesla-app" class="hidden pt-2 border-t border-black/10 space-y-1.5">
-        <button id="btn-tesla-sit" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">
-          Sätt dig i Teslan (förarplats)
+        <button id="btn-tesla-sit" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-semibold pill-btn">
+          Hoppa in i Teslan
         </button>
         <button id="btn-tesla-fsd-ext" class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold pill-btn">
           Start Self-Driving (FSD)
@@ -1395,13 +1405,20 @@
   </aside>
 
   <!-- Sidopanel: Alla bilar i kvarteret -->
-  <aside id="drawer-cars" class="fixed drawer-pos z-40 w-80 glass rounded-2xl p-4 flex flex-col transition-all duration-200 opacity-0 pointer-events-none translate-x-4">
+  <aside id="drawer-cars" class="fixed drawer-pos z-50 w-80 glass rounded-2xl p-4 flex flex-col transition-all duration-200 opacity-0 pointer-events-none translate-x-4">
     <div class="flex items-center justify-between mb-2.5">
       <div class="flex items-center gap-2">
         <h2 class="text-sm font-semibold text-[#1c2421]">Bilar i kvarteret</h2>
         <span id="cars-drawer-count" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">0</span>
       </div>
-      <button data-close-drawer class="w-8 h-8 rounded-xl hover:bg-black/5 flex items-center justify-center text-[#5c6b64]">✕</button>
+      <div class="flex items-center gap-1">
+        <button id="btn-cars-toggle-add" class="pill-btn px-2.5 py-1 rounded-xl bg-[#2f3e36] text-white text-[11px] font-semibold">+ Lägg till</button>
+        <button data-close-drawer class="w-8 h-8 rounded-xl hover:bg-black/5 flex items-center justify-center text-[#5c6b64]">✕</button>
+      </div>
+    </div>
+    <div id="cars-add-picker" class="hidden mb-3 p-2 rounded-2xl bg-black/[0.04] border border-black/[0.06] shrink-0">
+      <div class="text-[10px] font-semibold text-[#5c6b64] mb-1.5">Välj bil att placera ut</div>
+      <div id="cars-add-grid" class="grid grid-cols-2 gap-1.5"></div>
     </div>
     <div class="grid grid-cols-3 gap-1.5 mb-3 shrink-0">
       <button id="btn-cars-npc-all" class="pill-btn py-1.5 px-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold">NPC alla</button>
@@ -1631,7 +1648,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.57.0';
+    const APP_VERSION = 'v1.58.0';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -8603,10 +8620,9 @@
             root.position.y -= finalBox.min.y + 0.006;
             wrapper.updateMatrixWorld(true);
 
-            // Stäng öppen vänster förardörr på Porsche 911 (både riggad och bakad öppen) och centrera om i sidled
+            // Ta bort den lösa/öppna extra dörren på Porsche 911 och centrera om bilen på den synliga karossen
             if (type === 'porsche911') {
               const invWrap = new THREE.Matrix4().copy(wrapper.matrixWorld).invert();
-              const tmpM = new THREE.Matrix4();
               const getWrapBox = (obj) => {
                 const wb = new THREE.Box3().setFromObject(obj);
                 if (wb.isEmpty()) return null;
@@ -8649,64 +8665,18 @@
               collectLeftDoor(root);
 
               if (doorCandidates.length > 0) {
-                let closedByZero = false;
                 doorCandidates.forEach(node => {
-                  if (Math.abs(node.rotation.x) > 0.05 || Math.abs(node.rotation.y) > 0.05 || Math.abs(node.rotation.z) > 0.05) {
-                    const oldRot = node.rotation.clone();
-                    const beforeBox = getWrapBox(node);
-                    node.rotation.set(0, 0, 0);
-                    wrapper.updateMatrixWorld(true);
-                    const afterBox = getWrapBox(node);
-                    if (beforeBox && afterBox && afterBox.min.z > beforeBox.min.z + 0.12 && afterBox.min.z > -1.05) {
-                      closedByZero = true;
-                    } else {
-                      node.rotation.copy(oldRot);
-                      wrapper.updateMatrixWorld(true);
-                    }
-                  }
+                  if (node.parent) node.parent.remove(node);
                 });
-
-                if (!closedByZero) {
-                  const combined = new THREE.Box3();
-                  doorCandidates.forEach(n => {
-                    const b = getWrapBox(n);
-                    if (b) combined.union(b);
-                  });
-                  if (!combined.isEmpty() && combined.min.z < -1.02) {
-                    const c = combined.getCenter(new THREE.Vector3());
-                    const hingePivot = new THREE.Group();
-                    hingePivot.position.set(combined.max.x - 0.06, c.y, -0.89);
-                    wrapper.add(hingePivot);
-                    wrapper.updateMatrixWorld(true);
-                    doorCandidates.forEach(n => hingePivot.attach(n));
-
-                    let bestAng = 0;
-                    let bestScore = Infinity;
-                    for (let a = -1.25; a <= 1.25; a += 0.025) {
-                      hingePivot.rotation.y = a;
-                      wrapper.updateMatrixWorld(true);
-                      const tb = getWrapBox(hingePivot);
-                      if (!tb) continue;
-                      const outErr = Math.abs(tb.min.z - (-0.91));
-                      const inPenalty = tb.max.z > -0.58 ? (tb.max.z + 0.58) * 6 : 0;
-                      const score = outErr + inPenalty;
-                      if (score < bestScore) {
-                        bestScore = score;
-                        bestAng = a;
-                      }
-                    }
-                    hingePivot.rotation.y = bestAng;
-                    wrapper.updateMatrixWorld(true);
-                  }
-                }
-
-                // Centrera om Porsche 911 efter att dörren stängts
-                const closedBox = new THREE.Box3().setFromObject(wrapper);
-                const closedCenter = closedBox.getCenter(new THREE.Vector3());
-                root.position.x -= closedCenter.x;
-                root.position.z -= closedCenter.z;
-                root.position.y -= closedBox.min.y + 0.006;
                 wrapper.updateMatrixWorld(true);
+                const cleanBox = new THREE.Box3().setFromObject(wrapper);
+                if (!cleanBox.isEmpty()) {
+                  const cleanCenter = cleanBox.getCenter(new THREE.Vector3());
+                  root.position.x -= cleanCenter.x;
+                  root.position.z -= cleanCenter.z;
+                  root.position.y -= cleanBox.min.y + 0.006;
+                  wrapper.updateMatrixWorld(true);
+                }
               }
             }
 
@@ -13570,6 +13540,14 @@
         btn.className = autoParkRunning
           ? 'w-full py-2 rounded-xl bg-amber-600 text-white text-xs font-medium pill-btn'
           : 'w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn';
+        const npcBtn = document.getElementById('btn-car-npc');
+        if (npcBtn) {
+          const npcRunning = !!(anim && anim.mode === 'fsd');
+          npcBtn.textContent = npcRunning ? 'Stoppa NPC (FSD)' : 'Starta NPC (FSD)';
+          npcBtn.className = npcRunning
+            ? 'w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold pill-btn'
+            : 'w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold pill-btn';
+        }
         const pDir = item.parkDir || 'auto';
         const pDirLbl = document.getElementById('insp-car-parkdir-val');
         if (pDirLbl) {
@@ -15167,7 +15145,7 @@
       clearTimeout(teslaSitHudTimer);
       if (durationMs > 0) {
         teslaSitHudTimer = setTimeout(() => {
-          if (teslaSeatState.active) hud.classList.add('hud-faded');
+          if (teslaSeatState.active && !hasOpenPanels()) hud.classList.add('hud-faded');
         }, durationMs);
       }
     }
@@ -17381,7 +17359,10 @@
             teslaSeatState.realityLastInteractTime = performance.now();
           }
           if (moved < 6 && activeTouches.size === 0) {
-            if (!teslaSeatState.appOpen && !teslaSeatState.grokOpen && pickTeslaScreen(e.clientX, e.clientY)) {
+            if (hasOpenPanels()) {
+              closeAllDrawers();
+              showTeslaSitHud(4500);
+            } else if (!teslaSeatState.appOpen && !teslaSeatState.grokOpen && pickTeslaScreen(e.clientX, e.clientY)) {
               onTeslaScreenClick();
             } else {
               showTeslaSitHud(4500);
@@ -17904,9 +17885,10 @@
       const cars = state.furniture.filter(f => f && CAR_TYPES.includes(f.type));
       const badge = document.getElementById('cars-count-badge');
       const dCount = document.getElementById('cars-drawer-count');
+      const tCount = document.getElementById('tesla-hud-cars-count');
       if (badge) badge.textContent = String(cars.length);
       if (dCount) dCount.textContent = String(cars.length);
-
+      if (tCount) tCount.textContent = String(cars.length);
       const drawer = document.getElementById('drawer-cars');
       const wrap = document.getElementById('cars-list');
       if (!wrap) return;
@@ -18698,6 +18680,74 @@
         };
       }
 
+      // Snabbval "+ Lägg till" direkt i bilpanelen
+      const btnCarsToggleAdd = document.getElementById('btn-cars-toggle-add');
+      const carsAddPicker = document.getElementById('cars-add-picker');
+      const carsAddGrid = document.getElementById('cars-add-grid');
+      if (btnCarsToggleAdd && carsAddPicker && carsAddGrid) {
+        btnCarsToggleAdd.onclick = () => {
+          const opening = carsAddPicker.classList.contains('hidden');
+          carsAddPicker.classList.toggle('hidden', !opening);
+          btnCarsToggleAdd.textContent = opening ? 'Stäng' : '+ Lägg till';
+        };
+        carsAddGrid.innerHTML = '';
+        FURNITURE_CATALOG.filter(def => CAR_TYPES.includes(def.type)).forEach(def => {
+          const b = document.createElement('button');
+          b.className = 'pill-btn px-2 py-1.5 rounded-xl bg-white hover:bg-[#2f3e36] hover:text-white border border-black/10 text-left flex items-center gap-1.5 text-[11px] font-medium text-[#1c2421]';
+          b.innerHTML = `<span class="text-sm leading-none">${def.icon}</span><span class="truncate">${def.name}</span>`;
+          b.onclick = () => {
+            pushUndo();
+            const focus = getCameraFocusPosition(true, true, false);
+            const smartPose = findSmartCarSpawnPose(def, focus.x, focus.z);
+            const item = {
+              id: 'f-' + Date.now() + '-' + Math.floor(Math.random() * 999),
+              type: def.type,
+              name: def.name,
+              x: smartPose.x,
+              z: smartPose.z,
+              y: 0,
+              rot: smartPose.rot,
+              w: def.w,
+              d: def.d,
+              h: def.h,
+              color: def.color,
+              outdoor: true,
+              shed: false
+            };
+            state.furniture.push(item);
+            syncAllFurniture();
+            renderCarsList(true);
+            saveState();
+            showToast(`La till ${item.name}${smartPose.label || ''}`);
+          };
+          carsAddGrid.appendChild(b);
+        });
+      }
+
+      // Solljus & Bilar direkt från Tesla-kupéns HUD
+      const btnTeslaHudSun = document.getElementById('btn-tesla-hud-sun');
+      if (btnTeslaHudSun) {
+        btnTeslaHudSun.onclick = (e) => {
+          e.stopPropagation();
+          const sunPop = document.getElementById('sun-popover');
+          if (!sunPop) return;
+          const willOpen = sunPop.classList.contains('pointer-events-none');
+          closeAllDrawers();
+          if (willOpen) {
+            sunPop.classList.remove('opacity-0', 'pointer-events-none', '-translate-y-2');
+          }
+          showTeslaSitHud(4500);
+        };
+      }
+      const btnTeslaHudCars = document.getElementById('btn-tesla-hud-cars');
+      if (btnTeslaHudCars) {
+        btnTeslaHudCars.onclick = (e) => {
+          e.stopPropagation();
+          openDrawer('drawer-cars');
+          showTeslaSitHud(4500);
+        };
+      }
+
       const sunSlider = document.getElementById('sun-slider');
       sunSlider.value = state.sunHour;
       let sunRafId = null;
@@ -19121,6 +19171,13 @@
           } else {
             startCarAutopark(state.selectedId, { mode: 'autopark' });
           }
+        };
+      }
+      const btnCarNpc = document.getElementById('btn-car-npc');
+      if (btnCarNpc) {
+        btnCarNpc.onclick = () => {
+          if (!state.selectedId) return;
+          startCarAutopark(state.selectedId, { mode: 'fsd' });
         };
       }
       document.querySelectorAll('.car-parkdir-btn').forEach(btn => {
@@ -20964,11 +21021,13 @@
       const timeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
       const badge = document.getElementById('sun-time-badge');
       const valEl = document.getElementById('sun-time-val');
+      const teslaSunEl = document.getElementById('tesla-hud-sun-time');
       const phaseEl = document.getElementById('sun-phase-label');
       if (badge) badge.textContent = timeStr;
       if (valEl) valEl.textContent = timeStr;
+      if (teslaSunEl) teslaSunEl.textContent = timeStr;
       if (phaseEl) {
-        let phase = 'Mitt på dagen';
+        let phase = '';
         if (hour < 6.5) phase = 'Natt / Gryning';
         else if (hour < 11) phase = 'Förmiddag';
         else if (hour < 14.5) phase = 'Mitt på dagen';

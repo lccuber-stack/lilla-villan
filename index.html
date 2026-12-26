@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.56.4" />
+  <meta name="app-version" content="v1.56.5" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1631,7 +1631,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.56.4';
+    const APP_VERSION = 'v1.56.5';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -15745,101 +15745,138 @@
       const spinGrp = (stRig && stRig.spinGroup) || null;
       const hasSpin = !!spinGrp;
       const cached = carMesh.userData && carMesh.userData.steeringRimData;
-      if (cached && cached.fromSpin === hasSpin && (!hasSpin || cached.host === spinGrp)) return cached;
+      if (cached && cached.fromSpin === hasSpin) return cached;
 
       carMesh.updateMatrixWorld(true);
+      const invCar = new THREE.Matrix4().copy(carMesh.matrixWorld).invert();
+      const toCar = new THREE.Matrix4();
+      const v = new THREE.Vector3();
       const bins = 64;
+      const xs = [], ys = [], zs = [];
+      const samples = [];
 
-      if (hasSpin) {
-        spinGrp.updateMatrixWorld(true);
-        const invSpin = new THREE.Matrix4().copy(spinGrp.matrixWorld).invert();
-        const toSpin = new THREE.Matrix4();
-        const v = new THREE.Vector3();
-        const xs = [], ys = [], zs = [];
-        const samples = [];
-
-        spinGrp.traverse(ch => {
+      const collectFrom = (rootObj) => {
+        rootObj.traverse(ch => {
           if (!ch.isMesh || !ch.geometry || !ch.geometry.attributes || !ch.geometry.attributes.position) return;
           const pos = ch.geometry.attributes.position;
-          toSpin.multiplyMatrices(invSpin, ch.matrixWorld);
-          const step = Math.max(1, Math.floor(pos.count / 4000));
+          toCar.multiplyMatrices(invCar, ch.matrixWorld);
+          const step = Math.max(1, Math.floor(pos.count / 3500));
           for (let i = 0; i < pos.count; i += step) {
-            v.fromBufferAttribute(pos, i).applyMatrix4(toSpin);
-            xs.push(v.x);
-            ys.push(v.y);
-            zs.push(v.z);
-            samples.push(v.x, v.y, v.z);
+            v.fromBufferAttribute(pos, i).applyMatrix4(toCar);
+            if (v.x > -0.05 && v.x < 0.72 && v.y > 0.75 && v.y < 1.38 && v.z < -0.08 && v.z > -0.72) {
+              xs.push(v.x);
+              ys.push(v.y);
+              zs.push(v.z);
+              samples.push(v.x, v.y, v.z);
+            }
           }
         });
+      };
 
-        if (xs.length >= 24) {
-          xs.sort((a, b) => a - b);
-          ys.sort((a, b) => a - b);
-          zs.sort((a, b) => a - b);
-          const n = xs.length;
-          const lo = Math.floor(n * 0.01);
-          const hi = Math.min(n - 1, Math.floor(n * 0.99));
-          const cx = (xs[lo] + xs[hi]) * 0.5;
-          const cy = (ys[lo] + ys[hi]) * 0.5;
+      if (hasSpin) collectFrom(spinGrp);
 
-          // Beräkna rattens verkliga ytterradie (85:e percentilen) & framkant (rimZs) över 64 sektorer – helt slät cirkel utan spik
-          const binMax = new Float32Array(bins).fill(0);
-          const rimZs = [];
-          for (let i = 0; i < samples.length; i += 3) {
-            const dx = samples[i] - cx;
-            const dy = samples[i + 1] - cy;
-            const vz = samples[i + 2];
-            const r = Math.hypot(dx, dy);
-            if (r < 0.09 || r > 0.27) continue;
-            if (r > 0.13) rimZs.push(vz);
-            let ang = Math.atan2(dy, dx);
-            if (ang < 0) ang += Math.PI * 2;
-            const b = Math.min(bins - 1, Math.floor((ang / (Math.PI * 2)) * bins));
-            if (r > binMax[b]) binMax[b] = r;
-          }
-          const radii = [];
-          for (let b = 0; b < bins; b++) {
-            if (binMax[b] > 0.10) radii.push(binMax[b]);
-          }
-          if (radii.length >= 12) {
-            radii.sort((a, b) => a - b);
-            const rimR = THREE.MathUtils.clamp(radii[Math.floor(radii.length * 0.85)] + 0.005, 0.165, 0.220);
-            rimZs.sort((a, b) => a - b);
-            const frontZ = rimZs.length >= 12 ? rimZs[Math.floor(rimZs.length * 0.12)] : zs[Math.floor(n * 0.15)];
-            const backZ = frontZ + 0.036;
-            const pts = [];
-            for (let i = 0; i < bins; i++) {
-              const ang = (i / bins) * Math.PI * 2;
-              const px = cx + Math.cos(ang) * rimR;
-              const py = cy + Math.sin(ang) * rimR;
-              pts.push(new THREE.Vector3(px, py, frontZ));
-              pts.push(new THREE.Vector3(px, py, backZ));
-            }
-            const data = { fromSpin: true, host: spinGrp, pts };
-            carMesh.userData.steeringRimData = data;
-            return data;
-          }
+      let cx = 0.34, cy = 1.07, cz = -0.38, rimR = 0.182;
+      let tiltSlope = 0.30; // dx / dy längs rattens lutning i bilens koordinater
+
+      if (xs.length >= 24) {
+        xs.sort((a, b) => a - b);
+        ys.sort((a, b) => a - b);
+        zs.sort((a, b) => a - b);
+        const n = xs.length;
+        const lo = Math.floor(n * 0.01);
+        const hi = Math.min(n - 1, Math.floor(n * 0.99));
+        cx = (xs[lo] + xs[hi]) * 0.5;
+        cy = (ys[lo] + ys[hi]) * 0.5;
+        cz = (zs[lo] + zs[hi]) * 0.5;
+
+        // Mät rattens verkliga ytterradie i YZ-planet samt lutning (dx/dy) över 64 sektorer
+        const binMax = new Float32Array(bins).fill(0);
+        let sumDy2 = 0, sumDxDy = 0;
+        for (let i = 0; i < samples.length; i += 3) {
+          const dx = samples[i] - cx;
+          const dy = samples[i + 1] - cy;
+          const dz = samples[i + 2] - cz;
+          const r = Math.hypot(dy, dz);
+          if (r < 0.08 || r > 0.28) continue;
+          sumDy2 += dy * dy;
+          sumDxDy += dx * dy;
+          let ang = Math.atan2(dy, dz);
+          if (ang < 0) ang += Math.PI * 2;
+          const b = Math.min(bins - 1, Math.floor((ang / (Math.PI * 2)) * bins));
+          if (r > binMax[b]) binMax[b] = r;
         }
+        if (sumDy2 > 1e-4) {
+          tiltSlope = THREE.MathUtils.clamp(sumDxDy / sumDy2, -0.55, 0.55);
+        }
+        const radii = [];
+        for (let b = 0; b < bins; b++) {
+          if (binMax[b] > 0.10) radii.push(binMax[b]);
+        }
+        if (radii.length >= 12) {
+          radii.sort((a, b) => a - b);
+          rimR = THREE.MathUtils.clamp(radii[Math.floor(radii.length * 0.80)] + 0.004, 0.160, 0.215);
+        }
+      } else {
+        const sw = getTeslaSteeringWheelLocal(carMesh);
+        cx = sw.center.x;
+        cy = sw.center.y;
+        cz = sw.center.z;
+        rimR = sw.radius + 0.010;
       }
 
-      // Fallback-cirkel om ratt-riggen inte hunnit byggas
-      const sw = getTeslaSteeringWheelLocal(carMesh);
+      // Slät 64-punkts cirkel på rattkransens verkliga mitt- och ytterplan i carMesh-koordinater
       const pts = [];
-      const tilt = 0.30;
-      const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
-      const rOuter = sw.radius + 0.016;
       for (let i = 0; i < bins; i++) {
         const ang = (i / bins) * Math.PI * 2;
-        const ca = Math.cos(ang), sa = Math.sin(ang);
-        const bx = sw.center.x + rOuter * sa * sinT;
-        const by = sw.center.y + rOuter * sa * cosT;
-        const bz = sw.center.z + rOuter * ca;
-        pts.push(new THREE.Vector3(bx - 0.016, by, bz));
-        pts.push(new THREE.Vector3(bx + 0.016, by, bz));
+        const dy = Math.sin(ang) * rimR;
+        const dz = Math.cos(ang) * rimR;
+        const dx = dy * tiltSlope;
+        pts.push(new THREE.Vector3(cx + dx, cy + dy, cz + dz));
       }
-      const data = { fromSpin: false, host: carMesh, pts };
+      const data = { fromSpin: hasSpin, host: carMesh, pts };
       carMesh.userData.steeringRimData = data;
       return data;
+    }
+
+    function solveHomography2D(src, dst) {
+      const A = [];
+      const b = [];
+      for (let i = 0; i < 4; i++) {
+        const sx = src[i][0], sy = src[i][1];
+        const dx = dst[i][0], dy = dst[i][1];
+        A.push([sx, sy, 1, 0, 0, 0, -dx * sx, -dx * sy]);
+        b.push(dx);
+        A.push([0, 0, 0, sx, sy, 1, -dy * sx, -dy * sy]);
+        b.push(dy);
+      }
+      const n = 8;
+      for (let col = 0; col < n; col++) {
+        let maxRow = col;
+        let maxVal = Math.abs(A[col][col]);
+        for (let r = col + 1; r < n; r++) {
+          const val = Math.abs(A[r][col]);
+          if (val > maxVal) { maxVal = val; maxRow = r; }
+        }
+        if (maxVal < 1e-10) return null;
+        if (maxRow !== col) {
+          const tmpR = A[col]; A[col] = A[maxRow]; A[maxRow] = tmpR;
+          const tmpB = b[col]; b[col] = b[maxRow]; b[maxRow] = tmpB;
+        }
+        const pivot = A[col][col];
+        for (let r = col + 1; r < n; r++) {
+          const f = A[r][col] / pivot;
+          if (f === 0) continue;
+          for (let c = col; c < n; c++) A[r][c] -= f * A[col][c];
+          b[r] -= f * b[col];
+        }
+      }
+      const h = new Array(n);
+      for (let i = n - 1; i >= 0; i--) {
+        let sum = b[i];
+        for (let j = i + 1; j < n; j++) sum -= A[i][j] * h[j];
+        h[i] = sum / A[i][i];
+      }
+      return h;
     }
 
     function computeConvexHull2D(points) {
@@ -16005,50 +16042,36 @@
       overlay.style.pointerEvents = 'auto';
       overlay.style.transform = m3d;
 
-      // Exakt 3D-siluett (2D Convex Hull) + synkron clip-path så 3D-ratten alltid ligger framför YouTube, YT Music, Spotify & Grok
+      // Pixel-exakt rattmaskering: projicera rattens 3D-cirkel via samma camera.project() som WebGL och mappa tillbaka via invers homografi (H⁻¹)
       let maskKey = 'none';
       if (carMesh) {
-        _invFaceMat.copy(face.matrixWorld).invert();
-        _camLocalFace.copy(camera.position).applyMatrix4(_invFaceMat);
-        if (_camLocalFace.z > 0.05) {
-          const rimData = getTeslaSteeringRimData(carMesh);
-          if (rimData && rimData.host && rimData.pts && rimData.pts.length >= 12) {
-            rimData.host.updateWorldMatrix(true, false);
-            const rawPoly = [];
-            let overlaps = false;
-            for (let i = 0; i < rimData.pts.length; i++) {
-              _ptLocalFace.copy(rimData.pts[i]).applyMatrix4(rimData.host.matrixWorld).applyMatrix4(_invFaceMat);
-              if (_ptLocalFace.z <= 0.002 || _ptLocalFace.z >= _camLocalFace.z - 0.02) continue;
-              const t = _camLocalFace.z / (_camLocalFace.z - _ptLocalFace.z);
-              const ix = _camLocalFace.x + t * (_ptLocalFace.x - _camLocalFace.x);
-              const iy = _camLocalFace.y + t * (_ptLocalFace.y - _camLocalFace.y);
-              const ox = ((ix + 0.183) / 0.3645) * 640;
-              const oy = ((0.113 - iy) / 0.226) * 400;
-              rawPoly.push([ox, oy]);
-              if (ox > -8 && ox < 648 && oy > -8 && oy < 408) overlaps = true;
+        const rimData = getTeslaSteeringRimData(carMesh);
+        const invH = solveHomography2D(pts, [[0, 0], [640, 0], [640, 400], [0, 400]]);
+        if (invH && rimData && rimData.host && rimData.pts && rimData.pts.length >= 12) {
+          const polyPts = [];
+          let minOx = Infinity, maxOx = -Infinity, minOy = Infinity, maxOy = -Infinity;
+          for (let i = 0; i < rimData.pts.length; i++) {
+            _ptLocalFace.copy(rimData.pts[i]).applyMatrix4(rimData.host.matrixWorld).project(camera);
+            if (_ptLocalFace.z >= 1 || _ptLocalFace.z <= -1) continue;
+            const sx = (_ptLocalFace.x * 0.5 + 0.5) * vw;
+            const sy = (-_ptLocalFace.y * 0.5 + 0.5) * vh;
+            const denom = invH[6] * sx + invH[7] * sy + 1;
+            if (Math.abs(denom) < 1e-6) continue;
+            const ox = (invH[0] * sx + invH[1] * sy + invH[2]) / denom;
+            const oy = (invH[3] * sx + invH[4] * sy + invH[5]) / denom;
+            if (!isFinite(ox) || !isFinite(oy)) continue;
+            polyPts.push([ox, oy]);
+            if (ox < minOx) minOx = ox;
+            if (ox > maxOx) maxOx = ox;
+            if (oy < minOy) minOy = oy;
+            if (oy > maxOy) maxOy = oy;
+          }
+          if (polyPts.length >= 12 && maxOx > -4 && minOx < 644 && maxOy > -4 && minOy < 404) {
+            let dStr = '';
+            for (let i = 0; i < polyPts.length; i++) {
+              dStr += (i === 0 ? 'M' : 'L') + polyPts[i][0].toFixed(1) + ' ' + polyPts[i][1].toFixed(1) + ' ';
             }
-            if (overlaps && rawPoly.length >= 6) {
-              const hull = computeConvexHull2D(rawPoly);
-              if (hull.length >= 6) {
-                let sumOx = 0, sumOy = 0;
-                for (let i = 0; i < hull.length; i++) {
-                  sumOx += hull[i][0];
-                  sumOy += hull[i][1];
-                }
-                const cx = sumOx / hull.length;
-                const cy = sumOy / hull.length;
-                let dStr = '';
-                for (let i = 0; i < hull.length; i++) {
-                  const vx = hull[i][0] - cx;
-                  const vy = hull[i][1] - cy;
-                  const vLen = Math.hypot(vx, vy) || 1;
-                  const px = hull[i][0] + (vx / vLen) * 1.0;
-                  const py = hull[i][1] + (vy / vLen) * 1.0;
-                  dStr += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ' ' + py.toFixed(1) + ' ';
-                }
-                maskKey = dStr + 'Z';
-              }
-            }
+            maskKey = dStr + 'Z';
           }
         }
       }

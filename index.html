@@ -2108,6 +2108,18 @@
       ctx.fillStyle = sunG;
       ctx.fillRect(145, 11, 50, 50);
 
+      // Subtil engångs-dither i PMREM-miljön för mjukare toningar utan extra renderpass per frame
+      const img = ctx.getImageData(0, 0, 256, 128);
+      const px = img.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const n = (Math.sin(i * 12.9898) * 43758.5453) % 1;
+        const dither = (n - 0.5) * 3.0;
+        px[i]     = Math.max(0, Math.min(255, px[i] + dither));
+        px[i + 1] = Math.max(0, Math.min(255, px[i + 1] + dither));
+        px[i + 2] = Math.max(0, Math.min(255, px[i + 2] + dither));
+      }
+      ctx.putImageData(img, 0, 0);
+
       const envTex = new THREE.CanvasTexture(envCanvas);
       envTex.mapping = THREE.EquirectangularReflectionMapping;
       envTex.encoding = THREE.sRGBEncoding;

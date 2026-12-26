@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="app-version" content="v1.58.4" />
+  <meta name="app-version" content="v1.58.5" />
   <meta name="theme-color" content="#2f3e36" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -660,7 +660,7 @@
       <div class="leading-tight hidden sm:block">
         <div class="flex items-center gap-1.5">
           <h1 class="header-title font-semibold text-sm sm:text-base tracking-tight text-[#1c2421]">Lilla Villan</h1>
-          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.58.4</span>
+          <span id="version-badge" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#2f3e36]/10 text-[#2f3e36]">v1.58.5</span>
         </div>
         <p class="text-[11px] text-[#5c6b64] hidden sm:block">Hus 178 • Gotö Allé 12, Barkarö • 83,8 m²</p>
       </div>
@@ -802,6 +802,7 @@
       <button id="btn-tesla-park" title="Lägg i Park (P)" class="pill-btn px-2 py-1 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-[10px] font-bold text-rose-700">P</button>
     </div>
     <span id="tesla-drive-hint" class="hidden sm:inline text-[10px] text-[#5c6b64] px-1">Tryck S / ↓ (broms) för att köra</span>
+    <button id="btn-tesla-hud-drone" title="Växla till drönarvy på denna Tesla" class="pill-btn px-2.5 py-1 rounded-full bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold">Drönare</button>
     <button id="btn-tesla-exit" class="pill-btn px-3 py-1 rounded-full bg-[#2f3e36] text-white text-[11px] font-semibold">Kliv ur</button>
   </div>
 
@@ -810,6 +811,7 @@
     <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
     <span id="drone-follow-label" class="font-semibold">Drönarvy</span>
     <span class="hidden sm:inline text-[10px] text-[#5c6b64]">• Dra för vinkel • Scrolla zoom</span>
+    <button id="btn-drone-sit-tesla" title="Hoppa in på förarplatsen i denna Tesla" class="hidden pill-btn px-2.5 py-1 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold">Hoppa in</button>
     <button id="btn-drone-exit" class="pill-btn px-2.5 py-1 rounded-full bg-[#2f3e36] text-white text-[11px] font-semibold">Avsluta</button>
   </div>
 
@@ -1634,7 +1636,7 @@
       <div class="space-y-2.5 bg-black/[0.03] rounded-2xl p-3">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5c6b64]">Versionshantering</span>
-          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.58.4</span>
+          <span id="settings-version" class="text-xs font-bold text-[#2f3e36]">v1.58.5</span>
         </div>
         <p id="update-status" class="text-xs text-[#5c6b64]">Appen söker automatiskt efter senaste version på GitHub vid varje start.</p>
         <button id="btn-check-update" class="w-full py-2 rounded-xl bg-[#2f3e36] text-white text-xs font-medium pill-btn">Sök uppdatering nu</button>
@@ -1655,7 +1657,7 @@
   </aside>
 
   <script>
-    const APP_VERSION = 'v1.58.4';
+    const APP_VERSION = 'v1.58.5';
     const STORAGE_KEY = 'lillaVillan_hus178_data_v1';
     const HOUSE_COG = { x: 6.25, y: 1.1, z: 7.45 };
     const H = {
@@ -13949,7 +13951,9 @@
 
       const hud = document.getElementById('drone-follow-hud');
       const lbl = document.getElementById('drone-follow-label');
+      const sitBtn = document.getElementById('btn-drone-sit-tesla');
       if (lbl) lbl.textContent = `Drönare • ${car.name}`;
+      if (sitBtn) sitBtn.classList.toggle('hidden', car.type !== 'teslay');
       positionDroneHud();
       if (hud) hud.classList.remove('hidden');
 
@@ -13968,20 +13972,34 @@
 
       const hud = document.getElementById('drone-follow-hud');
       if (hud) hud.classList.add('hidden');
+      const sitBtn = document.getElementById('btn-drone-sit-tesla');
+      if (sitBtn) sitBtn.classList.add('hidden');
 
       const prevCar = prevCarId ? state.furniture.find(f => f.id === prevCarId) : null;
-      if (prevCar && camCtrl) {
-        // Synka orbit-kameran mjukt från drönarens sista position så utgången blir helt ryckfri
-        const off = camera.position.clone().sub(droneFollowState.lookPos);
-        const rad = THREE.MathUtils.clamp(off.length(), camCtrl.minRadius, camCtrl.maxRadius);
-        const phi = THREE.MathUtils.clamp(Math.acos(THREE.MathUtils.clamp(off.y / Math.max(0.01, rad), -1, 1)), 0.08, 1.45);
-        const theta = Math.atan2(off.x, off.z);
-        camCtrl.target.copy(droneFollowState.lookPos);
-        camCtrl.desiredTarget.copy(droneFollowState.lookPos);
-        camCtrl.radius = camCtrl.desiredRadius = rad;
-        camCtrl.phi = camCtrl.desiredPhi = phi;
-        camCtrl.theta = camCtrl.desiredTheta = theta;
+    function setTeslaDriveMode(mode, showHud = true) {
+      if (!['chill', 'normal', 'insane'].includes(mode)) return;
+      teslaSeatState.driveMode = mode;
+      const activeCar = teslaSeatState.carId
+        ? state.furniture.find(f => f.id === teslaSeatState.carId && f.type === 'teslay')
+        : null;
+      if (activeCar) {
+        activeCar.driveMode = mode;
+        if (state.selectedId === activeCar.id) updateAutoParkButtonUI(activeCar);
+        saveState();
       }
+      updateTeslaDriveModeUI();
+      if (teslaSeatState.active && teslaSeatState.carId) {
+        redrawTeslaScreenOverlay(teslaSeatState.carId);
+      }
+      if (showHud) showTeslaSitHud(4500);
+      showToast(`Körläge: ${mode.toUpperCase()}`, 1400);
+    }
+
+    function cycleTeslaDriveMode(showHud = true) {
+      const order = ['normal', 'insane', 'chill'];
+      const idx = order.indexOf(teslaSeatState.driveMode);
+      setTeslaDriveMode(order[(idx + 1) % order.length], showHud);
+    }
       if (prevCar && state.selectedId === prevCarId) updateAutoParkButtonUI(prevCar);
       renderCarsList();
       lastLabelStateKey = '';
@@ -13989,10 +14007,10 @@
     }
 
     function updateDroneFollowCamera(dt = 0.016) {
-      if (!droneFollowState.active || !camera) return;
-      const car = state.furniture.find(f => f.id === droneFollowState.carId && CAR_TYPES.includes(f.type));
-      if (!car) {
-        exitDroneFollow(true);
+      // 0) Körlägesknapp på Teslaskärmen (stegar Normal -> Insane -> Chill utan att visa kupé-HUD)
+      const dm = teslaSeatState.driveModeRect;
+      if (dm && u >= dm.u0 && u <= dm.u1 && y >= dm.y0 && y <= dm.y1) {
+        cycleTeslaDriveMode(false);
         return;
       }
       if (!droneFollowState.dragging && Math.abs(droneFollowState.yawVel) > 0.008) {
@@ -18336,15 +18354,9 @@
           renderCarsList(true);
           showToast(`Raderade ${car.name}`);
         };
-
-        rightControls.appendChild(modeBtn);
-        rightControls.appendChild(delBtn);
-        topRow.appendChild(titleBtn);
-        topRow.appendChild(rightControls);
-
-        // Rad 2: Autoparkera | NPC (FSD) | Hoppa in (Tesla) / Drönare (övriga)
+        // Rad 2: Autoparkera | NPC (FSD) | Hoppa in (Tesla) + Drönare
         const actionsRow = document.createElement('div');
-        actionsRow.className = 'grid grid-cols-3 gap-1';
+        actionsRow.className = isTesla ? 'grid grid-cols-4 gap-1' : 'grid grid-cols-3 gap-1';
 
         const parkBtn = document.createElement('button');
         parkBtn.className = isPark
@@ -18361,7 +18373,7 @@
         npcBtn.className = isNpc
           ? 'pill-btn py-1.5 px-1.5 rounded-lg bg-rose-600 text-white text-[10px] font-semibold truncate'
           : 'pill-btn py-1.5 px-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-semibold truncate';
-        npcBtn.textContent = isNpc ? 'Stopp NPC' : 'NPC (FSD)';
+        npcBtn.textContent = isNpc ? 'Stopp' : 'NPC';
         npcBtn.onclick = () => {
           if (!isNpc && !car.driveMode) {
             car.driveMode = modeCycle[idx % modeCycle.length];
@@ -18370,33 +18382,39 @@
           renderCarsList(true);
         };
 
-        const viewBtn = document.createElement('button');
-        if (isTesla) {
-          viewBtn.className = 'pill-btn py-1.5 px-1.5 rounded-lg bg-white hover:bg-white/90 border border-black/10 text-[#1c2421] text-[10px] font-semibold truncate';
-          viewBtn.textContent = 'Hoppa in';
-          viewBtn.onclick = () => {
-            closeAllDrawers();
-            enterTeslaSeat(car.id);
-          };
-        } else {
-          viewBtn.className = isDrone
-            ? 'pill-btn py-1.5 px-1.5 rounded-lg bg-amber-600 text-white text-[10px] font-semibold truncate'
-            : 'pill-btn py-1.5 px-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-semibold truncate';
-          viewBtn.textContent = isDrone ? 'Avsluta' : 'Drönare';
-          viewBtn.onclick = () => {
-            if (isDrone) {
-              exitDroneFollow();
-            } else {
-              closeAllDrawers();
-              startDroneFollow(car.id);
-            }
-            renderCarsList(true);
-          };
-        }
-
         actionsRow.appendChild(parkBtn);
         actionsRow.appendChild(npcBtn);
-        actionsRow.appendChild(viewBtn);
+
+        if (isTesla) {
+          const isSeatedHere = teslaSeatState.active && teslaSeatState.carId === car.id;
+          const sitBtn = document.createElement('button');
+          sitBtn.className = isSeatedHere
+            ? 'pill-btn py-1.5 px-1 rounded-lg bg-emerald-600 text-white text-[10px] font-semibold truncate'
+            : 'pill-btn py-1.5 px-1 rounded-lg bg-white hover:bg-white/90 border border-black/10 text-[#1c2421] text-[10px] font-semibold truncate';
+          sitBtn.textContent = isSeatedHere ? 'Kliv ur' : 'Hoppa in';
+          sitBtn.onclick = () => {
+            closeAllDrawers();
+            if (isSeatedHere) exitTeslaSeat();
+            else enterTeslaSeat(car.id);
+          };
+          actionsRow.appendChild(sitBtn);
+        }
+
+        const droneBtn = document.createElement('button');
+        droneBtn.className = isDrone
+          ? 'pill-btn py-1.5 px-1 rounded-lg bg-amber-600 text-white text-[10px] font-semibold truncate'
+          : 'pill-btn py-1.5 px-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-semibold truncate';
+        droneBtn.textContent = isDrone ? 'Avsluta' : 'Drönare';
+        droneBtn.onclick = () => {
+          if (isDrone) {
+            exitDroneFollow();
+          } else {
+            closeAllDrawers();
+            startDroneFollow(car.id);
+          }
+          renderCarsList(true);
+        };
+        actionsRow.appendChild(droneBtn);
 
         card.appendChild(topRow);
         card.appendChild(actionsRow);
@@ -19566,346 +19584,23 @@
       if (btnDroneExit) {
         btnDroneExit.onclick = () => exitDroneFollow();
       }
-
-      const btnCarAlign1P = document.getElementById('btn-car-align-1p');
-      if (btnCarAlign1P) {
-        btnCarAlign1P.onclick = () => {
-          const item = state.furniture.find(f => f.id === state.selectedId);
-          if (!item || !CAR_TYPES.includes(item.type)) return;
-          pushUndo();
-          const norm = ((item.rot || 0) % 360 + 360) % 360;
-          const d1 = Math.min(Math.abs(norm - 5.5), 360 - Math.abs(norm - 5.5));
-          const d2 = Math.min(Math.abs(norm - 185.5), 360 - Math.abs(norm - 185.5));
-          applyItemRotation(item, d1 <= d2 ? 5.5 : 185.5);
-          saveState();
-          showToast('Bilen linjerad med 1P-rutan', 1500);
+      const btnDroneSitTesla = document.getElementById('btn-drone-sit-tesla');
+      if (btnDroneSitTesla) {
+        btnDroneSitTesla.onclick = () => {
+          if (droneFollowState.active && droneFollowState.carId) {
+            enterTeslaSeat(droneFollowState.carId);
+          }
         };
       }
-
-      ['w', 'd', 'h'].forEach(dim => {
-        const el = document.getElementById('insp-' + dim);
-        if (!el) return;
-        el.onchange = () => {
-          const item = state.furniture.find(f => f.id === state.selectedId);
-          if (!item) return;
-          const val = parseInt(el.value, 10);
-          if (!val || val < 2) return;
-          pushUndo();
-          item[dim] = THREE.MathUtils.clamp(val, dim === 'h' ? 2 : 5, 500);
-          if (dim === 'h' && PERSON_TYPES.includes(item.type)) {
-            const clamped = THREE.MathUtils.clamp(item.h, 60, 215);
-            item.h = clamped;
-            document.getElementById('insp-person-height').value = clamped;
-            document.getElementById('insp-person-height-range').value = clamped;
-          }
-          rebuildFurnitureItem(item.id);
-          saveState();
-        };
-      });
-
-      document.getElementById('insp-y').oninput = (e) => {
-        const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item) return;
-        const yCm = parseInt(e.target.value, 10) || 0;
-        item.y = yCm / 100;
-        document.getElementById('insp-y-val').textContent = `${yCm} cm`;
-        const mesh = furnitureMeshes.get(item.id);
-        if (mesh) {
-          const baseY = item.outdoor ? 0.02 : (item.shed ? 0.145 : H.FLOOR_Y + item.y);
-          mesh.position.y = baseY;
-        }
-        updateSelectionRing();
-        requestShadowUpdate();
-        saveState();
-      };
-
-      // Alex-hurtsar i sidledes
-      const bindAlexSlider = (id, key, valId) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.oninput = (e) => {
-          const item = state.furniture.find(f => f.id === state.selectedId);
-          if (!item) return;
-          const v = parseInt(e.target.value, 10) || 0;
-          item[key] = v;
-          document.getElementById(valId).textContent = `${v > 0 ? '+' : ''}${v} cm`;
-          rebuildFurnitureItem(item.id);
-          saveState();
-        };
-      };
-      bindAlexSlider('insp-alex-l', 'alexLeftX', 'insp-alex-l-val');
-      bindAlexSlider('insp-alex-r', 'alexRightX', 'insp-alex-r-val');
-
-      // ÅLHULT matbord 170 / 220 cm
-      document.getElementById('btn-toggle-alhult').onclick = () => {
-        const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item || item.type !== 'alhult') return;
-        pushUndo();
-        const nextExt = !(item.w >= 200 || !!item.extended);
-        item.extended = nextExt;
-        item.w = nextExt ? 220 : 170;
-        rebuildFurnitureItem(item.id);
-        selectFurniture(item.id);
-        saveState();
-        showToast(nextExt ? 'ÅLHULT utfällt till 220 cm' : 'ÅLHULT ihopfällt till 170 cm');
-      };
-
-      // WalkingPad Elite utfällt / ihopfällt
-      document.getElementById('btn-toggle-walkpad').onclick = () => {
-        const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item || item.type !== 'walkingpad') return;
-        pushUndo();
-        item.folded = !item.folded;
-        rebuildFurnitureItem(item.id);
-        selectFurniture(item.id);
-        saveState();
-        showToast(item.folded ? 'WalkingPad uppställt (ihopfällt)' : 'WalkingPad utfällt');
-      };
-
-      // Utdragbara lådor (cm)
-      document.getElementById('insp-drawer').oninput = (e) => {
-        const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item) return;
-        const v = parseInt(e.target.value, 10) || 0;
-        item.drawerPull = v;
-        document.getElementById('insp-drawer-val').textContent = `${v} cm`;
-        rebuildFurnitureItem(item.id);
-        saveState();
-      };
-
-      // Bäddsoffa (Grunnarp) & dagbädd (HEMNES)
-      document.getElementById('btn-toggle-sofabed').onclick = () => {
-        const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item) return;
-        pushUndo();
-        item.bedMode = !item.bedMode;
-        rebuildFurnitureItem(item.id);
-        selectFurniture(item.id);
-        saveState();
-        showToast(item.bedMode ? 'Utfällt till sängläge' : 'Ihopfällt');
-      };
-
-      // Inskjutbart satsbord
-      const updateNest = (val) => {
-        const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item || item.type !== 'coffeetable') return;
-        item.nestRatio = THREE.MathUtils.clamp(val, 0, 100);
-        document.getElementById('insp-nest').value = item.nestRatio;
-        document.getElementById('insp-nest-val').textContent = item.nestRatio >= 95 ? 'Inskjutet' : (item.nestRatio <= 5 ? 'Utdraget' : `${item.nestRatio}% inskjutet`);
-        document.getElementById('btn-toggle-nest').textContent = item.nestRatio >= 50 ? 'Dra ut lilla bordet' : 'Skjut in under stora bordet';
-        rebuildFurnitureItem(item.id);
-        saveState();
-      };
-      document.getElementById('insp-nest').oninput = (e) => updateNest(parseInt(e.target.value, 10) || 0);
-      document.getElementById('btn-toggle-nest').onclick = () => {
-        const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item) return;
-        pushUndo();
-        updateNest((item.nestRatio || 0) >= 50 ? 0 : 100);
-      };
-
-      // Inskjutbar pianopall
-      const updatePianoBench = (val) => {
-        const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item || item.type !== 'piano') return;
-        item.benchInRatio = THREE.MathUtils.clamp(val, 0, 100);
-        document.getElementById('insp-piano-bench').value = item.benchInRatio;
-        document.getElementById('insp-piano-bench-val').textContent = item.benchInRatio >= 95 ? 'Inskjuten' : (item.benchInRatio <= 5 ? 'Utdragen' : `${item.benchInRatio}% inskjuten`);
-        document.getElementById('btn-toggle-piano-bench').textContent = item.benchInRatio >= 50 ? 'Dra ut pianopallen' : 'Skjut in under pianot';
-        rebuildFurnitureItem(item.id);
-        saveState();
-      };
-      document.getElementById('insp-piano-bench').oninput = (e) => updatePianoBench(parseInt(e.target.value, 10) || 0);
-      document.getElementById('btn-toggle-piano-bench').onclick = () => {
-        const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item) return;
-        pushUndo();
-        updatePianoBench((item.benchInRatio || 0) >= 50 ? 0 : 100);
-      };
-
-      // 16" MacBook Pro (Öppen / Stängd)
-      document.getElementById('btn-toggle-mbp').onclick = () => {
-        const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item || item.type !== 'mbp16') return;
-        pushUndo();
-        item.closed = !item.closed;
-        rebuildFurnitureItem(item.id);
-        selectFurniture(item.id);
-        saveState();
-      };
-
-      // 3×3 Speedcube (Löst / Blandad)
-      document.getElementById('btn-toggle-cube').onclick = () => {
-        const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item || item.type !== 'speedcube') return;
-        pushUndo();
-        item.scrambled = !item.scrambled;
-        rebuildFurnitureItem(item.id);
-        selectFurniture(item.id);
-        saveState();
-      };
-
-      // Vikbara flärpar för klädhängarställ (tvätt)
-      document.getElementById('btn-toggle-rack-left').onclick = () => {
-        const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item || item.type !== 'laundryrack') return;
-        pushUndo();
-        item.foldLeft = !item.foldLeft;
-        rebuildFurnitureItem(item.id);
-        selectFurniture(item.id);
-        saveState();
-      };
-      document.getElementById('btn-toggle-rack-right').onclick = () => {
-        const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item || item.type !== 'laundryrack') return;
-        pushUndo();
-        item.foldRight = !item.foldRight;
-        rebuildFurnitureItem(item.id);
-        selectFurniture(item.id);
-        saveState();
-      };
-
-      // Elbilsladdning i inspektören
-      document.getElementById('btn-toggle-car-charge').onclick = () => {
-        const item = state.furniture.find(f => f.id === state.selectedId);
-        if (!item || !EV_CAR_TYPES.includes(item.type)) return;
-        const isChargingThis = state.chargerMode === 'charging' && state.chargingCarId === item.id;
-        if (isChargingThis) {
-          state.chargerMode = 'holstered';
-          showToast('Laddkabel upphängd på Wall Connector');
-        } else {
-          state.chargerMode = 'charging';
-          state.chargingCarId = item.id;
-          showToast(`Laddar ${item.name}`);
-        }
-        updateChargerCable();
-        refreshChargerUI();
-        saveState();
-      };
-
-      // Utomhusuttag (230V) i bilinspektören
-      document.querySelectorAll('.car-outlet-btn').forEach(btn => {
-        btn.onclick = () => {
-          const item = state.furniture.find(f => f.id === state.selectedId);
-          if (!item || !EV_CAR_TYPES.includes(item.type)) return;
-          const mode = btn.dataset.outlet;
-          if (mode === 'off') {
-            if (state.outletCarId === item.id) state.outletMode = 'off';
-            showToast('230V-sladd förvarad i bilen');
-          } else {
-            state.outletMode = mode;
-            state.outletCarId = item.id;
-            showToast(`Laddar ${item.name} via ${mode === 'outlet1' ? 'Uttag 1' : 'Uttag 2'}`);
-          }
-          updateOutletCable();
-          refreshChargerUI();
-          saveState();
-        };
-      });
-
-      // Tesla-app-kontroller (öppna/stäng frunk, bagage & dörrar i 3D)
-      const btnTeslaSit = document.getElementById('btn-tesla-sit');
-      if (btnTeslaSit) {
-        btnTeslaSit.onclick = () => {
-          if (state.selectedId) enterTeslaSeat(state.selectedId);
-        };
-      }
-      const btnTeslaFsdExt = document.getElementById('btn-tesla-fsd-ext');
-      if (btnTeslaFsdExt) {
-        btnTeslaFsdExt.onclick = () => {
-          if (state.selectedId) startCarAutopark(state.selectedId, { mode: 'fsd' });
-        };
-      }
-      document.querySelectorAll('.insp-tesla-mode-btn').forEach(btn => {
-        btn.onclick = () => {
-          const item = state.furniture.find(f => f.id === state.selectedId && CAR_TYPES.includes(f.type));
-          if (!item) return;
-          const nextMode = btn.dataset.tmode;
-          if (!['chill', 'normal', 'insane'].includes(nextMode)) return;
-          item.driveMode = nextMode;
-          if (item.type === 'teslay' && teslaSeatState.active && teslaSeatState.carId === item.id) {
-            teslaSeatState.driveMode = nextMode;
-            updateTeslaDriveModeUI();
-            redrawTeslaScreenOverlay(item.id);
-          }
-          updateAutoParkButtonUI(item);
-          renderCarsList();
-          saveState();
-          showToast(`${item.name}: ${nextMode.toUpperCase()}`, 1400);
-        };
-      });
       const btnTeslaExit = document.getElementById('btn-tesla-exit');
       if (btnTeslaExit) {
         btnTeslaExit.onclick = () => exitTeslaSeat();
       }
-      const btnTeslaOpenScreen = document.getElementById('btn-tesla-open-screen');
-      if (btnTeslaOpenScreen) {
-        btnTeslaOpenScreen.onclick = () => openTeslaScreenModal('car');
-      }
-      const btnTeslaInvHud = document.getElementById('btn-tesla-invert-toggle');
-      if (btnTeslaInvHud) {
-        btnTeslaInvHud.onclick = () => {
-          state.invertTeslaLook = !state.invertTeslaLook;
-          updateTeslaInvertHudBtn();
-          showTeslaSitHud(4500);
-          saveState();
-        };
-      }
-      document.querySelectorAll('.tesla-dmode-btn').forEach(btn => {
-        btn.onclick = () => setTeslaDriveMode(btn.dataset.dmode);
-      });
-      const btnTeslaPark = document.getElementById('btn-tesla-park');
-      if (btnTeslaPark) btnTeslaPark.onclick = () => disarmTeslaManualDrive();
-      const teslaSitHudEl = document.getElementById('tesla-sit-hud');
-      if (teslaSitHudEl) {
-        teslaSitHudEl.addEventListener('pointerenter', () => showTeslaSitHud(4500));
-      }
-      const btnTsClose = document.getElementById('btn-ts-close');
-      if (btnTsClose) btnTsClose.onclick = closeTeslaScreenModal;
-      const btnTappBack = document.getElementById('btn-tapp-back');
-      if (btnTappBack) btnTappBack.onclick = closeTeslaAppOverlay;
-      const btnTappClose = document.getElementById('btn-tapp-close');
-      if (btnTappClose) btnTappClose.onclick = closeTeslaAppOverlay;
-      const btnGrokBack = document.getElementById('btn-grok-back');
-      if (btnGrokBack) btnGrokBack.onclick = closeTeslaGrokOverlay;
-      const btnGrokClose = document.getElementById('btn-grok-close');
-      if (btnGrokClose) btnGrokClose.onclick = closeTeslaGrokOverlay;
-      const btnGrokMic = document.getElementById('btn-grok-mic');
-      if (btnGrokMic) btnGrokMic.onclick = toggleGrokMic;
-      const btnGrokTts = document.getElementById('btn-grok-tts');
-      if (btnGrokTts) {
-        btnGrokTts.onclick = () => {
-          state.grokVoiceReply = !state.grokVoiceReply;
-          const chk = document.getElementById('chk-grok-tts');
-          if (chk) chk.checked = state.grokVoiceReply;
-          refreshGrokKeyUI();
-          saveState();
-        };
-      }
-      document.querySelectorAll('.grok-chip').forEach(btn => {
-        btn.onclick = () => handleGrokSubmit(btn.dataset.grokCmd || btn.textContent);
-      });
-      const grokForm = document.getElementById('grok-form');
-      if (grokForm) {
-        grokForm.onsubmit = (e) => {
-          e.preventDefault();
-          const inp = document.getElementById('grok-input');
-          const val = inp ? inp.value.trim() : '';
-          if (val) {
-            if (inp) inp.value = '';
-            handleGrokSubmit(val);
-          }
-        };
-      }
-      const tappForm = document.getElementById('tapp-url-form');
-      if (tappForm) {
-        tappForm.onsubmit = (e) => {
-          e.preventDefault();
-          const inp = document.getElementById('tapp-url-input');
-          if (loadTeslaAppMedia(inp && inp.value)) {
-            if (inp) inp.value = '';
-          } else {
-            showToast('Klistra in en giltig YouTube-, YT Music- eller Spotify-länk', 2200);
+      const btnTeslaHudDrone = document.getElementById('btn-tesla-hud-drone');
+      if (btnTeslaHudDrone) {
+        btnTeslaHudDrone.onclick = () => {
+          if (teslaSeatState.active && teslaSeatState.carId) {
+            startDroneFollow(teslaSeatState.carId);
           }
         };
       }
